@@ -253,7 +253,7 @@ per the shortest of those holding a whole turn. The month, quarter and year are
 the ones holding the fortnight's last day, or today in the current fortnight
 (`BudgetSpendPeriods`). A second line compares the financial year to date with
 what should have accrued: the annual amount's share of the year's days run, from
-the item's start where that falls in the year. Pending spend counts and is named
+the item's start where that falls in the year, through the day before it retired. Pending spend counts and is named
 (`incl. $… pending`). An allowance's actual is what counts toward it plus its
 drawn items the member can see.
 

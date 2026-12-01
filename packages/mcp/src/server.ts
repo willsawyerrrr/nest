@@ -72,6 +72,7 @@ import {
 } from './tools/read.ts'
 import { registerDeductionTools } from './tools/registerDeductions.ts'
 import { registerPayslipTools } from './tools/registerPayslips.ts'
+import { registerSpendTools } from './tools/registerSpend.ts'
 import { registerTradeTools } from './tools/registerTrades.ts'
 import { registerUpCategoryTools } from './tools/upCategories.ts'
 import {
@@ -389,7 +390,8 @@ export function createServer(ctx: NestContext, transport: 'stdio' | 'http' = 'st
   server.registerTool(
     'get_household',
     {
-      description: 'The household name, timezone, and the account its pay lands in.',
+      description:
+        "The household name, timezone, the account its pay lands in, and its default item: default_budget_line, in force today (null: not_budgeted), and default_budget_line_history, each change's valid_from and line, earliest first. Uncaught spend not from a member's own account counts toward the default in force on its posting day.",
       annotations: { readOnlyHint: true },
     },
     () => respond(() => getHousehold(ctx)),
@@ -420,7 +422,7 @@ export function createServer(ctx: NestContext, transport: 'stdio' | 'http' = 'st
     'list_transactions',
     {
       description:
-        "List ledger transactions visible to the member, newest first by posted_at, when the payment was made (limit default 50, max 200), with signed amount_cents (negative is an outflow), Up's transaction_type, is_categorizable, message and note (up_message, up_note), the household's own notes, and review state (reviewed_at, reviewed_by_member_id), and category_flagged_wrong_at (when a member flagged its Up category wrong; such a transaction stays unreviewed, and the flag clears once it is reviewed or its category changes). Filter by account (id or name), kind, from / to (YYYY-MM-DD, on the payment date), external_category (the Up category, e.g. gifts-and-charity for the synced gift-spend candidates), unreviewed: true (those awaiting review: not yet reviewed and categorisable; pay, interest and transfers arrive reviewed), or note (text the household's note contains, ignoring case).",
+        "List ledger transactions visible to the member, newest first by posted_at, when the payment was made (limit default 50, max 200), with signed amount_cents (negative is an outflow), Up's transaction_type, is_categorizable, message and note (up_message, up_note), the household's own notes, and review state (reviewed_at, reviewed_by_member_id), and category_flagged_wrong_at (when a member flagged its Up category wrong; such a transaction stays unreviewed, and the flag clears once it is reviewed or its category changes). Filter by account (id or name), kind, from / to (YYYY-MM-DD, on the payment date), external_category (the Up category, e.g. gifts-and-charity for the synced gift-spend candidates), unreviewed: true (those awaiting review: not yet reviewed and categorisable; pay, interest and transfers arrive reviewed), or note (text the household's note contains, ignoring case). Each transaction's counts_toward says where its spend counts: the target (budget_line with its name, allowance with its member, or not_budgeted), amount_cents (positive spend; a refund is negative), reason (member_choice, confirmed_suggestion, rule with rule_id, suggestion, or default); empty for a transfer or uncategorised income.",
       inputSchema: listTransactionsInput.shape,
       annotations: { readOnlyHint: true },
     },
@@ -465,6 +467,7 @@ export function createServer(ctx: NestContext, transport: 'stdio' | 'http' = 'st
   registerTradeTools(server, ctx, transport, respond)
   registerPayslipTools(server, ctx, transport, respond)
   registerUpCategoryTools(server, ctx, respond)
+  registerSpendTools(server, ctx, respond)
 
   return server
 }

@@ -154,7 +154,34 @@ describe('household and pay account', () => {
       name: 'Home',
       timezone: 'Australia/Sydney',
       pay_account: { id: 'a-own', name: 'Alex Spending' },
+      default_budget_line: null,
+      default_budget_line_history: [],
     })
+  })
+
+  it('reports the default item in force today and its history', async () => {
+    const { ctx } = fakeContext({
+      tables: {
+        ...tables,
+        households,
+        budget_line: [
+          { id: 'l-old', name: 'Groceries' },
+          { id: 'l-new', name: 'Food' },
+        ],
+        household_default_budget_line: [
+          { household_id: 'h-1', valid_from: '2026-12-01', budget_line_id: null },
+          { household_id: 'h-1', valid_from: '2026-07-01', budget_line_id: 'l-old' },
+          { household_id: 'h-1', valid_from: '2026-09-01', budget_line_id: 'l-new' },
+        ],
+      },
+    })
+    const household = await getHousehold(ctx)
+    expect(household.default_budget_line).toEqual({ id: 'l-new', name: 'Food' })
+    expect(household.default_budget_line_history.map((row) => row.valid_from)).toEqual([
+      '2026-07-01',
+      '2026-09-01',
+      '2026-12-01',
+    ])
   })
 
   it('reports no pay account, and a missing household', async () => {
@@ -263,6 +290,40 @@ describe('listTransactions', () => {
       up_note: null,
       category_flagged_wrong_at: '2026-09-16T00:00:00Z',
     })
+  })
+
+  it('reports where the page spend counts, and nothing for what is not spend', async () => {
+    const { ctx, state } = fakeContext({
+      tables: { ...tables, transactions, budget_line: [{ id: 'l-1', name: 'Gifts' }] },
+      rpcResults: {
+        spend_resolution: [
+          {
+            transaction_id: 't2',
+            target_kind: 'budget_line',
+            budget_line_id: 'l-1',
+            allowance_member_id: null,
+            amount_cents: 10_00,
+            reason: 'rule',
+            rule_id: 'r-1',
+          },
+        ],
+      },
+    })
+    const result = await listTransactions(ctx, { limit: 2 })
+    expect(state.rpcCalls).toEqual([
+      { fn: 'spend_resolution', args: { p_transaction_ids: ['t2', 't3'] } },
+    ])
+    expect(result.transactions[0]?.counts_toward).toEqual([
+      {
+        kind: 'budget_line',
+        budget_line: { id: 'l-1', name: 'Gifts' },
+        allowance_member: null,
+        amount_cents: 10_00,
+        reason: 'rule',
+        rule_id: 'r-1',
+      },
+    ])
+    expect(result.transactions[1]?.counts_toward).toEqual([])
   })
 
   it('filters by account, kind, source category, and dates', async () => {

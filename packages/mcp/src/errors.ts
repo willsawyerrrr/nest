@@ -23,6 +23,10 @@ export const ERROR_CODES = [
   'has_counted_spend',
   'retired_line',
   'default_replacement_required',
+  'retired_rule',
+  'invalid_target',
+  'inactive_target',
+  'not_spend',
   'member_recipient',
   'private_gift',
   'allowance_overdrawn',
@@ -98,6 +102,60 @@ const LIFESPAN_REFUSALS: Record<string, ToolError> = {
     'invalid_details',
     'A budget line must start before it retires.',
   ),
+}
+
+/** The refusals the spend rule and allocation RPCs raise, by the token the database raises them with. */
+const SPEND_REFUSALS: Record<string, ToolError> = {
+  'transaction not found': new ToolError(
+    'not_found',
+    'No transaction with that id is visible to the member.',
+  ),
+  transaction_not_spend: new ToolError(
+    'not_spend',
+    'A transfer or uncategorised income is not spend, so it counts toward nothing.',
+  ),
+  spend_target_invalid: new ToolError(
+    'invalid_target',
+    "Spending counts toward a household budget line (not one drawn from a co-member's allowance), the member's own allowance, or not_budgeted.",
+  ),
+  spend_target_inactive: new ToolError(
+    'inactive_target',
+    'That budget line has not started, or is retired, on the day the spending applies.',
+  ),
+  spend_rule_not_found: new ToolError('not_found', 'No spend rule matches that id.'),
+  spend_rule_retired: new ToolError('retired_rule', 'This spend rule is retired.'),
+  spend_rule_condition_required: new ToolError(
+    'invalid_details',
+    'A spend rule needs at least one condition.',
+  ),
+  spend_rule_amount_invalid: new ToolError(
+    'invalid_details',
+    'Rule amounts are positive cents: amount_cents is an exact amount and excludes a range, and amount_min_cents is at most amount_max_cents.',
+  ),
+  spend_rule_account_invalid: new ToolError(
+    'invalid_account',
+    "A rule's accounts must be accounts the member can see.",
+  ),
+  spend_rule_apply_from_future: new ToolError(
+    'invalid_details',
+    'apply_from cannot be a future day.',
+  ),
+  spend_rule_order_mismatch: new ToolError(
+    'invalid_details',
+    'Give every live spend rule from list_spend_rules exactly once.',
+  ),
+}
+
+/**
+ * The failure for a rejected spend rule or allocation call: the RPCs' refusals
+ * by name, then what `writeError` recognises.
+ */
+export function spendError(error: unknown): ToolError {
+  const message =
+    typeof error === 'object' && error !== null && 'message' in error ? error.message : undefined
+  if (typeof message === 'string' && Object.hasOwn(SPEND_REFUSALS, message))
+    return SPEND_REFUSALS[message]!
+  return writeError(error)
 }
 
 /**

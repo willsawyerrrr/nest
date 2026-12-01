@@ -116,6 +116,16 @@ describe('the server', () => {
         'create_payslip_from_document',
         'list_up_categories',
         'categorise_transaction',
+        'list_spend_rules',
+        'add_spend_rule',
+        'update_spend_rule',
+        'delete_spend_rule',
+        'reorder_spend_rules',
+        'preview_spend_rule',
+        'set_transaction_spend_target',
+        'clear_transaction_spend_target',
+        'get_actual_spend',
+        'set_default_budget_line',
       ]),
     )
   })

@@ -74,6 +74,7 @@ enum Route: String, CaseIterable, Identifiable, Hashable {
     case splits = "/splits"
     case transactions = "/transactions"
     case transactionReview = "/transactions/review"
+    case payees = "/transactions/payees"
     case netWorth = "/net-worth"
     case accounts = "/accounts"
     case goals = "/goals"
@@ -133,6 +134,7 @@ enum Route: String, CaseIterable, Identifiable, Hashable {
         case .whatsNew: "What's new"
         case .transactions: "Transactions"
         case .transactionReview: "To review"
+        case .payees: "Payees"
         }
     }
 
@@ -141,7 +143,7 @@ enum Route: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .summary: .summary
         case .inflows, .budget, .breakdowns, .gifts, .splits: .plan
-        case .transactions, .transactionReview: .review
+        case .transactions, .transactionReview, .payees: .review
         case .netWorth, .accounts, .goals, .wishlist, .superannuation, .equity, .investments: .grow
         case .tax, .payslips, .deductions, .helpDebt, .eofy: .tax
         case .household, .members, .connections, .notifications, .planningMode, .documents: .settings
@@ -182,6 +184,7 @@ enum Route: String, CaseIterable, Identifiable, Hashable {
         case .helpDebt: .native(AnyView(HelpDebtScreen()))
         case .transactions: .native(AnyView(TransactionListScreen()))
         case .transactionReview: .native(AnyView(TransactionReviewScreen(focusID: id)))
+        case .payees: .native(AnyView(PayeeSetupScreen()))
         }
     }
 

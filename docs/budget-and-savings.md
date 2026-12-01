@@ -169,6 +169,12 @@ transactions" backdates it to a chosen day after a preview of what would move.
 Rules are household-wide; one sending spend to an allowance is that member's
 alone.
 
+The native Payees screen sets rules up a payee at a time: the past three months
+of spending by payee, largest first, where sending a payee somewhere makes a
+"Payee is" rule applied over those months. Review asks where a new payee's
+spending counts, offering to make that a rule, and once members have sent a
+payee to the same place three times, offers to make it a rule.
+
 Pending transactions always count, shown as pending. Transfers between the
 household's own accounts never count, so funding a saver is not spend and the
 bill paid out of it is; uncategorised income never counts; refunds net off the

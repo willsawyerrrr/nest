@@ -4,8 +4,9 @@ import Observation
 /// Loads every transaction the signed-in member can see that matches the
 /// filters, newest first, a page at a time, with Up's categories, the account
 /// directory, the members, the deductions naming a transaction and where each
-/// transaction counts. Reviews save through `NestData.reviewTransaction` and
-/// spend choices through `NestData.setSpendTarget`, reloading the pages already shown.
+/// transaction counts with what its payee prompts. Reviews save through
+/// `NestData.reviewTransaction` and spend choices and payee rules through
+/// `NestData.perform`, reloading the pages already shown.
 @MainActor @Observable
 final class TransactionListViewModel {
     private(set) var state: ScreenState<TransactionListPresentation> = .loading
@@ -19,14 +20,21 @@ final class TransactionListViewModel {
 
     private let data: NestData
     private let calendar: Calendar
+    private let dismissals: RuleSuggestionDismissals
+    private let now: @Sendable () -> Date
     private var pages = 1
     private var rows: TransactionListRows?
     /// Where each loaded transaction counts, by id.
     private var counts: [String: CountsToward] = [:]
 
-    init(data: NestData = .live, calendar: Calendar = .current) {
+    init(
+        data: NestData = .live, calendar: Calendar = .current,
+        dismissals: RuleSuggestionDismissals = .standard, now: @escaping @Sendable () -> Date = Date.init
+    ) {
         self.data = data
         self.calendar = calendar
+        self.dismissals = dismissals
+        self.now = now
     }
 
     /// Streams the rows for the current filters and loaded pages until the
@@ -106,26 +114,28 @@ final class TransactionListViewModel {
         return outcome
     }
 
-    /// Sends a transaction's spend to `target` as the member's choice, or with nil
-    /// back to automatic, reloading once it lands. Returns the failure's fixed copy.
-    func setSpendTarget(transactionID: String, to target: SpendTarget?) async -> String? {
-        do {
-            try await data.setSpendTarget(transactionID, to: target)
-        } catch {
-            return CountsToward.failure(error)
+    /// Carries out a Counts toward action on a transaction, reloading the shown
+    /// pages once it lands. Returns the failure's fixed copy.
+    func spendChoice(_ action: SpendChoiceAction, transactionID: String) async -> String? {
+        if let failure = await data.perform(action, transactionID: transactionID, dismissals: dismissals) {
+            return failure
         }
         await load()
         return nil
     }
 
-    /// Reads where every loaded transaction counts; a failed read shows none.
+    /// Reads where every loaded transaction counts and what each payee
+    /// prompts; a failed read shows none.
     private func resolve() async {
         guard let rows else { return }
         let userID = try? await data.userID()
         let targets = SpendTargets(
             lines: rows.budgetLines, allowances: rows.allowances, members: rows.members, userID: userID)
         let resolutions = (try? await data.spendResolutions(rows.transactions.map(\.id))) ?? []
-        counts = targets.countsToward(rows.transactions, resolutions: resolutions, calendar: calendar)
+        let history = await data.payeeHistory(for: rows.transactions, dismissals: dismissals)
+        counts = targets.countsToward(
+            rows.transactions, resolutions: resolutions, history: history,
+            today: InflowsPresentation.isoDate(now(), in: calendar.timeZone), calendar: calendar)
     }
 
     private func publish(hasMore: Bool, isRefreshing: Bool) {

@@ -39,7 +39,13 @@ enum SpendTarget: Hashable, Sendable {
 enum SpendReads {
     static let byTarget = "actual_spend_by_target"
     static let resolution = "spend_resolution"
-    static let functions: Set<String> = [byTarget, resolution]
+    static let payees = "payee_spend"
+    static let payeeChoices = "payee_spend_choices"
+    static let functions: Set<String> = [byTarget, resolution, payees, payeeChoices]
+    /// What every rule write invalidates.
+    static let ruleWrites: Set<String> = functions.union([
+        CurrentSpendRule.table, "spend_rule", "spend_rule_version",
+    ])
 }
 
 /// One row of `actual_spend_by_target`: a target's spend of one status over a period.

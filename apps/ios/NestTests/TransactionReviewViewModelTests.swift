@@ -300,14 +300,49 @@ enum ReviewFixtures {
         let read = try #require(server.requests.first { $0.path == "spend_resolution" })
         #expect(read.body["p_transaction_ids"] as? [String] == ["t1"])
 
-        #expect(await model.setSpendTarget(transactionID: "t1", to: .notBudgeted) == nil)
+        #expect(await model.spendChoice(.choose(.notBudgeted), transactionID: "t1") == nil)
         let set = try #require(server.requests.first { $0.path == "set_transaction_spend_target" })
         #expect(set.body["p_transaction_id"] as? String == "t1")
         #expect(set.body["p_target_kind"] as? String == "not_budgeted")
         #expect(set.body["p_budget_line_id"] == nil)
 
-        #expect(await model.setSpendTarget(transactionID: "t1", to: nil) == nil)
+        #expect(await model.spendChoice(.choose(nil), transactionID: "t1") == nil)
         #expect(server.requests.contains { $0.path == "clear_transaction_spend_target" })
+    }
+
+    @Test func promptsForANewPayeeAndMakesItARuleFromItsPostingDay() async throws {
+        let server = Server()
+        server.resolution = ReviewFixtures.resolution.replacingOccurrences(
+            of: #""reason":"rule""#, with: #""reason":"default""#)
+        let model = TransactionReviewViewModel(data: makeData(server))
+        await model.load()
+
+        let counts = try #require(model.state.value?.rows.first?.countsToward)
+        #expect(counts.prompt == .newPayee(payee: "Cafe Lune"))
+        let read = try #require(server.requests.first { $0.path == "payee_spend_choices" })
+        #expect(read.body["p_payees"] as? [String] == ["cafe lune"])
+
+        #expect(
+            await model.spendChoice(
+                .makeRule(payee: "Cafe Lune", target: .budgetLine("g"), applyFrom: counts.postedOn),
+                transactionID: "t1") == nil)
+        let create = try #require(server.requests.first { $0.path == "create_spend_rule" })
+        #expect(create.body["p_description_pattern"] as? String == "Cafe Lune")
+        #expect(create.body["p_description_match"] as? String == "equals")
+        #expect(create.body["p_apply_from"] as? String == counts.postedOn)
+        #expect(!server.requests.contains { $0.path == "set_transaction_spend_target" })
+    }
+
+    @Test func promptsNothingWhenThePayeeHistoryCannotBeRead() async throws {
+        let server = Server()
+        server.resolution = ReviewFixtures.resolution.replacingOccurrences(
+            of: #""reason":"rule""#, with: #""reason":"default""#)
+        server.failing = ["payee_spend_choices"]
+        let model = TransactionReviewViewModel(data: makeData(server))
+        await model.load()
+
+        let counts = try #require(model.state.value?.rows.first?.countsToward)
+        #expect(counts.prompt == nil)
     }
 
     @Test func aRefusedSpendChoiceReturnsItsFixedCopy() async {
@@ -316,7 +351,7 @@ enum ReviewFixtures {
         let model = TransactionReviewViewModel(data: makeData(server))
         await model.load()
         #expect(
-            await model.setSpendTarget(transactionID: "t1", to: .budgetLine("g"))
+            await model.spendChoice(.choose(.budgetLine("g")), transactionID: "t1")
                 == NestError(.server).userMessage)
     }
 

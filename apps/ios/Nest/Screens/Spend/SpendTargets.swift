@@ -52,16 +52,22 @@ extension SpendTargets {
             currentMemberID: members.first { $0.userId == userID }?.id)
     }
 
-    /// Where each of `transactions` counts, keyed by transaction, from `resolutions`.
+    /// Where each of `transactions` counts, keyed by transaction, from
+    /// `resolutions`, each with the prompt its payee's `history` raises on local
+    /// day `today`; no prompts without a history.
     func countsToward(
         _ transactions: [LedgerTransaction], resolutions: [SpendResolutionRow],
-        calendar: Calendar = .current
+        history: PayeeHistory? = nil, today: String = "", calendar: Calendar = .current
     ) -> [String: CountsToward] {
         let byTransaction = Dictionary(grouping: resolutions, by: \.transactionId)
         return transactions.reduce(into: [:]) { result, transaction in
-            result[transaction.id] = CountsToward(
+            var counts = CountsToward(
                 transaction, resolution: byTransaction[transaction.id] ?? [], targets: self,
                 calendar: calendar)
+            if let history, let reason = byTransaction[transaction.id]?.first?.reason {
+                counts?.prompt = history.prompt(for: transaction, reason: reason, targets: self, today: today)
+            }
+            result[transaction.id] = counts
         }
     }
 }
@@ -89,6 +95,15 @@ struct CountsToward: Equatable, Sendable {
     let isChosen: Bool
     let current: SpendTarget?
     let choices: [SpendChoiceSection]
+    /// The transaction's local posting day.
+    let postedOn: String
+    /// What the transaction's payee prompts: a new payee, or a suggested rule.
+    var prompt: PayeePrompt?
+
+    /// Whether no rule or member has placed the transaction's payee before.
+    var isNewPayee: Bool {
+        if case .newPayee = prompt { true } else { false }
+    }
 
     /// `Counts toward Groceries`.
     var summary: String { "Counts toward \(name)" }
@@ -109,7 +124,8 @@ struct CountsToward: Equatable, Sendable {
         pending = first.status == "pending"
         isChosen = first.reason == .memberChoice || first.reason == .confirmedSuggestion
         current = single
-        choices = targets.choices(on: GiftsPresentation.localDate(transaction.postedAt, calendar: calendar))
+        postedOn = GiftsPresentation.localDate(transaction.postedAt, calendar: calendar)
+        choices = targets.choices(on: postedOn)
     }
 
     static func reason(_ reason: SpendResolutionReason) -> String {

@@ -268,6 +268,17 @@ Owned by a breakdown; every breakdown is generic.
   payment date, the amount as an aligned figure, and two icon actions (**Link to a
   gift**, **Not a gift**). While the transaction is still `HELD` and its amount can
   change on settlement, the row carries a `Pending` pill and a caption saying so.
+  - In the native app, **Link to a gift** can split the payment: **Add portion**
+    divides it into portions, each counting against a gift, the ad hoc buffer, or
+    nothing yet (unassigned), with its own description and amount, saved only once
+    the portions add up to the payment, as one `gift_purchase` per portion sharing
+    the `transaction_id`. A purchase, linked or hand-entered, is split again from
+    its row (`split_gift_purchase`); a linked one splits its whole payment. Each
+    budget counts only its own portion. A payment is claimed in full once linked,
+    so it leaves the inbox; any part not yet for a gift stays an unassigned
+    portion, which the Unassigned purchases card and its notification surface.
+    The PWA links a payment to one gift budget, as below, and shows a split's
+    portions as ordinary purchases.
   - **Link to a gift** opens an inline form under the row: a **Recipient** picker, then an
     **Occasion** picker holding that recipient's occasions, and a description seeded
     from Up's wording, editable into something the gift log

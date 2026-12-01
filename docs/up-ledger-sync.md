@@ -217,7 +217,8 @@ only on insert, to now for a `Salary`, `Interest` or `Transfer` transaction
 (pay, interest, and transfers, needing no decision), so a later sync never reviews or un-reviews a row; it restamps `external_category_since` only when
 `external_category` changes, so the gift-candidate notification fires for a
 recategorisation into gifts; it holds a linked `gift_purchase` to its
-transaction's amount; and it leaves a conflicting row in another household
+transaction's amount, scaling a split payment's portions in proportion with the
+leftover cents on the largest; and it leaves a conflicting row in another household
 alone.
 
 ### Recategorising from Nest (`up-categorise`)

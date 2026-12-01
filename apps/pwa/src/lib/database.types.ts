@@ -3413,6 +3413,28 @@ export type Database = {
         Args: { p_apply_from: string; p_household_id: string }
         Returns: string
       }
+      split_gift_purchase: {
+        Args: { p_portions: Json; p_purchase_id: string }
+        Returns: {
+          amount_cents: number
+          created_at: string
+          description: string
+          gift_budget_id: string | null
+          gift_discretionary_budget_id: string | null
+          household_id: string
+          id: string
+          purchased_on: string
+          recipient_id: string | null
+          transaction_id: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: '*'
+          to: 'gift_purchase'
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       store_up_token: { Args: { p_member_id: string; p_token: string }; Returns: undefined }
       store_up_webhook: {
         Args: { p_member_id: string; p_secret: string; p_webhook_id: string }

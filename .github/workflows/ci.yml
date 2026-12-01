@@ -274,6 +274,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/reconcile_source_accounts.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/reconcile_joint_up_accounts.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/sync_up_transactions.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/gift_purchase_split.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/up_category.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/transaction_review.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/budget_actual_spend.sql

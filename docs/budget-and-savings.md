@@ -187,10 +187,8 @@ quarterly ones, the financial year for annual ones — and the financial year to
 date against what should have accrued by then. Not budgeted shows as its own
 total. Each item, the member's own allowance and Not budgeted has its rules,
 edited with a preview of the recent spend they match, and a transaction's
-review form picks where it counts. In the PWA the group figure still reaches a
-group through its Up category (a seeded default map a household can override in
-its Category groups sheet), counting settled spend unless "Include pending" is
-on.
+review form picks where it counts. The PWA's Budget tab shows the plan alone,
+with no actual spend.
 
 ### Member spending allowances
 

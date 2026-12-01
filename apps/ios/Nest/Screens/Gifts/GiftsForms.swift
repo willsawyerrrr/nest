@@ -46,10 +46,15 @@ struct GiftPurchaseForm: View {
             onSubmit: submit, onCancel: onCancel
         ) {
             NestField(label: "Description", text: $description, prompt: "What was bought")
-            GiftAmountField(label: "Amount", text: $amount)
-            DatePicker("Purchased on", selection: $date, displayedComponents: .date)
-                .font(.system(size: 14, weight: .medium)).foregroundStyle(NestColor.text)
-                .tint(NestColor.brand)
+            if initial?.transactionId == nil {
+                GiftAmountField(label: "Amount", text: $amount)
+                DatePicker("Purchased on", selection: $date, displayedComponents: .date)
+                    .font(.system(size: 14, weight: .medium)).foregroundStyle(NestColor.text)
+                    .tint(NestColor.brand)
+            } else {
+                GiftCaption(
+                    text: "The amount and date follow the card transaction. Split it to change how it is divided.")
+            }
             if let tagChoices {
                 GiftSelect(
                     label: "Recipient",
@@ -63,6 +68,10 @@ struct GiftPurchaseForm: View {
         guard let cents else { return }
         var values = GiftValues.details(
             amountCents: cents, description: description, purchasedOn: Self.format(date))
+        if initial?.transactionId != nil {
+            values.fields["amount_cents"] = nil
+            values.fields["purchased_on"] = nil
+        }
         if let budgetID { values = values.with("gift_budget_id", .text(budgetID)) }
         if let discretionaryID {
             values = values.with("gift_discretionary_budget_id", .text(discretionaryID))
@@ -115,62 +124,6 @@ struct GiftBudgetPicker: View {
             label: "Occasion",
             placeholder: chosen == nil ? "Choose a recipient first" : "Choose an occasion",
             options: chosen?.occasions ?? [], selection: $budgetID, isDisabled: chosen == nil)
-    }
-}
-
-/// Links one inbox candidate to a gift budget. The amount and date follow the
-/// transaction; the description starts from Up's wording.
-struct GiftCandidateLinkForm: View {
-    let candidate: GiftCandidate
-    let choices: [GiftLinkRecipient]
-    let onSubmit: (GiftValues) async -> Bool
-    let onCancel: () -> Void
-
-    @State private var recipientID: String?
-    @State private var budgetID: String?
-    @State private var description: String
-    @State private var failed = false
-    @State private var submitting = false
-
-    init(
-        candidate: GiftCandidate, choices: [GiftLinkRecipient],
-        onSubmit: @escaping (GiftValues) async -> Bool, onCancel: @escaping () -> Void
-    ) {
-        self.candidate = candidate
-        self.choices = choices
-        self.onSubmit = onSubmit
-        self.onCancel = onCancel
-        let sole = choices.count == 1 ? choices[0] : nil
-        _recipientID = State(initialValue: sole?.value)
-        _budgetID = State(
-            initialValue: sole.flatMap { $0.occasions.count == 1 ? $0.occasions[0].value : nil })
-        _description = State(initialValue: candidate.description)
-    }
-
-    var body: some View {
-        GiftFormShell(
-            submitLabel: "Link purchase",
-            error: failed ? "Could not link this purchase. Please try again." : nil,
-            canSubmit: budgetID != nil, isSubmitting: submitting,
-            onSubmit: {
-                guard let budgetID else { return }
-                let values = GiftValues.details(
-                    amountCents: candidate.amountCents, description: description,
-                    purchasedOn: candidate.postedOn
-                )
-                .with("gift_budget_id", .text(budgetID))
-                .with("transaction_id", .text(candidate.transactionId))
-                Task {
-                    submitting = true
-                    failed = !(await onSubmit(values))
-                    submitting = false
-                }
-            }, onCancel: onCancel
-        ) {
-            GiftBudgetPicker(choices: choices, recipientID: $recipientID, budgetID: $budgetID)
-            NestField(label: "Description", text: $description)
-            GiftCaption(text: "The amount and date follow the transaction.")
-        }
     }
 }
 

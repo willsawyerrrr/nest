@@ -195,6 +195,39 @@ struct GiftsPresentation: Equatable, Sendable {
         rows.purchases.filter { $0.giftBudgetId == budgetID }
     }
 
+    /// The purchases a purchase's split holds, largest first: every visible one
+    /// sharing its card transaction, or the purchase alone when hand-entered.
+    func split(of purchase: GiftPurchase) -> [GiftPurchase] {
+        guard let transactionID = purchase.transactionId else { return [purchase] }
+        return rows.purchases.filter { $0.transactionId == transactionID }
+            .sorted { $0.amountCents == $1.amountCents ? $0.id < $1.id : $0.amountCents > $1.amountCents }
+    }
+
+    /// The split form's starting point for a purchase's split.
+    func splitDraft(of purchase: GiftPurchase) -> GiftSplitDraft {
+        let portions = split(of: purchase)
+        return GiftSplitDraft(
+            totalCents: portions.reduce(0) { $0 + $1.amountCents },
+            portions: portions.map { GiftSplitPortion(purchase: $0, budgets: rows.budgets) },
+            discretionaryID: rows.discretionaryBudget?.id)
+    }
+
+    /// The split form's starting point for linking a card transaction: one
+    /// portion for the whole, against a gift where there is one to pick.
+    func linkDraft(for candidate: GiftCandidate) -> GiftSplitDraft {
+        let choices = linkChoices
+        let sole = choices.count == 1 ? choices[0] : nil
+        return GiftSplitDraft(
+            totalCents: candidate.amountCents,
+            portions: [
+                GiftSplitPortion(
+                    destination: choices.isEmpty ? .unassigned : .gift, recipientID: sole?.value,
+                    budgetID: sole.flatMap { $0.occasions.count == 1 ? $0.occasions[0].value : nil },
+                    amountCents: candidate.amountCents, description: candidate.description)
+            ],
+            discretionaryID: rows.discretionaryBudget?.id)
+    }
+
     var recipientNames: [String: String] {
         Dictionary(uniqueKeysWithValues: rows.recipients.map { ($0.id, $0.name) })
     }

@@ -121,7 +121,10 @@ struct GiftsContentView: View {
 struct GiftPurchaseRowView: View {
     let purchase: GiftPurchase
     var recipientLabel: String?
+    /// The purchase is one portion of a split card payment.
+    var isSplit = false
     var onAssign: (() -> Void)?
+    let onSplit: () -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
     @State private var confirmingDelete = false
@@ -136,6 +139,7 @@ struct GiftPurchaseRowView: View {
                         .font(.system(size: 14, weight: .semibold)).foregroundStyle(NestColor.text)
                         .lineLimit(1)
                     if purchase.transactionId != nil { NestPill(text: "From Up") }
+                    if isSplit { NestPill(text: "Split") }
                     if let recipientLabel { NestPill(text: "For \(recipientLabel)") }
                 }
                 GiftCaption(text: GiftsPresentation.date(purchase.purchasedOn))
@@ -151,6 +155,7 @@ struct GiftPurchaseRowView: View {
                         label: "Assign \(purchase.description.isEmpty ? "purchase" : purchase.description)",
                         action: onAssign)
                 }
+                GiftIconButton(systemImage: "square.split.2x1", label: "Split", action: onSplit)
                 GiftIconButton(systemImage: "pencil", label: "Edit", action: onEdit)
                 GiftIconButton(
                     systemImage: "trash", label: "Delete", tone: NestColor.negative
@@ -224,6 +229,13 @@ struct GiftRowCard: View {
     @State private var isOpen = false
     @State private var adding = false
     @State private var editingID: String?
+    @State private var splittingID: String?
+
+    private func startSplitting(_ purchase: GiftPurchase) {
+        adding = false
+        editingID = nil
+        splittingID = purchase.id
+    }
     @State private var editingBudget = false
     @State private var confirmingDelete = false
 
@@ -307,7 +319,11 @@ struct GiftRowCard: View {
                     let purchases = presentation.purchases(budgetID: row.budgetId)
                     if purchases.isEmpty && !adding { GiftEmptyState(text: "No purchases yet.") }
                     ForEach(purchases) { purchase in
-                        if editingID == purchase.id {
+                        if splittingID == purchase.id {
+                            GiftPurchaseSplitForm(
+                                model: model, presentation: presentation, purchase: purchase
+                            ) { splittingID = nil }
+                        } else if editingID == purchase.id {
                             GiftPurchaseForm(
                                 initial: purchase, budgetID: row.budgetId,
                                 onSubmit: { values in
@@ -318,6 +334,8 @@ struct GiftRowCard: View {
                         } else {
                             GiftPurchaseRowView(
                                 purchase: purchase,
+                                isSplit: presentation.split(of: purchase).count > 1,
+                                onSplit: { startSplitting(purchase) },
                                 onEdit: {
                                     adding = false
                                     editingID = purchase.id
@@ -381,7 +399,15 @@ struct GiftUnassignedCard: View {
     @State private var isOpen = false
     @State private var adding = false
     @State private var editingID: String?
+    @State private var splittingID: String?
     @State private var assigningID: String?
+
+    private func startSplitting(_ purchase: GiftPurchase) {
+        adding = false
+        editingID = nil
+        assigningID = nil
+        splittingID = purchase.id
+    }
 
     var body: some View {
         NestCard(padding: NestSpacing.sm) {
@@ -402,7 +428,11 @@ struct GiftUnassignedCard: View {
                         GiftEmptyState(text: "No unassigned purchases.")
                     }
                     ForEach(purchases) { purchase in
-                        if editingID == purchase.id {
+                        if splittingID == purchase.id {
+                            GiftPurchaseSplitForm(
+                                model: model, presentation: presentation, purchase: purchase
+                            ) { splittingID = nil }
+                        } else if editingID == purchase.id {
                             GiftPurchaseForm(
                                 initial: purchase,
                                 onSubmit: { values in
@@ -423,11 +453,13 @@ struct GiftUnassignedCard: View {
                         } else {
                             GiftPurchaseRowView(
                                 purchase: purchase,
+                                isSplit: presentation.split(of: purchase).count > 1,
                                 onAssign: {
                                     adding = false
                                     editingID = nil
                                     assigningID = purchase.id
                                 },
+                                onSplit: { startSplitting(purchase) },
                                 onEdit: {
                                     adding = false
                                     assigningID = nil
@@ -459,6 +491,13 @@ struct GiftAdHocCard: View {
     @State private var isOpen = false
     @State private var adding = false
     @State private var editingID: String?
+    @State private var splittingID: String?
+
+    private func startSplitting(_ purchase: GiftPurchase) {
+        adding = false
+        editingID = nil
+        splittingID = purchase.id
+    }
     @State private var editingBudget = false
     @State private var amount = ""
     @State private var failed = false
@@ -478,7 +517,11 @@ struct GiftAdHocCard: View {
                     let purchases = presentation.adHocPurchases
                     if purchases.isEmpty && !adding { GiftEmptyState(text: "No ad hoc purchases yet.") }
                     ForEach(purchases) { purchase in
-                        if editingID == purchase.id {
+                        if splittingID == purchase.id {
+                            GiftPurchaseSplitForm(
+                                model: model, presentation: presentation, purchase: purchase
+                            ) { splittingID = nil }
+                        } else if editingID == purchase.id {
                             GiftPurchaseForm(
                                 initial: purchase,
                                 discretionaryID: purchase.giftDiscretionaryBudgetId,
@@ -494,6 +537,8 @@ struct GiftAdHocCard: View {
                                 recipientLabel: purchase.recipientId.map {
                                     presentation.recipientNames[$0] ?? "Unknown"
                                 },
+                                isSplit: presentation.split(of: purchase).count > 1,
+                                onSplit: { startSplitting(purchase) },
                                 onEdit: {
                                     adding = false
                                     editingID = purchase.id
@@ -580,16 +625,12 @@ struct GiftInboxCard: View {
                     }
                 } content: {
                     VStack(alignment: .leading, spacing: NestSpacing.sm) {
-                        if !candidates.isEmpty && presentation.linkChoices.isEmpty {
-                            GiftCaption(text: "Add a gift budget to link these against.")
-                        }
                         ForEach(candidates) { candidate in
                             CandidateRow(candidate: candidate) {
                                 if linkingID != candidate.transactionId {
                                     GiftIconButton(systemImage: "gift", label: "Link to a gift") {
                                         linkingID = candidate.transactionId
                                     }
-                                    .disabled(presentation.linkChoices.isEmpty)
                                     GiftIconButton(
                                         systemImage: "nosign", label: "Not a gift",
                                         tone: NestColor.dimmedText
@@ -597,10 +638,13 @@ struct GiftInboxCard: View {
                                 }
                             }
                             if linkingID == candidate.transactionId {
-                                GiftCandidateLinkForm(
-                                    candidate: candidate, choices: presentation.linkChoices,
-                                    onSubmit: { values in
-                                        let saved = await model.createPurchase(values)
+                                GiftSplitForm(
+                                    draft: presentation.linkDraft(for: candidate),
+                                    choices: presentation.linkChoices,
+                                    tagChoices: presentation.tagChoices, submitLabel: "Link purchase",
+                                    caption: "The date follows the transaction. Add a portion to split it across gifts.",
+                                    onSubmit: { draft in
+                                        let saved = await model.link(candidate, draft)
                                         if saved { linkingID = nil }
                                         return saved
                                     }, onCancel: { linkingID = nil })
@@ -654,5 +698,25 @@ private struct CandidateRow<Actions: View>: View {
                 GiftCaption(text: "Still held by Up — the amount can change when it settles.")
             }
         }
+    }
+}
+
+/// Splits a purchase, or the whole card payment it is a portion of, across gifts.
+struct GiftPurchaseSplitForm: View {
+    let model: GiftsViewModel
+    let presentation: GiftsPresentation
+    let purchase: GiftPurchase
+    let onDone: () -> Void
+
+    var body: some View {
+        GiftSplitForm(
+            draft: presentation.splitDraft(of: purchase), choices: presentation.linkChoices,
+            tagChoices: presentation.tagChoices, submitLabel: "Save split",
+            caption: purchase.transactionId == nil ? nil : "Splits the whole card payment.",
+            onSubmit: { draft in
+                let saved = await model.split(purchaseID: purchase.id, draft)
+                if saved { onDone() }
+                return saved
+            }, onCancel: onDone)
     }
 }

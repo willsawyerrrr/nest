@@ -1,6 +1,8 @@
 import { z } from 'zod'
+import { localIsoDate } from '@nest/plan'
 import { selectAll, type NestContext } from '../context.ts'
 import { fixedError, ToolError } from '../errors.ts'
+import { countsToward, defaultBudgetLines } from './spendTargets.ts'
 
 interface DirectoryRow {
   id: string
@@ -162,7 +164,10 @@ interface HouseholdRow {
   pay_account_id: string | null
 }
 
-/** The household's name, timezone, and the account its pay lands in. */
+/**
+ * The household's name, timezone, the account its pay lands in, and its
+ * default item: the one in force today and the history of changes.
+ */
 export async function getHousehold(ctx: NestContext) {
   const [household] = await selectAll<HouseholdRow>(ctx, 'households', { id: ctx.householdId })
   if (!household) throw new ToolError('not_found', 'The household could not be found.')
@@ -174,11 +179,14 @@ export async function getHousehold(ctx: NestContext) {
       ? { id: found.id, name: found.name }
       : { id: household.pay_account_id, name: '' }
   }
+  const defaults = await defaultBudgetLines(ctx, localIsoDate(ctx.now(), household.timezone))
   return {
     id: household.id,
     name: household.name,
     timezone: household.timezone,
     pay_account: payAccount,
+    default_budget_line: defaults.current,
+    default_budget_line_history: defaults.history,
   }
 }
 
@@ -268,7 +276,8 @@ export const listTransactionsInput = z.object({
  * first. `external_category` narrows to a source category such as Up's
  * `gifts-and-charity`, `unreviewed` to those awaiting review (see `awaitsReview`), and `note`
  * to those whose note contains the text, ignoring case. `amount_cents` is
- * signed: negative is an outflow.
+ * signed: negative is an outflow. Each carries `counts_toward`, where its
+ * spend counts and why (see `countsToward`), empty when it is not spend.
  */
 export async function listTransactions(
   ctx: NestContext,
@@ -291,9 +300,14 @@ export async function listTransactions(
       )
     })
     .sort((a, b) => b.posted_at.localeCompare(a.posted_at))
+  const page = matching.slice(0, input.limit ?? 50)
+  const counts = await countsToward(
+    ctx,
+    page.map((row) => row.id),
+  )
   return {
     total: matching.length,
-    transactions: matching.slice(0, input.limit ?? 50).map((row) => ({
+    transactions: page.map((row) => ({
       id: row.id,
       account_id: row.account_id,
       member_id: row.member_id,
@@ -312,6 +326,7 @@ export async function listTransactions(
       reviewed_at: row.reviewed_at,
       reviewed_by_member_id: row.reviewed_by_member_id,
       category_flagged_wrong_at: row.category_flagged_wrong_at,
+      counts_toward: counts.get(row.id) ?? [],
     })),
   }
 }

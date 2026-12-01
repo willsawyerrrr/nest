@@ -82,8 +82,8 @@ struct TransactionReviewContentView: View {
                                     await model.review(
                                         transactionID: row.id, note: note, category: category)
                                 },
-                                onChooseTarget: { target in
-                                    await model.setSpendTarget(transactionID: row.id, to: target)
+                                onChooseTarget: { action in
+                                    await model.spendChoice(action, transactionID: row.id)
                                 },
                                 onGiftFiled: { giftFiled = true }
                             )
@@ -172,7 +172,7 @@ private struct ReviewRowView: View {
     let selected: Bool?
     let onSelect: (Bool) -> Void
     let onReview: (String, ReviewCategory) async -> ReviewOutcome
-    let onChooseTarget: (SpendTarget?) async -> String?
+    let onChooseTarget: (SpendChoiceAction) async -> String?
     let onGiftFiled: () -> Void
 
     @State private var isOpen: Bool
@@ -188,7 +188,7 @@ private struct ReviewRowView: View {
         row: ReviewRow, groups: [UpCategoryGroup], startsOpen: Bool, selected: Bool?,
         onSelect: @escaping (Bool) -> Void,
         onReview: @escaping (String, ReviewCategory) async -> ReviewOutcome,
-        onChooseTarget: @escaping (SpendTarget?) async -> String?,
+        onChooseTarget: @escaping (SpendChoiceAction) async -> String?,
         onGiftFiled: @escaping () -> Void
     ) {
         self.row = row
@@ -256,6 +256,7 @@ private struct ReviewRowView: View {
                     if row.reviewed { NestPill(text: "Reviewed", tone: .positive) }
                     if row.flaggedWrong { NestPill(text: "Wrong category", tone: .negative) }
                     if row.hasDeduction { NestPill(text: "Deduction", tone: .positive) }
+                    if row.countsToward?.isNewPayee == true { NestPill(text: "New payee", tone: .info) }
                 }
                 caption(row.meta, dimmed: true)
                 caption(row.category, dimmed: false)
@@ -288,7 +289,7 @@ struct ReviewForm: View {
     /// Where the transaction counts, offering "Counts toward"; nil for one that is not spend.
     let countsToward: CountsToward?
     let onReview: (String, ReviewCategory) async -> ReviewOutcome
-    let onChooseTarget: (SpendTarget?) async -> String?
+    let onChooseTarget: (SpendChoiceAction) async -> String?
     let onGiftFiled: () -> Void
 
     private enum Action { case save, confirm, gift }
@@ -303,7 +304,7 @@ struct ReviewForm: View {
         deductionDraft: TransactionDeductionDraft?, groups: [UpCategoryGroup],
         countsToward: CountsToward?,
         onReview: @escaping (String, ReviewCategory) async -> ReviewOutcome,
-        onChooseTarget: @escaping (SpendTarget?) async -> String?,
+        onChooseTarget: @escaping (SpendChoiceAction) async -> String?,
         onGiftFiled: @escaping () -> Void
     ) {
         self.transaction = transaction
@@ -333,7 +334,7 @@ struct ReviewForm: View {
                 picker
             }
             if let countsToward {
-                CountsTowardPicker(countsToward: countsToward, onChoose: onChooseTarget)
+                CountsTowardPicker(countsToward: countsToward, onAction: onChooseTarget)
             }
             LabelledField(label: "Nest note") {
                 TextField("Only your household sees this", text: $note, axis: .vertical)

@@ -1111,6 +1111,22 @@ budgeted, plus Automatic once a choice is made; a pick saves at once through
 fresh from `spend_resolution` once the rows land (`SpendTargets`); a transfer or
 uncategorised income has no resolution and no picker.
 
+Each transaction's payee (its description, trimmed, ignoring case) can raise a
+prompt (`PayeeHistory`, from `payee_spend_choices` for the shown payees and the
+live rules in `current_spend_rules`, both read fresh; a failed read raises none):
+
+- **New payee**, while it counts automatically (by default or an unconfirmed
+  suggestion), no live rule matches it and no member has placed the payee before.
+  The row carries a New payee pill and the picker asks where spending at it
+  counts, with "Always send <payee> there" ticked: a pick then makes a rule for
+  exactly that payee (`create_spend_rule`, "Payee is", backdated to the
+  transaction's posting day so it counts too) instead of a choice. Unticked, the
+  pick is an ordinary choice.
+- **Suggested rule**, when no live rule matches and every member choice for the
+  payee sent it to one target, at least three times (`PayeeHistory.suggestAfter`),
+  that target live today. Make it a rule adds the rule from now; Not now sets the
+  suggestion aside on this device (`RuleSuggestionDismissals`, `UserDefaults`).
+
 It reads `transactions` (`source = up`, categorisable, `reviewed_at` null,
 bypassing the row cache as on Gifts), `up_category` (the `UpCategory` model) and
 `account_directory` through `TransactionReviewViewModel`. Opened with an `id`
@@ -1159,11 +1175,40 @@ Transfer pill for a transfer and an outlined tag naming whose transaction it is:
 cards on iPhone and dense ruled rows on iPad and Mac, and tapping one expands the
 review screen's own `ReviewForm`, its writes going through the same
 `NestData.reviewTransaction` (`up-categorise`, then `review_transaction`) and
-Counts toward through `NestData.setSpendTarget`; a review or spend choice reloads
-every page shown. It's a gift shows the review screen's
+Counts toward, with its payee prompts, through `NestData.perform`; a review,
+spend choice or payee rule reloads every page shown. It's a gift shows the review screen's
 `GiftFiledNotice`.
 
 It reads `transactions` and `deduction` (`transaction_id` not null), both
 bypassing the row cache, `up_category`, `account_directory`, `members`,
-`budget_line` and `member_allowance`, and `spend_resolution` for the loaded
-transactions, through `TransactionListViewModel`.
+`budget_line` and `member_allowance`, and `spend_resolution`,
+`payee_spend_choices` and `current_spend_rules` for the loaded transactions,
+through `TransactionListViewModel`.
+
+## Payees
+
+`Route.payees` (`/transactions/payees`, the Payees item of the Review nav group;
+native only, the PWA has no such page) is native (`PayeeSetupScreen`): where
+spending counts, set up a payee at a time. It lists the past three calendar
+months of spending the member can see by payee (`payee_spend`, from three months
+before today), net of refunds, payees with no net spend left out, in two cards,
+each largest first:
+
+- **To sort**: payees any of whose spend still counts automatically (by default
+  or an unconfirmed suggestion), or that only member choices place. Each row
+  names the payee, its payments, where it counts (one target's name, or how many
+  places) and why (or Mixed), its spend, and a Send to… menu of the items live
+  today, the member's own allowance and Not budgeted. A pick makes a rule for
+  exactly that payee ("Payee is", `create_spend_rule`) backdated to the start of
+  the window, or to the item's start where that is later, so the past three
+  months count there too; a transaction a member placed by hand keeps its
+  choice, and an earlier rule still wins where it matches. A refusal shows
+  `SpendRuleCopy.failure`'s fixed copy. A payee members keep sending to one
+  target (see [Transaction review](#transaction-review)) also offers that rule,
+  or Not now.
+- **Sorted by rules**: payees every transaction of which a rule or member choice
+  places, at least one by a rule; read-only.
+
+It reads `payee_spend` (bypassing the row cache), `budget_line`,
+`member_allowance` and `members`, then `payee_spend_choices` for the listed
+payees, through `PayeeSetupViewModel`, reloading after each rule.

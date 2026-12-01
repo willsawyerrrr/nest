@@ -674,7 +674,17 @@ the buffer moves with spend.
   toward, which can be retired but not deleted;
   `actual_spend_by_target(p_start, p_end)` — spend per target and status;
   `preview_spend_rule(...)` — what a proposed or backdated change would move,
-  from what to what, changing nothing.
+  from what to what, changing nothing; `payee_spend(p_start, p_end)` — spend
+  per payee (the description, trimmed, ignoring case) and per target and
+  reason; `payee_spend_choices(p_payees)` — member choices per payee and target.
+- **Setting up by payee.** Most spending is placed by who was paid, so the
+  native Payees screen lists the past three months by payee, largest first, and
+  sending a payee somewhere makes a "Payee is" rule backdated over those months.
+  Review prompts on a payee no rule or member has placed before, offering the
+  same rule from its posting day, and once members have sent a payee to one
+  target three times with no rule catching it, offers to make that a rule. Both
+  reads are SECURITY INVOKER, so a co-member's private targets read as their
+  allowance and their allowance choices are not counted.
 - The native Budget and Allowance screens (`apps/ios/Nest/Screens/Budget`) read
   the per-target view. `ActualSpendViewModel` reads the household's stored
   `inflows` (never the planning sandbox), asks the engine's `spendFortnight`

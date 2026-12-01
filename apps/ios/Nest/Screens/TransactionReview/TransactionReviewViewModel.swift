@@ -8,8 +8,9 @@ struct BulkFailure: Equatable, Sendable {
 }
 
 /// Loads the transactions awaiting the signed-in member's review, the focused
-/// one, Up's categories and where each transaction counts, and saves reviews
-/// and spend choices through `NestData`, reloading after each.
+/// one, Up's categories and where each transaction counts with what its payee
+/// prompts, and saves reviews, spend choices and payee rules through
+/// `NestData`, reloading after each.
 @MainActor @Observable
 final class TransactionReviewViewModel {
     private(set) var state: ScreenState<TransactionReviewPresentation> = .loading
@@ -17,11 +18,18 @@ final class TransactionReviewViewModel {
     private let data: NestData
     private let focusID: String?
     private let calendar: Calendar
+    private let dismissals: RuleSuggestionDismissals
+    private let now: @Sendable () -> Date
 
-    init(focusID: String? = nil, data: NestData = .live, calendar: Calendar = .current) {
+    init(
+        focusID: String? = nil, data: NestData = .live, calendar: Calendar = .current,
+        dismissals: RuleSuggestionDismissals = .standard, now: @escaping @Sendable () -> Date = Date.init
+    ) {
         self.focusID = focusID
         self.data = data
         self.calendar = calendar
+        self.dismissals = dismissals
+        self.now = now
     }
 
     /// Streams the screen's rows until the fresh fetch lands, then reads where
@@ -48,7 +56,13 @@ final class TransactionReviewViewModel {
                     lines: rows.budgetLines, allowances: rows.allowances, members: rows.members,
                     userID: userID)
                 let resolutions = (try? await data.spendResolutions(ids)) ?? []
-                resolved = (ids, targets.countsToward(transactions, resolutions: resolutions, calendar: calendar))
+                let history = await data.payeeHistory(for: transactions, dismissals: dismissals)
+                let today = InflowsPresentation.isoDate(now(), in: calendar.timeZone)
+                resolved = (
+                    ids,
+                    targets.countsToward(
+                        transactions, resolutions: resolutions, history: history, today: today, calendar: calendar)
+                )
                 publish(resolved?.counts ?? [:])
             }
         } catch is CancellationError {
@@ -78,13 +92,11 @@ final class TransactionReviewViewModel {
         return outcome
     }
 
-    /// Sends a transaction's spend to `target` as the member's choice, or with nil
-    /// back to automatic, reloading once it lands. Returns the failure's fixed copy.
-    func setSpendTarget(transactionID: String, to target: SpendTarget?) async -> String? {
-        do {
-            try await data.setSpendTarget(transactionID, to: target)
-        } catch {
-            return CountsToward.failure(error)
+    /// Carries out a Counts toward action on a transaction, reloading once it
+    /// lands. Returns the failure's fixed copy.
+    func spendChoice(_ action: SpendChoiceAction, transactionID: String) async -> String? {
+        if let failure = await data.perform(action, transactionID: transactionID, dismissals: dismissals) {
+            return failure
         }
         await load()
         return nil

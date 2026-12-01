@@ -1625,6 +1625,17 @@ that live in Vault:
   as the RPC would, reads the resolution of each transaction posted since it
   applies, rolls it back, and returns those whose target would change. Only a
   backdated change returns rows. Raises what the change would.
+- `payee_spend(p_start date, p_end date default null)` → `(payee, description,
+  target_kind, budget_line_id, allowance_member_id, reason, spent_cents,
+  transaction_count)` — `spend_resolution` over local days `p_start..p_end`
+  grouped by payee (`lower(btrim(description))`, unnamed transactions left out)
+  and by target and reason; `description` is the payee as most recently shown.
+  SECURITY INVOKER.
+- `payee_spend_choices(p_payees text[])` → `(payee, target_kind, budget_line_id,
+  allowance_member_id, choice_count)` — how many visible transactions of each
+  payee (compared trimmed, ignoring case) a member sent to each target by hand
+  or by confirming a suggestion. SECURITY INVOKER, so the `transaction_allocation`
+  policy leaves out a co-member's allowance choices.
 - `reconcile_source_accounts(household_id, owner_member_id, source, present_external_ids text[])`
   — the `up-sync` / `redbark-sync` per-member account reconcile: over one
   member's individually-owned accounts of the given `source`, clears

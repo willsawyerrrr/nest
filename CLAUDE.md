@@ -18,7 +18,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   compiled from the same sources, with its own macOS share extension) is a SwiftUI app: a navigation shell (burger menu
   and drawer on iPhone, persistent sidebar on iPad and Mac, both the PWA's
   collapsible nav groups) over a route registry (`Route.swift`) whose every route
-  is a native screen. Native screens (Summary, Budget, Allowance, Breakdowns, Goals, Payslips, Deductions, Planning mode, Wishlist, Tax estimate, EOFY, Inflows, Gifts, Pay splits, Members, Household, Connections, Notifications, What's new, Equity, Net worth, Accounts, Super, Investments, HELP debt, Transactions and Transaction review) follow
+  is a native screen. Native screens (Summary, Budget, Allowance, Breakdowns, Goals, Payslips, Deductions, Planning mode, Wishlist, Tax estimate, EOFY, Inflows, Gifts, Pay splits, Members, Household, Connections, Notifications, What's new, Equity, Net worth, Accounts, Super, Investments, HELP debt, Transactions, Transaction review and Payees) follow
   the pattern in [`docs/native-screens.md`](docs/native-screens.md) on the native
   design system (`apps/ios/Nest/DesignSystem/`) and data layer (typed Supabase
   access, a per-user row cache, `NestError`; see
@@ -833,7 +833,13 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   spend a draft matches and a backdate previewed before it saves), and
   transaction review and the Transactions list carry a Counts toward picker
   (an item live that day, the member's own allowance, Not budgeted, or
-  Automatic). The PWA's Budget tab shows the plan alone, with no actual spend.
+  Automatic). A payee no rule or member has placed before prompts there for
+  where it counts, offering a "Payee is" rule from its posting day, and a payee
+  members sent to one target three times offers that rule; the native Payees
+  screen (`/transactions/payees`) lists the past three months by payee
+  (`payee_spend`), largest first, sending a payee somewhere as a rule backdated
+  over them (`payee_spend_choices` counts the choices, both SECURITY INVOKER).
+  The PWA's Budget tab shows the plan alone, with no actual spend.
   Per target, every spend transaction counts toward a budget item, a member's
   allowance, or Not budgeted: a member's choice (`transaction_allocation`,
   split-capable, written whole by `set_transaction_spend_target`) beats the

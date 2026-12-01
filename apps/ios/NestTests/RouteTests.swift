@@ -47,14 +47,17 @@ struct RouteTests {
         }
     }
 
-    @MainActor @Test func transactionsAndTheirReviewSitUnderReview() {
+    @MainActor @Test func transactionsTheirReviewAndPayeesSitUnderReview() {
         #expect(Route.transactions.path == "/transactions")
         #expect(Route.transactions.title == "Transactions")
         #expect(Route.transactionReview.path == "/transactions/review")
         #expect(Route.transactionReview.title == "To review")
-        #expect(NavSection.review.routes == [.transactions, .transactionReview])
-        guard case .native = Route.transactionReview.content(id: "t1") else {
-            Issue.record("transaction review is not native")
+        #expect(Route.payees.path == "/transactions/payees")
+        #expect(Route.payees.title == "Payees")
+        #expect(NavSection.review.routes == [.transactions, .transactionReview, .payees])
+        guard case .native = Route.transactionReview.content(id: "t1"), case .native = Route.payees.content()
+        else {
+            Issue.record("transaction review or payees is not native")
             return
         }
     }

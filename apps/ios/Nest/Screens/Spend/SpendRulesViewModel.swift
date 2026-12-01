@@ -129,9 +129,7 @@ final class SpendRulesViewModel {
     var today: String { InflowsPresentation.isoDate(now()) }
 
     /// What every rule write invalidates.
-    static let invalidated: Set<String> = SpendReads.functions.union([
-        CurrentSpendRule.table, "spend_rule", "spend_rule_version",
-    ])
+    static let invalidated = SpendReads.ruleWrites
 
     /// Streams the rows until the fresh fetch lands. Call from `.task`.
     func load() async {

@@ -3172,6 +3172,29 @@ export type Database = {
         Returns: boolean
       }
       join_household: { Args: { p_code: string; p_member_name: string }; Returns: string }
+      payee_spend: {
+        Args: { p_end?: string; p_start: string }
+        Returns: {
+          allowance_member_id: string
+          budget_line_id: string
+          description: string
+          payee: string
+          reason: Database['public']['Enums']['spend_resolution_reason']
+          spent_cents: number
+          target_kind: Database['public']['Enums']['spend_target_kind']
+          transaction_count: number
+        }[]
+      }
+      payee_spend_choices: {
+        Args: { p_payees: string[] }
+        Returns: {
+          allowance_member_id: string
+          budget_line_id: string
+          choice_count: number
+          payee: string
+          target_kind: Database['public']['Enums']['spend_target_kind']
+        }[]
+      }
       payslip_financial_year: { Args: { paid_on: string; period_end: string }; Returns: number }
       preview_spend_rule: {
         Args: {

@@ -140,6 +140,15 @@ enum SpendDates {
         return Self.iso(parts.year!, parts.month!, parts.day!)
     }
 
+    /// `iso` moved by `months` calendar months, its day clamped to the month's last.
+    static func adding(months: Int, to iso: String) -> String {
+        let (y, m, d) = parts(iso)
+        let index = y * 12 + (m - 1) + months
+        let (year, month) = (index / 12, index % 12 + 1)
+        let (_, _, last) = parts(lastDay(year, month))
+        return Self.iso(year, month, min(d, last))
+    }
+
     private static func date(_ iso: String) -> Date? {
         let (y, m, d) = parts(iso)
         return calendar.date(from: DateComponents(year: y, month: m, day: d))

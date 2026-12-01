@@ -59,8 +59,8 @@ private struct TransactionListContentView: View {
                                 await model.review(
                                     transactionID: row.id, note: note, category: category)
                             },
-                            onChooseTarget: { target in
-                                await model.setSpendTarget(transactionID: row.id, to: target)
+                            onChooseTarget: { action in
+                                await model.spendChoice(action, transactionID: row.id)
                             },
                             onGiftFiled: { giftFiled = true })
                     }
@@ -190,7 +190,7 @@ private struct TransactionListRowView: View {
     let row: TransactionListRow
     let groups: [UpCategoryGroup]
     let onReview: (String, ReviewCategory) async -> ReviewOutcome
-    let onChooseTarget: (SpendTarget?) async -> String?
+    let onChooseTarget: (SpendChoiceAction) async -> String?
     let onGiftFiled: () -> Void
 
     @State private var isOpen = false
@@ -255,6 +255,7 @@ private struct TransactionListRowView: View {
                     if review.reviewed { NestPill(text: "Reviewed", tone: .positive) }
                     if review.flaggedWrong { NestPill(text: "Wrong category", tone: .negative) }
                     if review.hasDeduction { NestPill(text: "Deduction", tone: .positive) }
+                    if review.countsToward?.isNewPayee == true { NestPill(text: "New payee", tone: .info) }
                 }
                 HStack(spacing: NestSpacing.xxs) {
                     Text(row.attribution)

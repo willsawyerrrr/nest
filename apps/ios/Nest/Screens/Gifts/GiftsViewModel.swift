@@ -160,6 +160,36 @@ final class GiftsViewModel {
         }
     }
 
+    /// Links a card transaction as one purchase per portion of `draft`.
+    func link(_ candidate: GiftCandidate, _ draft: GiftSplitDraft) async -> Bool {
+        guard let household else { return false }
+        let rows = draft.linkValues(
+            transactionID: candidate.transactionId, purchasedOn: candidate.postedOn
+        ).map { $0.with("household_id", .text(household)) }
+        return await write("Could not link this purchase. Please try again.") {
+            try await data.insert(GiftPurchase.self, values: rows, also: ["transactions"])
+        }
+    }
+
+    /// Replaces a purchase's split with `draft`'s portions.
+    func split(purchaseID: String, _ draft: GiftSplitDraft) async -> Bool {
+        await write("Could not split this purchase. Please try again.") {
+            try await data.call(
+                "split_gift_purchase",
+                params: SplitParams(purchaseID: purchaseID, portions: draft.rpcPortions),
+                invalidating: ["gift_purchase", "transactions"])
+        }
+    }
+
+    private struct SplitParams: Encodable, Sendable {
+        let purchaseID: String
+        let portions: [GiftValues]
+        enum CodingKeys: String, CodingKey {
+            case purchaseID = "p_purchase_id"
+            case portions = "p_portions"
+        }
+    }
+
     /// Changes the given columns of a purchase.
     func updatePurchase(id: String, _ values: GiftValues) async -> Bool {
         await write("Could not save this purchase. Please try again.") {

@@ -226,6 +226,47 @@ private enum GiftFixtures {
         #expect(check.duplicate && !check.canSubmit)
     }
 
+    @Test func linksACardPaymentAsOnePurchasePerPortion() async throws {
+        let server = Server()
+        let model = GiftsViewModel(data: makeData(server, directory: directory()))
+        await model.load()
+        let candidate = GiftCandidate(
+            transactionId: "t", description: "Shop", amountCents: 5000, postedOn: "2026-03-01",
+            pending: false)
+        let draft = GiftSplitDraft(
+            totalCents: 5000,
+            portions: [
+                GiftSplitPortion(budgetID: "b-mum", amountCents: 3000, description: "Scarf"),
+                GiftSplitPortion(destination: .unassigned, amountCents: 2000, description: "Card"),
+            ], discretionaryID: nil)
+        #expect(await model.link(candidate, draft))
+        let insert = try #require(server.writes.first { $0.table == "gift_purchase" })
+        #expect(insert.method == "POST")
+        #expect(insert.body["transaction_id"] as? String == "t")
+        #expect(insert.body["gift_budget_id"] as? String == "b-mum")
+        #expect(insert.body["amount_cents"] as? Int == 3000)
+        #expect(insert.body["household_id"] as? String == "h")
+    }
+
+    @Test func splitsAPurchaseThroughTheDatabaseFunction() async throws {
+        let server = Server()
+        let model = GiftsViewModel(data: makeData(server, directory: directory()))
+        await model.load()
+        let draft = GiftSplitDraft(
+            totalCents: 4000,
+            portions: [
+                GiftSplitPortion(purchaseID: "p-mum", budgetID: "b-mum", amountCents: 2500),
+                GiftSplitPortion(destination: .unassigned, amountCents: 1500),
+            ], discretionaryID: nil)
+        #expect(await model.split(purchaseID: "p-mum", draft))
+        let call = try #require(server.writes.first { $0.table == "split_gift_purchase" })
+        #expect(call.body["p_purchase_id"] as? String == "p-mum")
+        let portions = try #require(call.body["p_portions"] as? [[String: Any]])
+        #expect(portions.count == 2)
+        #expect(portions[0]["id"] as? String == "p-mum")
+        #expect(portions[1]["gift_budget_id"] is NSNull)
+    }
+
     @Test func aFailedDeleteSurfacesItsMessage() async {
         let server = Server()
         let model = GiftsViewModel(data: makeData(server, directory: directory()))
@@ -371,6 +412,46 @@ private enum GiftFixtures {
         #expect(GiftMoneyInput.cents("abc") == nil)
         #expect(GiftMoneyInput.cents("-3") == nil)
         #expect(GiftMoneyInput.text(cents: 1250) == "12.50")
+    }
+
+    @Test func aLinkedPurchasesSplitIsEveryPortionOfItsPayment() throws {
+        let purchases: [GiftPurchase] = try JSONDecoder().decode(
+            [GiftPurchase].self,
+            from: Data(
+                "[\(GiftFixtures.purchase("a", cents: 1000, budget: "b-mum", transaction: "t")),\(GiftFixtures.purchase("b", cents: 3000, budget: nil, transaction: "t")),\(GiftFixtures.purchase("c", cents: 500, budget: "b-mum"))]"
+                    .utf8))
+        let presentation = GiftsPresentation(
+            rows: try rows { $0.purchases = purchases }, currentMemberID: nil)
+        #expect(presentation.split(of: purchases[0]).map(\.id) == ["b", "a"])
+        #expect(presentation.split(of: purchases[2]).map(\.id) == ["c"])
+        let draft = presentation.splitDraft(of: purchases[0])
+        #expect(draft.totalCents == 4000)
+        #expect(draft.portions.map(\.destination) == [.unassigned, .gift])
+        #expect(draft.portions[1].recipientID == "r-mum")
+        #expect(draft.canSubmit)
+        #expect(presentation.spentCents(budgetID: "b-mum") == 1500)
+    }
+
+    @Test func aSplitMustAddUpAndNameEachDestination() {
+        var draft = GiftSplitDraft(
+            totalCents: 5000,
+            portions: [GiftSplitPortion(destination: .unassigned, amountCents: 1)],
+            discretionaryID: nil)
+        #expect(draft.amounts == [5000])
+        #expect(draft.canSubmit)
+        draft.portions.append(GiftSplitPortion(destination: .unassigned, amountCents: 1000))
+        #expect(draft.leftCents == 3999)
+        #expect(!draft.canSubmit)
+        draft.portions[0].amount = "40.00"
+        #expect(draft.canSubmit)
+        draft.portions[1].destination = .gift
+        #expect(!draft.canSubmit)
+        draft.portions[1].budgetID = "b-mum"
+        #expect(draft.canSubmit)
+        draft.portions[1].destination = .adHoc
+        #expect(!draft.canSubmit)
+        let values = draft.linkValues(transactionID: "t", purchasedOn: "2026-03-01")
+        #expect(values.allSatisfy { Set($0.fields.keys) == Set(values[0].fields.keys) })
     }
 
     @Test func purchaseValuesEncodeNullsExplicitly() throws {

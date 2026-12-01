@@ -19,6 +19,8 @@ import {
   listGiftCandidates,
   restoreGiftCandidate,
   restoreGiftCandidateInput,
+  splitGiftPurchase,
+  splitGiftPurchaseInput,
   updateGiftPurchase,
   updateGiftPurchaseInput,
 } from './tools/giftPurchases.ts'
@@ -146,7 +148,7 @@ export function createServer(ctx: NestContext, transport: 'stdio' | 'http' = 'st
     'list_gifts',
     {
       description:
-        "The gift tracker: recipients (household members are permanent recipients), occasions, per-recipient budgets with spent and remaining cents, the ad hoc gifts buffer, unassigned spend, and purchases. Purchases against the signed-in member's own gifts are private: those budgets report private true and null spent and remaining.",
+        "The gift tracker: recipients (household members are permanent recipients), occasions, per-recipient budgets with spent and remaining cents, the ad hoc gifts buffer, unassigned spend, and purchases. Purchases sharing a transaction_id are the portions of one split card payment, each counting against its own budget. Purchases against the signed-in member's own gifts are private: those budgets report private true and null spent and remaining.",
       annotations: { readOnlyHint: true },
     },
     () => respond(() => listGifts(ctx)),
@@ -156,7 +158,7 @@ export function createServer(ctx: NestContext, transport: 'stdio' | 'http' = 'st
     'list_gift_candidates',
     {
       description:
-        'The "From your card" inbox: synced Up gift-category card transactions not yet logged as a purchase or set aside, plus those set aside as not a gift (with their dismissal_id).',
+        'The "From your card" inbox: synced Up gift-category card transactions not yet logged as a purchase or set aside, plus those set aside as not a gift (with their dismissal_id). A transaction any purchase links is claimed in full; any part not yet for a gift is left as an unassigned portion of its split.',
       annotations: { readOnlyHint: true },
     },
     () => respond(() => listGiftCandidates(ctx)),
@@ -264,7 +266,7 @@ export function createServer(ctx: NestContext, transport: 'stdio' | 'http' = 'st
     'add_gift_purchase',
     {
       description:
-        "Log a gift purchase with amount_cents, purchased_on (YYYY-MM-DD), and a description. Give gift_budget_id to count it against that budget, ad_hoc true to count it against the ad hoc buffer (recipient_id optionally tags who it was for), or neither to leave it unassigned. transaction_id (from list_gift_candidates) links a card transaction and takes its amount and date. Purchases for the signed-in member's own gifts are refused (private_gift).",
+        "Log a gift purchase with amount_cents, purchased_on (YYYY-MM-DD), and a description. Give gift_budget_id to count it against that budget, ad_hoc true to count it against the ad hoc buffer (recipient_id optionally tags who it was for), or neither to leave it unassigned. transaction_id (from list_gift_candidates) links a card transaction and takes its amount and date; split_gift_purchase then divides it across several gifts. Purchases for the signed-in member's own gifts are refused (private_gift).",
       inputSchema: addGiftPurchaseInput.shape,
     },
     (input) => respond(() => addGiftPurchase(ctx, input)),
@@ -283,10 +285,21 @@ export function createServer(ctx: NestContext, transport: 'stdio' | 'http' = 'st
   server.registerTool(
     'delete_gift_purchase',
     {
-      description: 'Delete a gift purchase by id.',
+      description:
+        'Delete a gift purchase by id. A portion of a split card transaction is refused (split_mismatch); re-split it with split_gift_purchase instead.',
       inputSchema: deleteGiftPurchaseInput.shape,
     },
     (input) => respond(() => deleteGiftPurchase(ctx, input)),
+  )
+
+  server.registerTool(
+    'split_gift_purchase',
+    {
+      description:
+        "Split a gift purchase by id into portions, each counting against its own gift_budget_id, the ad hoc buffer (ad_hoc true, recipient_id optionally tagging who it was for), or neither (unassigned). A purchase linked to a card transaction splits that whole transaction: its split is every purchase sharing the transaction_id, so one card payment can cover several gifts. The portions replace the split: a portion with the id of one of its purchases updates it, one without adds a purchase on the same transaction and date, and any purchase of the split left out is deleted. Portions must add up to the split's total amount_cents (split_mismatch), and a portion for the signed-in member's own gift is refused (private_gift). Returns the split's purchases.",
+      inputSchema: splitGiftPurchaseInput.shape,
+    },
+    (input) => respond(() => splitGiftPurchase(ctx, input)),
   )
 
   server.registerTool(

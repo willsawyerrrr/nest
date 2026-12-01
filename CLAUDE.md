@@ -96,8 +96,10 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   `upsert_payslip_with_lines`, `payslip-extract` prefill, `payslips` bucket), the gift tracker's add / update / delete tools for
   external recipients, occasions, budgets, and purchases (hand-entered, card-linked,
   or ad hoc), `set_gift_discretionary_budget`, and `dismiss_gift_candidate` /
-  `restore_gift_candidate`; a member's own recipient is not editable and a purchase
-  for their own gift is refused (`private_gift`). `categorise_transaction`
+  `restore_gift_candidate`, and `split_gift_purchase` (a purchase or its card
+  transaction across several gifts; portions must add up, `split_mismatch`); a
+  member's own recipient is not editable and a purchase for their own gift is
+  refused (`private_gift`). `categorise_transaction`
   recategorises an Up transaction through `up-categorise`. Credentials and outward-facing surfaces (Up/Redbark
   tokens, push, calendar tokens, share grants, invite codes, household create/join,
   Vault) are never exposed. Income, tax, super, and equity are managed in full:
@@ -918,10 +920,10 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   edit) for gift spend nobody itemised against a recipient or an occasion in
   advance; its planned amount folds into the existing external ("Gifts
   (others)") derived line rather than minting a line of its own. A
-  `gift_purchase` counts against exactly one of a `gift_budget` or the
-  household's discretionary buffer, never both and never neither
-  (`gift_budget_id` and `gift_discretionary_budget_id` are each nullable, and
-  exactly one is set). An ad hoc purchase may optionally tag a `gift_recipient`
+  `gift_purchase` counts against a `gift_budget` or the household's
+  discretionary buffer, never both, or neither while it is unassigned
+  (`gift_budget_id` and `gift_discretionary_budget_id` are each nullable, never
+  both set). An ad hoc purchase may optionally tag a `gift_recipient`
   (`recipient_id`) for record-keeping only: the tag carries no budget of its
   own, so it is set only alongside `gift_discretionary_budget_id`, never on a
   budget-linked purchase, whose recipient is already `gift_budget.recipient_id`.
@@ -939,6 +941,23 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   outside the occasion/person grouping, with its own editable budgeted amount
   and purchase list, each purchase's optional recipient picker sourced from the
   household's existing recipients (members and external) rather than free text.
+  One card payment can cover several gifts: purchases sharing a `transaction_id`
+  are the **portions of a split payment**, each counting against its own gift
+  budget, the ad hoc buffer, or nothing yet (unassigned), so each budget counts
+  only its own portion. The portions add up to the transaction
+  (`gift_purchase_transaction_total`, a deferred constraint trigger raising
+  `gift_split_mismatch`), `split_gift_purchase` replaces a purchase's split (a
+  hand-entered purchase splits into independent purchases summing to it), and
+  `up-sync` re-prices a settling payment's portions in proportion. A linked
+  payment is claimed in full and leaves the inbox; any part not yet for a gift
+  is an unassigned portion, surfaced by the Unassigned purchases card and its
+  notification. Privacy holds per portion: a member never reads their own
+  portion nor the payment behind it (`hidden_gift_transaction_ids_for_current_member()`
+  covers a gift-budget portion for them and an ad hoc one tagged to them), while
+  its other portions stay visible. The native Gifts screen links a payment as a
+  split and splits any purchase from its row, and the MCP server's
+  `split_gift_purchase` does the same; the PWA links a payment to one gift budget
+  and shows a split's portions as ordinary purchases.
   Every household member has one permanent **spending allowance**
   (`member_allowance`, exactly one row per member: an amount on a frequency
   including `interval_count`, and an optional `destination_account_id`) — a

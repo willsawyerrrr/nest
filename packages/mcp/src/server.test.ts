@@ -80,6 +80,7 @@ describe('the server', () => {
         'list_gifts',
         'restore_gift_candidate',
         'set_gift_discretionary_budget',
+        'split_gift_purchase',
         'update_gift_budget',
         'update_gift_occasion',
         'update_gift_purchase',

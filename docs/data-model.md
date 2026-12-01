@@ -934,15 +934,16 @@ recipient is a household member (see **Private gifts** below).
   - Its amount folds into the external ("Gifts (others)") derived line rather
     than minting a line of its own (see **Reconcile** below): a household-wide
     buffer partitioned no differently from an external recipient's budgets.
-- **gift_purchase** — an actual purchase assigned to a `gift_budget`, or an ad
-  hoc one assigned to the household's `gift_discretionary_budget` instead.
+- **gift_purchase** — an actual purchase assigned to a `gift_budget`, an ad
+  hoc one assigned to the household's `gift_discretionary_budget` instead, or
+  an unassigned one awaiting either.
   - `id`, `household_id`, `gift_budget_id` (nullable),
     `gift_discretionary_budget_id` (nullable), `recipient_id` (nullable),
     `amount_cents` (≥ 0), `description` (default `''`), `purchased_on`,
     `transaction_id` (nullable), `created_at`, `updated_at`.
-  - `gift_budget_id`/`gift_discretionary_budget_id` are each nullable, and
-    exactly one is set (`gift_purchase_budget_xor_discretionary`): a purchase is
-    budget-linked or ad hoc, never both, never neither. Composite foreign keys
+  - `gift_budget_id`/`gift_discretionary_budget_id` are each nullable, and never
+    both set (`gift_purchase_budget_not_both`): a purchase is budget-linked, ad
+    hoc, or unassigned. Composite foreign keys
     `(gift_budget_id, household_id)` → `gift_budget` `on delete cascade` and
     `(gift_discretionary_budget_id, household_id)` → `gift_discretionary_budget`
     `on delete cascade`.
@@ -958,11 +959,25 @@ recipient is a household member (see **Private gifts** below).
     null for a hand-entered one. Composite foreign key
     `(transaction_id, household_id)` → `transactions`, `on delete set null` on
     that column alone, so losing the transaction leaves the purchase standing as
-    a hand-entered one. A partial unique index on `transaction_id` keeps it one
-    purchase per transaction. `up-sync` holds a linked purchase's
-    `amount_cents` to its transaction's magnitude — a hold settles at whatever the
-    merchant finally charges — while its description and date stay as the
-    household set them.
+    a hand-entered one. Several purchases may share a transaction: they are the
+    **portions of one split payment**, each counting against its own gift
+    budget, the buffer, or nothing, and together they add up to the
+    transaction's magnitude (`gift_purchase_transaction_total`, a deferred
+    constraint trigger checked at commit, SECURITY DEFINER so it counts a portion
+    hidden from the writer; it raises the fixed `gift_split_mismatch`). A
+    transaction any purchase links is claimed in full, so it leaves the candidate
+    inbox; whatever is not yet anyone's gift is an unassigned portion. `up-sync`
+    holds a linked purchase's `amount_cents` to its transaction's magnitude — a
+    hold settles at whatever the merchant finally charges — scaling several
+    portions in proportion, rounded down with the leftover cents on the largest,
+    while descriptions and dates stay as the household set them.
+  - `split_gift_purchase(p_purchase_id, p_portions jsonb)` (SECURITY INVOKER, so
+    every write is under the policies below) replaces a purchase's split — every
+    purchase sharing its transaction, or the purchase alone when hand-entered —
+    with the given portions: one naming a purchase of the split by `id` updates
+    it, one without adds a purchase on the same transaction and date, and a
+    purchase of the split left out is deleted. The portions must add up to the
+    split's total (`gift_split_mismatch`).
 - **gift_transaction_dismissal** — a synced transaction the household marked "not
   a gift", keeping it out of the candidate inbox (Up files charity donations in
   the same category as gifts).
@@ -1451,7 +1466,10 @@ not-yet-member can act past RLS in the narrow ways allowed:
   the caller's members, gating the `gift_purchase` policies so a member never sees
   or logs a purchase for a gift meant for them.
 - `hidden_gift_transaction_ids_for_current_member()` — its ledger counterpart: the
-  transactions named by purchases against those same gift budgets, gating the
+  transactions named by any purchase for the caller (against those same gift
+  budgets, or ad hoc and tagged to the caller's recipient), so a payment split
+  across gifts is withheld from each member one of its portions is for while its
+  other portions stay readable to them, gating the
   `transactions` read and delete policies and `review_transaction` so the card spend behind a gift
   meant for the caller is withheld from them. SECURITY DEFINER precisely because
   the caller cannot read those `gift_purchase` rows themselves.
@@ -1525,7 +1543,8 @@ that live in Vault:
   `(source, external_id)`, reporting whether it inserted it (`xmax = 0`). It
   never writes `notes`, the review columns, `category_id`, or `created_at`, restamps
   `external_category_since` only when the category changes, holds each linked
-  `gift_purchase` to its transaction's amount, and leaves a conflicting row in
+  `gift_purchase` to its transaction's amount (scaling a split's portions in
+  proportion), and leaves a conflicting row in
   another household alone.
 - `delete_up_transactions(p_household_id, p_external_ids text[])` — deletes the
   household's named Up rows, the ones the gift rescan found Up no longer has,

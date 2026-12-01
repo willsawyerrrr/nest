@@ -556,12 +556,13 @@ same rows and drafts through the bundled engine and asserts identical figures.
 
 `Route.gifts` is native (`GiftsScreen`), drawn to match the PWA's Gifts tab: the
 display title with Refresh and Manage, the collapsible "From your card" inbox
-(link a candidate to a recipient's occasion, set it aside as "not a gift", undo),
+(link a candidate to a gift, the ad hoc buffer or nothing yet, optionally split
+into portions across several, set it aside as "not a gift", undo),
 the Total, "Unassigned purchases" (add, edit, delete, assign to a gift or the ad
 hoc buffer) and "Ad hoc gifts" (edit the buffer amount, add, edit, delete a
 purchase with an optional recipient tag) cards, the By occasion / By person
 control (persisted in `UserDefaults` as `gift-group-by`), and a collapsible card
-per group whose rows expand to their purchases (add, edit, delete) and budget
+per group whose rows expand to their purchases (add, edit, split, delete) and budget
 edit and delete, with "Add gift budget" fixed to the group's occasion or person.
 Manage reveals `GiftManagementView`, the PWA's `GiftManagement`: members'
 permanent recipients as fixed rows, then external recipients and occasions (an
@@ -571,7 +572,13 @@ pairing, and swaps the date field for the occasion's own date where it has one.
 Refresh calls the `up-sync` function, as the PWA does, then reloads. Writes are
 the PWA's own PostgREST calls (`gift_recipient`, `gift_occasion`, `gift_budget`,
 `gift_purchase`, `gift_transaction_dismissal`, `gift_discretionary_budget`) with
-the same field rules.
+the same field rules. Splitting (`GiftSplitForm`, `GiftSplitDraft`) is native
+only: any purchase row's Split action divides it — a linked purchase, its whole
+card payment — into portions, each counting against a gift, the ad hoc buffer or
+nothing yet, saved through `split_gift_purchase` once they add up; a linked
+payment is inserted as one purchase per portion. A portion of a split payment
+carries a `Split` pill, and a linked purchase's edit form keeps the payment's
+amount and date.
 
 Totals, grouping, ordering, the inbox, the link choices and the gift budget form's
 check (`checkGiftBudgetDraft`) are plain arithmetic, so `GiftsPresentation` ports

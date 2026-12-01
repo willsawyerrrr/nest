@@ -149,6 +149,15 @@ instance and can also be run locally.
   allowance, and `commit_planning_changes` is held to the same policy;
   no function exposes the drawn totals; a released line is an ordinary shared
   line; and the owner role still reads every line.
+- `gift_purchase_split.sql` — the assertions for split gift purchases: several
+  purchases share one transaction, each budget counting only its own portion; the
+  portions must add up to the transaction at commit; a member never reads their
+  own portion or the payment behind it (a gift-budget portion or an ad hoc one
+  tagged to them) while reading its other portions, and cannot delete a portion
+  to break the sum; `split_gift_purchase` updates, adds, and deletes portions
+  under the caller's RLS, refusing a split that does not add up or a portion for
+  the caller's own gift, and splits a hand-entered purchase; and a held payment
+  settling at a new amount re-prices its portions in proportion.
 - `spend_allocation.sql` — the assertions for where spend counts: a member's
   choice beats every rule, rules resolve under the version in force at a
   transaction's posting time (an edit, a reorder, or a retirement from now

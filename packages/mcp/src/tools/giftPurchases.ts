@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { selectAll, type NestContext } from '../context.ts'
-import { ToolError } from '../errors.ts'
+import { fixedError, ToolError } from '../errors.ts'
 import {
   deleteRow,
   findById,
@@ -39,11 +39,28 @@ export const updateGiftPurchaseInput = z.object({
   purchased_on: isoDateSchema.optional(),
 })
 export const deleteGiftPurchaseInput = z.object({ id: idSchema })
+export const splitGiftPurchaseInput = z.object({
+  id: idSchema,
+  portions: z
+    .array(
+      z.object({
+        id: idSchema.optional(),
+        gift_budget_id: idSchema.optional(),
+        ad_hoc: z.literal(true).optional(),
+        recipient_id: idSchema.optional(),
+        amount_cents: centsSchema,
+        description: z.string().trim().optional(),
+      }),
+    )
+    .min(1),
+})
 
 export const dismissGiftCandidateInput = z.object({ transaction_id: idSchema })
 export const restoreGiftCandidateInput = z.object({ dismissal_id: idSchema })
 
 const OWN_GIFT_MESSAGE = 'Purchases for your own gifts are hidden from you and cannot be logged.'
+const SPLIT_MISMATCH_MESSAGE =
+  'The portions of a split must add up to the purchase it divides, or for a card transaction to the transaction.'
 
 function toCandidate(transaction: TransactionRow) {
   return {
@@ -231,14 +248,92 @@ export async function updateGiftPurchase(
   return { id: input.id, ...next, transaction_id: found.transaction_id }
 }
 
-/** Deletes a purchase the member can see. */
+/**
+ * Deletes a purchase the member can see. A portion of a split card transaction
+ * is refused (`split_mismatch`): the portions must still add up to the
+ * transaction, so it is re-split with `split_gift_purchase` instead.
+ */
 export async function deleteGiftPurchase(
   ctx: NestContext,
   input: z.infer<typeof deleteGiftPurchaseInput>,
 ) {
-  await mustFind<PurchaseRow>(ctx, 'gift_purchase', input.id, 'gift purchase')
+  const found = await mustFind<PurchaseRow>(ctx, 'gift_purchase', input.id, 'gift purchase')
+  if (found.transaction_id !== null) {
+    const portions = await selectAll<PurchaseRow>(ctx, 'gift_purchase', {
+      transaction_id: found.transaction_id,
+    })
+    if (portions.length > 1) {
+      throw new ToolError(
+        'split_mismatch',
+        'This purchase is one portion of a split card transaction; re-split it with split_gift_purchase instead.',
+      )
+    }
+  }
   await deleteRow(ctx, 'gift_purchase', input.id)
   return { deleted: input.id }
+}
+
+/**
+ * Replaces a purchase's split with `portions`. The split is every purchase
+ * sharing its card transaction, or the purchase alone when hand-entered. Each
+ * portion counts against `gift_budget_id`, the ad hoc buffer (`ad_hoc`,
+ * optionally tagged with `recipient_id`), or nothing; a portion naming an `id`
+ * of the split updates it, one without adds a purchase on the same transaction
+ * and date, and a purchase of the split no portion names is deleted. The
+ * portions must add up to the split's total (`split_mismatch`), and a portion
+ * for the member's own gift is refused (`private_gift`).
+ */
+export async function splitGiftPurchase(
+  ctx: NestContext,
+  input: z.infer<typeof splitGiftPurchaseInput>,
+) {
+  await mustFind<PurchaseRow>(ctx, 'gift_purchase', input.id, 'gift purchase')
+  let bufferId: string | null = null
+  const portions = []
+  for (const portion of input.portions) {
+    if (portion.gift_budget_id !== undefined && portion.ad_hoc) {
+      throw new ToolError('invalid_details', 'Choose a gift budget or ad_hoc, not both.')
+    }
+    if (portion.recipient_id !== undefined && !portion.ad_hoc) {
+      throw new ToolError('invalid_details', 'recipient_id tags an ad hoc portion only.')
+    }
+    if (portion.ad_hoc) bufferId ??= await discretionaryBudgetId(ctx)
+    const destination: Destination = {
+      gift_budget_id: portion.gift_budget_id ?? null,
+      gift_discretionary_budget_id: portion.ad_hoc ? bufferId : null,
+      recipient_id: portion.recipient_id ?? null,
+    }
+    await assertNotOwnGift(ctx, destination)
+    portions.push({
+      ...(portion.id !== undefined && { id: portion.id }),
+      ...destination,
+      amount_cents: portion.amount_cents,
+      ...(portion.description !== undefined && { description: portion.description }),
+    })
+  }
+  const { data, error } = await ctx.supabase.rpc('split_gift_purchase', {
+    p_purchase_id: input.id,
+    p_portions: portions,
+  })
+  if (error || !Array.isArray(data)) {
+    if (error?.message === 'gift_split_mismatch') {
+      throw new ToolError('split_mismatch', SPLIT_MISMATCH_MESSAGE)
+    }
+    if (error?.code === '42501') throw new ToolError('private_gift', OWN_GIFT_MESSAGE)
+    throw fixedError('save_failed')
+  }
+  return {
+    purchases: (data as PurchaseRow[]).map((row) => ({
+      id: row.id,
+      description: row.description,
+      amount_cents: row.amount_cents,
+      purchased_on: row.purchased_on,
+      gift_budget_id: row.gift_budget_id,
+      ad_hoc: row.gift_discretionary_budget_id !== null,
+      recipient_id: row.recipient_id,
+      transaction_id: row.transaction_id,
+    })),
+  }
 }
 
 /** Sets an inbox candidate aside as "not a gift". */

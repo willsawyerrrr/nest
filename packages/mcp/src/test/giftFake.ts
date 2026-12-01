@@ -9,12 +9,15 @@ export interface GiftFakeState {
   updates: { table: string; row: Row }[]
   deletes: { table: string; id: unknown }[]
   upserts: { table: string; row: Row; onConflict: string | undefined }[]
+  rpcs: { name: string; args: Row }[]
 }
 
 export interface GiftFakeOptions {
   tables?: Record<string, Row[]>
   /** Every write fails with an upstream error. */
   writeError?: boolean
+  /** What an RPC answers: its rows, or the error Postgres raised. */
+  rpc?: { data?: unknown; error?: { message: string; code?: string } }
 }
 
 export const SELF = 'm-self'
@@ -33,6 +36,7 @@ export function giftContext(options: GiftFakeOptions = {}): {
     updates: [],
     deletes: [],
     upserts: [],
+    rpcs: [],
   }
   let counter = 0
   const upstream = { message: 'upstream detail' }
@@ -97,7 +101,13 @@ export function giftContext(options: GiftFakeOptions = {}): {
   }
 
   const ctx: NestContext = {
-    supabase: { from } as unknown as SupabaseClient,
+    supabase: {
+      from,
+      rpc: async (name: string, args: Row) => {
+        state.rpcs.push({ name, args })
+        return { data: options.rpc?.data ?? null, error: options.rpc?.error ?? null }
+      },
+    } as unknown as SupabaseClient,
     householdId: 'h-1',
     memberId: SELF,
     now: () => new Date('2026-10-02T00:00:00Z'),

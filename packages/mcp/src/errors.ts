@@ -29,6 +29,7 @@ export const ERROR_CODES = [
   'not_spend',
   'member_recipient',
   'private_gift',
+  'split_mismatch',
   'allowance_overdrawn',
   'invalid_account',
   'automatic_group',

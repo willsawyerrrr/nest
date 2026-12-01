@@ -7,6 +7,7 @@ import {
   dismissGiftCandidate,
   listGiftCandidates,
   restoreGiftCandidate,
+  splitGiftPurchase,
   updateGiftPurchase,
 } from './giftPurchases.ts'
 import {
@@ -626,8 +627,126 @@ describe('deleteGiftPurchase', () => {
   it('deletes a visible purchase and not a hidden one', async () => {
     const { ctx, state } = giftContext({ tables: tables() })
     await deleteGiftPurchase(ctx, { id: 'p-1' })
-    expect(state.deletes).toEqual([{ table: 'gift_purchase', id: 'p-1' }])
+    await deleteGiftPurchase(ctx, { id: 'p-linked' })
+    expect(state.deletes).toEqual([
+      { table: 'gift_purchase', id: 'p-1' },
+      { table: 'gift_purchase', id: 'p-linked' },
+    ])
     expect((await failure(deleteGiftPurchase(ctx, { id: 'p-hidden' }))).code).toBe('not_found')
+  })
+
+  it('refuses one portion of a split card transaction', async () => {
+    const portion = { ...purchases[3]!, id: 'p-linked-2', gift_budget_id: 'b-nan' }
+    const { ctx, state } = giftContext({
+      tables: { ...tables(), gift_purchase: [...purchases, portion] },
+    })
+    expect((await failure(deleteGiftPurchase(ctx, { id: 'p-linked' }))).code).toBe('split_mismatch')
+    expect(state.deletes).toEqual([])
+  })
+})
+
+describe('splitGiftPurchase', () => {
+  const split = {
+    id: 'p-linked',
+    portions: [
+      { id: 'p-linked', gift_budget_id: 'b-sam', amount_cents: 12_00 },
+      { gift_budget_id: 'b-nan', amount_cents: 5_00, description: 'Socks' },
+      { ad_hoc: true as const, recipient_id: 'r-nan', amount_cents: 2_00 },
+      { amount_cents: 1_00 },
+    ],
+  }
+
+  it('replaces the split through split_gift_purchase, resolving the ad hoc buffer', async () => {
+    const row = { ...purchases[3]!, amount_cents: 12_00 }
+    const { ctx, state } = giftContext({ tables: tables(), rpc: { data: [row] } })
+    const result = await splitGiftPurchase(ctx, split)
+    expect(state.rpcs).toEqual([
+      {
+        name: 'split_gift_purchase',
+        args: {
+          p_purchase_id: 'p-linked',
+          p_portions: [
+            {
+              id: 'p-linked',
+              gift_budget_id: 'b-sam',
+              gift_discretionary_budget_id: null,
+              recipient_id: null,
+              amount_cents: 12_00,
+            },
+            {
+              gift_budget_id: 'b-nan',
+              gift_discretionary_budget_id: null,
+              recipient_id: null,
+              amount_cents: 5_00,
+              description: 'Socks',
+            },
+            {
+              gift_budget_id: null,
+              gift_discretionary_budget_id: 'd-1',
+              recipient_id: 'r-nan',
+              amount_cents: 2_00,
+            },
+            {
+              gift_budget_id: null,
+              gift_discretionary_budget_id: null,
+              recipient_id: null,
+              amount_cents: 1_00,
+            },
+          ],
+        },
+      },
+    ])
+    expect(result.purchases).toEqual([
+      {
+        id: 'p-linked',
+        description: 'Book',
+        amount_cents: 12_00,
+        purchased_on: '2026-10-05',
+        gift_budget_id: 'b-sam',
+        ad_hoc: false,
+        recipient_id: null,
+        transaction_id: 't-linked',
+      },
+    ])
+  })
+
+  it("refuses a portion for the member's own gift before calling the database", async () => {
+    const { ctx, state } = giftContext({ tables: tables() })
+    const own = { id: 'p-1', portions: [{ gift_budget_id: 'b-self', amount_cents: 30_00 }] }
+    expect((await failure(splitGiftPurchase(ctx, own))).code).toBe('private_gift')
+    const tagged = {
+      id: 'p-1',
+      portions: [{ ad_hoc: true as const, recipient_id: 'r-self', amount_cents: 30_00 }],
+    }
+    expect((await failure(splitGiftPurchase(ctx, tagged))).code).toBe('private_gift')
+    expect(state.rpcs).toEqual([])
+  })
+
+  it('refuses an incoherent portion and an unknown purchase', async () => {
+    const { ctx } = giftContext({ tables: tables() })
+    const both = {
+      id: 'p-1',
+      portions: [{ gift_budget_id: 'b-nan', ad_hoc: true as const, amount_cents: 30_00 }],
+    }
+    expect((await failure(splitGiftPurchase(ctx, both))).code).toBe('invalid_details')
+    const tag = { id: 'p-1', portions: [{ recipient_id: 'r-nan', amount_cents: 30_00 }] }
+    expect((await failure(splitGiftPurchase(ctx, tag))).code).toBe('invalid_details')
+    const unknown = { id: 'p-hidden', portions: [{ amount_cents: 30_00 }] }
+    expect((await failure(splitGiftPurchase(ctx, unknown))).code).toBe('not_found')
+  })
+
+  it('reports portions that do not add up, and other failures, with fixed copy', async () => {
+    const mismatch = giftContext({
+      tables: tables(),
+      rpc: { error: { message: 'gift_split_mismatch', code: '23514' } },
+    })
+    const refused = await failure(splitGiftPurchase(mismatch.ctx, split))
+    expect(refused.code).toBe('split_mismatch')
+    expect(refused.message).not.toContain('gift_split_mismatch')
+    const other = giftContext({ tables: tables(), rpc: { error: { message: 'boom' } } })
+    const failed = await failure(splitGiftPurchase(other.ctx, split))
+    expect(failed.code).toBe('save_failed')
+    expect(failed.message).not.toContain('boom')
   })
 })
 

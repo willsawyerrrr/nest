@@ -337,6 +337,50 @@ Deno.test('gift_purchase_unassigned names a purchase with no description generic
   assert(firing.payload.body.startsWith('A gift purchase ($5.00)'))
 })
 
+Deno.test('a split card payment notifies its unassigned portion and is no longer a candidate', () => {
+  const portion = {
+    gift_discretionary_budget_id: null,
+    transaction_id: 'tx-split',
+    created_at: '2027-02-14T00:00:00Z',
+  }
+  const firings = evaluateHousehold(
+    bundle({
+      giftPurchases: [
+        {
+          ...portion,
+          id: 'gp-mum',
+          amount_cents: 30_00,
+          description: 'Scarf',
+          gift_budget_id: 'gb-1',
+        },
+        {
+          ...portion,
+          id: 'gp-left',
+          amount_cents: 15_00,
+          description: 'Wrapping',
+          gift_budget_id: null,
+        },
+      ],
+      transactions: [{
+        id: 'tx-split',
+        account_id: 'a-1',
+        description: 'Department store',
+        amount_cents: -45_00,
+        external_category: 'gifts-and-charity',
+        external_category_since: '2027-02-14T00:00:00Z',
+        posted_at: '2027-02-13T00:00:00Z',
+      }],
+      accounts: [{ id: 'a-1', owner_member_id: null }],
+    }),
+    NOW,
+  )
+  assertEquals(firings.map((f) => [f.trigger, f.dedupeKey]), [[
+    'gift_purchase_unassigned',
+    'gp-left',
+  ]])
+  assert(firings[0].payload.body.includes('"Wrapping" ($15.00)'))
+})
+
 Deno.test('gift_candidate_new fires for a recent, unclaimed, undismissed transaction', () => {
   const firings = evaluateHousehold(
     bundle({

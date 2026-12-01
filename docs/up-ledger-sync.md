@@ -633,7 +633,7 @@ the buffer moves with spend.
   household's `timezone`, so a purchase at 11pm counts that day.
 - **Pending counts, marked as pending.** The per-target reads always include
   held transactions and report them apart from settled ones; there is no
-  toggle. The PWA's group view sums settled spend unless "Include pending" is on.
+  toggle.
 - **What counts as spend.** Any row but a transfer, except uncategorised income.
   A refund nets off the target it resolves to. An uncategorised `expense` (a Pay
   Anyone or BPAY payment such as rent) counts. `kind = 'transfer'` never counts:
@@ -675,13 +675,6 @@ the buffer moves with spend.
   `actual_spend_by_target(p_start, p_end)` — spend per target and status;
   `preview_spend_rule(...)` — what a proposed or backdated change would move,
   from what to what, changing nothing.
-- The category → group view, read by the PWA alone: `up_category_default_group`
-  holds a seeded default per Up child category shared by every household,
-  `up_category_group` a household's override (a null group counting the category
-  toward none), and `budget_actual_spend(p_start date, p_end date,
-  p_include_pending boolean default false)` returns `(line_group, spent_cents)`,
-  a null `line_group` row for spend in no group. SECURITY INVOKER over the same
-  eligibility rules.
 - The native Budget and Allowance screens (`apps/ios/Nest/Screens/Budget`) read
   the per-target view. `ActualSpendViewModel` reads the household's stored
   `inflows` (never the planning sandbox), asks the engine's `spendFortnight`
@@ -698,14 +691,7 @@ the buffer moves with spend.
   and write a choice through `set_transaction_spend_target` /
   `clear_transaction_spend_target`. See
   [`native-screens.md`](native-screens.md#budget-and-allowance).
-- The PWA's Budget tab reads the group view through `useActualSpend`
-  (`BudgetSection` steps the fortnight with `payCycleAnchor` / `spendFortnight`
-  from `@nest/plan` over the stored inflows and folds the rows with
-  `actualSpendByGroup`). `ActualSpendBar` renders the fortnight, its steppers,
-  the "Include pending" switch, the in-no-group total and the Category groups
-  button above the groups; each `GroupSection` shows spent and left or over
-  beneath its subtotal. `CategoryGroupsModal` (`useCategoryGroups`) maps
-  categories to groups with the same default, group, or no-group choices.
+- The PWA's Budget tab shows the plan alone, with no actual spend.
 
 ## 4. Actual PAYG tax paid vs estimate
 

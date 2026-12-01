@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  actualSpendByGroup,
-  PAY_CYCLE_EPOCH,
-  payCycleAnchor,
-  spendFortnight,
-} from './actualSpend.ts'
+import { PAY_CYCLE_EPOCH, payCycleAnchor, spendFortnight } from './spendFortnight.ts'
 
 const inflow = (overrides: Partial<Parameters<typeof payCycleAnchor>[0][number]>) => ({
   type: 'salary',
@@ -54,20 +49,5 @@ describe('spendFortnight', () => {
 
   it('stays on the grid across a daylight-saving change', () => {
     expect(spendFortnight(PAY_CYCLE_EPOCH, '2026-10-05').periodStart).toBe('2026-09-30')
-  })
-})
-
-describe('actualSpendByGroup', () => {
-  it('folds the rows into every group and the unbudgeted rest', () => {
-    expect(
-      actualSpendByGroup([
-        { line_group: 'needs', spent_cents: 250_00 },
-        { line_group: 'wants', spent_cents: -5_00 },
-        { line_group: null, spent_cents: 20_00 },
-      ]),
-    ).toEqual({
-      groups: { needs: 250_00, wants: -5_00, discretionary: 0, savings: 0, investments: 0 },
-      unbudgeted: 20_00,
-    })
   })
 })

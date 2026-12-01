@@ -833,15 +833,8 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   spend a draft matches and a backdate previewed before it saves), and
   transaction review and the Transactions list carry a Counts toward picker
   (an item live that day, the member's own allowance, Not budgeted, or
-  Automatic). The PWA's group view instead counts each Up child category toward
-  a group through a seeded shared default (`up_category_default_group`) a
-  household can override per category in its Category groups sheet, to
-  no group included (`up_category_group`), and
-  `budget_actual_spend` (SECURITY INVOKER, so only the member's visible
-  accounts) sums settled spend unless "Include pending" is on, nets refunds,
-  never counts transfers or uncategorised income, and reports spend in no group
-  on its own. Per
-  target, every spend transaction counts toward a budget item, a member's
+  Automatic). The PWA's Budget tab shows the plan alone, with no actual spend.
+  Per target, every spend transaction counts toward a budget item, a member's
   allowance, or Not budgeted: a member's choice (`transaction_allocation`,
   split-capable, written whole by `set_transaction_spend_target`) beats the
   household's ordered rules (`spend_rule`, conditions on payee, Up category,

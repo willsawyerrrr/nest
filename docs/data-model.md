@@ -1194,20 +1194,6 @@ null; Up's own taxonomy is mirrored in `up_category`.
     assignable to a transaction.
   - `up-sync` refreshes it from Up's `GET /categories` once per run through
     `sync_up_categories`; `authenticated` can `select` every row and write none.
-- **up_category_default_group** — the budget group each Up child category's
-  spend counts toward by default, shared by every household.
-  - `category_id` (primary key, Up's category id; no foreign key, since the
-    taxonomy syncs at runtime), `line_group` (`budget_group`). A category with
-    no row counts toward no group.
-  - Seeded by its migration; `authenticated` can `select` every row and write
-    none.
-- **up_category_group** — a household's override of a category's group.
-  - `household_id`, `category_id` (together the primary key), `line_group`
-    (nullable: null counts the category toward no group), `updated_at`. No row
-    falls back to `up_category_default_group`.
-  - Household-wide RLS; members manage every row.
-  - The Budget tab's group-level actuals read it; per-item actual spend is
-    [Spend allocation](#spend-allocation).
 - **up_webhook** — the Up webhook each connected member registered.
   - `member_id` (primary key, `on delete cascade` from `members`), `webhook_id`
     (Up's id, for replacing or deleting it), `created_at`. Its secret lives in
@@ -1556,13 +1542,6 @@ that live in Vault:
   `external_category` and, from `up_category`, its `external_parent_category`,
   restamping `external_category_since` only on a change; false when no Up row
   has the id. Both are SECURITY DEFINER and `service_role`-only.
-- `budget_actual_spend(p_start date, p_end date, p_include_pending boolean default false)`
-  → `(line_group, spent_cents)` — spend per budget group posted on
-  `p_start`..`p_end` in the household's timezone: categorised rows of any sign
-  but `transfer`, plus uncategorised `expense` rows, settled only unless
-  `p_include_pending`, grouped by the household's override else the default; a
-  null `line_group` is spend in no group. SECURITY INVOKER, so it sums only the
-  transactions the caller can see.
 - `set_household_default_budget_line(p_budget_line_id, p_from date default null)`
   — set (or, with null, clear) the caller's household default item from local
   day `p_from` (today when null) on, superseding any later row;
@@ -1756,6 +1735,3 @@ described under [Gift tables](#gift-tables).
 - Where each transaction's spend counts, and per-target actual spend:
   `spend_resolution` and `actual_spend_by_target` over `transactions`, the rule
   versions, and the allocations.
-- Actual spend vs plan per group: `budget_actual_spend` over `transactions`, each Up
-  category's spend grouped by `up_category_group` else `up_category_default_group`,
-  for one pay-cycle fortnight (`payCycleAnchor` / `spendFortnight` in `@nest/plan`).

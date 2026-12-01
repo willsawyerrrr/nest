@@ -98,7 +98,9 @@ final class BudgetViewModel {
             planning.create(
                 .budgetLine, row: Self.sandboxRow(input, household: household, now: now()))
         } else {
-            try await data.insert(BudgetLine.self, values: input.insertValues(householdID: household))
+            try await data.insert(
+                BudgetLine.self, values: input.insertValues(householdID: household),
+                also: SpendReads.functions)
         }
         await load()
     }
@@ -108,7 +110,8 @@ final class BudgetViewModel {
         if planning.isActive {
             planning.update(.budgetLine, id: id, patch: PlanningLayer.json(of: input) ?? [:])
         } else {
-            try await data.update(BudgetLine.self, values: input, filters: [.eq("id", id)])
+            try await data.update(
+                BudgetLine.self, values: input, filters: [.eq("id", id)], also: SpendReads.functions)
         }
         await load()
     }
@@ -120,7 +123,8 @@ final class BudgetViewModel {
             planning.delete(.budgetLine, id: id)
         } else {
             try await data.delete(
-                BudgetLine.self, filters: [.eq("id", id)], also: [BudgetRows.countedSpendFunction])
+                BudgetLine.self, filters: [.eq("id", id)],
+                also: SpendReads.functions.union([BudgetRows.countedSpendFunction]))
         }
         await load()
     }
@@ -153,10 +157,9 @@ final class BudgetViewModel {
     }
 
     /// What retiring or changing a line touches.
-    private static let lifespanTables: Set<String> = [
+    private static let lifespanTables: Set<String> = SpendRulesViewModel.invalidated.union([
         BudgetLine.table, HouseholdDefaultBudgetLine.table, BudgetRows.countedSpendFunction,
-        "spend_rule", "spend_rule_version", "current_spend_rules",
-    ]
+    ])
 
     /// Saves a derived line's edit, as the PWA's `useDerivedLineEditor`: a generic
     /// line's name and group go to its breakdown and the line, a gift line's group

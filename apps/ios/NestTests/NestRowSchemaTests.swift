@@ -74,8 +74,7 @@ import Testing
         check(AccountWithBalance.self)
         check(AccountBalance.self)
         check(Breakdown.self)
-        check(CategoryGroupDefault.self)
-        check(CategoryGroupOverride.self)
+        check(CurrentSpendRule.self)
         check(BreakdownItem.self)
         check(WishlistItem.self)
         check(Trade.self)
@@ -133,6 +132,9 @@ import Testing
         #expect(values(SuperContributionKind.self) == enumValues("super_contribution_kind"))
         #expect(values(SuperContributionMode.self) == enumValues("super_contribution_mode"))
         #expect(values(NotificationTrigger.self) == enumValues("notification_trigger"))
+        #expect(values(SpendTargetKind.self) == enumValues("spend_target_kind"))
+        #expect(values(SpendResolutionReason.self) == enumValues("spend_resolution_reason"))
+        #expect(values(SpendRuleTextMatch.self) == enumValues("spend_rule_text_match"))
     }
 
     @Test func decodesARowWithEveryColumn() throws {

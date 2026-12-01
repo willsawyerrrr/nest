@@ -24,7 +24,6 @@ export type ParityEntry =
   | 'summariseEquity'
   | 'budgetOverview'
   | 'spendFortnight'
-  | 'actualSpend'
 
 export interface ParityCase {
   name: string
@@ -256,15 +255,6 @@ const spendFortnightCases = [
   { name: 'no confirmed payday', inflows: [], today: '2026-11-23', offset: 0 },
 ]
 
-const actualSpendCase = {
-  rows: [
-    { line_group: 'needs', spent_cents: 412_50 },
-    { line_group: 'wants', spent_cents: 88_20 },
-    { line_group: 'discretionary', spent_cents: -12_00 },
-    { line_group: null, spent_cents: 45_10 },
-  ],
-}
-
 export const parityCases: ParityCase[] = [
   ...taxParityCases.map((parityCase) => ({
     name: `tax estimate: ${parityCase.label}`,
@@ -302,9 +292,4 @@ export const parityCases: ParityCase[] = [
     entry: 'spendFortnight' as const,
     input,
   })),
-  {
-    name: 'actual spend: groups, a refund and no group',
-    entry: 'actualSpend',
-    input: actualSpendCase,
-  },
 ]

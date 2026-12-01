@@ -154,26 +154,34 @@ import Testing
     @Test func rpcRowsAreCachedPerArgumentsAndDroppedByANamingWrite() async throws {
         let server = Server()
         let data = makeData(server)
-        func read(_ start: String) async throws -> [Snapshot<ActualSpendRow>] {
-            var snapshots: [Snapshot<ActualSpendRow>] = []
+        func read(_ start: String, cached: Bool = true) async throws -> [Snapshot<TargetSpendRow>] {
+            var snapshots: [Snapshot<TargetSpendRow>] = []
             for try await snapshot in data.rpcRows(
-                "budget_actual_spend", params: ["p_start": start], as: ActualSpendRow.self)
+                SpendReads.byTarget, params: ["p_start": start], as: TargetSpendRow.self, cached: cached)
             {
                 snapshots.append(snapshot)
             }
             return snapshots
         }
-        server.body = #"[{"line_group":"needs","spent_cents":1250},{"line_group":null,"spent_cents":40}]"#
+        server.body = """
+            [{"target_kind":"budget_line","budget_line_id":"b1","allowance_member_id":null,\
+            "status":"settled","spent_cents":1250,"transaction_count":2}]
+            """
         let first = try await read("2026-11-12")
         #expect(first.map(\.isCached) == [false])
-        #expect(first.last?.rows == [.init(lineGroup: .needs, spentCents: 1250), .init(lineGroup: nil, spentCents: 40)])
-        #expect(server.requests.last?.url?.path == "/rest/v1/rpc/budget_actual_spend")
+        #expect(
+            first.last?.rows == [
+                TargetSpendRow(
+                    targetKind: .budgetLine, budgetLineId: "b1", allowanceMemberId: nil,
+                    status: "settled", spentCents: 1250, transactionCount: 2)
+            ])
+        #expect(server.requests.last?.url?.path == "/rest/v1/rpc/actual_spend_by_target")
         #expect(try await read("2026-11-12").map(\.isCached) == [true, false])
+        #expect(try await read("2026-11-12", cached: false).map(\.isCached) == [false])
         #expect(try await read("2026-10-29").map(\.isCached) == [false])
 
         try await data.delete(
-            CategoryGroupOverride.self, filters: [.eq("category_id", "booze")],
-            also: ["budget_actual_spend"])
+            BudgetLine.self, filters: [.eq("id", "b1")], also: SpendReads.functions)
         #expect(try await read("2026-11-12").map(\.isCached) == [false])
     }
 

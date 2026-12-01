@@ -1069,39 +1069,70 @@ struct RedbarkConnection: NestRow {
     }
 }
 
-/// Row of `up_category_default_group`: the budget group an Up child category's
-/// spend counts toward unless the household overrides it.
-struct CategoryGroupDefault: NestRow {
-    static let table = "up_category_default_group"
-
-    let categoryId: String
-    let lineGroup: BudgetGroup
-
-    var id: String { categoryId }
-
-    enum CodingKeys: String, CodingKey, CaseIterable {
-        case categoryId = "category_id"
-        case lineGroup = "line_group"
-    }
+/// Postgres enum `spend_target_kind`: where spend counts.
+enum SpendTargetKind: String, Codable, CaseIterable, Sendable {
+    case budgetLine = "budget_line"
+    case allowance
+    case notBudgeted = "not_budgeted"
 }
 
-/// Row of `up_category_group`: a household's override of a category's budget
-/// group; a nil `lineGroup` counts it toward no group.
-struct CategoryGroupOverride: NestRow {
-    static let table = "up_category_group"
+/// Postgres enum `spend_resolution_reason`: why spend counts where it does.
+enum SpendResolutionReason: String, Codable, CaseIterable, Sendable {
+    case memberChoice = "member_choice"
+    case confirmedSuggestion = "confirmed_suggestion"
+    case rule
+    case suggestion
+    case `default`
+}
 
-    let categoryId: String
-    let householdId: String
-    let lineGroup: BudgetGroup?
-    let updatedAt: String
+/// Postgres enum `spend_rule_text_match`.
+enum SpendRuleTextMatch: String, Codable, CaseIterable, Sendable {
+    case contains
+    case equals
+}
 
-    var id: String { categoryId }
+/// Row of `current_spend_rules`: a live spend rule at its current version.
+struct CurrentSpendRule: NestRow {
+    static let table = "current_spend_rules"
+
+    let accountIds: [String]?
+    let allowanceMemberId: String?
+    let amountCents: Int?
+    let amountMaxCents: Int?
+    let amountMinCents: Int?
+    let budgetLineId: String?
+    let createdAt: String?
+    let descriptionMatch: SpendRuleTextMatch?
+    let descriptionPattern: String?
+    let firstValidFrom: String?
+    let householdId: String?
+    let id: String
+    let sortOrder: Int
+    let targetKind: SpendTargetKind
+    let textPattern: String?
+    let upCategoryIds: [String]?
+    let validFrom: String?
+    let version: Int?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
-        case categoryId = "category_id"
+        case accountIds = "account_ids"
+        case allowanceMemberId = "allowance_member_id"
+        case amountCents = "amount_cents"
+        case amountMaxCents = "amount_max_cents"
+        case amountMinCents = "amount_min_cents"
+        case budgetLineId = "budget_line_id"
+        case createdAt = "created_at"
+        case descriptionMatch = "description_match"
+        case descriptionPattern = "description_pattern"
+        case firstValidFrom = "first_valid_from"
         case householdId = "household_id"
-        case lineGroup = "line_group"
-        case updatedAt = "updated_at"
+        case id
+        case sortOrder = "sort_order"
+        case targetKind = "target_kind"
+        case textPattern = "text_pattern"
+        case upCategoryIds = "up_category_ids"
+        case validFrom = "valid_from"
+        case version
     }
 }
 

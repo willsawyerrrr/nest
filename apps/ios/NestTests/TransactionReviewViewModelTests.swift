@@ -29,6 +29,18 @@ enum ReviewFixtures {
         {"id":"restaurants-and-cafes","name":"Restaurants & Cafes","parent_id":"good-life"},\
         {"id":"gifts-and-charity","name":"Gifts & Charity","parent_id":"good-life"}]
         """
+    static let budgetLines = """
+        [{"id":"g","household_id":"h","name":"Groceries","line_group":"needs","amount_cents":10000,\
+        "frequency":"weekly","interval_count":null,"allowance_member_id":null,"breakdown_id":null,\
+        "destination_account_id":null,"gift_recipient_member_id":null,"goal_id":null,\
+        "is_gift_line":false,"management_url":null,"retired_on":null,"starts_on":null,\
+        "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}]
+        """
+    static let resolution = """
+        [{"transaction_id":"t1","posted_at":"2026-11-20T02:30:00+00:00","status":"settled",\
+        "target_kind":"budget_line","budget_line_id":"g","allowance_member_id":null,\
+        "amount_cents":4250,"reason":"rule","rule_id":"s1","rule_version":1}]
+        """
     static let accounts = """
         [{"id":"a1","household_id":"h","name":"💸 Spending","owner_member_id":null,\
         "source":"up","type":"transaction","deleted_from_source_at":null}]
@@ -41,6 +53,7 @@ enum ReviewFixtures {
         var list = "[\(ReviewFixtures.transaction("t1"))]"
         var focused = "[]"
         var deductions = "[]"
+        var resolution = "[]"
         var failing: Set<String> = []
         /// A status and body answered by `up-categorise`.
         var categorise: (Int, String) = (200, "{}")
@@ -64,6 +77,8 @@ enum ReviewFixtures {
             case "up_category": return (200, ReviewFixtures.categories)
             case "account_directory": return (200, ReviewFixtures.accounts)
             case "deduction": return (200, deductions)
+            case "spend_resolution": return (200, resolution)
+            case "budget_line": return (200, ReviewFixtures.budgetLines)
             case "up-categorise": return categorise
             case "review_transaction":
                 let id = (json as? [String: Any])?["p_transaction_id"] as? String ?? ""
@@ -271,6 +286,38 @@ enum ReviewFixtures {
         await model.load()
 
         #expect(await model.review(transactionID: "t1", note: "") == .failed(code: nil))
+    }
+
+    @Test func saysWhereEachTransactionCountsAndSendsItElsewhere() async throws {
+        let server = Server()
+        server.resolution = ReviewFixtures.resolution
+        let model = TransactionReviewViewModel(data: makeData(server))
+        await model.load()
+
+        let counts = try #require(model.state.value?.rows.first?.countsToward)
+        #expect(counts.summary == "Counts toward Groceries")
+        #expect(counts.detail == "By a rule")
+        let read = try #require(server.requests.first { $0.path == "spend_resolution" })
+        #expect(read.body["p_transaction_ids"] as? [String] == ["t1"])
+
+        #expect(await model.setSpendTarget(transactionID: "t1", to: .notBudgeted) == nil)
+        let set = try #require(server.requests.first { $0.path == "set_transaction_spend_target" })
+        #expect(set.body["p_transaction_id"] as? String == "t1")
+        #expect(set.body["p_target_kind"] as? String == "not_budgeted")
+        #expect(set.body["p_budget_line_id"] == nil)
+
+        #expect(await model.setSpendTarget(transactionID: "t1", to: nil) == nil)
+        #expect(server.requests.contains { $0.path == "clear_transaction_spend_target" })
+    }
+
+    @Test func aRefusedSpendChoiceReturnsItsFixedCopy() async {
+        let server = Server()
+        server.failing = ["set_transaction_spend_target"]
+        let model = TransactionReviewViewModel(data: makeData(server))
+        await model.load()
+        #expect(
+            await model.setSpendTarget(transactionID: "t1", to: .budgetLine("g"))
+                == NestError(.server).userMessage)
     }
 
     @Test func reloadsAfterAReview() async {

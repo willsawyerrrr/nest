@@ -59,6 +59,9 @@ private struct TransactionListContentView: View {
                                 await model.review(
                                     transactionID: row.id, note: note, category: category)
                             },
+                            onChooseTarget: { target in
+                                await model.setSpendTarget(transactionID: row.id, to: target)
+                            },
                             onGiftFiled: { giftFiled = true })
                     }
                     if let error = model.loadMoreError { FormError(message: error.userMessage) }
@@ -187,6 +190,7 @@ private struct TransactionListRowView: View {
     let row: TransactionListRow
     let groups: [UpCategoryGroup]
     let onReview: (String, ReviewCategory) async -> ReviewOutcome
+    let onChooseTarget: (SpendTarget?) async -> String?
     let onGiftFiled: () -> Void
 
     @State private var isOpen = false
@@ -229,7 +233,8 @@ private struct TransactionListRowView: View {
                 ReviewForm(
                     transaction: review.transaction, categorisable: review.categorisable,
                     isGift: review.isGift, deductionDraft: review.deductionDraft, groups: groups,
-                    onReview: onReview, onGiftFiled: onGiftFiled
+                    countsToward: review.countsToward, onReview: onReview,
+                    onChooseTarget: onChooseTarget, onGiftFiled: onGiftFiled
                 )
                 .padding(.top, NestSpacing.xs)
             }
@@ -262,6 +267,7 @@ private struct TransactionListRowView: View {
                     caption(review.meta, dimmed: true)
                 }
                 caption(review.category, dimmed: false)
+                if let counts = review.countsToward { caption(counts.summary, dimmed: true) }
                 if let note = review.upNote { caption("Up note: \(note)", dimmed: true) }
                 if let message = review.upMessage { caption("Up message: \(message)", dimmed: true) }
             }

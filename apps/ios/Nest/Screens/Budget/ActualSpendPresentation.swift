@@ -1,7 +1,7 @@
 import Foundation
 
-/// The actual-spend copy, as the PWA's `ActualSpendBar`, `GroupSection` and
-/// `CategoryGroupsModal` word it.
+/// The Budget screen's actual-spend copy and figures: each item, allowance and
+/// group against its plan, and the spend counting toward Not budgeted.
 enum ActualSpendPresentation {
     /// What the bar's period is: this fortnight's spend or an earlier one's.
     static func heading(isCurrent: Bool) -> String {
@@ -13,14 +13,43 @@ enum ActualSpendPresentation {
         "\(InflowsPresentation.formatIsoDate(period.periodStart)) – \(InflowsPresentation.formatIsoDate(period.periodEnd))"
     }
 
-    /// `$45.10 in no group`, or nil where nothing went unbudgeted.
-    static func unbudgeted(_ cents: Int64) -> String? {
-        cents == 0 ? nil : "\(MoneyFormat.cents(Int(cents))) in no group"
+    /// A window's name: `This fortnight`, `Nov 2026`, `Oct – Dec 2026`, `FY2027`.
+    static func windowLabel(_ window: SpendWindow, periods: BudgetSpendPeriods, isCurrent: Bool)
+        -> String
+    {
+        switch window {
+        case .fortnight: isCurrent ? "This fortnight" : "That fortnight"
+        case .month: monthLabel(periods.month.periodStart, withYear: true)
+        case .quarter:
+            "\(monthLabel(periods.quarter.periodStart, withYear: false)) – \(monthLabel(periods.quarter.periodEnd, withYear: true))"
+        case .year: periods.yearLabel
+        }
+    }
+
+    private static let months = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ]
+
+    private static func monthLabel(_ iso: String, withYear: Bool) -> String {
+        let (year, month, _) = SpendDates.parts(iso)
+        let name = months[month - 1]
+        return withYear ? "\(name) \(year)" : name
+    }
+
+    /// `$45.10 not budgeted`, with any pending part.
+    static func notBudgeted(_ totals: SpendTotals) -> String {
+        "\(MoneyFormat.cents(Int(totals.totalCents))) not budgeted\(pendingSuffix(totals))"
+    }
+
+    /// ` (incl. $12.00 pending)`, or nothing with none pending.
+    static func pendingSuffix(_ totals: SpendTotals) -> String {
+        totals.pendingCents == 0
+            ? "" : " (incl. \(MoneyFormat.cents(Int(totals.pendingCents))) pending)"
     }
 
     /// A group's spend beside its planned fortnightly subtotal.
     struct GroupSpend: Equatable {
-        /// `$412.50 spent`.
+        /// `$412.50 spent`, with any pending part.
         let spent: String
         /// `$87.50 left`, or `$12.00 over` once spend passes the plan.
         let remaining: String
@@ -28,27 +57,117 @@ enum ActualSpendPresentation {
         let sign: MoneySign
     }
 
-    static func groupSpend(plannedCents: Int64, spentCents: Int64) -> GroupSpend {
-        let left = plannedCents - spentCents
+    static func groupSpend(plannedCents: Int64, spent: SpendTotals) -> GroupSpend {
+        let left = plannedCents - spent.totalCents
         return GroupSpend(
-            spent: "\(MoneyFormat.cents(Int(spentCents))) spent",
-            remaining: left < 0
-                ? "\(MoneyFormat.cents(Int(-left))) over" : "\(MoneyFormat.cents(Int(left))) left",
+            spent: "\(MoneyFormat.cents(Int(spent.totalCents))) spent\(pendingSuffix(spent))",
+            remaining: remaining(left, under: "left"),
             sign: MoneySign(cents: Int(left)))
     }
 
-    /// A group's name, or "No group".
-    static func groupName(_ group: BudgetGroup?) -> String { group?.title ?? "No group" }
-
-    /// The picker's label for `choice`: `Default (Needs)` for the shared default.
-    static func choiceLabel(_ choice: CategoryGroupChoice, defaultGroup: BudgetGroup?) -> String {
-        switch choice {
-        case .shared: "Default (\(groupName(defaultGroup)))"
-        case .override(let group): groupName(group)
-        }
+    /// An item's or allowance's spend over its own window, and over the year to date.
+    struct ItemSpend: Equatable {
+        /// `Nov 2026 · $120.00 of $150.00`, with any pending part.
+        let period: String
+        /// `$30.00 left` or `$12.00 over`.
+        let remaining: String
+        let sign: MoneySign
+        /// `FY2027 to date · $1,020.00 of $1,100.00`; nil until the year has loaded.
+        let toDate: String?
+        /// `$80.00 under` or `$20.00 over` what should have accrued.
+        let toDateRemaining: String?
+        let toDateSign: MoneySign
     }
 
-    /// Every choice the picker offers, in the PWA's order: the default, each group, then no group.
-    static let choices: [CategoryGroupChoice] =
-        [.shared] + BudgetGroup.allCases.map { .override($0) } + [.override(nil)]
+    static func itemSpend(
+        window: String, spent: SpendTotals, plannedCents: Int64, yearLabel: String,
+        toDate: SpendTotals?, accruedCents: Int64
+    ) -> ItemSpend {
+        let left = plannedCents - spent.totalCents
+        let ahead = toDate.map { accruedCents - $0.totalCents }
+        return ItemSpend(
+            period:
+                "\(window) · \(MoneyFormat.cents(Int(spent.totalCents))) of \(MoneyFormat.cents(Int(plannedCents)))\(pendingSuffix(spent))",
+            remaining: remaining(left, under: "left"),
+            sign: MoneySign(cents: Int(left)),
+            toDate: toDate.map {
+                "\(yearLabel) to date · \(MoneyFormat.cents(Int($0.totalCents))) of \(MoneyFormat.cents(Int(accruedCents)))"
+            },
+            toDateRemaining: ahead.map { remaining($0, under: "under") },
+            toDateSign: MoneySign(cents: Int(ahead ?? 0)))
+    }
+
+    private static func remaining(_ cents: Int64, under: String) -> String {
+        cents < 0
+            ? "\(MoneyFormat.cents(Int(-cents))) over" : "\(MoneyFormat.cents(Int(cents))) \(under)"
+    }
+}
+
+/// The Budget screen's figures against actual spend, over `spend`'s periods.
+struct BudgetSpendPresentation {
+    let presentation: BudgetPresentation
+    let spend: BudgetSpend
+    let isCurrent: Bool
+
+    private var rows: BudgetRows { presentation.content.rows }
+    private var overview: BudgetOverview { presentation.content.overview }
+
+    /// The spend counting toward Not budgeted this fortnight; nil until it has loaded.
+    var notBudgeted: String? {
+        spend.spend(.fortnight).map { ActualSpendPresentation.notBudgeted($0[.notBudgeted]) }
+    }
+
+    /// The line `id`'s spend over its window and the year to date; nil for a
+    /// line not yet started or until its window's spend has loaded.
+    func line(id: String) -> ActualSpendPresentation.ItemSpend? {
+        guard let index = rows.budgetLines.firstIndex(where: { $0.id == id }) else { return nil }
+        let line = rows.budgetLines[index]
+        guard !line.isUpcoming(on: presentation.today) else { return nil }
+        return item(
+            SpendWindow(line.frequency, interval: line.intervalCount),
+            amounts: overview.lines[index], startsOn: line.startsOn,
+            spent: { $0[.budgetLine(id)] })
+    }
+
+    /// `memberID`'s allowance spend: what counts toward it and every line drawn
+    /// from it that the signed-in member can see.
+    func allowance(of memberID: String) -> ActualSpendPresentation.ItemSpend? {
+        guard let allowance = presentation.allowance(of: memberID),
+            let summary = overview.allowances.first(where: { $0.memberId == memberID })
+        else { return nil }
+        return item(
+            SpendWindow(allowance.frequency, interval: allowance.intervalCount),
+            amounts: summary.allowance, startsOn: nil, spent: { allowanceSpend(memberID, in: $0) })
+    }
+
+    /// A group's fortnight spend: its lines' (a drawn line's counting in its
+    /// allowance) and, for Discretionary, every allowance's.
+    func group(_ section: BudgetGroupSection) -> ActualSpendPresentation.GroupSpend? {
+        guard let fortnight = spend.spend(.fortnight) else { return nil }
+        var total = rows.budgetLines
+            .filter { $0.lineGroup == section.group && $0.allowanceMemberId == nil }
+            .reduce(SpendTotals()) { $0 + fortnight[.budgetLine($1.id)] }
+        if section.group == .discretionary {
+            total = rows.memberAllowances.reduce(total) { $0 + allowanceSpend($1.memberId, in: fortnight) }
+        }
+        return ActualSpendPresentation.groupSpend(plannedCents: section.subtotalCents, spent: total)
+    }
+
+    private func allowanceSpend(_ memberID: String, in spend: TargetSpend) -> SpendTotals {
+        rows.budgetLines.filter { $0.allowanceMemberId == memberID }
+            .reduce(spend[.allowance(memberID)]) { $0 + spend[.budgetLine($1.id)] }
+    }
+
+    private func item(
+        _ window: SpendWindow, amounts: BudgetSummary.Amounts, startsOn: String?,
+        spent: (TargetSpend) -> SpendTotals
+    ) -> ActualSpendPresentation.ItemSpend? {
+        guard let period = spend.spend(window) else { return nil }
+        let periods = spend.periods
+        return ActualSpendPresentation.itemSpend(
+            window: ActualSpendPresentation.windowLabel(window, periods: periods, isCurrent: isCurrent),
+            spent: spent(period), plannedCents: window.plannedCents(amounts),
+            yearLabel: periods.yearLabel, toDate: spend.yearToDate.map(spent),
+            accruedCents: periods.accruedCents(annualCents: amounts.annualCents, startsOn: startsOn))
+    }
 }

@@ -3,8 +3,9 @@ import Observation
 
 /// Loads every transaction the signed-in member can see that matches the
 /// filters, newest first, a page at a time, with Up's categories, the account
-/// directory, the members and the deductions naming a transaction. Reviews save
-/// through `NestData.reviewTransaction` and reload the pages already shown.
+/// directory, the members, the deductions naming a transaction and where each
+/// transaction counts. Reviews save through `NestData.reviewTransaction` and
+/// spend choices through `NestData.setSpendTarget`, reloading the pages already shown.
 @MainActor @Observable
 final class TransactionListViewModel {
     private(set) var state: ScreenState<TransactionListPresentation> = .loading
@@ -20,6 +21,8 @@ final class TransactionListViewModel {
     private let calendar: Calendar
     private var pages = 1
     private var rows: TransactionListRows?
+    /// Where each loaded transaction counts, by id.
+    private var counts: [String: CountsToward] = [:]
 
     init(data: NestData = .live, calendar: Calendar = .current) {
         self.data = data
@@ -40,7 +43,12 @@ final class TransactionListViewModel {
         do {
             for try await snapshot in stream {
                 rows = snapshot.rows
-                publish(hasMore: snapshot.rows.transactions.count == limit, isRefreshing: snapshot.isCached)
+                let hasMore = snapshot.rows.transactions.count == limit
+                publish(hasMore: hasMore, isRefreshing: snapshot.isCached)
+                if !snapshot.isCached {
+                    await resolve()
+                    publish(hasMore: hasMore, isRefreshing: false)
+                }
             }
         } catch is CancellationError {
             return
@@ -80,6 +88,7 @@ final class TransactionListViewModel {
             current.transactions += page.filter { !known.contains($0.id) }
             rows = current
             pages += 1
+            await resolve()
             publish(hasMore: page.count == pageSize, isRefreshing: false)
         } catch is CancellationError {
             return
@@ -97,10 +106,33 @@ final class TransactionListViewModel {
         return outcome
     }
 
+    /// Sends a transaction's spend to `target` as the member's choice, or with nil
+    /// back to automatic, reloading once it lands. Returns the failure's fixed copy.
+    func setSpendTarget(transactionID: String, to target: SpendTarget?) async -> String? {
+        do {
+            try await data.setSpendTarget(transactionID, to: target)
+        } catch {
+            return CountsToward.failure(error)
+        }
+        await load()
+        return nil
+    }
+
+    /// Reads where every loaded transaction counts; a failed read shows none.
+    private func resolve() async {
+        guard let rows else { return }
+        let userID = try? await data.userID()
+        let targets = SpendTargets(
+            lines: rows.budgetLines, allowances: rows.allowances, members: rows.members, userID: userID)
+        let resolutions = (try? await data.spendResolutions(rows.transactions.map(\.id))) ?? []
+        counts = targets.countsToward(rows.transactions, resolutions: resolutions, calendar: calendar)
+    }
+
     private func publish(hasMore: Bool, isRefreshing: Bool) {
         guard let rows else { return }
         state = .loaded(
-            TransactionListPresentation(rows: rows, hasMore: hasMore, calendar: calendar),
+            TransactionListPresentation(
+                rows: rows, hasMore: hasMore, countsToward: counts, calendar: calendar),
             isRefreshing: isRefreshing, refreshError: nil)
     }
 }

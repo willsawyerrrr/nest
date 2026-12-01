@@ -819,17 +819,28 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   taxable inflows pro rata to gross; non-taxable bear none), draws a
   negative buffer as a Shortfall source, scales every node and ribbon
   by one value-to-pixel factor, and can drill into budget lines. The Budget
-  tab (native and PWA) shows each group's actual spend for a fortnight on the
+  tab shows each group's actual spend for a fortnight on the
   household's pay cycle (stepped from the earliest confirmed salary/wage payday,
   else 2020-07-01, from the stored inflows so planning mode never moves it;
-  steppers back and forward to today's, and an "Include pending" switch) beside
-  its planned subtotal, as spent and left or over: each Up child category counts
-  toward a group through a seeded shared default (`up_category_default_group`) a
+  steppers back and forward to today's) beside its planned subtotal, as spent
+  and left or over. Natively a group's actual is the sum of its items', each
+  item and allowance also shows its actual over its own cadence's period
+  (fortnightly and weekly per pay-cycle fortnight, monthly per calendar month,
+  quarterly per quarter, annual per financial year) and the financial year to
+  date against what should have accrued, Not budgeted shows its own total,
+  pending spend counts and is named, each item, the member's own allowance and
+  Not budgeted has a rules sheet (ordered rules with a preview of the recent
+  spend a draft matches and a backdate previewed before it saves), and
+  transaction review and the Transactions list carry a Counts toward picker
+  (an item live that day, the member's own allowance, Not budgeted, or
+  Automatic). The PWA's group view instead counts each Up child category toward
+  a group through a seeded shared default (`up_category_default_group`) a
   household can override per category in its Category groups sheet, to
   no group included (`up_category_group`), and
   `budget_actual_spend` (SECURITY INVOKER, so only the member's visible
-  accounts) sums settled spend by default, nets refunds, never counts transfers
-  or uncategorised income, and reports spend in no group on its own. Per
+  accounts) sums settled spend unless "Include pending" is on, nets refunds,
+  never counts transfers or uncategorised income, and reports spend in no group
+  on its own. Per
   target, every spend transaction counts toward a budget item, a member's
   allowance, or Not budgeted: a member's choice (`transaction_allocation`,
   split-capable, written whole by `set_transaction_spend_target`) beats the

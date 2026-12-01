@@ -11,6 +11,10 @@ struct TransactionReviewRows: Codable, Sendable, Equatable {
     var accounts: [AccountDirectoryEntry] = []
     /// The deductions created from a transaction, naming the transactions that already have one.
     var deductions: [Deduction] = []
+    /// The spend targets a transaction may count toward.
+    var budgetLines: [BudgetLine] = []
+    var allowances: [MemberAllowance] = []
+    var members: [Member] = []
 
     /// The most unreviewed transactions read at once, newest first.
     static let pageSize = 100
@@ -40,6 +44,9 @@ struct TransactionReviewRows: Codable, Sendable, Equatable {
             .table(Deduction.self, filters: [.notNull("transaction_id")], cached: false) {
                 $0.deductions = $1
             },
+            .table(BudgetLine.self) { $0.budgetLines = $1 },
+            .table(MemberAllowance.self) { $0.allowances = $1 },
+            .table(Member.self) { $0.members = $1 },
         ]
         if let focusID = validFocusID(focusID) {
             sources.append(

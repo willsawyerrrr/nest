@@ -1,43 +1,36 @@
 import Foundation
 import Observation
 
-/// The Budget screen's actual spend: the pay-cycle fortnight being reconciled
-/// and each group's spend over it from `budget_actual_spend`. The fortnight
-/// steps from the household's stored inflows, never planning mode's sandbox, so
-/// planning cannot move it.
+/// The Budget screen's actual spend: the pay-cycle fortnight being reconciled,
+/// the month, quarter and financial year holding it, and each target's spend
+/// over each from `actual_spend_by_target`. The fortnight steps from the
+/// household's stored inflows, never planning mode's sandbox, so planning cannot
+/// move it.
 @MainActor @Observable
 final class ActualSpendViewModel {
     /// The fortnight shown; nil until the inflows have loaded.
     private(set) var period: SpendPeriod?
-    /// The fortnight's spend; nil while it loads.
-    private(set) var spend: ActualSpend?
+    /// The periods' spend; nil while the first of it loads.
+    private(set) var spend: BudgetSpend?
     /// Why the last load failed; any spend already shown stays.
     private(set) var error: NestError?
     /// Whole fortnights back from the current one: 0 or negative.
     private(set) var offset = 0
-    /// Whether pending transactions count.
-    var includePending = false
-    /// Bumped to reload after the category map changes.
+    /// Bumped to reload after a write that moves spend.
     private(set) var revision = 0
-    /// What `spend` was read for, so a changed fortnight or pending choice never shows stale figures.
-    @ObservationIgnored private var shown: ActualSpendParams?
 
     private let data: NestData
     private let fortnight: @Sendable (SpendFortnightInput) async throws -> SpendPeriod
-    private let fold: @Sendable (ActualSpendInput) async throws -> ActualSpend
     private let now: @Sendable () -> Date
 
     init(
         data: NestData = .live,
         fortnight: @escaping @Sendable (SpendFortnightInput) async throws -> SpendPeriod =
             ScreenEngine.spendFortnight,
-        fold: @escaping @Sendable (ActualSpendInput) async throws -> ActualSpend =
-            ScreenEngine.actualSpend,
         now: @escaping @Sendable () -> Date = Date.init
     ) {
         self.data = data
         self.fortnight = fortnight
-        self.fold = fold
         self.now = now
     }
 
@@ -47,13 +40,10 @@ final class ActualSpendViewModel {
     /// What a load reads; the screen reloads whenever it changes.
     struct Request: Equatable {
         let offset: Int
-        let includePending: Bool
         let revision: Int
     }
 
-    var request: Request {
-        Request(offset: offset, includePending: includePending, revision: revision)
-    }
+    var request: Request { Request(offset: offset, revision: revision) }
 
     /// Steps to the fortnight before the one shown.
     func previous() { offset -= 1 }
@@ -61,11 +51,11 @@ final class ActualSpendViewModel {
     /// Steps to the fortnight after the one shown, never past the current one.
     func next() { offset = min(0, offset + 1) }
 
-    /// Reloads the spend, as after the category map changes.
+    /// Reloads the spend, as after a write that moves it.
     func refresh() { revision += 1 }
 
-    /// Places the fortnight from the inflows, then streams its spend, cached
-    /// first. Call from `.task(id: request)`.
+    /// Places the fortnight from the inflows, then streams each period's spend,
+    /// cached first. Call from `.task(id: request)`.
     func load() async {
         let request = request
         let today = InflowsPresentation.isoDate(now())
@@ -80,21 +70,37 @@ final class ActualSpendViewModel {
                 guard period != loaded else { continue }
                 loaded = period
                 self.period = period
-                let params = ActualSpendParams(period: period, includePending: request.includePending)
-                if params != shown {
-                    spend = nil
-                    shown = params
-                }
-                for try await rows in data.rpcRows(
-                    ActualSpendParams.function, params: params, as: ActualSpendRow.self)
-                {
-                    spend = try await fold(ActualSpendInput(rows: rows.rows))
-                }
+                let periods = BudgetSpendPeriods(fortnight: period, today: today)
+                if spend?.periods != periods { spend = BudgetSpend(periods: periods) }
+                try await read(periods)
             }
         } catch is CancellationError {
             return
         } catch {
             self.error = (NestError.from(error) as? NestError) ?? NestError(.unknown)
         }
+    }
+
+    /// Reads every period at once, publishing each as it lands.
+    private func read(_ periods: BudgetSpendPeriods) async throws {
+        let data = data
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for range in periods.all {
+                group.addTask {
+                    for try await snapshot in data.rpcRows(
+                        SpendReads.byTarget, params: SpendRangeParams(range),
+                        as: TargetSpendRow.self)
+                    {
+                        await self.store(TargetSpend(rows: snapshot.rows), for: range, of: periods)
+                    }
+                }
+            }
+            try await group.waitForAll()
+        }
+    }
+
+    private func store(_ spend: TargetSpend, for range: SpendPeriod, of periods: BudgetSpendPeriods) {
+        guard self.spend?.periods == periods else { return }
+        self.spend?.byPeriod[range] = spend
     }
 }

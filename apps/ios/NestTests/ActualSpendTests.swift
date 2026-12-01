@@ -7,6 +7,8 @@ import Testing
 private final class Server: @unchecked Sendable {
     private let lock = NSLock()
     var bodies: [String: String] = [:]
+    /// `actual_spend_by_target`'s body by the period's first day; `bodies` otherwise.
+    var spendByStart: [String: String] = [:]
     var failing: Set<String> = []
     private var recorded: [URLRequest] = []
     var requests: [URLRequest] { lock.withLock { recorded } }
@@ -22,7 +24,9 @@ private final class Server: @unchecked Sendable {
                     let name = request.url!.path.split(separator: "/").last.map(String.init) ?? ""
                     let (body, failed) = self.lock.withLock {
                         self.recorded.append(request)
-                        return (self.bodies[name] ?? "[]", self.failing.contains(name))
+                        let start = Self.start(of: request)
+                        let body = start.flatMap { self.spendByStart[$0] } ?? self.bodies[name] ?? "[]"
+                        return (body, self.failing.contains(name))
                     }
                     return (
                         Data((failed ? "{}" : body).utf8),
@@ -31,6 +35,25 @@ private final class Server: @unchecked Sendable {
                             headerFields: nil)!)
                 }),
             cache: RowCache(directory: directory), userID: { "u" })
+    }
+
+    private static func start(of request: URLRequest) -> String? {
+        guard request.url?.lastPathComponent == SpendReads.byTarget, let body = request.httpBody,
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else { return nil }
+        return json["p_start"] as? String
+    }
+
+    /// The `p_start`..`p_end` of every `actual_spend_by_target` read.
+    var spendRanges: Set<SpendPeriod> {
+        Set(
+            requests.filter { $0.url?.lastPathComponent == SpendReads.byTarget }.compactMap { request in
+                guard let body = request.httpBody,
+                    let json = try? JSONSerialization.jsonObject(with: body) as? [String: String],
+                    let start = json["p_start"], let end = json["p_end"]
+                else { return nil }
+                return SpendPeriod(periodStart: start, periodEnd: end)
+            })
     }
 
     func body(of path: String, method: String) -> String? {
@@ -49,36 +72,38 @@ private let salary = """
     "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}]
     """
 
+
+/// `actual_spend_by_target` rows: each tuple a target's spend of one status.
+private func spendRows(_ rows: [(kind: String, line: String?, member: String?, status: String, cents: Int)])
+    -> String
+{
+    func value(_ s: String?) -> String { s.map { "\"\($0)\"" } ?? "null" }
+    return "["
+        + rows.map {
+            """
+            {"target_kind":"\($0.kind)","budget_line_id":\(value($0.line)),\
+            "allowance_member_id":\(value($0.member)),"status":"\($0.status)",\
+            "spent_cents":\($0.cents),"transaction_count":1}
+            """
+        }.joined(separator: ",") + "]"
+}
+
+private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-11-25")
+
 @MainActor
 @Suite struct ActualSpendViewModelTests {
     /// 2026-11-23T01:00:00Z, the 23rd in Australia and in UTC.
     nonisolated private static let now = Date(timeIntervalSince1970: 1_795_395_600)
 
-    private func model(
-        _ server: Server, data: NestData? = nil,
-        offsets: OffsetLog = OffsetLog()
-    ) -> ActualSpendViewModel {
+    private func model(_ server: Server, data: NestData? = nil, offsets: OffsetLog = OffsetLog())
+        -> ActualSpendViewModel
+    {
         ActualSpendViewModel(
             data: data ?? server.data(),
             fortnight: { input in
                 offsets.record(input)
-                let start = input.offset == 0 ? "2026-11-12" : "2026-10-29"
-                return SpendPeriod(periodStart: start, periodEnd: input.offset == 0 ? "2026-11-25" : "2026-11-11")
-            },
-            fold: { input in
-                var groups = BudgetOverview.Groups(needs: 0, wants: 0, discretionary: 0, savings: 0, investments: 0)
-                var unbudgeted: Int64 = 0
-                for row in input.rows {
-                    switch row.lineGroup {
-                    case .needs: groups.needs += row.spentCents
-                    case .wants: groups.wants += row.spentCents
-                    case .discretionary: groups.discretionary += row.spentCents
-                    case .savings: groups.savings += row.spentCents
-                    case .investments: groups.investments += row.spentCents
-                    case nil: unbudgeted += row.spentCents
-                    }
-                }
-                return ActualSpend(groups: groups, unbudgeted: unbudgeted)
+                return input.offset == 0
+                    ? fortnight : SpendPeriod(periodStart: "2026-10-29", periodEnd: "2026-11-11")
             },
             now: { Self.now })
     }
@@ -90,29 +115,40 @@ private let salary = """
         var last: SpendFortnightInput? { lock.withLock { inputs.last } }
     }
 
-    @Test func loadsTheFortnightFromTheInflowsThenItsSpend() async throws {
+    @Test func readsEachTargetsSpendOverTheFortnightMonthQuarterYearAndYearToDate() async throws {
         let server = Server()
         server.bodies["inflows"] = salary
-        server.bodies["budget_actual_spend"] =
-            #"[{"line_group":"needs","spent_cents":41250},{"line_group":null,"spent_cents":4510}]"#
+        server.spendByStart["2026-11-12"] = spendRows([
+            ("budget_line", "b1", nil, "settled", 200_00), ("budget_line", "b1", nil, "pending", 15_00),
+            ("not_budgeted", nil, nil, "settled", 45_10),
+        ])
+        server.spendByStart["2026-10-01"] = spendRows([("budget_line", "b2", nil, "settled", 550_00)])
         let offsets = OffsetLog()
         let model = model(server, offsets: offsets)
 
         await model.load()
 
         let input = try #require(offsets.last)
-        #expect(input.today == InflowsPresentation.isoDate(Self.now))
+        #expect(input.today == "2026-11-23")
         #expect(input.offset == 0)
         #expect(input.inflows.map(\.payAnchorDate) == ["2026-07-09"])
-        #expect(model.period == SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-11-25"))
-        #expect(model.spend?.groups.needs == 41250)
-        #expect(model.spend?.unbudgeted == 4510)
+        #expect(model.period == fortnight)
         #expect(model.error == nil)
-        let body = try #require(server.body(of: "/rest/v1/rpc/budget_actual_spend", method: "POST"))
-        let params = try JSONDecoder().decode([String: JSONScalar].self, from: Data(body.utf8))
-        #expect(params["p_start"] == .string("2026-11-12"))
-        #expect(params["p_end"] == .string("2026-11-25"))
-        #expect(params["p_include_pending"] == .bool(false))
+        #expect(
+            server.spendRanges == [
+                fortnight,
+                SpendPeriod(periodStart: "2026-11-01", periodEnd: "2026-11-30"),
+                SpendPeriod(periodStart: "2026-10-01", periodEnd: "2026-12-31"),
+                SpendPeriod(periodStart: "2026-07-01", periodEnd: "2027-06-30"),
+                SpendPeriod(periodStart: "2026-07-01", periodEnd: "2026-11-23"),
+            ])
+        let spend = try #require(model.spend)
+        #expect(
+            spend.spend(.fortnight)?[.budgetLine("b1")]
+                == SpendTotals(settledCents: 200_00, pendingCents: 15_00))
+        #expect(spend.spend(.fortnight)?[.notBudgeted].totalCents == 45_10)
+        #expect(spend.spend(.quarter)?[.budgetLine("b2")].settledCents == 550_00)
+        #expect(spend.spend(.month)?[.budgetLine("b1")] == SpendTotals())
     }
 
     @Test func stepsBackButNeverPastTheCurrentFortnight() async {
@@ -127,27 +163,21 @@ private let salary = """
         await model.load()
         #expect(offsets.last?.offset == -1)
         #expect(model.period?.periodStart == "2026-10-29")
+        // An earlier fortnight's month and year are the ones holding its last day.
+        #expect(model.spend?.periods.month == SpendPeriod(periodStart: "2026-11-01", periodEnd: "2026-11-30"))
+        #expect(model.spend?.periods.yearToDate.periodEnd == "2026-11-11")
         model.next()
         model.next()
         #expect(model.offset == 0)
     }
 
-    @Test func includingPendingAsksForPendingSpend() async throws {
-        let server = Server()
-        let model = model(server)
-        model.includePending = true
-        await model.load()
-        let body = try #require(server.body(of: "/rest/v1/rpc/budget_actual_spend", method: "POST"))
-        #expect(body.contains(#""p_include_pending":true"#))
-    }
-
     @Test func aFailedSpendReadReportsTheErrorAndKeepsThePeriod() async {
         let server = Server()
-        server.failing = ["budget_actual_spend"]
+        server.failing = [SpendReads.byTarget]
         let model = model(server)
         await model.load()
         #expect(model.period != nil)
-        #expect(model.spend == nil)
+        #expect(model.spend?.spend(.fortnight) == nil)
         #expect(model.error?.code == .server)
     }
 
@@ -155,13 +185,13 @@ private let salary = """
         let server = Server()
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("ActualSpendTests-\(UUID().uuidString)", isDirectory: true)
-        server.bodies["budget_actual_spend"] = #"[{"line_group":"wants","spent_cents":800}]"#
+        server.bodies[SpendReads.byTarget] = spendRows([("budget_line", "b1", nil, "settled", 8_00)])
         await model(server, data: server.data(directory: directory)).load()
 
-        server.failing = ["budget_actual_spend"]
+        server.failing = [SpendReads.byTarget]
         let model = model(server, data: server.data(directory: directory))
         await model.load()
-        #expect(model.spend?.groups.wants == 800)
+        #expect(model.spend?.spend(.fortnight)?[.budgetLine("b1")].settledCents == 8_00)
         #expect(model.error?.code == .server)
     }
 
@@ -173,166 +203,173 @@ private let salary = """
     }
 }
 
-/// A JSON scalar, to read the RPC's arguments back.
-private enum JSONScalar: Decodable, Equatable {
-    case string(String)
-    case bool(Bool)
+@Suite struct SpendWindowTests {
+    @Test func comparesEachCadenceOverTheShortestPeriodHoldingAWholeTurn() {
+        #expect(SpendWindow(.weekly, interval: nil) == .fortnight)
+        #expect(SpendWindow(.fortnightly, interval: nil) == .fortnight)
+        #expect(SpendWindow(.monthly, interval: nil) == .month)
+        #expect(SpendWindow(.quarterly, interval: nil) == .quarter)
+        #expect(SpendWindow(.biannual, interval: nil) == .year)
+        #expect(SpendWindow(.annual, interval: nil) == .year)
+        #expect(SpendWindow(.everyNWeeks, interval: 2) == .fortnight)
+        #expect(SpendWindow(.everyNWeeks, interval: 4) == .month)
+        #expect(SpendWindow(.everyNWeeks, interval: 8) == .quarter)
+        #expect(SpendWindow(.everyNWeeks, interval: 26) == .year)
+        #expect(SpendWindow(.everyNMonths, interval: 1) == .month)
+        #expect(SpendWindow(.everyNMonths, interval: 3) == .quarter)
+        #expect(SpendWindow(.everyNMonths, interval: 6) == .year)
+    }
 
-    init(from decoder: Decoder) throws {
-        let single = try decoder.singleValueContainer()
-        if let value = try? single.decode(Bool.self) {
-            self = .bool(value)
-        } else {
-            self = .string(try single.decode(String.self))
-        }
+    @Test func plansTheFortnightlyFigureOrAShareOfTheYear() {
+        let amounts = BudgetSummary.Amounts(fortnightlyCents: 230_77, annualCents: 6000_00)
+        #expect(SpendWindow.fortnight.plannedCents(amounts) == 230_77)
+        #expect(SpendWindow.month.plannedCents(amounts) == 500_00)
+        #expect(SpendWindow.quarter.plannedCents(amounts) == 1500_00)
+        #expect(SpendWindow.year.plannedCents(amounts) == 6000_00)
     }
 }
 
-@MainActor
-@Suite struct CategoryGroupsViewModelTests {
-    private static let categories = """
-        [{"id":"good-life","name":"Good Life","parent_id":null},\
-        {"id":"booze","name":"Booze","parent_id":"good-life"},\
-        {"id":"restaurants-and-cafes","name":"Restaurants & Cafes","parent_id":"good-life"},\
-        {"id":"personal","name":"Personal","parent_id":null},\
-        {"id":"investments","name":"Investments","parent_id":"personal"},\
-        {"id":"technology","name":"Technology","parent_id":"personal"}]
-        """
-    private static let defaults = """
-        [{"category_id":"booze","line_group":"discretionary"},\
-        {"category_id":"restaurants-and-cafes","line_group":"wants"},\
-        {"category_id":"investments","line_group":"investments"}]
-        """
-    private static let overrides = """
-        [{"household_id":"h","category_id":"restaurants-and-cafes","line_group":"needs",\
-        "updated_at":"2026-11-01T00:00:00Z"},\
-        {"household_id":"h","category_id":"investments","line_group":null,\
-        "updated_at":"2026-11-01T00:00:00Z"}]
-        """
-    private static let members = """
-        [{"id":"m1","household_id":"h","user_id":"u","name":"Ada","date_of_birth":null,\
-        "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}]
-        """
+@Suite struct BudgetSpendPeriodsTests {
+    private let periods = BudgetSpendPeriods(fortnight: fortnight, today: "2026-11-23")
 
-    private func server() -> Server {
-        let server = Server()
-        server.bodies["up_category"] = Self.categories
-        server.bodies["up_category_default_group"] = Self.defaults
-        server.bodies["up_category_group"] = Self.overrides
-        server.bodies["members"] = Self.members
-        return server
+    @Test func placesTheMonthQuarterAndFinancialYearHoldingToday() {
+        #expect(periods.reference == "2026-11-23")
+        #expect(periods.month == SpendPeriod(periodStart: "2026-11-01", periodEnd: "2026-11-30"))
+        #expect(periods.quarter == SpendPeriod(periodStart: "2026-10-01", periodEnd: "2026-12-31"))
+        #expect(periods.year == SpendPeriod(periodStart: "2026-07-01", periodEnd: "2027-06-30"))
+        #expect(periods.yearToDate == SpendPeriod(periodStart: "2026-07-01", periodEnd: "2026-11-23"))
+        #expect(periods.yearLabel == "FY2027")
+        #expect(periods.all.count == 5)
     }
 
-    @Test func listsEachChildUnderItsParentWithItsDefaultAndOverride() async {
-        let model = CategoryGroupsViewModel(data: server().data())
-        await model.load()
-        let sections = model.state.value ?? []
-        #expect(sections.map(\.name) == ["Good Life", "Personal"])
-        #expect(
-            sections[0].rows == [
-                CategoryGroupRow(id: "booze", name: "Booze", defaultGroup: .discretionary, choice: .shared),
-                CategoryGroupRow(
-                    id: "restaurants-and-cafes", name: "Restaurants & Cafes", defaultGroup: .wants,
-                    choice: .override(.needs)),
-            ])
-        #expect(
-            sections[1].rows == [
-                CategoryGroupRow(
-                    id: "investments", name: "Investments", defaultGroup: .investments,
-                    choice: .override(nil)),
-                CategoryGroupRow(id: "technology", name: "Technology", defaultGroup: nil, choice: .shared),
-            ])
+    @Test func aFinancialYearRunsJulyToJune() {
+        #expect(BudgetSpendPeriods.financialYearStart(of: "2026-06-30") == "2025-07-01")
+        #expect(BudgetSpendPeriods.financialYearStart(of: "2026-07-01") == "2026-07-01")
+        let february = BudgetSpendPeriods(
+            fortnight: SpendPeriod(periodStart: "2028-02-17", periodEnd: "2028-03-01"), today: "2028-03-10")
+        #expect(february.month == SpendPeriod(periodStart: "2028-03-01", periodEnd: "2028-03-31"))
+        #expect(february.quarter == SpendPeriod(periodStart: "2028-01-01", periodEnd: "2028-03-31"))
     }
 
-    @Test func noGroupUpsertsANullOverrideForTheHousehold() async throws {
-        let server = server()
-        let model = CategoryGroupsViewModel(data: server.data())
-        await model.load()
-        let booze = try #require(model.state.value?.first?.rows.first)
-
-        await model.set(booze, to: .override(nil))
-
-        let request = try #require(
-            server.requests.last { $0.httpMethod == "POST" && $0.url?.path == "/rest/v1/up_category_group" })
-        #expect(request.url?.query?.contains("on_conflict=household_id,category_id") == true)
-        let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
-        #expect(body.contains(#""line_group":null"#))
-        #expect(body.contains(#""household_id":"h""#))
-        #expect(body.contains(#""category_id":"booze""#))
-        #expect(model.failure == nil)
-    }
-
-    @Test func theDefaultDeletesTheOverride() async throws {
-        let server = server()
-        let model = CategoryGroupsViewModel(data: server.data())
-        await model.load()
-        let restaurants = try #require(model.state.value?.first?.rows.last)
-
-        await model.set(restaurants, to: .shared)
-
-        let request = try #require(server.requests.last { $0.httpMethod == "DELETE" })
-        #expect(request.url?.path == "/rest/v1/up_category_group")
-        let query = request.url?.query ?? ""
-        #expect(query.contains("household_id=eq.h"))
-        #expect(query.contains("category_id=eq.restaurants-and-cafes"))
-    }
-
-    @Test func aFailedChangeShowsFixedCopy() async throws {
-        let server = server()
-        let model = CategoryGroupsViewModel(data: server.data())
-        await model.load()
-        let booze = try #require(model.state.value?.first?.rows.first)
-        server.failing = ["up_category_group"]
-
-        await model.set(booze, to: .override(.wants))
-
-        #expect(model.failure == "Couldn’t change Booze’s group. Try again.")
-    }
-
-    @Test func aFailedLoadFails() async {
-        let server = server()
-        server.failing = ["up_category_default_group"]
-        let model = CategoryGroupsViewModel(data: server.data())
-        await model.load()
-        guard case .failed(let error) = model.state else {
-            Issue.record("expected a failed state")
-            return
-        }
-        #expect(error.code == .server)
+    @Test func accruesTheYearsShareOfDaysRunFromAnyLaterStart() {
+        // 146 of 365 days run.
+        #expect(periods.accruedCents(annualCents: 3650_00, startsOn: nil) == 1460_00)
+        #expect(periods.accruedCents(annualCents: 3650_00, startsOn: "2025-01-01") == 1460_00)
+        // 2026-11-14 through 2026-11-23: 10 days.
+        #expect(periods.accruedCents(annualCents: 3650_00, startsOn: "2026-11-14") == 100_00)
+        #expect(periods.accruedCents(annualCents: 3650_00, startsOn: "2026-12-01") == 0)
     }
 }
 
-@Suite struct ActualSpendPresentationTests {
-    @Test func wordsTheBarAsThePWADoes() {
-        #expect(ActualSpendPresentation.heading(isCurrent: true) == "Spent this fortnight")
-        #expect(ActualSpendPresentation.heading(isCurrent: false) == "Spent that fortnight")
-        #expect(
-            ActualSpendPresentation.periodLabel(
-                SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-11-25"))
-                == "12 Nov 2026 – 25 Nov 2026")
-        #expect(ActualSpendPresentation.unbudgeted(0) == nil)
-        #expect(ActualSpendPresentation.unbudgeted(45_10) == "$45.10 in no group")
+@Suite struct BudgetSpendPresentationTests {
+    private static func line(
+        _ id: String, _ name: String, _ group: BudgetGroup, _ frequency: Frequency,
+        allowance: String? = nil, startsOn: String? = nil
+    ) -> BudgetLine {
+        BudgetLine(
+            allowanceMemberId: allowance, amountCents: 0, breakdownId: nil,
+            createdAt: "2026-01-01T00:00:00Z", destinationAccountId: nil, frequency: frequency,
+            giftRecipientMemberId: nil, goalId: nil, householdId: "h", id: id, intervalCount: nil,
+            isGiftLine: false, lineGroup: group, managementUrl: nil, name: name, retiredOn: nil,
+            startsOn: startsOn, updatedAt: "2026-01-01T00:00:00Z")
     }
 
-    @Test func showsWhatIsLeftOrOver() {
-        let under = ActualSpendPresentation.groupSpend(plannedCents: 500_00, spentCents: 412_50)
-        #expect(under == .init(spent: "$412.50 spent", remaining: "$87.50 left", sign: .positive))
-        let over = ActualSpendPresentation.groupSpend(plannedCents: 100_00, spentCents: 112_00)
-        #expect(over == .init(spent: "$112.00 spent", remaining: "$12.00 over", sign: .negative))
-        let even = ActualSpendPresentation.groupSpend(plannedCents: 100_00, spentCents: 100_00)
-        #expect(even.remaining == "$0.00 left")
-        #expect(even.sign == .zero)
+    private static let presentation: BudgetPresentation = {
+        var rows = BudgetRows()
+        rows.budgetLines = [
+            line("g", "Groceries", .needs, .weekly),
+            line("r", "Rates", .needs, .quarterly),
+            line("c", "Coffee", .discretionary, .monthly, allowance: "m1"),
+            line("n", "New gym", .wants, .monthly, startsOn: "2026-12-01"),
+        ]
+        rows.memberAllowances = [
+            MemberAllowance(
+                amountCents: 100_00, createdAt: "", destinationAccountId: nil, frequency: .fortnightly,
+                householdId: "h", id: "a1", intervalCount: nil, memberId: "m1", updatedAt: "")
+        ]
+        let amounts = { (fortnightly: Int64, annual: Int64) in
+            BudgetSummary.Amounts(fortnightlyCents: fortnightly, annualCents: annual)
+        }
+        let allowance = BudgetSummary.Allowance(
+            memberId: "m1", allowance: amounts(100_00, 2600_00), drawn: amounts(0, 0),
+            remaining: amounts(0, 0))
+        let overview = BudgetOverview(
+            lines: [amounts(300_00, 7800_00), amounts(92_31, 2400_00), amounts(9_23, 240_00), amounts(0, 0)],
+            groups: .init(needs: 392_31, wants: 0, discretionary: 100_00, savings: 0, investments: 0),
+            allowances: [allowance], temporaryActive: [])
+        return BudgetPresentation(
+            content: BudgetContent(
+                rows: rows, overview: overview, currentMemberID: "m1",
+                now: Date(timeIntervalSince1970: 1_795_395_600)))
+    }()
+
+    private static func spend() -> BudgetSpend {
+        let periods = BudgetSpendPeriods(fortnight: fortnight, today: "2026-11-23")
+        func target(_ pairs: [(SpendTarget, Int64, Int64)]) -> TargetSpend {
+            TargetSpend(
+                rows: pairs.flatMap { target, settled, pending in
+                    [("settled", settled), ("pending", pending)].map {
+                        TargetSpendRow(
+                            targetKind: target.kind, budgetLineId: target.budgetLineId,
+                            allowanceMemberId: target.allowanceMemberId, status: $0.0, spentCents: $0.1,
+                            transactionCount: 1)
+                    }
+                })
+        }
+        var spend = BudgetSpend(periods: periods)
+        spend.byPeriod[periods.fortnight] = target([
+            (.budgetLine("g"), 200_00, 15_00), (.budgetLine("r"), 0, 0), (.budgetLine("c"), 20_00, 0),
+            (.allowance("m1"), 30_00, 0), (.notBudgeted, 45_10, 0),
+        ])
+        spend.byPeriod[periods.quarter] = target([(.budgetLine("r"), 650_00, 0)])
+        spend.byPeriod[periods.yearToDate] = target([
+            (.budgetLine("g"), 2000_00, 0), (.budgetLine("r"), 650_00, 0), (.allowance("m1"), 1000_00, 0),
+        ])
+        return spend
     }
 
-    @Test func labelsEachChoice() {
-        #expect(ActualSpendPresentation.choiceLabel(.shared, defaultGroup: .needs) == "Default (Needs)")
-        #expect(ActualSpendPresentation.choiceLabel(.shared, defaultGroup: nil) == "Default (No group)")
-        #expect(ActualSpendPresentation.choiceLabel(.override(.wants), defaultGroup: .needs) == "Wants")
-        #expect(ActualSpendPresentation.choiceLabel(.override(nil), defaultGroup: .needs) == "No group")
-        #expect(
-            ActualSpendPresentation.choices == [
-                .shared, .override(.needs), .override(.wants), .override(.discretionary),
-                .override(.savings), .override(.investments), .override(nil),
-            ])
+    private let presentation = BudgetSpendPresentation(
+        presentation: Self.presentation, spend: Self.spend(), isCurrent: true)
+
+    @Test func comparesAnItemWithItsOwnWindowAndTheYearToDate() throws {
+        let groceries = try #require(presentation.line(id: "g"))
+        #expect(groceries.period == "This fortnight · $215.00 of $300.00 (incl. $15.00 pending)")
+        #expect(groceries.remaining == "$85.00 left")
+        #expect(groceries.sign == .positive)
+        // 146 of 365 days of $7,800.00.
+        #expect(groceries.toDate == "FY2027 to date · $2,000.00 of $3,120.00")
+        #expect(groceries.toDateRemaining == "$1,120.00 under")
+
+        let rates = try #require(presentation.line(id: "r"))
+        #expect(rates.period == "Oct – Dec 2026 · $650.00 of $600.00")
+        #expect(rates.remaining == "$50.00 over")
+        #expect(rates.sign == .negative)
+    }
+
+    @Test func showsNothingForAnItemNotYetStartedOrAWindowNotYetRead() {
+        #expect(presentation.line(id: "n") == nil)
+        // Coffee is monthly, and the month has not been read.
+        #expect(presentation.line(id: "c") == nil)
+        #expect(presentation.line(id: "missing") == nil)
+    }
+
+    @Test func anAllowanceCountsItsOwnSpendAndItsDrawnItems() throws {
+        let allowance = try #require(presentation.allowance(of: "m1"))
+        #expect(allowance.period == "This fortnight · $50.00 of $100.00")
+        #expect(allowance.remaining == "$50.00 left")
+    }
+
+    @Test func aGroupSumsItsItemsAndDiscretionaryItsAllowances() throws {
+        let needs = try #require(
+            presentation.group(BudgetGroupSection(group: .needs, subtotalCents: 392_31, lines: [])))
+        #expect(needs.spent == "$215.00 spent (incl. $15.00 pending)")
+        #expect(needs.remaining == "$177.31 left")
+        let discretionary = try #require(
+            presentation.group(BudgetGroupSection(group: .discretionary, subtotalCents: 100_00, lines: [])))
+        #expect(discretionary.spent == "$50.00 spent")
+    }
+
+    @Test func totalsNotBudgeted() {
+        #expect(presentation.notBudgeted == "$45.10 not budgeted")
     }
 }

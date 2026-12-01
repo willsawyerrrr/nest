@@ -82,6 +82,9 @@ struct TransactionReviewContentView: View {
                                     await model.review(
                                         transactionID: row.id, note: note, category: category)
                                 },
+                                onChooseTarget: { target in
+                                    await model.setSpendTarget(transactionID: row.id, to: target)
+                                },
                                 onGiftFiled: { giftFiled = true }
                             )
                             .id(row.id)
@@ -169,6 +172,7 @@ private struct ReviewRowView: View {
     let selected: Bool?
     let onSelect: (Bool) -> Void
     let onReview: (String, ReviewCategory) async -> ReviewOutcome
+    let onChooseTarget: (SpendTarget?) async -> String?
     let onGiftFiled: () -> Void
 
     @State private var isOpen: Bool
@@ -184,6 +188,7 @@ private struct ReviewRowView: View {
         row: ReviewRow, groups: [UpCategoryGroup], startsOpen: Bool, selected: Bool?,
         onSelect: @escaping (Bool) -> Void,
         onReview: @escaping (String, ReviewCategory) async -> ReviewOutcome,
+        onChooseTarget: @escaping (SpendTarget?) async -> String?,
         onGiftFiled: @escaping () -> Void
     ) {
         self.row = row
@@ -191,6 +196,7 @@ private struct ReviewRowView: View {
         self.selected = selected
         self.onSelect = onSelect
         self.onReview = onReview
+        self.onChooseTarget = onChooseTarget
         self.onGiftFiled = onGiftFiled
         _isOpen = State(initialValue: startsOpen)
     }
@@ -229,7 +235,8 @@ private struct ReviewRowView: View {
                 ReviewForm(
                     transaction: row.transaction, categorisable: row.categorisable,
                     isGift: row.isGift, deductionDraft: row.deductionDraft, groups: groups,
-                    onReview: onReview, onGiftFiled: onGiftFiled
+                    countsToward: row.countsToward, onReview: onReview,
+                    onChooseTarget: onChooseTarget, onGiftFiled: onGiftFiled
                 )
                 .padding(.top, NestSpacing.xs)
             }
@@ -252,6 +259,7 @@ private struct ReviewRowView: View {
                 }
                 caption(row.meta, dimmed: true)
                 caption(row.category, dimmed: false)
+                if let counts = row.countsToward { caption(counts.summary, dimmed: true) }
                 if let note = row.upNote { caption("Up note: \(note)", dimmed: true) }
                 if let message = row.upMessage { caption("Up message: \(message)", dimmed: true) }
             }
@@ -268,8 +276,8 @@ private struct ReviewRowView: View {
     }
 }
 
-/// The editor under an expanded row: category, Nest note, and the review actions,
-/// shared by the review screen and the transactions list.
+/// The editor under an expanded row: category, Nest note, where it counts, and
+/// the review actions, shared by the review screen and the transactions list.
 struct ReviewForm: View {
     let transaction: LedgerTransaction
     let categorisable: Bool
@@ -277,7 +285,10 @@ struct ReviewForm: View {
     /// Set for an outflow with no deduction yet, offering "Create deduction".
     let deductionDraft: TransactionDeductionDraft?
     let groups: [UpCategoryGroup]
+    /// Where the transaction counts, offering "Counts toward"; nil for one that is not spend.
+    let countsToward: CountsToward?
     let onReview: (String, ReviewCategory) async -> ReviewOutcome
+    let onChooseTarget: (SpendTarget?) async -> String?
     let onGiftFiled: () -> Void
 
     private enum Action { case save, confirm, gift }
@@ -290,7 +301,9 @@ struct ReviewForm: View {
     init(
         transaction: LedgerTransaction, categorisable: Bool, isGift: Bool,
         deductionDraft: TransactionDeductionDraft?, groups: [UpCategoryGroup],
+        countsToward: CountsToward?,
         onReview: @escaping (String, ReviewCategory) async -> ReviewOutcome,
+        onChooseTarget: @escaping (SpendTarget?) async -> String?,
         onGiftFiled: @escaping () -> Void
     ) {
         self.transaction = transaction
@@ -298,7 +311,9 @@ struct ReviewForm: View {
         self.isGift = isGift
         self.deductionDraft = deductionDraft
         self.groups = groups
+        self.countsToward = countsToward
         self.onReview = onReview
+        self.onChooseTarget = onChooseTarget
         self.onGiftFiled = onGiftFiled
         _categoryID = State(initialValue: transaction.externalCategory)
         _note = State(initialValue: transaction.notes ?? "")
@@ -316,6 +331,9 @@ struct ReviewForm: View {
                 description: categorisable ? nil : "Up does not let this transaction be categorised."
             ) {
                 picker
+            }
+            if let countsToward {
+                CountsTowardPicker(countsToward: countsToward, onChoose: onChooseTarget)
             }
             LabelledField(label: "Nest note") {
                 TextField("Only your household sees this", text: $note, axis: .vertical)

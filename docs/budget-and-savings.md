@@ -179,11 +179,18 @@ The decisions behind each rule are in
 Above the groups, the Budget tab names a fortnight on the household's pay
 cycle — the one holding today, with steppers back through earlier ones and
 forward again, never past today's — and each group shows what was spent in it,
-and what is left or by how much it went over its fortnightly subtotal. The
-group figure reaches a group through its Up category: a seeded default map
-every household shares, which a household can override per category, including
-to no group, in the Category groups sheet. Only settled spend counts there
-unless "Include pending" is on, and spend in no group shows as its own total.
+and what is left or by how much it went over its fortnightly subtotal: the sum
+of its items' spend. Beside its plan, each item and allowance shows its actual
+over its own cadence's period — the pay-cycle fortnight for weekly and
+fortnightly items, the calendar month for monthly ones, the quarter for
+quarterly ones, the financial year for annual ones — and the financial year to
+date against what should have accrued by then. Not budgeted shows as its own
+total. Each item, the member's own allowance and Not budgeted has its rules,
+edited with a preview of the recent spend they match, and a transaction's
+review form picks where it counts. In the PWA the group figure still reaches a
+group through its Up category (a seeded default map a household can override in
+its Category groups sheet), counting settled spend unless "Include pending" is
+on.
 
 ### Member spending allowances
 

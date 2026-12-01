@@ -1,0 +1,382 @@
+import Foundation
+import Testing
+
+@testable import Nest
+
+private func transaction(
+    _ id: String, description: String = "Cafe Lune", category: String? = "restaurants-and-cafes",
+    status: String = "settled"
+) throws -> LedgerTransaction {
+    try JSONDecoder().decode(
+        LedgerTransaction.self,
+        from: Data(
+            ReviewFixtures.transaction(id, description: description, category: category, status: status).utf8))
+}
+
+private func line(_ id: String, _ name: String, _ group: BudgetGroup, startsOn: String? = nil, retiredOn: String? = nil)
+    -> BudgetLine
+{
+    BudgetLine(
+        allowanceMemberId: nil, amountCents: 100_00, breakdownId: nil, createdAt: "2026-01-01T00:00:00Z",
+        destinationAccountId: nil, frequency: .monthly, giftRecipientMemberId: nil, goalId: nil,
+        householdId: "h", id: id, intervalCount: nil, isGiftLine: false, lineGroup: group,
+        managementUrl: nil, name: name, retiredOn: retiredOn, startsOn: startsOn,
+        updatedAt: "2026-01-01T00:00:00Z")
+}
+
+private func member(_ id: String, _ name: String, user: String) -> Member {
+    Member(
+        createdAt: "", dateOfBirth: nil, email: nil, householdId: "h", id: id, name: name,
+        upConnectedAt: nil, upSyncFailedAt: nil, updatedAt: "", userId: user)
+}
+
+private func resolution(
+    _ id: String, _ target: SpendTarget, reason: SpendResolutionReason = .rule, status: String = "settled"
+) -> SpendResolutionRow {
+    SpendResolutionRow(
+        transactionId: id, postedAt: "2026-11-20T02:30:00+00:00", status: status, targetKind: target.kind,
+        budgetLineId: target.budgetLineId, allowanceMemberId: target.allowanceMemberId, amountCents: 42_50,
+        reason: reason, ruleId: nil, ruleVersion: nil)
+}
+
+private let utc: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "Australia/Brisbane")!
+    return calendar
+}()
+
+private let targets = SpendTargets(
+    lines: [
+        line("g", "Groceries", .needs), line("r", "Rent", .needs),
+        line("old", "Old gym", .wants, retiredOn: "2026-11-01"),
+        line("soon", "New gym", .wants, startsOn: "2026-12-01"),
+    ],
+    allowances: [
+        MemberAllowance(
+            amountCents: 100_00, createdAt: "", destinationAccountId: nil, frequency: .fortnightly,
+            householdId: "h", id: "a1", intervalCount: nil, memberId: "m1", updatedAt: "")
+    ],
+    members: [member("m1", "Ada", user: "u"), member("m2", "Bo", user: "u2")], userID: "u")
+
+@Suite struct SpendRuleConditionsTests {
+    @Test func matchesThePayeeIgnoringCaseByContainsOrEquals() throws {
+        let woolies = try transaction("t1", description: "Woolworths Metro")
+        #expect(SpendRuleConditions(descriptionPattern: "woolworths", descriptionMatch: .contains).matches(woolies))
+        #expect(!SpendRuleConditions(descriptionPattern: "woolworths", descriptionMatch: .equals).matches(woolies))
+        #expect(
+            SpendRuleConditions(descriptionPattern: "WOOLWORTHS METRO", descriptionMatch: .equals).matches(woolies))
+    }
+
+    @Test func andsEveryConditionSet() throws {
+        let cafe = try transaction("t1")
+        #expect(SpendRuleConditions(upCategoryIds: ["restaurants-and-cafes"], accountIds: ["a1"]).matches(cafe))
+        #expect(!SpendRuleConditions(upCategoryIds: ["restaurants-and-cafes"], accountIds: ["a2"]).matches(cafe))
+        // The amount is matched as its absolute value: the fixture is -$42.50.
+        #expect(SpendRuleConditions(amountCents: 42_50).matches(cafe))
+        #expect(SpendRuleConditions(amountMinCents: 40_00, amountMaxCents: 50_00).matches(cafe))
+        #expect(!SpendRuleConditions(amountMaxCents: 40_00).matches(cafe))
+        // The fixture's Up note is "Brunch".
+        #expect(SpendRuleConditions(textPattern: "brunch").matches(cafe))
+        #expect(!SpendRuleConditions(textPattern: "dinner").matches(cafe))
+    }
+}
+
+@Suite struct SpendRuleDraftTests {
+    @Test func setsOnlyTheConditionsFilledIn() {
+        var draft = SpendRuleDraft()
+        #expect(draft.conditions == nil)
+        draft.payee = "  Planet Fitness "
+        draft.accountIDs = ["b", "a"]
+        #expect(
+            draft.conditions
+                == SpendRuleConditions(
+                    descriptionPattern: "Planet Fitness", descriptionMatch: .contains, accountIds: ["a", "b"]))
+    }
+
+    @Test func refusesAMissingOrReversedAmount() {
+        var draft = SpendRuleDraft()
+        draft.payee = "Landlord"
+        draft.amountMode = .equals
+        #expect(draft.conditions == nil)
+        #expect(draft.amountProblem == SpendRuleCopy.amountInvalid)
+        draft.amount = "1,850"
+        #expect(draft.conditions?.amountCents == 1850_00)
+        draft.amountMode = .range
+        draft.minimum = "50"
+        draft.maximum = "20"
+        #expect(draft.amountProblem == SpendRuleCopy.rangeReversed)
+        draft.maximum = ""
+        #expect(draft.conditions?.amountMinCents == 50_00)
+        #expect(draft.conditions?.amountMaxCents == nil)
+    }
+
+    @Test func editsARuleAsStored() {
+        let rule = CurrentSpendRule(
+            accountIds: nil, allowanceMemberId: nil, amountCents: nil, amountMaxCents: 90_00,
+            amountMinCents: 10_00, budgetLineId: "g", createdAt: nil, descriptionMatch: .equals,
+            descriptionPattern: "Servo", firstValidFrom: nil, householdId: "h", id: "s1", sortOrder: 1,
+            targetKind: .budgetLine, textPattern: "milk", upCategoryIds: ["groceries"], validFrom: nil,
+            version: 1)
+        let draft = SpendRuleDraft(rule)
+        #expect(draft.amountMode == .range)
+        #expect(draft.minimum == "10.00")
+        #expect(draft.maximum == "90.00")
+        #expect(draft.conditions == SpendRuleConditions(rule))
+    }
+}
+
+@Suite struct SpendRuleParamsTests {
+    private func json(_ params: some Encodable) throws -> [String: Any] {
+        try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(params)) as? [String: Any])
+    }
+
+    @Test func encodesACreateWithItsTargetConditionsAndBackdate() throws {
+        let body = try json(
+            SpendRuleParams(
+                target: .budgetLine("g"),
+                conditions: SpendRuleConditions(descriptionPattern: "Woolworths", descriptionMatch: .contains),
+                applyFrom: "2026-07-01"))
+        #expect(body["p_target_kind"] as? String == "budget_line")
+        #expect(body["p_budget_line_id"] as? String == "g")
+        #expect(body["p_description_pattern"] as? String == "Woolworths")
+        #expect(body["p_description_match"] as? String == "contains")
+        #expect(body["p_apply_from"] as? String == "2026-07-01")
+        #expect(body["p_rule_id"] == nil)
+        #expect(body["p_retire"] == nil)
+        #expect(body["p_amount_cents"] == nil)
+    }
+
+    @Test func encodesARetirementPreview() throws {
+        let body = try json(SpendRuleParams(ruleID: "s1", applyFrom: "2026-07-01", retire: true))
+        #expect(body["p_rule_id"] as? String == "s1")
+        #expect(body["p_retire"] as? Bool == true)
+        #expect(body["p_target_kind"] == nil)
+    }
+}
+
+@Suite struct SpendRulesRowsTests {
+    private func rule(_ id: String, _ target: SpendTarget, order: Int) -> CurrentSpendRule {
+        CurrentSpendRule(
+            accountIds: nil, allowanceMemberId: target.allowanceMemberId, amountCents: nil,
+            amountMaxCents: nil, amountMinCents: nil, budgetLineId: target.budgetLineId, createdAt: nil,
+            descriptionMatch: .contains, descriptionPattern: id, firstValidFrom: nil, householdId: "h", id: id,
+            sortOrder: order, targetKind: target.kind, textPattern: nil, upCategoryIds: nil, validFrom: nil,
+            version: 1)
+    }
+
+    @Test func movesATargetsRuleAmongItsOwnKeepingTheOthersInPlace() {
+        var rows = SpendRulesRows()
+        rows.rules = [
+            rule("g1", .budgetLine("g"), order: 1), rule("r1", .budgetLine("r"), order: 2),
+            rule("g2", .budgetLine("g"), order: 3), rule("n1", .notBudgeted, order: 4),
+        ]
+        #expect(rows.rules(for: .budgetLine("g")).map(\.id) == ["g1", "g2"])
+        #expect(rows.reordered(moving: "g2", by: -1, within: .budgetLine("g")) == ["g2", "r1", "g1", "n1"])
+        #expect(rows.reordered(moving: "g1", by: -1, within: .budgetLine("g")) == nil)
+        #expect(rows.reordered(moving: "n1", by: 1, within: .notBudgeted) == nil)
+    }
+}
+
+@Suite struct SpendTargetsTests {
+    @Test func namesEachTarget() {
+        #expect(targets.name(.budgetLine("g")) == "Groceries")
+        #expect(targets.name(.allowance("m1")) == "Your allowance")
+        #expect(targets.name(.allowance("m2")) == BudgetPresentation.allowanceName("Bo"))
+        #expect(targets.name(.notBudgeted) == "Not budgeted")
+    }
+
+    @Test func offersTheItemsLiveThatDayTheOwnAllowanceAndNotBudgeted() {
+        let sections = targets.choices(on: "2026-11-20")
+        #expect(sections.map(\.title) == ["Needs", "Other"])
+        #expect(sections[0].choices.map(\.name) == ["Groceries", "Rent"])
+        #expect(sections[1].choices.map(\.target) == [.allowance("m1"), .notBudgeted])
+        #expect(targets.choices(on: "2026-10-20").map(\.title).contains("Wants"))
+    }
+
+    @Test func saysWhereATransactionCountsAndWhy() throws {
+        let cafe = try transaction("t1", status: "pending")
+        let counts = try #require(
+            CountsToward(
+                cafe, resolution: [resolution("t1", .budgetLine("g"), status: "pending")], targets: targets,
+                calendar: utc))
+        #expect(counts.summary == "Counts toward Groceries")
+        #expect(counts.detail == "By a rule · Counts while pending")
+        #expect(!counts.isChosen)
+        #expect(counts.current == .budgetLine("g"))
+
+        let chosen = try #require(
+            CountsToward(
+                cafe, resolution: [resolution("t1", .notBudgeted, reason: .memberChoice)], targets: targets,
+                calendar: utc))
+        #expect(chosen.name == "Not budgeted")
+        #expect(chosen.detail == "Chosen by hand")
+        #expect(chosen.isChosen)
+
+        let split = try #require(
+            CountsToward(
+                cafe, resolution: [resolution("t1", .budgetLine("g")), resolution("t1", .budgetLine("r"))],
+                targets: targets, calendar: utc))
+        #expect(split.name == "Split")
+        #expect(split.current == nil)
+
+        #expect(CountsToward(cafe, resolution: [], targets: targets, calendar: utc) == nil)
+    }
+
+    @Test func aRefusedChoiceShowsItsFixedCopy() {
+        #expect(
+            CountsToward.failure(NestError(.server, refusal: "spend_target_inactive"))
+                == "That item isn’t live on the day this was paid. Pick another.")
+    }
+}
+
+@MainActor
+@Suite struct SpendRulesViewModelTests {
+    private final class Server: @unchecked Sendable {
+        var rules = "[]"
+        var preview = "[]"
+        var failing: Set<String> = []
+        private let lock = NSLock()
+        private var recorded: [(path: String, body: [String: Any])] = []
+        var requests: [(path: String, body: [String: Any])] { lock.withLock { recorded } }
+
+        func respond(_ request: URLRequest) -> (Int, String) {
+            let path = request.url!.lastPathComponent
+            let json = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) }
+            lock.withLock { recorded.append((path, (json as? [String: Any]) ?? [:])) }
+            if failing.contains(path) { return (500, "{}") }
+            switch path {
+            case "current_spend_rules": return (200, rules)
+            case "transactions":
+                return (
+                    200,
+                    "[\(ReviewFixtures.transaction("t1", description: "Woolworths")),\(ReviewFixtures.transaction("t2"))]"
+                )
+            case "spend_resolution":
+                return (
+                    200,
+                    """
+                    [{"transaction_id":"t1","posted_at":"2026-11-20T02:30:00+00:00","status":"settled",\
+                    "target_kind":"not_budgeted","budget_line_id":null,"allowance_member_id":null,\
+                    "amount_cents":4250,"reason":"default","rule_id":null,"rule_version":null}]
+                    """
+                )
+            case "preview_spend_rule": return (200, preview)
+            default: return (200, "[]")
+            }
+        }
+    }
+
+    private func model(_ server: Server, target: SpendTarget = .budgetLine("g")) -> SpendRulesViewModel {
+        SpendRulesViewModel(
+            target: target,
+            data: NestData(
+                api: SupabaseAPI(
+                    baseURL: URL(string: "https://example.supabase.co")!, anonKey: "a", accessToken: { "t" },
+                    send: { request in
+                        let (status, body) = server.respond(request)
+                        return (
+                            Data(body.utf8),
+                            HTTPURLResponse(
+                                url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+                    }),
+                cache: RowCache(
+                    directory: FileManager.default.temporaryDirectory
+                        .appendingPathComponent("SpendRulesTests-\(UUID().uuidString)")),
+                userID: { "u" }),
+            now: { Date(timeIntervalSince1970: 1_795_395_600) }, calendar: utc)
+    }
+
+    @Test func listsTheTargetsRulesAndPreviewsTheRecentSpendADraftMatches() async throws {
+        let server = Server()
+        server.rules = """
+            [{"id":"s1","household_id":"h","target_kind":"budget_line","budget_line_id":"g",\
+            "allowance_member_id":null,"created_at":null,"version":1,"valid_from":null,\
+            "first_valid_from":"2026-07-01T00:00:00+10:00","sort_order":1,\
+            "description_pattern":"Woolworths","description_match":"contains","up_category_ids":null,\
+            "account_ids":null,"amount_cents":null,"amount_min_cents":null,"amount_max_cents":null,\
+            "text_pattern":null},\
+            {"id":"s2","household_id":"h","target_kind":"not_budgeted","budget_line_id":null,\
+            "allowance_member_id":null,"created_at":null,"version":1,"valid_from":null,\
+            "first_valid_from":null,"sort_order":2,"description_pattern":"Charity",\
+            "description_match":"contains","up_category_ids":null,"account_ids":null,\
+            "amount_cents":null,"amount_min_cents":null,"amount_max_cents":null,"text_pattern":null}]
+            """
+        let model = model(server)
+        await model.load()
+
+        let content = try #require(model.state.value)
+        #expect(content.rules.map(\.id) == ["s1"])
+        #expect(content.rules.first?.conditions == ["Payee contains “Woolworths”"])
+        #expect(content.rules.first?.since == "Applies from 1 Jul 2026")
+        let matches = content.matches(SpendRuleConditions(descriptionPattern: "woolworths", descriptionMatch: .contains))
+        // t2 has no resolution, so it is not spend in the window.
+        #expect(matches.map(\.id) == ["t1"])
+        #expect(matches.first?.detail == "20 Nov 2026 · now Not budgeted")
+        let since = try #require(server.requests.first { $0.path == "spend_resolution" })
+        #expect(since.body["p_start"] as? String == "2026-08-25")
+    }
+
+    @Test func createsARuleForItsTargetAndReloads() async throws {
+        let server = Server()
+        let model = model(server)
+        await model.load()
+        try await model.create(SpendRuleConditions(amountCents: 1850_00), applyFrom: nil)
+        let create = try #require(server.requests.first { $0.path == "create_spend_rule" })
+        #expect(create.body["p_target_kind"] as? String == "budget_line")
+        #expect(create.body["p_budget_line_id"] as? String == "g")
+        #expect(create.body["p_amount_cents"] as? Int == 1850_00)
+        #expect(server.requests.filter { $0.path == "current_spend_rules" }.count == 2)
+    }
+
+    @Test func previewsWhatABackdatedChangeWouldMove() async throws {
+        let server = Server()
+        server.preview = """
+            [{"transaction_id":"t1","posted_at":"2026-11-20T02:30:00+00:00","status":"settled",\
+            "amount_cents":4250,"from_target_kind":"not_budgeted","from_budget_line_id":null,\
+            "from_allowance_member_id":null,"from_reason":"default","to_target_kind":"budget_line",\
+            "to_budget_line_id":"g","to_allowance_member_id":null,"to_reason":"rule","to_rule_id":"s9"}]
+            """
+        let model = model(server)
+        await model.load()
+        let moves = try await model.preview(
+            id: nil, SpendRuleConditions(descriptionPattern: "Woolworths", descriptionMatch: .contains),
+            applyFrom: "2026-07-01")
+        #expect(moves.map(\.to) == [.budgetLine("g")])
+        let preview = try #require(server.requests.first { $0.path == "preview_spend_rule" })
+        #expect(preview.body["p_target_kind"] as? String == "budget_line")
+        #expect(preview.body["p_apply_from"] as? String == "2026-07-01")
+        #expect(server.requests.allSatisfy { $0.path != "create_spend_rule" })
+    }
+
+    @Test func retiresARuleFromADay() async throws {
+        let server = Server()
+        let model = model(server)
+        try await model.retire(id: "s1", applyFrom: "2026-07-01")
+        let delete = try #require(server.requests.first { $0.path == "delete_spend_rule" })
+        #expect(delete.body["p_rule_id"] as? String == "s1")
+        #expect(delete.body["p_apply_from"] as? String == "2026-07-01")
+    }
+
+    @Test func aRefusedReorderShowsItsFixedCopy() async {
+        let server = Server()
+        server.rules = """
+            [{"id":"s1","household_id":"h","target_kind":"budget_line","budget_line_id":"g",\
+            "allowance_member_id":null,"created_at":null,"version":1,"valid_from":null,\
+            "first_valid_from":null,"sort_order":1,"description_pattern":"A","description_match":"contains",\
+            "up_category_ids":null,"account_ids":null,"amount_cents":null,"amount_min_cents":null,\
+            "amount_max_cents":null,"text_pattern":null},\
+            {"id":"s2","household_id":"h","target_kind":"budget_line","budget_line_id":"g",\
+            "allowance_member_id":null,"created_at":null,"version":1,"valid_from":null,\
+            "first_valid_from":null,"sort_order":2,"description_pattern":"B","description_match":"contains",\
+            "up_category_ids":null,"account_ids":null,"amount_cents":null,"amount_min_cents":null,\
+            "amount_max_cents":null,"text_pattern":null}]
+            """
+        server.failing = ["reorder_spend_rules"]
+        let model = model(server)
+        await model.load()
+        await model.move(id: "s2", by: -1)
+        let reorder = server.requests.first { $0.path == "reorder_spend_rules" }
+        #expect(reorder?.body["p_rule_ids"] as? [String] == ["s2", "s1"])
+        #expect(model.moveFailure == SpendRuleCopy.moveFailed)
+    }
+}

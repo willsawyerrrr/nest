@@ -2138,39 +2138,5 @@
       "periodStart": "2026-11-11",
       "periodEnd": "2026-11-24"
     }
-  },
-  {
-    "name": "actual spend: groups, a refund and no group",
-    "entry": "actualSpend",
-    "input": {
-      "rows": [
-        {
-          "line_group": "needs",
-          "spent_cents": 41250
-        },
-        {
-          "line_group": "wants",
-          "spent_cents": 8820
-        },
-        {
-          "line_group": "discretionary",
-          "spent_cents": -1200
-        },
-        {
-          "line_group": null,
-          "spent_cents": 4510
-        }
-      ]
-    },
-    "expected": {
-      "groups": {
-        "needs": 41250,
-        "wants": 8820,
-        "discretionary": -1200,
-        "savings": 0,
-        "investments": 0
-      },
-      "unbudgeted": 4510
-    }
   }
 ]

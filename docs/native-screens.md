@@ -238,22 +238,47 @@ Between the add form and the search box sits the actual-spend bar
 (`ActualSpendBar`): "Spent this fortnight"
 (or "Spent that fortnight") over the reconciled pay-cycle fortnight
 (`12 Nov 2026 – 25 Nov 2026`), outlined back and forward steppers (forward
-disabled on the current fortnight), an "Include pending" switch, the "$… in no
-group" total when non-zero, and a Category groups button. Each group card shows
+disabled on the current fortnight), the fortnight's "$… not budgeted" total
+(with any pending part), and a "Not budgeted rules" button. Each group card shows
 "$… spent" and "$… left" (positive colour) or "$… over" (negative) beneath its
-subtotal once the spend has loaded (`GroupSpendLine`); the Temporary card shows
-none. `ActualSpendViewModel` loads independently of `BudgetViewModel`, so a
-failed spend read shows `NestError`'s fixed copy in the bar and leaves the plan
-in place. The fortnight comes from the engine's `spendFortnight` entry over the
+subtotal once the spend has loaded (`GroupSpendLine`): the sum of its items'
+fortnight spend, a drawn item counting in its allowance and Discretionary adding
+every allowance's. The Temporary card shows none.
+
+Beneath each item started by the fortnight, and each allowance, `ItemSpendLine`
+compares its actual with its plan over its own window (`SpendWindow`): weekly and
+fortnightly cadences per pay-cycle fortnight, monthly per calendar month,
+quarterly per quarter, biannual and annual per financial year, every-N cadences
+per the shortest of those holding a whole turn. The month, quarter and year are
+the ones holding the fortnight's last day, or today in the current fortnight
+(`BudgetSpendPeriods`). A second line compares the financial year to date with
+what should have accrued: the annual amount's share of the year's days run, from
+the item's start where that falls in the year. Pending spend counts and is named
+(`incl. $… pending`). An allowance's actual is what counts toward it plus its
+drawn items the member can see.
+
+Each manual or derived item, and the member's own allowance, has a rules button
+(withheld in planning mode) opening `SpendRulesSheet` for that target, as does
+"Not budgeted rules": the target's live rules in the household's order, each
+condition in words with "Applies from <date>", moved up or down among the
+target's own rules (`reorder_spend_rules`, the others keeping their places),
+edited, stopped, or added. The rule form ANDs payee (contains or is), Up
+categories, accounts, amount (any, exactly, or between) and Up message / Up note
+/ Nest note text, and previews the spend from the last 90 days it matches with
+where each counts now (`SpendRuleConditions.matches`, mirroring
+`spend_resolution`'s tests). "Also apply to earlier transactions" backdates an
+add, edit or stop to a chosen day (the financial year's start by default); the
+first press previews what would move (`preview_spend_rule`) and the second saves.
+Refusals show fixed copy (`SpendRuleCopy`). Closing the sheet reloads the spend.
+
+`ActualSpendViewModel` loads independently of `BudgetViewModel`, so a failed
+spend read shows `NestError`'s fixed copy in the bar and leaves the plan in
+place. The fortnight comes from the engine's `spendFortnight` entry over the
 stored `inflows` (planning mode cannot move it) and the spend from
-`budget_actual_spend` via `NestData.rpcRows`, folded by the engine's
-`actualSpend` entry; see
+`actual_spend_by_target` for each distinct period at once via
+`NestData.rpcRows`; see
 [`up-ledger-sync.md`](up-ledger-sync.md#3-reconcile-actual-spend-vs-budget).
-Category groups opens `CategoryGroupsSheet`: each Up child category under its
-parent with a picker of "Default (<group>)", the five groups and "No group",
-writing `up_category_group` (an upsert, or a delete for the default) and showing
-"Couldn’t change <category>’s group. Try again." on failure. Closing it reloads
-the spend.
+A budget-line write drops the cached spend reads and reloads them.
 
 `Route.allowance` is outside the nav, so it is reached by `NavigationLink(value:)`
 from Budget; the sidebar's detail pane is a `NavigationStack` for the push.
@@ -1075,6 +1100,17 @@ Deduction pill instead, so a second cannot be created. The deductions that name 
 transaction are read from `deduction` (`transaction_id` not null, bypassing the row
 cache).
 
+A spend transaction's row says "Counts toward <target>", and its editor has a
+Counts toward picker naming why (Chosen by hand, By a rule, Suggested or By
+default, with "Counts while pending" while Up holds it). It offers each group's
+items live on the transaction's posting day, the member's own allowance and Not
+budgeted, plus Automatic once a choice is made; a pick saves at once through
+`set_transaction_spend_target` (Automatic through
+`clear_transaction_spend_target`) and reloads, a refusal showing
+`CountsToward.failure`'s fixed copy. Where each shown transaction counts is read
+fresh from `spend_resolution` once the rows land (`SpendTargets`); a transfer or
+uncategorised income has no resolution and no picker.
+
 It reads `transactions` (`source = up`, categorisable, `reviewed_at` null,
 bypassing the row cache as on Gifts), `up_category` (the `UpCategory` model) and
 `account_directory` through `TransactionReviewViewModel`. Opened with an `id`
@@ -1122,10 +1158,12 @@ Transfer pill for a transfer and an outlined tag naming whose transaction it is:
 `performing_customer_name` where present (`Joint · $alex`). Rows are bordered
 cards on iPhone and dense ruled rows on iPad and Mac, and tapping one expands the
 review screen's own `ReviewForm`, its writes going through the same
-`NestData.reviewTransaction` (`up-categorise`, then `review_transaction`); a review
-reloads every page shown. It's a gift shows the review screen's
+`NestData.reviewTransaction` (`up-categorise`, then `review_transaction`) and
+Counts toward through `NestData.setSpendTarget`; a review or spend choice reloads
+every page shown. It's a gift shows the review screen's
 `GiftFiledNotice`.
 
 It reads `transactions` and `deduction` (`transaction_id` not null), both
-bypassing the row cache, `up_category`, `account_directory` and `members` through
-`TransactionListViewModel`.
+bypassing the row cache, `up_category`, `account_directory`, `members`,
+`budget_line` and `member_allowance`, and `spend_resolution` for the loaded
+transactions, through `TransactionListViewModel`.

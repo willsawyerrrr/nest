@@ -560,10 +560,10 @@ Purely PostgREST + RLS (no new edge functions): the household already reads
 ## 3. Reconcile actual spend vs budget
 
 Every spend transaction counts toward a **target**: a budget item, a member's
-allowance, or Not budgeted. The native Budget screen shows each group's actual
-spend for a fortnight beside its planned fortnightly subtotal, through the
-category → group map; the per-target reads below give each item, allowance and
-Not budgeted its own actual. The plan stays plan-only — nothing about a line or
+allowance, or Not budgeted. The native Budget screen shows each item's,
+allowance's and group's actual beside its plan, and Not budgeted's total, from
+the per-target reads below; the PWA's Budget tab shows each group's actual for a
+fortnight through the category → group map. The plan stays plan-only — nothing about a line or
 the buffer moves with spend.
 
 ### Decisions
@@ -633,7 +633,7 @@ the buffer moves with spend.
   household's `timezone`, so a purchase at 11pm counts that day.
 - **Pending counts, marked as pending.** The per-target reads always include
   held transactions and report them apart from settled ones; there is no
-  toggle. The group view sums settled spend unless "Include pending" is on.
+  toggle. The PWA's group view sums settled spend unless "Include pending" is on.
 - **What counts as spend.** Any row but a transfer, except uncategorised income.
   A refund nets off the target it resolves to. An uncategorised `expense` (a Pay
   Anyone or BPAY payment such as rent) counts. `kind = 'transfer'` never counts:
@@ -675,29 +675,29 @@ the buffer moves with spend.
   `actual_spend_by_target(p_start, p_end)` — spend per target and status;
   `preview_spend_rule(...)` — what a proposed or backdated change would move,
   from what to what, changing nothing.
-- The category → group view: `up_category_default_group` holds a seeded default
-  per Up child category shared by every household, `up_category_group` a
-  household's override (a null group counting the category toward none), and
-  `budget_actual_spend(p_start date, p_end date, p_include_pending boolean
-  default false)` returns `(line_group, spent_cents)`, a null `line_group` row
-  for spend in no group. SECURITY INVOKER over the same eligibility rules.
-- The native Budget screen (`apps/ios/Nest/Screens/Budget`) reads the group
-  view. `ActualSpendViewModel` reads the household's stored `inflows` (never the
-  planning sandbox), asks the engine's `spendFortnight` entry
-  (`payCycleAnchor` + `spendFortnight`) for the fortnight at the chosen offset,
-  then calls `budget_actual_spend` through `NestData.rpcRows` (cached first
-  under `budget_actual_spend`, keyed by its arguments) and folds the rows with
-  the engine's `actualSpend` entry (`actualSpendByGroup`). `ActualSpendBar`
-  renders the fortnight, its steppers, the "Include pending" switch, the
-  in-no-group total and the Category groups button above the groups; each group
-  card shows spent and left or over beneath its subtotal (`GroupSpendLine`, copy
-  in `ActualSpendPresentation`).
-- `CategoryGroupsSheet` (`CategoryGroupsViewModel`) lists `up_category`'s child
-  categories under their parents with `up_category_default_group` and the
-  household's `up_category_group` rows. Picking a group or "No group" upserts
-  the override (a null `line_group` for none); picking "Default (…)" deletes it.
-  Each write drops the cached `budget_actual_spend` results, and closing the
-  sheet reloads the spend.
+- The category → group view, read by the PWA alone: `up_category_default_group`
+  holds a seeded default per Up child category shared by every household,
+  `up_category_group` a household's override (a null group counting the category
+  toward none), and `budget_actual_spend(p_start date, p_end date,
+  p_include_pending boolean default false)` returns `(line_group, spent_cents)`,
+  a null `line_group` row for spend in no group. SECURITY INVOKER over the same
+  eligibility rules.
+- The native Budget and Allowance screens (`apps/ios/Nest/Screens/Budget`) read
+  the per-target view. `ActualSpendViewModel` reads the household's stored
+  `inflows` (never the planning sandbox), asks the engine's `spendFortnight`
+  entry (`payCycleAnchor` + `spendFortnight`) for the fortnight at the chosen
+  offset, then reads `actual_spend_by_target` through `NestData.rpcRows` (cached
+  first, keyed by its arguments) for that fortnight and the month, quarter,
+  financial year and year to date holding it (`BudgetSpendPeriods`).
+  `BudgetSpendPresentation` compares each item and allowance over its cadence's
+  period (`SpendWindow`) and the year to date against its accrual, sums each
+  group's items, and totals Not budgeted. Rules are edited in `SpendRulesSheet`
+  (`Screens/Spend`) over `current_spend_rules`, with each write through the rule
+  RPCs and a backdate previewed through `preview_spend_rule`; transaction review
+  and the Transactions list read `spend_resolution` for the shown transactions
+  and write a choice through `set_transaction_spend_target` /
+  `clear_transaction_spend_target`. See
+  [`native-screens.md`](native-screens.md#budget-and-allowance).
 - The PWA's Budget tab reads the group view through `useActualSpend`
   (`BudgetSection` steps the fortnight with `payCycleAnchor` / `spendFortnight`
   from `@nest/plan` over the stored inflows and folds the rows with

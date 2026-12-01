@@ -8,30 +8,48 @@ struct BulkFailure: Equatable, Sendable {
 }
 
 /// Loads the transactions awaiting the signed-in member's review, the focused
-/// one and Up's categories, and saves reviews through `NestData`, reloading
-/// after each.
+/// one, Up's categories and where each transaction counts, and saves reviews
+/// and spend choices through `NestData`, reloading after each.
 @MainActor @Observable
 final class TransactionReviewViewModel {
     private(set) var state: ScreenState<TransactionReviewPresentation> = .loading
 
     private let data: NestData
     private let focusID: String?
+    private let calendar: Calendar
 
-    init(focusID: String? = nil, data: NestData = .live) {
+    init(focusID: String? = nil, data: NestData = .live, calendar: Calendar = .current) {
         self.focusID = focusID
         self.data = data
+        self.calendar = calendar
     }
 
-    /// Streams the screen's rows until the fresh fetch lands. Call from `.task`.
+    /// Streams the screen's rows until the fresh fetch lands, then reads where
+    /// each transaction counts. Call from `.task`.
     func load() async {
+        let userID = try? await data.userID()
         let stream = RowsCombiner.stream(
             initial: TransactionReviewRows(),
             sources: TransactionReviewRows.sources(focusID: focusID), data: data)
+        var resolved: (ids: [String], counts: [String: CountsToward])?
         do {
             for try await snapshot in stream {
-                state = .loaded(
-                    TransactionReviewPresentation(rows: snapshot.rows),
-                    isRefreshing: snapshot.isCached, refreshError: nil)
+                let rows = snapshot.rows
+                let transactions = rows.transactions + rows.focused
+                let ids = transactions.map(\.id)
+                func publish(_ counts: [String: CountsToward]) {
+                    state = .loaded(
+                        TransactionReviewPresentation(rows: rows, countsToward: counts, calendar: calendar),
+                        isRefreshing: snapshot.isCached, refreshError: nil)
+                }
+                publish(resolved?.ids == ids ? resolved?.counts ?? [:] : [:])
+                guard resolved?.ids != ids, !snapshot.isCached else { continue }
+                let targets = SpendTargets(
+                    lines: rows.budgetLines, allowances: rows.allowances, members: rows.members,
+                    userID: userID)
+                let resolutions = (try? await data.spendResolutions(ids)) ?? []
+                resolved = (ids, targets.countsToward(transactions, resolutions: resolutions, calendar: calendar))
+                publish(resolved?.counts ?? [:])
             }
         } catch is CancellationError {
             return
@@ -60,6 +78,18 @@ final class TransactionReviewViewModel {
         return outcome
     }
 
+    /// Sends a transaction's spend to `target` as the member's choice, or with nil
+    /// back to automatic, reloading once it lands. Returns the failure's fixed copy.
+    func setSpendTarget(transactionID: String, to target: SpendTarget?) async -> String? {
+        do {
+            try await data.setSpendTarget(transactionID, to: target)
+        } catch {
+            return CountsToward.failure(error)
+        }
+        await load()
+        return nil
+    }
+
     /// Marks each transaction reviewed, five at a time, leaving each note as it
     /// is. Returns the ones the database refused, in the order given.
     func reviewMany(_ transactionIDs: [String]) async -> [BulkFailure] {
@@ -82,7 +112,7 @@ final class TransactionReviewViewModel {
                 let response: BatchResponse = try await data.invoke(
                     "up-categorise",
                     body: BatchCategoriseBody(transactionIds: batch, categoryId: categoryID),
-                    invalidating: ["transactions"])
+                    invalidating: SpendReads.functions.union(["transactions"]))
                 for id in batch {
                     if let result = response.results.first(where: { $0.transactionId == id }),
                         result.code == nil
@@ -120,7 +150,7 @@ final class TransactionReviewViewModel {
                         do {
                             try await data.call(
                                 "review_transaction", params: ReviewTransactionParams(transactionId: id),
-                                invalidating: ["transactions"])
+                                invalidating: SpendReads.functions.union(["transactions"]))
                             return nil
                         } catch {
                             return id
@@ -179,7 +209,7 @@ extension NestData {
                 let _: SupabaseAPI.Ignored = try await invoke(
                     "up-categorise",
                     body: UpCategoriseBody(transactionId: transactionID, categoryId: categoryID),
-                    invalidating: ["transactions"])
+                    invalidating: SpendReads.functions.union(["transactions"]))
             } catch {
                 return .failed(code: (error as? NestError)?.upstreamCode)
             }
@@ -188,7 +218,7 @@ extension NestData {
             try await call(
                 "review_transaction",
                 params: ReviewTransactionParams(transactionId: transactionID, note: note),
-                invalidating: ["transactions"])
+                invalidating: SpendReads.functions.union(["transactions"]))
         } catch {
             return .failed(code: nil)
         }

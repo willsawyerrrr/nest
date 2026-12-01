@@ -57,11 +57,12 @@ struct NestData: Sendable {
     /// Calls the read-only Postgres function `name` and yields its result rows
     /// as `rows` does: cached first, then fetched. They are cached under `name`,
     /// keyed by `params`, so a write naming `name` among the tables it
-    /// invalidates drops them.
+    /// invalidates drops them. With `cached` off they are read fresh alone.
     func rpcRows<T: Codable & Sendable>(
-        _ name: String, params: some Encodable & Sendable, as _: T.Type = T.self
+        _ name: String, params: some Encodable & Sendable, as _: T.Type = T.self,
+        cached: Bool = true
     ) -> AsyncThrowingStream<Snapshot<T>, Error> {
-        cachedStream(key: QueryKey(function: name, params: params), cached: true) {
+        cachedStream(key: QueryKey(function: name, params: params), cached: cached) {
             try await api.rpc(name, params: params, as: [T].self)
         }
     }

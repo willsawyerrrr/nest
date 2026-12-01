@@ -68,6 +68,9 @@ struct TransactionListRows: Codable, Sendable, Equatable {
     var members: [Member] = []
     /// The deductions created from a transaction, naming the transactions that already have one.
     var deductions: [Deduction] = []
+    /// The spend targets a transaction may count toward.
+    var budgetLines: [BudgetLine] = []
+    var allowances: [MemberAllowance] = []
 
     /// How many transactions a page holds.
     static let pageSize = 50
@@ -95,6 +98,8 @@ struct TransactionListRows: Codable, Sendable, Equatable {
             .table(Deduction.self, filters: [.notNull("transaction_id")], cached: false) {
                 $0.deductions = $1
             },
+            .table(BudgetLine.self) { $0.budgetLines = $1 },
+            .table(MemberAllowance.self) { $0.allowances = $1 },
         ]
     }
 }

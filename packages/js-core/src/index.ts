@@ -29,7 +29,6 @@ import {
   type TemporaryItem,
 } from '@nest/plan'
 import { configsByYear, FY2027_CONFIG } from '@nest/tax'
-import { actualSpendOf, spendFortnightOf } from './actualSpend.ts'
 import { summariseBreakdowns } from './breakdowns.ts'
 import { cashFlowOf, layoutSankey } from './cashFlow.ts'
 import { deductionFigures, financialYearOptions } from './deductions.ts'
@@ -39,14 +38,15 @@ import { previewInflowDraft, summariseInflows } from './inflows.ts'
 import { payslipsOverview } from './payslips.ts'
 import { portfolioOf, tradeFigures } from './portfolio.ts'
 import { serialise } from './serialise.ts'
+import { spendFortnightOf } from './spendFortnight.ts'
 import { projectSuper, summariseSuper } from './super.ts'
 import { householdYear, mlsWhatIf, salarySacrifice, taxScreen } from './taxScreen.ts'
 
 export type { EstimateInput, EstimateProjection } from './estimate.ts'
 export { projectEstimate } from './estimate.ts'
 export { serialise } from './serialise.ts'
-export { actualSpendOf, spendFortnightOf } from './actualSpend.ts'
-export type { ActualSpendInput, SpendFortnightInput } from './actualSpend.ts'
+export { spendFortnightOf } from './spendFortnight.ts'
+export type { SpendFortnightInput } from './spendFortnight.ts'
 export { summariseBreakdowns } from './breakdowns.ts'
 export { previewInflowDraft, summariseInflows } from './inflows.ts'
 export type { InflowDraftInput, InflowDraftPreview, InflowsInput } from './inflows.ts'
@@ -205,7 +205,6 @@ export const entryPoints = {
   summariseBreakdowns: entry(summariseBreakdowns),
   budgetOverview: entry(budgetOverviewOf),
   spendFortnight: entry(spendFortnightOf),
-  actualSpend: entry(actualSpendOf),
   taxScreen: entry(taxScreen),
   salarySacrifice: entry(salarySacrifice),
   mlsWhatIf: entry(mlsWhatIf),

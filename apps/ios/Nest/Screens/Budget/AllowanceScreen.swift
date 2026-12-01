@@ -1,41 +1,69 @@
 import SwiftUI
 
 /// The native Allowance route: the signed-in member's allowance, how much of it
-/// is drawn and left, and the items drawn from it with the PWA's add, edit and
-/// delete. With no allowance it says so.
+/// is drawn, left and spent, its spend rules, and the items drawn from it with
+/// the PWA's add, edit and delete and each one's actual spend. With no allowance
+/// it says so.
 struct AllowanceScreen: View {
     @State private var model: BudgetViewModel
+    @State private var spend: ActualSpendViewModel
     private let planning = PlanningStore.shared
 
-    init(model: BudgetViewModel = BudgetViewModel()) {
+    init(
+        model: BudgetViewModel = BudgetViewModel(),
+        spend: ActualSpendViewModel = ActualSpendViewModel()
+    ) {
         _model = State(initialValue: model)
+        _spend = State(initialValue: spend)
     }
 
     var body: some View {
         ScreenStateView(state: model.state, retry: { Task { await model.retry() } }) { content in
-            AllowanceContentView(model: model, presentation: BudgetPresentation(content: content))
+            AllowanceContentView(
+                model: model, spend: spend, presentation: BudgetPresentation(content: content))
         }
         .task(id: planning.revision) { await model.load() }
+        .task(id: spend.request) { await spend.load() }
     }
 }
 
 struct AllowanceContentView: View {
     let model: BudgetViewModel
+    let spend: ActualSpendViewModel
     let presentation: BudgetPresentation
 
     @State private var editingID: String?
     @State private var retiringID: String?
     @State private var adding = false
     @State private var deleting: BudgetLineRow?
+    @State private var rules: SpendRulesTarget?
+
+    private var spendPresentation: BudgetSpendPresentation? {
+        spend.spend.map {
+            BudgetSpendPresentation(presentation: presentation, spend: $0, isCurrent: spend.isCurrent)
+        }
+    }
 
     var body: some View {
         NestPageSection(title: presentation.ownAllowance?.title ?? "Allowance") {
             if let allowance = presentation.ownAllowance {
                 NestCard {
                     VStack(alignment: .leading, spacing: NestSpacing.xs) {
-                        AllowanceRowView(row: allowance, showsTitle: false)
-                        Text(BudgetPresentation.allowanceNote)
-                            .font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
+                        AllowanceRowView(
+                            row: allowance, showsTitle: false,
+                            spend: spendPresentation?.allowance(of: allowance.memberID))
+                        HStack(alignment: .top) {
+                            Text(BudgetPresentation.allowanceNote)
+                                .font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
+                            Spacer(minLength: NestSpacing.xs)
+                            if !model.isPlanning {
+                                RulesButton(label: "Rules for \(allowance.title)") {
+                                    rules = SpendRulesTarget(
+                                        target: .allowance(allowance.memberID),
+                                        title: "Rules for \(allowance.title)")
+                                }
+                            }
+                        }
                     }
                 }
                 NestCard {
@@ -70,12 +98,18 @@ struct AllowanceContentView: View {
                                     onCancel: { retiringID = nil })
                             } else {
                                 BudgetLineRowView(
-                                    row: row,
+                                    row: row, spend: spendPresentation?.line(id: row.id),
                                     onEdit: {
                                         adding = false
                                         retiringID = nil
                                         editingID = row.id
                                     },
+                                    onRules: model.isPlanning
+                                        ? nil
+                                        : {
+                                            rules = SpendRulesTarget(
+                                                target: .budgetLine(row.id), title: "Rules for \(row.name)")
+                                        },
                                     onDelete: row.hasCountedSpend ? nil : { deleting = row },
                                     onRetire: row.hasCountedSpend && !model.isPlanning
                                         ? {
@@ -109,6 +143,10 @@ struct AllowanceContentView: View {
             }
         }
         .budgetLineDeleteAlert($deleting) { try await model.deleteLine(id: $0) }
+        .sheet(item: $rules, onDismiss: { spend.refresh() }) { rules in
+            SpendRulesSheet(target: rules.target, title: rules.title)
+        }
+        .onChange(of: presentation.content.rows.budgetLines) { spend.refresh() }
     }
 
     /// The signed-in member's own allowance, the one their items draw from.

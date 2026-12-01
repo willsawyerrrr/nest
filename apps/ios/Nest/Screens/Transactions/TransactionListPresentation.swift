@@ -44,7 +44,11 @@ struct TransactionListPresentation: Equatable, Sendable {
         FilterOption(value: "settled", label: "Settled"),
     ]
 
-    init(rows source: TransactionListRows, hasMore: Bool, calendar: Calendar = .current) {
+    /// `countsToward` holds where each transaction counts, by id.
+    init(
+        rows source: TransactionListRows, hasMore: Bool, countsToward: [String: CountsToward] = [:],
+        calendar: Calendar = .current
+    ) {
         let accounts = source.accounts.compactMap { account in
             account.id.map { FilterOption(value: $0, label: accountLabel(account.name ?? "")) }
         }
@@ -56,7 +60,8 @@ struct TransactionListPresentation: Equatable, Sendable {
                 review: TransactionReviewPresentation.row(
                     transaction, categories: source.categories,
                     accountName: names[transaction.accountId],
-                    hasDeduction: deducted.contains(transaction.id), calendar: calendar),
+                    hasDeduction: deducted.contains(transaction.id),
+                    countsToward: countsToward[transaction.id], calendar: calendar),
                 attribution: Self.attribution(source.members, transaction),
                 isTransfer: transaction.kind == "transfer")
         }

@@ -31,10 +31,11 @@ struct TableSource<Rows: Sendable>: Sendable {
     /// its result rows with `assign` (see `NestData.rpcRows`).
     static func rpc<T: Codable & Sendable>(
         _ name: String, params: some Encodable & Sendable = SupabaseAPI.EmptyBody(),
-        as _: T.Type = T.self, assign: @escaping @Sendable (inout Rows, [T]) -> Void
+        as _: T.Type = T.self, cached: Bool = true,
+        assign: @escaping @Sendable (inout Rows, [T]) -> Void
     ) -> TableSource {
         TableSource { data, report in
-            for try await snapshot in data.rpcRows(name, params: params, as: T.self) {
+            for try await snapshot in data.rpcRows(name, params: params, as: T.self, cached: cached) {
                 await report({ assign(&$0, snapshot.rows) }, snapshot.isCached)
             }
         }

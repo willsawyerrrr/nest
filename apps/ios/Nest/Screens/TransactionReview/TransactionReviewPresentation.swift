@@ -21,6 +21,8 @@ struct ReviewRow: Equatable, Sendable, Identifiable {
     let deepLink: URL?
     /// Whether a deduction was already created from the transaction.
     let hasDeduction: Bool
+    /// Where the transaction counts; nil for one that is not spend, or until it has loaded.
+    var countsToward: CountsToward?
     var id: String { transaction.id }
 
     /// The deduction form's prefill, offered for an outflow with no deduction yet.
@@ -44,7 +46,11 @@ struct TransactionReviewPresentation: Equatable, Sendable {
     /// Whether the list reached its page size, so older transactions wait.
     let isCapped: Bool
 
-    init(rows source: TransactionReviewRows, calendar: Calendar = .current) {
+    /// `countsToward` holds where each transaction counts, by id.
+    init(
+        rows source: TransactionReviewRows, countsToward: [String: CountsToward] = [:],
+        calendar: Calendar = .current
+    ) {
         let names = Dictionary(
             source.accounts.compactMap { account in
                 account.id.map { ($0, accountLabel(account.name ?? "")) }
@@ -58,7 +64,8 @@ struct TransactionReviewPresentation: Equatable, Sendable {
         rows = transactions.map {
             Self.row(
                 $0, categories: source.categories, accountName: names[$0.accountId],
-                hasDeduction: deducted.contains($0.id), calendar: calendar)
+                hasDeduction: deducted.contains($0.id), countsToward: countsToward[$0.id],
+                calendar: calendar)
         }
         focusedID = focused?.id
         groups = UpCategories.groups(source.categories)
@@ -67,7 +74,7 @@ struct TransactionReviewPresentation: Equatable, Sendable {
 
     static func row(
         _ transaction: LedgerTransaction, categories: [UpCategory], accountName: String?,
-        hasDeduction: Bool = false, calendar: Calendar = .current
+        hasDeduction: Bool = false, countsToward: CountsToward? = nil, calendar: Calendar = .current
     ) -> ReviewRow {
         let date = BudgetPresentation.date(
             GiftsPresentation.localDate(transaction.postedAt, calendar: calendar))
@@ -84,6 +91,6 @@ struct TransactionReviewPresentation: Equatable, Sendable {
             upNote: transaction.upNote.flatMap { $0.isEmpty ? nil : $0 },
             upMessage: transaction.upMessage.flatMap { $0.isEmpty ? nil : $0 },
             deepLink: transaction.deepLinkUrl.flatMap(URL.init(string:)),
-            hasDeduction: hasDeduction)
+            hasDeduction: hasDeduction, countsToward: countsToward)
     }
 }

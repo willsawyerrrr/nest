@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// The Budget screen's actual-spend controls, as the PWA's `ActualSpendBar`:
-/// the reconciled fortnight with steppers back and forward (never past the
-/// current one), whether pending spend counts, the spend in no group, and the
-/// way into the category → group map.
+/// The Budget screen's actual-spend controls: the reconciled fortnight with
+/// steppers back and forward (never past the current one), the spend counting
+/// toward Not budgeted, and the way into Not budgeted's rules.
 struct ActualSpendBar: View {
-    @Bindable var model: ActualSpendViewModel
-    let onEditCategoryGroups: () -> Void
+    let model: ActualSpendViewModel
+    let notBudgeted: String?
+    let onEditNotBudgetedRules: () -> Void
 
     var body: some View {
         NestCard(padding: NestSpacing.sm) {
@@ -28,30 +28,21 @@ struct ActualSpendBar: View {
                         .disabled(model.isCurrent)
                 }
                 HStack {
-                    Toggle("Include pending", isOn: $model.includePending)
-                        .toggleStyle(.switch).tint(NestColor.brand).controlSize(.small)
-                        .font(NestFont.small).foregroundStyle(NestColor.text)
-                        .fixedSize()
+                    Text(notBudgeted ?? " ")
+                        .font(NestFont.small).monospacedDigit()
+                        .foregroundStyle(NestColor.dimmedText)
                     Spacer(minLength: NestSpacing.xs)
-                    if let unbudgeted = model.spend.flatMap({
-                        ActualSpendPresentation.unbudgeted($0.unbudgeted)
-                    }) {
-                        Text(unbudgeted).font(NestFont.small).monospacedDigit()
-                            .foregroundStyle(NestColor.dimmedText)
-                            .accessibilityLabel("Spend in no group \(unbudgeted)")
-                    }
+                    Button("Not budgeted rules", action: onEditNotBudgetedRules)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(NestColor.navActiveText)
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("not-budgeted-rules")
                 }
                 if let error = model.error {
                     Text(error.userMessage).font(NestFont.caption)
                         .foregroundStyle(NestColor.negative)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Button("Category groups", action: onEditCategoryGroups)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(NestColor.navActiveText)
-                    .buttonStyle(.plain)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("category-groups")
             }
         }
     }
@@ -67,6 +58,35 @@ struct ActualSpendBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+}
+
+/// An item's or allowance's spend beneath it: over its own window, and over the
+/// financial year to date against what should have accrued.
+struct ItemSpendLine: View {
+    let title: String
+    let spend: ActualSpendPresentation.ItemSpend
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            row(spend.period, spend.remaining, sign: spend.sign, label: "spent")
+            if let toDate = spend.toDate, let remaining = spend.toDateRemaining {
+                row(toDate, remaining, sign: spend.toDateSign, label: "spent to date")
+            }
+        }
+        .font(NestFont.caption).monospacedDigit()
+    }
+
+    private func row(_ text: String, _ remaining: String, sign: MoneySign, label: String)
+        -> some View
+    {
+        HStack(alignment: .firstTextBaseline) {
+            Text(text).foregroundStyle(NestColor.dimmedText)
+            Spacer(minLength: NestSpacing.xs)
+            Text(remaining).foregroundStyle(sign.color ?? NestColor.dimmedText)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title) \(label) \(text), \(remaining)")
     }
 }
 
@@ -88,102 +108,10 @@ struct GroupSpendLine: View {
     }
 }
 
-/// The Up category → budget group map, as the PWA's `CategoryGroupsModal`: each
-/// child category under its parent picks the shared default, a group, or no group.
-struct CategoryGroupsSheet: View {
-    @State private var model: CategoryGroupsViewModel
-    @Environment(\.dismiss) private var dismiss
-
-    init(model: CategoryGroupsViewModel = CategoryGroupsViewModel()) {
-        _model = State(initialValue: model)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("Category groups").font(NestFont.title).foregroundStyle(NestColor.text)
-                Spacer()
-                Button("Done") { dismiss() }
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(NestColor.navActiveText)
-                    .buttonStyle(.plain)
-            }
-            .padding(NestSpacing.lg)
-            ScreenStateView(state: model.state, retry: { Task { await model.retry() } }) { sections in
-                CategoryGroupsList(model: model, sections: sections)
-            }
-        }
-        .background(NestColor.background)
-        .task { await model.load() }
-        #if os(iOS)
-            .presentationDetents([.large])
-        #endif
-        #if os(macOS)
-            .frame(minWidth: 420, minHeight: 520)
-        #endif
-    }
-}
-
-struct CategoryGroupsList: View {
-    let model: CategoryGroupsViewModel
-    let sections: [CategoryGroupSection]
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: NestSpacing.md) {
-                Text("The budget group each Up category’s spend counts toward.")
-                    .font(NestFont.small).foregroundStyle(NestColor.dimmedText)
-                if let failure = model.failure {
-                    Text(failure).font(NestFont.small).foregroundStyle(NestColor.negative)
-                }
-                if sections.isEmpty {
-                    NestEmptyState(text: "No Up categories yet.")
-                }
-                ForEach(sections) { section in
-                    VStack(alignment: .leading, spacing: NestSpacing.xs) {
-                        Text(section.name).font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(NestColor.text)
-                        ForEach(section.rows) { row in
-                            HStack {
-                                Text(row.name).font(NestFont.small).foregroundStyle(NestColor.text)
-                                Spacer(minLength: NestSpacing.xs)
-                                picker(row)
-                            }
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal, NestSpacing.lg)
-            .padding(.bottom, NestSpacing.lg)
-        }
-    }
-
-    private func picker(_ row: CategoryGroupRow) -> some View {
-        Menu {
-            ForEach(ActualSpendPresentation.choices, id: \.self) { choice in
-                Button(ActualSpendPresentation.choiceLabel(choice, defaultGroup: row.defaultGroup)) {
-                    Task { await model.set(row, to: choice) }
-                }
-            }
-        } label: {
-            HStack {
-                Text(ActualSpendPresentation.choiceLabel(row.choice, defaultGroup: row.defaultGroup))
-                    .font(.system(size: 12)).foregroundStyle(NestColor.text).lineLimit(1)
-                Spacer(minLength: 4)
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 10))
-                    .foregroundStyle(NestColor.dimmedText)
-            }
-            .padding(.horizontal, NestSpacing.xs)
-            .frame(width: 170, height: 30)
-            .outlined()
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(row.name) group")
-    }
-}
-
 #Preview("Actual spend bar") {
-    ActualSpendBar(model: ActualSpendViewModel(), onEditCategoryGroups: {})
+    ActualSpendBar(
+        model: ActualSpendViewModel(), notBudgeted: "$45.10 not budgeted",
+        onEditNotBudgetedRules: {})
         .padding()
         .background(NestColor.background)
 }
@@ -192,36 +120,13 @@ struct CategoryGroupsList: View {
     VStack {
         GroupSpendLine(
             title: "Needs",
-            spend: ActualSpendPresentation.groupSpend(plannedCents: 500_00, spentCents: 412_50))
+            spend: ActualSpendPresentation.groupSpend(
+                plannedCents: 500_00, spent: SpendTotals(settledCents: 400_00, pendingCents: 12_50)))
         GroupSpendLine(
             title: "Wants",
-            spend: ActualSpendPresentation.groupSpend(plannedCents: 100_00, spentCents: 112_00))
+            spend: ActualSpendPresentation.groupSpend(
+                plannedCents: 100_00, spent: SpendTotals(settledCents: 112_00)))
     }
     .padding()
-    .background(NestColor.background)
-}
-
-#Preview("Category groups") {
-    CategoryGroupsList(
-        model: CategoryGroupsViewModel(),
-        sections: [
-            CategoryGroupSection(
-                name: "Good Life",
-                rows: [
-                    CategoryGroupRow(
-                        id: "booze", name: "Booze", defaultGroup: .discretionary, choice: .shared),
-                    CategoryGroupRow(
-                        id: "restaurants-and-cafes", name: "Restaurants & Cafes", defaultGroup: .wants,
-                        choice: .override(.needs)),
-                ]),
-            CategoryGroupSection(
-                name: "Personal",
-                rows: [
-                    CategoryGroupRow(
-                        id: "investments", name: "Investments", defaultGroup: .investments,
-                        choice: .override(nil))
-                ]),
-        ]
-    )
     .background(NestColor.background)
 }

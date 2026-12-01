@@ -1,0 +1,145 @@
+import Foundation
+
+/// The period an item's actual spend is compared over: the shortest of the
+/// pay-cycle fortnight, calendar month, quarter and financial year holding a
+/// whole turn of its cadence.
+enum SpendWindow: Equatable, Sendable {
+    case fortnight, month, quarter, year
+
+    init(_ frequency: Frequency, interval: Int?) {
+        let turns = max(1, interval ?? 1)
+        switch frequency {
+        case .weekly, .fortnightly: self = .fortnight
+        case .monthly: self = .month
+        case .quarterly: self = .quarter
+        case .biannual, .annual: self = .year
+        case .everyNWeeks:
+            self = turns <= 2 ? .fortnight : turns <= 4 ? .month : turns <= 13 ? .quarter : .year
+        case .everyNMonths: self = turns == 1 ? .month : turns <= 3 ? .quarter : .year
+        }
+    }
+
+    /// What an item planned at `amounts` expects over one window.
+    func plannedCents(_ amounts: BudgetSummary.Amounts) -> Int64 {
+        switch self {
+        case .fortnight: amounts.fortnightlyCents
+        case .month: Self.share(amounts.annualCents, of: 12)
+        case .quarter: Self.share(amounts.annualCents, of: 4)
+        case .year: amounts.annualCents
+        }
+    }
+
+    private static func share(_ cents: Int64, of parts: Int64) -> Int64 {
+        Int64((Double(cents) / Double(parts)).rounded())
+    }
+}
+
+/// The periods the Budget screen reads spend over for one pay-cycle fortnight.
+/// The month, quarter and financial year are the ones holding `reference`: the
+/// fortnight's last day, or today within the current fortnight.
+struct BudgetSpendPeriods: Equatable, Hashable, Sendable {
+    let fortnight: SpendPeriod
+    let reference: String
+    let month: SpendPeriod
+    let quarter: SpendPeriod
+    let year: SpendPeriod
+    /// The financial year from its first day through `reference`.
+    let yearToDate: SpendPeriod
+
+    init(fortnight: SpendPeriod, today: String) {
+        self.fortnight = fortnight
+        reference = min(fortnight.periodEnd, today)
+        let (y, m, _) = SpendDates.parts(reference)
+        month = SpendPeriod(
+            periodStart: SpendDates.iso(y, m, 1), periodEnd: SpendDates.lastDay(y, m))
+        let firstMonth = (m - 1) / 3 * 3 + 1
+        quarter = SpendPeriod(
+            periodStart: SpendDates.iso(y, firstMonth, 1),
+            periodEnd: SpendDates.lastDay(y, firstMonth + 2))
+        let fyStart = Self.financialYearStart(of: reference)
+        year = SpendPeriod(
+            periodStart: fyStart, periodEnd: SpendDates.iso(SpendDates.parts(fyStart).0 + 1, 6, 30))
+        yearToDate = SpendPeriod(periodStart: year.periodStart, periodEnd: reference)
+    }
+
+    func period(_ window: SpendWindow) -> SpendPeriod {
+        switch window {
+        case .fortnight: fortnight
+        case .month: month
+        case .quarter: quarter
+        case .year: year
+        }
+    }
+
+    /// Every distinct period read, fortnight first.
+    var all: [SpendPeriod] {
+        [fortnight, month, quarter, year, yearToDate].reduce(into: []) { periods, period in
+            if !periods.contains(period) { periods.append(period) }
+        }
+    }
+
+    /// The first day of the financial year holding local day `day`.
+    static func financialYearStart(of day: String) -> String {
+        let (year, month, _) = SpendDates.parts(day)
+        return SpendDates.iso(month >= 7 ? year : year - 1, 7, 1)
+    }
+
+    /// The financial year's label: `FY2027`.
+    var yearLabel: String { "FY\(year.periodEnd.prefix(4))" }
+
+    /// What an item planned at `annualCents` should have accrued by `reference`:
+    /// its annual amount's share of the financial year's days run, counted from
+    /// its start where that falls inside the year.
+    func accruedCents(annualCents: Int64, startsOn: String?) -> Int64 {
+        let from = max(year.periodStart, startsOn ?? year.periodStart)
+        let total = SpendDates.days(from: year.periodStart, through: year.periodEnd)
+        let run = from > reference ? 0 : SpendDates.days(from: from, through: reference)
+        guard total > 0 else { return 0 }
+        return Int64((Double(annualCents) * Double(run) / Double(total)).rounded())
+    }
+}
+
+/// Plain-date arithmetic on ISO `YYYY-MM-DD` local dates.
+enum SpendDates {
+    private static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }()
+
+    static func parts(_ iso: String) -> (Int, Int, Int) {
+        let parts = iso.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return (1970, 1, 1) }
+        return (parts[0], parts[1], parts[2])
+    }
+
+    static func iso(_ year: Int, _ month: Int, _ day: Int) -> String {
+        String(format: "%04d-%02d-%02d", year, month, day)
+    }
+
+    /// The last day of `month` in `year`.
+    static func lastDay(_ year: Int, _ month: Int) -> String {
+        let first = calendar.date(from: DateComponents(year: year, month: month, day: 1))!
+        let days = calendar.range(of: .day, in: .month, for: first)!.count
+        return iso(year, month, days)
+    }
+
+    /// How many days `from` through `through` span, both included.
+    static func days(from: String, through: String) -> Int {
+        guard let start = date(from), let end = date(through) else { return 0 }
+        return (calendar.dateComponents([.day], from: start, to: end).day ?? -1) + 1
+    }
+
+    /// `iso` moved by `days`.
+    static func adding(_ days: Int, to iso: String) -> String {
+        guard let start = date(iso), let moved = calendar.date(byAdding: .day, value: days, to: start)
+        else { return iso }
+        let parts = calendar.dateComponents([.year, .month, .day], from: moved)
+        return Self.iso(parts.year!, parts.month!, parts.day!)
+    }
+
+    private static func date(_ iso: String) -> Date? {
+        let (y, m, d) = parts(iso)
+        return calendar.date(from: DateComponents(year: y, month: m, day: d))
+    }
+}

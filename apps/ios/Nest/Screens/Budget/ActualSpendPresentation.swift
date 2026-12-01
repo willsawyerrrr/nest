@@ -125,7 +125,7 @@ struct BudgetSpendPresentation {
         guard !line.isUpcoming(on: presentation.today) else { return nil }
         return item(
             SpendWindow(line.frequency, interval: line.intervalCount),
-            amounts: overview.lines[index], startsOn: line.startsOn,
+            amounts: overview.lines[index], startsOn: line.startsOn, retiredOn: line.retiredOn,
             spent: { $0[.budgetLine(id)] })
     }
 
@@ -137,7 +137,7 @@ struct BudgetSpendPresentation {
         else { return nil }
         return item(
             SpendWindow(allowance.frequency, interval: allowance.intervalCount),
-            amounts: summary.allowance, startsOn: nil, spent: { allowanceSpend(memberID, in: $0) })
+            amounts: summary.allowance, startsOn: nil, retiredOn: nil, spent: { allowanceSpend(memberID, in: $0) })
     }
 
     /// A group's fortnight spend: its lines' (a drawn line's counting in its
@@ -159,7 +159,7 @@ struct BudgetSpendPresentation {
     }
 
     private func item(
-        _ window: SpendWindow, amounts: BudgetSummary.Amounts, startsOn: String?,
+        _ window: SpendWindow, amounts: BudgetSummary.Amounts, startsOn: String?, retiredOn: String?,
         spent: (TargetSpend) -> SpendTotals
     ) -> ActualSpendPresentation.ItemSpend? {
         guard let period = spend.spend(window) else { return nil }
@@ -168,6 +168,7 @@ struct BudgetSpendPresentation {
             window: ActualSpendPresentation.windowLabel(window, periods: periods, isCurrent: isCurrent),
             spent: spent(period), plannedCents: window.plannedCents(amounts),
             yearLabel: periods.yearLabel, toDate: spend.yearToDate.map(spent),
-            accruedCents: periods.accruedCents(annualCents: amounts.annualCents, startsOn: startsOn))
+            accruedCents: periods.accruedCents(
+                annualCents: amounts.annualCents, startsOn: startsOn, retiredOn: retiredOn))
     }
 }

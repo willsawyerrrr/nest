@@ -253,11 +253,23 @@ private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-
 
     @Test func accruesTheYearsShareOfDaysRunFromAnyLaterStart() {
         // 146 of 365 days run.
-        #expect(periods.accruedCents(annualCents: 3650_00, startsOn: nil) == 1460_00)
-        #expect(periods.accruedCents(annualCents: 3650_00, startsOn: "2025-01-01") == 1460_00)
+        #expect(periods.accruedCents(annualCents: 3650_00, startsOn: nil, retiredOn: nil) == 1460_00)
+        #expect(periods.accruedCents(annualCents: 3650_00, startsOn: "2025-01-01", retiredOn: nil) == 1460_00)
         // 2026-11-14 through 2026-11-23: 10 days.
-        #expect(periods.accruedCents(annualCents: 3650_00, startsOn: "2026-11-14") == 100_00)
-        #expect(periods.accruedCents(annualCents: 3650_00, startsOn: "2026-12-01") == 0)
+        #expect(periods.accruedCents(annualCents: 3650_00, startsOn: "2026-11-14", retiredOn: nil) == 100_00)
+        #expect(periods.accruedCents(annualCents: 3650_00, startsOn: "2026-12-01", retiredOn: nil) == 0)
+    }
+
+    @Test func stopsAccruingOnTheDayAnItemRetires() {
+        // 2026-07-01 through 2026-09-30, the day before it retired: 92 days.
+        #expect(periods.accruedCents(annualCents: 3650_00, startsOn: nil, retiredOn: "2026-10-01") == 920_00)
+        // 2026-11-14 through 2026-11-19: 6 days.
+        #expect(
+            periods.accruedCents(annualCents: 3650_00, startsOn: "2026-11-14", retiredOn: "2026-11-20") == 60_00)
+        // Retiring after `reference` leaves the year to date untouched.
+        #expect(periods.accruedCents(annualCents: 3650_00, startsOn: nil, retiredOn: "2026-12-01") == 1460_00)
+        // Retired before the financial year began.
+        #expect(periods.accruedCents(annualCents: 3650_00, startsOn: nil, retiredOn: "2026-07-01") == 0)
     }
 }
 

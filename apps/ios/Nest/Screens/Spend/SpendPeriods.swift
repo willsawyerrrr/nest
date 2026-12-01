@@ -88,12 +88,14 @@ struct BudgetSpendPeriods: Equatable, Hashable, Sendable {
     var yearLabel: String { "FY\(year.periodEnd.prefix(4))" }
 
     /// What an item planned at `annualCents` should have accrued by `reference`:
-    /// its annual amount's share of the financial year's days run, counted from
-    /// its start where that falls inside the year.
-    func accruedCents(annualCents: Int64, startsOn: String?) -> Int64 {
+    /// its annual amount's share of the financial year's days it was active
+    /// through `reference`, from its start (`startsOn`) up to the day before it
+    /// retired (`retiredOn`, exclusive).
+    func accruedCents(annualCents: Int64, startsOn: String?, retiredOn: String?) -> Int64 {
         let from = max(year.periodStart, startsOn ?? year.periodStart)
+        let through = retiredOn.map { min(reference, SpendDates.adding(-1, to: $0)) } ?? reference
         let total = SpendDates.days(from: year.periodStart, through: year.periodEnd)
-        let run = from > reference ? 0 : SpendDates.days(from: from, through: reference)
+        let run = from > through ? 0 : SpendDates.days(from: from, through: through)
         guard total > 0 else { return 0 }
         return Int64((Double(annualCents) * Double(run) / Double(total)).rounded())
     }

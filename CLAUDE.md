@@ -859,7 +859,9 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   Every item has a lifespan, `budget_line.starts_on` (default today, backdated
   or future) to the optional `retired_on`: today's plan, the buffer, pay splits,
   goal funding, Siri and the calendar feed count only the items active today, a
-  future item shows as "starts <date>", and spend counts toward an item only
+  future item shows as "starts <date>", the native Budget screen stepped back to
+  an earlier fortnight lists and totals the items active in it (each prorated by
+  its days there, stopped versions read-only), and spend counts toward an item only
   within its lifespan (choices outside it refused). An item spending has
   counted toward is retired (`retire_budget_line`, never un-retired; retiring
   the default names its successor), not deleted (`budget_line_has_spend`), so

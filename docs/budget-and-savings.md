@@ -120,7 +120,8 @@ instead.
   targeting it stop there, existing member choices keep pointing at it, and its
   past spending stays on it — past rent stays on a retired Rent item rather than
   falling to the default. A retired item cannot be chosen for a transaction
-  posted after its retirement, and is hidden from the Budget screen. An item no
+  posted after its retirement, and is hidden from the Budget screen's current
+  fortnight (an earlier fortnight still lists it; see below). An item no
   spending has counted toward can still be deleted.
 - **Change from a date.** For a change of amount, cadence, group or name that
   applies from a day (a rent rise, a new gym price): the item retires that day
@@ -128,6 +129,18 @@ instead.
   so earlier spending stays on the old item and later spending counts toward the
   new one. Editing in place stays, for correcting mistakes, and rewrites the
   item for every period.
+- **Earlier fortnights.** Natively, stepping the Budget screen back to an
+  earlier pay-cycle fortnight lists every item in the plan on any of its days —
+  so each version a change from a date left shows in the fortnights it applied
+  to — with its own figures: each group's planned subtotal counts each item at
+  the share of the fortnight it was in the plan (a changeover fortnight counts
+  each version over its own days, every allowance in full), and each item's plan
+  over its own window is likewise its share of that window. An item that started
+  or stopped within that fortnight says "Started <date>" or "Stopped <date>"; an
+  item starting after it is not listed. Only items still live today offer edit,
+  Stop budgeting and Change from a date; a stopped version is read-only. The
+  current fortnight reads today's plan as described above, and the buffer,
+  Summary and pay splits always do.
 - **Default item.** The household's default item is dated too: uncaught spend
   counts toward the default in force when it was posted. Retiring the default
   item asks for the item that takes over from the retirement day; changing it

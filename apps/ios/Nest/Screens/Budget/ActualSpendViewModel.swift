@@ -37,6 +37,9 @@ final class ActualSpendViewModel {
     /// Whether the fortnight shown holds today, past which there is nothing to step to.
     var isCurrent: Bool { offset == 0 }
 
+    /// The earlier fortnight shown, whose budget items the screen lists; `nil` for today's.
+    var viewing: SpendPeriod? { isCurrent ? nil : period }
+
     /// What a load reads; the screen reloads whenever it changes.
     struct Request: Equatable {
         let offset: Int

@@ -100,3 +100,105 @@ import Testing
         #expect(active("2026-11-30T13:30:00Z") == ["retires"])
     }
 }
+
+/// The Budget screen viewing an earlier fortnight: the items in the plan then,
+/// their own figures, and stopped versions read-only.
+@Suite struct BudgetViewedFortnightTests {
+    private static func line(
+        _ id: String, _ name: String, amountCents: Int, startsOn: String?, retiredOn: String? = nil
+    ) -> BudgetLine {
+        BudgetLine(
+            allowanceMemberId: nil, amountCents: amountCents, breakdownId: nil,
+            createdAt: "2026-01-01T00:00:00Z", destinationAccountId: nil, frequency: .weekly,
+            giftRecipientMemberId: nil, goalId: nil, householdId: "h", id: id, intervalCount: nil,
+            isGiftLine: false, lineGroup: .needs, managementUrl: nil, name: name, retiredOn: retiredOn,
+            startsOn: startsOn, updatedAt: "2026-01-01T00:00:00Z")
+    }
+
+    /// Rent at $700 a week, changed to $720 from 29 Jan, changed again from
+    /// 4 Sep, and stopped from 18 Nov; groceries throughout; a gym from 10 Dec.
+    private static let content: BudgetContent = {
+        var rows = BudgetRows()
+        rows.budgetLines = [
+            line("r1", "Rent", amountCents: 700_00, startsOn: "2026-01-01", retiredOn: "2026-01-29"),
+            line("r2", "Rent", amountCents: 720_00, startsOn: "2026-01-29", retiredOn: "2026-09-04"),
+            line("r3", "Rent", amountCents: 720_00, startsOn: "2026-09-04", retiredOn: "2026-11-18"),
+            line("g", "Groceries", amountCents: 150_00, startsOn: nil),
+            line("n", "Gym", amountCents: 20_00, startsOn: "2026-12-10"),
+        ]
+        let amounts = { (fortnightly: Int64) in
+            BudgetSummary.Amounts(fortnightlyCents: fortnightly, annualCents: fortnightly * 26)
+        }
+        let overview = BudgetOverview(
+            lines: [amounts(1400_00), amounts(1440_00), amounts(1440_00), amounts(300_00), amounts(40_00)],
+            groups: .init(needs: 300_00, wants: 0, discretionary: 0, savings: 0, investments: 0),
+            allowances: [], temporaryActive: [])
+        // Midday UTC on 2 December 2026.
+        return BudgetContent(
+            rows: rows, overview: overview, currentMemberID: nil,
+            now: Date(timeIntervalSince1970: 1_796_212_800))
+    }()
+
+    private func needs(_ start: String? = nil, _ end: String? = nil) -> BudgetGroupSection {
+        let viewing = start.map { SpendPeriod(periodStart: $0, periodEnd: end!) }
+        return BudgetPresentation(content: Self.content, viewing: viewing).groups[0]
+    }
+
+    @Test func aLineOverlapsAFortnightItWasInThePlanForAnyDayOf() {
+        let fortnight = SpendPeriod(periodStart: "2026-01-22", periodEnd: "2026-02-04")
+        let rent = Self.line("r", "Rent", amountCents: 0, startsOn: "2026-01-01", retiredOn: "2026-01-29")
+        #expect(rent.overlaps(fortnight))
+        #expect(rent.activeShare(of: fortnight) == 0.5)
+        #expect(!rent.overlaps(SpendPeriod(periodStart: "2026-01-29", periodEnd: "2026-02-11")))
+        #expect(rent.overlaps(SpendPeriod(periodStart: "2026-01-28", periodEnd: "2026-02-10")))
+        #expect(!Self.line("n", "Gym", amountCents: 0, startsOn: "2026-02-05").overlaps(fortnight))
+        #expect(Self.line("g", "Groceries", amountCents: 0, startsOn: nil).activeShare(of: fortnight) == 1)
+    }
+
+    @Test func todaysFortnightListsLiveAndUpcomingLinesWithTheEngineSubtotal() {
+        let section = needs()
+        #expect(section.lines.map(\.id) == ["g", "n"])
+        #expect(section.subtotalCents == 300_00)
+        #expect(section.lines[1].subtitle == "Weekly · Starts 10 Dec 2026")
+    }
+
+    @Test func anEarlierFortnightListsTheVersionInThePlanThen() {
+        let february = needs("2026-02-05", "2026-02-18")
+        #expect(february.lines.map(\.id) == ["r2", "g"])
+        #expect(february.subtotalCents == 1740_00)
+        #expect(february.lines.allSatisfy { $0.startedOn == nil && $0.stoppedOn == nil })
+
+        #expect(needs("2026-01-01", "2026-01-14").lines.map(\.id) == ["r1", "g"])
+        #expect(needs("2026-10-01", "2026-10-14").lines.map(\.id) == ["r3", "g"])
+        #expect(needs("2026-11-19", "2026-12-02").lines.map(\.id) == ["g"])
+    }
+
+    @Test func aChangeoverFortnightTotalsEachVersionOverItsOwnDays() {
+        let changeover = needs("2026-01-22", "2026-02-04")
+        #expect(changeover.lines.map(\.id) == ["r1", "r2", "g"])
+        // Seven days of each: $700.00 + $720.00, and groceries in full.
+        #expect(changeover.subtotalCents == 1720_00)
+        #expect(changeover.lines[0].subtitle == "Weekly · Stopped 29 Jan 2026")
+        #expect(changeover.lines[1].subtitle == "Weekly · Started 29 Jan 2026")
+    }
+
+    @Test func onlyLinesLiveTodayCanBeEdited() {
+        let november = needs("2026-11-12", "2026-11-25")
+        #expect(november.lines.map(\.id) == ["r3", "g"])
+        #expect(november.lines.map(\.isLive) == [false, true])
+        // Six of fourteen days of $1,440.00, and groceries in full.
+        #expect(november.subtotalCents == 617_14 + 300_00)
+        #expect(november.lines[0].stoppedOn == "2026-11-18")
+    }
+
+    @Test func anItemsPlanInAnEarlierFortnightIsItsShareOfIt() throws {
+        let fortnight = SpendPeriod(periodStart: "2026-01-22", periodEnd: "2026-02-04")
+        var spend = BudgetSpend(periods: BudgetSpendPeriods(fortnight: fortnight, today: "2026-12-02"))
+        spend.byPeriod[fortnight] = TargetSpend(rows: [])
+        let presentation = BudgetSpendPresentation(
+            presentation: BudgetPresentation(content: Self.content, viewing: fortnight), spend: spend,
+            isCurrent: false)
+        #expect(try #require(presentation.line(id: "r1")).period == "That fortnight · $0.00 of $700.00")
+        #expect(try #require(presentation.line(id: "g")).period == "That fortnight · $0.00 of $300.00")
+    }
+}

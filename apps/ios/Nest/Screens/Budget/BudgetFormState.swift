@@ -351,6 +351,12 @@ enum BudgetLifespanCopy {
 
     /// `Starts 1 Mar 2027`.
     static func starts(_ iso: String) -> String { "Starts \(BudgetPresentation.date(iso))" }
+
+    /// `Started 29 Jan 2026`.
+    static func started(_ iso: String) -> String { "Started \(BudgetPresentation.date(iso))" }
+
+    /// `Stopped 18 Nov 2026`.
+    static func stopped(_ iso: String) -> String { "Stopped \(BudgetPresentation.date(iso))" }
 }
 
 /// What stopping a line saves: the day it stops, and the default that takes over.

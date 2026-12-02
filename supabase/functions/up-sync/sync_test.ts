@@ -149,6 +149,7 @@ function deps(overrides: Partial<SyncDeps> = {}): SyncDeps {
     getTransaction: () => Promise.resolve(null),
     syncTransactions: () => Promise.resolve([]),
     deleteTransactions: () => Promise.resolve(),
+    recordCovers: () => Promise.resolve(),
     listCategories: () => Promise.resolve([]),
     syncCategories: () => Promise.resolve(),
     disconnectMember: () => Promise.resolve(),
@@ -515,6 +516,42 @@ Deno.test('runSync advances the mark past automatic transfers it does not land',
 
   assertEquals(landedIds(calls), ['tx-1'])
   assertEquals(recorded, [{ accountId: 'local-acc-1', readThrough: '2026-06-02T08:00:00+10:00' }])
+})
+
+Deno.test("runSync records each account's covers once its rows have landed", async () => {
+  const order: string[] = []
+  const covers: { householdId: string; accountId: string; ids: string[] }[] = []
+  const base = transaction('tx-cover', 'acc-1', null)
+  const cover: UpTransaction = {
+    ...base,
+    attributes: {
+      ...base.attributes,
+      description: 'Cover from Holidays',
+      transactionType: 'Transfer',
+      amount: { currencyCode: 'AUD', value: '40.00', valueInBaseUnits: 40_00 },
+    },
+    relationships: { ...base.relationships, transferAccount: { data: { id: 'saver-1' } } },
+  }
+  await runSync(deps({
+    listAccounts: () => Promise.resolve([account(), account({}, 'acc-2')]),
+    listAccountTransactions: (_token, accountId) =>
+      Promise.resolve(accountId === 'acc-1' ? [transaction('tx-1', 'acc-1', 'travel'), cover] : []),
+    syncTransactions: (_householdId, rows) => {
+      order.push(`land ${rows.map((row) => row.external_id).join()}`)
+      return Promise.resolve([])
+    },
+    recordCovers: (householdId, accountId, read) => {
+      order.push(`covers ${accountId}`)
+      covers.push({ householdId, accountId, ids: read.map((c) => c.external_id) })
+      return Promise.resolve()
+    },
+  }))
+
+  assertEquals(order, ['land tx-1', 'covers local-acc-1', 'covers local-acc-2'])
+  assertEquals(covers, [
+    { householdId: 'h-1', accountId: 'local-acc-1', ids: ['tx-cover'] },
+    { householdId: 'h-1', accountId: 'local-acc-2', ids: [] },
+  ])
 })
 
 Deno.test('runSync leaves an unchanged mark unwritten', async () => {

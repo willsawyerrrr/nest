@@ -5,12 +5,14 @@ import Testing
 
 private func transaction(
     _ id: String, description: String = "Cafe Lune", category: String? = "restaurants-and-cafes",
-    status: String = "settled"
+    status: String = "settled", coveredFrom: String? = nil
 ) throws -> LedgerTransaction {
     try JSONDecoder().decode(
         LedgerTransaction.self,
         from: Data(
-            ReviewFixtures.transaction(id, description: description, category: category, status: status).utf8))
+            ReviewFixtures.transaction(
+                id, description: description, category: category, status: status, coveredFrom: coveredFrom
+            ).utf8))
 }
 
 private func line(_ id: String, _ name: String, _ group: BudgetGroup, startsOn: String? = nil, retiredOn: String? = nil)
@@ -65,6 +67,12 @@ private let targets = SpendTargets(
         #expect(!SpendRuleConditions(descriptionPattern: "woolworths", descriptionMatch: .equals).matches(woolies))
         #expect(
             SpendRuleConditions(descriptionPattern: "WOOLWORTHS METRO", descriptionMatch: .equals).matches(woolies))
+    }
+
+    @Test func matchesACoveredPurchaseOnItsSaver() throws {
+        let covered = try transaction("t1", coveredFrom: "saver")
+        #expect(SpendRuleConditions(accountIds: ["saver"]).matches(covered))
+        #expect(!SpendRuleConditions(accountIds: ["a1"]).matches(covered))
     }
 
     @Test func andsEveryConditionSet() throws {

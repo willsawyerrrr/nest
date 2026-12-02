@@ -83,6 +83,14 @@ Deno.serve(async (request) => {
       })
       if (error) throw new Error(`Failed to delete the transaction: ${error.message}`)
     },
+    recordCovers: async (householdId, accountId, covers) => {
+      const { error } = await supabase.rpc('record_up_covers', {
+        p_household_id: householdId,
+        p_account_id: accountId,
+        p_rows: covers,
+      })
+      if (error) throw new Error(`Failed to record the cover: ${error.message}`)
+    },
     promptReview: (householdId, insertedIds) =>
       promptReviewOfInserted(supabase, householdId, insertedIds),
   })

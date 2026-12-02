@@ -253,6 +253,7 @@ describe('listTransactions', () => {
     reviewed_at: null,
     reviewed_by_member_id: null,
     category_flagged_wrong_at: null,
+    covered_from_account_id: null,
     ...extra,
   })
   const transactions = [
@@ -324,6 +325,25 @@ describe('listTransactions', () => {
       },
     ])
     expect(result.transactions[1]?.counts_toward).toEqual([])
+  })
+
+  it('names the saver a purchase was covered from, where the member can see it', async () => {
+    const { ctx } = fakeContext({
+      tables: {
+        ...tables,
+        transactions: [
+          row('t1', '2026-09-01T00:00:00Z', { covered_from_account_id: 'a-own' }),
+          row('t2', '2026-09-02T00:00:00Z', { covered_from_account_id: 'a-hidden' }),
+          row('t3', '2026-09-03T00:00:00Z'),
+        ],
+      },
+    })
+    const result = await listTransactions(ctx, {})
+    expect(result.transactions.map((t) => t.covered_from)).toEqual([
+      null,
+      { account_id: 'a-hidden', name: null },
+      { account_id: 'a-own', name: 'Alex Spending' },
+    ])
   })
 
   it('filters by account, kind, source category, and dates', async () => {

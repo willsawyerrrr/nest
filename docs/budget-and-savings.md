@@ -169,6 +169,12 @@ transactions" backdates it to a chosen day after a preview of what would move.
 Rules are household-wide; one sending spend to an allowance is that member's
 alone.
 
+A purchase Up covered from a saver (say, a 2Up purchase a member covers from
+their Holidays saver) matches a rule's account condition as though it came from
+that saver, so a rule on Holidays catches it. Its default still follows the
+account it was made on. The Transactions and review screens show it as
+"Covered from Holidays".
+
 The native Payees screen sets rules up a payee at a time: the past three months
 of spending by payee, largest first, where sending a payee somewhere makes a
 "Payee is" rule applied over those months. Review asks where a new payee's

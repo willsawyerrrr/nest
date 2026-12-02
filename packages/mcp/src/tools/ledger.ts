@@ -247,6 +247,7 @@ interface TransactionRow {
   reviewed_at: string | null
   reviewed_by_member_id: string | null
   category_flagged_wrong_at: string | null
+  covered_from_account_id: string | null
 }
 
 const MAX_TRANSACTIONS = 200
@@ -277,7 +278,9 @@ export const listTransactionsInput = z.object({
  * `gifts-and-charity`, `unreviewed` to those awaiting review (see `awaitsReview`), and `note`
  * to those whose note contains the text, ignoring case. `amount_cents` is
  * signed: negative is an outflow. Each carries `counts_toward`, where its
- * spend counts and why (see `countsToward`), empty when it is not spend.
+ * spend counts and why (see `countsToward`), empty when it is not spend, and
+ * `covered_from`, the saver Up covered it from (named when the member can see
+ * the saver), which a spend rule's account condition matches it on.
  */
 export async function listTransactions(
   ctx: NestContext,
@@ -301,10 +304,19 @@ export async function listTransactions(
     })
     .sort((a, b) => b.posted_at.localeCompare(a.posted_at))
   const page = matching.slice(0, input.limit ?? 50)
-  const counts = await countsToward(
-    ctx,
-    page.map((row) => row.id),
-  )
+  const [counts, directory] = await Promise.all([
+    countsToward(
+      ctx,
+      page.map((row) => row.id),
+    ),
+    page.some((row) => row.covered_from_account_id !== null)
+      ? selectAll<DirectoryRow>(ctx, 'account_directory')
+      : Promise.resolve([]),
+  ])
+  const coveredFrom = (id: string | null) =>
+    id === null
+      ? null
+      : { account_id: id, name: directory.find((account) => account.id === id)?.name ?? null }
   return {
     total: matching.length,
     transactions: page.map((row) => ({
@@ -326,6 +338,7 @@ export async function listTransactions(
       reviewed_at: row.reviewed_at,
       reviewed_by_member_id: row.reviewed_by_member_id,
       category_flagged_wrong_at: row.category_flagged_wrong_at,
+      covered_from: coveredFrom(row.covered_from_account_id),
       counts_toward: counts.get(row.id) ?? [],
     })),
   }

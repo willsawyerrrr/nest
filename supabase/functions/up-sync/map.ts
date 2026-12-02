@@ -93,6 +93,46 @@ export function isAutomaticTransfer(tx: UpTransaction): boolean {
 }
 
 /**
+ * A spending-side cover or undo shaped for the `record_up_covers` RPC, which
+ * pairs it with the purchase it covers. Never a ledger row.
+ */
+export interface CoverUpsert {
+  /** Up's id for the cover or undo. */
+  external_id: string
+  /** Up's id for the saver the cover drew on, its `transferAccount`. */
+  from_external_account_id: string
+  /** As Up signs it on the spending account: positive for a cover, negative for an undo. */
+  amount_cents: number
+  /** Up's `createdAt`. */
+  posted_at: string
+}
+
+/** How Up describes a cover (or its undo) on the spending account it covered. */
+const SPENDING_SIDE_COVER = /^(Undo )?Cover from /
+
+/**
+ * The cover {@link isAutomaticTransfer} keeps out of the ledger, when `tx` is
+ * one on the spending account it covered: `Cover from <saver>`, positive, or
+ * `Undo Cover from <saver>`, negative, naming the saver as its
+ * `transferAccount`. Null for anything else, the saver's mirror
+ * `Cover to <spending>` included.
+ */
+export function mapCover(tx: UpTransaction): CoverUpsert | null {
+  const { attributes, relationships } = tx
+  const saver = relationships.transferAccount.data
+  const match = SPENDING_SIDE_COVER.exec(attributes.description)
+  if (attributes.transactionType !== 'Transfer' || !saver || !match) return null
+  const amountCents = attributes.amount.valueInBaseUnits
+  if ((match[1] === undefined) !== (amountCents > 0)) return null
+  return {
+    external_id: tx.id,
+    from_external_account_id: saver.id,
+    amount_cents: amountCents,
+    posted_at: attributes.createdAt,
+  }
+}
+
+/**
  * Maps an Up transaction to a ledger transaction row, resolving its account from
  * `accounts` (keyed by Up account id) so household and member attribution come
  * from the account the money moved through — `member_id` is the account's owner,

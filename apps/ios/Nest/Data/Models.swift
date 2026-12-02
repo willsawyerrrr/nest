@@ -974,6 +974,9 @@ struct LedgerTransaction: NestRow {
     let categoryFlaggedWrongAt: String?
     let categoryFlaggedWrongByMemberId: String?
     let categoryId: String?
+    /// The saver Up covered this purchase from; nil when uncovered. Spend rules
+    /// match its account condition on this account.
+    let coveredFromAccountId: String?
     let createdAt: String
     let deepLinkUrl: String?
     let description: String
@@ -1004,6 +1007,7 @@ struct LedgerTransaction: NestRow {
         case categoryFlaggedWrongAt = "category_flagged_wrong_at"
         case categoryFlaggedWrongByMemberId = "category_flagged_wrong_by_member_id"
         case categoryId = "category_id"
+        case coveredFromAccountId = "covered_from_account_id"
         case createdAt = "created_at"
         case deepLinkUrl = "deep_link_url"
         case description

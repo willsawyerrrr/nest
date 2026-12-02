@@ -97,6 +97,7 @@ const transaction = (
   reviewed_by_member_id: null,
   category_flagged_wrong_at: null,
   category_flagged_wrong_by_member_id: null,
+  covered_from_account_id: null,
   external_id: `ext-${id}`,
   kind: 'expense',
   member_id: ME,

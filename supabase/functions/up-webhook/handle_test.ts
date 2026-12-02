@@ -64,6 +64,7 @@ function fakes(overrides: Partial<DeliveryDeps> = {}) {
   const synced: TransactionUpsert[][] = []
   const deleted: string[][] = []
   const prompted: Array<{ householdId: string; ids: string[] }> = []
+  const covers: Array<{ accountId: string; ids: string[] }> = []
   const deps: DeliveryDeps = {
     secretFor: () => Promise.resolve(SECRET),
     householdFor: () => Promise.resolve('h-1'),
@@ -83,13 +84,17 @@ function fakes(overrides: Partial<DeliveryDeps> = {}) {
       deleted.push(ids)
       return Promise.resolve()
     },
+    recordCovers: (_householdId, accountId, read) => {
+      covers.push({ accountId, ids: read.map((cover) => cover.external_id) })
+      return Promise.resolve()
+    },
     promptReview: (householdId, ids) => {
       prompted.push({ householdId, ids })
       return Promise.resolve()
     },
     ...overrides,
   }
-  return { deps, synced, deleted, prompted }
+  return { deps, synced, deleted, prompted, covers }
 }
 
 async function deliver(body: string, deps: DeliveryDeps, memberId: string | null = MEMBER) {
@@ -213,4 +218,32 @@ Deno.test('a signed body that is not JSON, or names no transaction, is a 400', a
 Deno.test('an unknown event type is acknowledged', async () => {
   const { deps } = fakes()
   assertEquals((await deliver(event('SOMETHING_NEW', null), deps)).body, 'Ignored')
+})
+
+Deno.test('a cover is recorded, never landed', async () => {
+  const base = transaction()
+  const cover: UpTransaction = {
+    ...base,
+    attributes: {
+      ...base.attributes,
+      description: 'Cover from Holidays',
+      transactionType: 'Transfer',
+      amount: { currencyCode: 'AUD', value: '4.50', valueInBaseUnits: 4_50 },
+    },
+    relationships: { ...base.relationships, transferAccount: { data: { id: 'up-saver' } } },
+  }
+  const { deps, synced, prompted, covers } = fakes({
+    getTransaction: () => Promise.resolve(cover),
+  })
+  const result = await deliver(event('TRANSACTION_CREATED'), deps)
+  assertEquals(result, { status: 200, body: 'OK', insertedIds: [] })
+  assertEquals(synced, [])
+  assertEquals(prompted, [])
+  assertEquals(covers, [{ accountId: 'acc-1', ids: ['tx-1'] }])
+})
+
+Deno.test("a landed expense re-pairs its account's covers", async () => {
+  const { deps, covers } = fakes()
+  await deliver(event('TRANSACTION_SETTLED'), deps)
+  assertEquals(covers, [{ accountId: 'acc-1', ids: [] }])
 })

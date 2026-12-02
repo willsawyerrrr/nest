@@ -209,6 +209,11 @@ private let targets = SpendTargets(
 
     private let groceries = SpendRuleConditions(upCategoryIds: ["groceries"])
 
+    @Test func headsThePreviewWithWhatTheRuleWouldCount() {
+        #expect(SpendRuleMatch.heading(1) == "Would count 1 transaction from the last 90 days here")
+        #expect(SpendRuleMatch.heading(3) == "Would count 3 transactions from the last 90 days here")
+    }
+
     @Test func leavesANewRuleWhatARuleAheadTakes() throws {
         #expect(try content().matches(groceries).map(\.id) == ["t2"])
     }

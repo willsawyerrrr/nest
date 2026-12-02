@@ -272,7 +272,8 @@ edited, stopped, or added. The rule form ANDs payee (contains or is), Up
 categories, accounts, amount (any, exactly, or between) and Up message / Up note
 / Nest note text, and previews the spend from the last 90 days it matches
 (`SpendRuleConditions.matches`, mirroring `spend_resolution`'s tests) and would
-take, with where each counts now: not spend a member sent somewhere (a split
+take, headed "Would count N transactions from the last 90 days here", with where
+each counts now: not spend a member sent somewhere (a split
 included), nor spend a live rule ahead of it takes. A new rule goes last in the
 household's order and an edited one keeps its place; a co-member's private rule,
 known only by its claim, is ahead of a new rule and of an edited one whose saved

@@ -18,6 +18,11 @@ struct SpendRuleMatch: Equatable, Sendable, Identifiable {
     /// `20 Nov 2026 · now Groceries`.
     let detail: String
     let amountCents: Int
+
+    /// The preview's heading for `count` matches: `Would count 3 transactions from the last 90 days here`.
+    static func heading(_ count: Int) -> String {
+        "Would count \(count) transaction\(count == 1 ? "" : "s") from the last \(SpendRulesRows.previewDays) days here"
+    }
 }
 
 /// What the editor renders for one target.

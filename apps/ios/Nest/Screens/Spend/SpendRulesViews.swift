@@ -377,9 +377,7 @@ private struct MatchesPreview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(
-                "Matches \(matches.count) transaction\(matches.count == 1 ? "" : "s") from the last \(SpendRulesRows.previewDays) days"
-            )
+            Text(SpendRuleMatch.heading(matches.count))
             .font(.system(size: 14, weight: .medium)).foregroundStyle(NestColor.text)
             ForEach(matches.prefix(8)) { match in
                 HStack(alignment: .firstTextBaseline) {

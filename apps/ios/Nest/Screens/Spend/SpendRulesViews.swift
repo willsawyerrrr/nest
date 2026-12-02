@@ -274,7 +274,7 @@ private struct SpendRuleFormView: View {
                 InflowTextInput(text: $draft.text, identifier: "spend-rule-text")
             }
             if let conditions = draft.conditions {
-                MatchesPreview(matches: content.matches(conditions))
+                MatchesPreview(matches: content.matches(conditions, editing: rule?.id))
             }
             BackdateFields(applyFrom: $draft.applyFrom, today: content.today)
             if let moves = save.moves, save.isPreviewed(draft) {

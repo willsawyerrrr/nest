@@ -31,12 +31,22 @@ private func member(_ id: String, _ name: String, user: String) -> Member {
 }
 
 private func resolution(
-    _ id: String, _ target: SpendTarget, reason: SpendResolutionReason = .rule, status: String = "settled"
+    _ id: String, _ target: SpendTarget, reason: SpendResolutionReason = .rule, status: String = "settled",
+    rule: String? = nil
 ) -> SpendResolutionRow {
     SpendResolutionRow(
         transactionId: id, postedAt: "2026-11-20T02:30:00+00:00", status: status, targetKind: target.kind,
         budgetLineId: target.budgetLineId, allowanceMemberId: target.allowanceMemberId, amountCents: 42_50,
-        reason: reason, ruleId: nil, ruleVersion: nil)
+        reason: reason, ruleId: rule, ruleVersion: rule == nil ? nil : 1)
+}
+
+private func rule(_ id: String, _ target: SpendTarget, order: Int, payee: String? = nil) -> CurrentSpendRule {
+    CurrentSpendRule(
+        accountIds: nil, allowanceMemberId: target.allowanceMemberId, amountCents: nil,
+        amountMaxCents: nil, amountMinCents: nil, budgetLineId: target.budgetLineId, createdAt: nil,
+        descriptionMatch: .contains, descriptionPattern: payee ?? id, firstValidFrom: nil, householdId: "h", id: id,
+        sortOrder: order, targetKind: target.kind, textPattern: nil, upCategoryIds: nil, validFrom: nil,
+        version: 1)
 }
 
 private let utc: Calendar = {
@@ -155,15 +165,6 @@ private let targets = SpendTargets(
 }
 
 @Suite struct SpendRulesRowsTests {
-    private func rule(_ id: String, _ target: SpendTarget, order: Int) -> CurrentSpendRule {
-        CurrentSpendRule(
-            accountIds: nil, allowanceMemberId: target.allowanceMemberId, amountCents: nil,
-            amountMaxCents: nil, amountMinCents: nil, budgetLineId: target.budgetLineId, createdAt: nil,
-            descriptionMatch: .contains, descriptionPattern: id, firstValidFrom: nil, householdId: "h", id: id,
-            sortOrder: order, targetKind: target.kind, textPattern: nil, upCategoryIds: nil, validFrom: nil,
-            version: 1)
-    }
-
     @Test func movesATargetsRuleAmongItsOwnKeepingTheOthersInPlace() {
         var rows = SpendRulesRows()
         rows.rules = [
@@ -174,6 +175,77 @@ private let targets = SpendTargets(
         #expect(rows.reordered(moving: "g2", by: -1, within: .budgetLine("g")) == ["g2", "r1", "g1", "n1"])
         #expect(rows.reordered(moving: "g1", by: -1, within: .budgetLine("g")) == nil)
         #expect(rows.reordered(moving: "n1", by: 1, within: .notBudgeted) == nil)
+    }
+}
+
+@Suite struct SpendRuleMatchesTests {
+    /// A butcher's and a grocer's spend, the butcher's caught by a Rent rule.
+    private func content(
+        rules: [CurrentSpendRule] = [rule("r1", .budgetLine("r"), order: 1, payee: "Butcher")],
+        resolutions: [SpendResolutionRow]? = nil, lines: [BudgetLine] = []
+    ) throws -> SpendRulesContent {
+        var rows = SpendRulesRows()
+        rows.rules = rules
+        rows.lines = [line("g", "Groceries", .needs), line("r", "Rent", .needs)] + lines
+        rows.transactions = [
+            try transaction("t1", description: "Butcher Bros", category: "groceries"),
+            try transaction("t2", description: "Woolworths", category: "groceries"),
+        ]
+        rows.resolutions =
+            resolutions ?? [
+                resolution("t1", .budgetLine("r"), rule: "r1"), resolution("t2", .notBudgeted, reason: .default),
+            ]
+        return SpendRulesContent(
+            rows: rows, target: .budgetLine("g"), targets: targets, today: "2026-12-02", calendar: utc)
+    }
+
+    private let groceries = SpendRuleConditions(upCategoryIds: ["groceries"])
+
+    @Test func leavesANewRuleWhatARuleAheadTakes() throws {
+        #expect(try content().matches(groceries).map(\.id) == ["t2"])
+    }
+
+    @Test func leavesAnEditedRuleOnlyWhatTheRulesBeforeItTake() throws {
+        let rules = [
+            rule("g1", .budgetLine("g"), order: 1, payee: "Woolworths"),
+            rule("r1", .budgetLine("r"), order: 2, payee: "Butcher"),
+        ]
+        let content = try content(
+            rules: rules,
+            resolutions: [
+                resolution("t1", .budgetLine("r"), rule: "r1"), resolution("t2", .budgetLine("g"), rule: "g1"),
+            ])
+        #expect(content.matches(groceries, editing: "g1").map(\.id) == ["t1", "t2"])
+        #expect(content.matches(groceries, editing: "g1").first?.detail == "20 Nov 2026 · now Rent")
+        #expect(content.matches(groceries).map(\.id).isEmpty)
+    }
+
+    @Test func leavesWhatAMemberSentSomewhereOrSplit() throws {
+        let content = try content(
+            rules: [],
+            resolutions: [
+                resolution("t1", .budgetLine("r"), reason: .memberChoice),
+                resolution("t1", .notBudgeted, reason: .memberChoice),
+                resolution("t2", .budgetLine("r"), reason: .confirmedSuggestion),
+            ])
+        #expect(content.matches(groceries).isEmpty)
+    }
+
+    @Test func leavesWhatACoMembersPrivateRuleTakesAheadOfIt() throws {
+        let content = try content(
+            rules: [rule("g1", .budgetLine("g"), order: 1, payee: "Woolworths")],
+            resolutions: [resolution("t1", .allowance("m2")), resolution("t2", .allowance("m2"))])
+        // Every rule is ahead of a new one.
+        #expect(content.matches(groceries).isEmpty)
+        // It beat the edited rule where that rule's saved conditions match.
+        #expect(content.matches(groceries, editing: "g1").map(\.id) == ["t1"])
+    }
+
+    @Test func aRuleAheadTakesNothingOutsideItsItemsLifespan() throws {
+        let content = try content(
+            rules: [rule("o1", .budgetLine("old"), order: 1, payee: "Butcher")],
+            lines: [line("old", "Old gym", .wants, retiredOn: "2026-11-01")])
+        #expect(content.matches(groceries).map(\.id) == ["t1", "t2"])
     }
 }
 
@@ -308,7 +380,8 @@ private let targets = SpendTargets(
         #expect(content.rules.map(\.id) == ["s1"])
         #expect(content.rules.first?.conditions == ["Payee contains “Woolworths”"])
         #expect(content.rules.first?.since == "Applies from 1 Jul 2026")
-        let matches = content.matches(SpendRuleConditions(descriptionPattern: "woolworths", descriptionMatch: .contains))
+        let matches = content.matches(
+            SpendRuleConditions(descriptionPattern: "woolworths", descriptionMatch: .contains), editing: "s1")
         // t2 has no resolution, so it is not spend in the window.
         #expect(matches.map(\.id) == ["t1"])
         #expect(matches.first?.detail == "20 Nov 2026 · now Not budgeted")

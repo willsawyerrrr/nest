@@ -75,23 +75,44 @@ struct SpendRulesContent: Equatable, Sendable {
         return lines
     }
 
-    /// The window's spend transactions `conditions` matches, newest first, and
-    /// where each counts now. A budget item's rule matches only within its lifespan.
-    func matches(_ conditions: SpendRuleConditions) -> [SpendRuleMatch] {
+    /// The window's spend transactions `conditions` matches and the rule would
+    /// take, newest first, and where each counts now. A transaction a member
+    /// sent somewhere (a split included) stays put, and one a live rule ahead
+    /// takes is that rule's: a new rule (no `ruleID`) goes last in the
+    /// household's order, and the edited rule `ruleID` keeps its place. A
+    /// budget item's rule matches only within its lifespan.
+    func matches(_ conditions: SpendRuleConditions, editing ruleID: String? = nil) -> [SpendRuleMatch] {
         let resolved = Dictionary(grouping: rows.resolutions, by: \.transactionId)
         let line = target.budgetLineId.flatMap { id in rows.lines.first { $0.id == id } }
+        let position = ruleID.flatMap { id in rows.rules.firstIndex { $0.id == id } }
+        let ahead = rows.rules[..<(position ?? rows.rules.endIndex)].filter { $0.id != ruleID }
+        let edited = position.map { SpendRuleConditions(rows.rules[$0]) }
         return rows.transactions.compactMap { transaction in
-            guard let resolution = resolved[transaction.id], conditions.matches(transaction) else {
-                return nil
-            }
+            guard let resolution = resolved[transaction.id], let now = resolution.first,
+                conditions.matches(transaction)
+            else { return nil }
             let day = GiftsPresentation.localDate(transaction.postedAt, calendar: calendar)
             if let line, !line.isActive(on: day) { return nil }
-            let now = resolution.count == 1 ? resolution[0].target.map(targets.name) ?? "" : "Split"
+            if resolution.contains(where: { $0.reason == .memberChoice || $0.reason == .confirmedSuggestion }) {
+                return nil
+            }
+            if ahead.contains(where: { takes($0, transaction, on: day) }) { return nil }
+            // A co-member's private rule, unnamed: ahead of a new rule, and of an
+            // edited one whose saved conditions it beat.
+            if now.reason == .rule, now.ruleId == nil, edited?.matches(transaction) ?? true { return nil }
             return SpendRuleMatch(
                 id: transaction.id,
                 title: transaction.description.isEmpty ? "Card purchase" : transaction.description,
-                detail: "\(BudgetPresentation.date(day)) · now \(now)", amountCents: transaction.amountCents)
+                detail: "\(BudgetPresentation.date(day)) · now \(now.target.map(targets.name) ?? "")",
+                amountCents: transaction.amountCents)
         }
+    }
+
+    /// Whether the live `rule` takes `transaction`, posted on local day `day`.
+    private func takes(_ rule: CurrentSpendRule, _ transaction: LedgerTransaction, on day: String) -> Bool {
+        guard SpendRuleConditions(rule).matches(transaction) else { return false }
+        guard let id = rule.budgetLineId, let line = rows.lines.first(where: { $0.id == id }) else { return true }
+        return line.isActive(on: day)
     }
 
     /// A move's line in the backdate preview: `20 Nov 2026 · Groceries → Rent`.

@@ -1,12 +1,23 @@
 import { Stack, Text } from '@mantine/core'
+import type { ActualSpend } from '../hooks/useActualSpend'
 import type { BudgetLine, BudgetLineInput } from '../hooks/useBudgetLines'
 import type { MemberAllowance, MemberAllowanceInput } from '../hooks/useMemberAllowances'
 import type { TemporaryItem, TemporaryItemInput } from '../hooks/useTemporaryItems'
 import { allowanceChoices, allowanceName, toPlanAllowance } from '../lib/allowances'
 import type { BudgetGroup } from '../lib/domain'
 import type { PromoteDraft } from '../lib/promoteDraft'
+import {
+  allowanceSpend,
+  groupSpendOf,
+  lineSpend,
+  notBudgetedSpend,
+  overlaps,
+  viewedSubtotal,
+  type BudgetSpendContext,
+} from '../lib/spend'
+import { ActualSpendBar } from './ActualSpend'
 import { BudgetLineForm } from './BudgetLineForm'
-import { BudgetLineList } from './BudgetLineList'
+import { BudgetLineList, type BudgetLineSpend } from './BudgetLineList'
 import type { DerivedLineValues } from './DerivedBudgetLineForm'
 import { MemberAllowanceList } from './MemberAllowanceList'
 import { PageSection } from './PageSection'
@@ -41,6 +52,14 @@ interface BudgetScreenProps {
   promoteDraft?: PromoteDraft | null
   /** Called once the promoted draft has been saved or dismissed, to clear it. */
   onPromoteConsumed?: () => void
+  /** The actual spend over the fortnight shown; omitted shows the plan alone. */
+  actual?: ActualSpend | undefined
+  /**
+   * Every budget line, retired and not yet started included: an earlier
+   * fortnight lists the lines in the plan during it, and spend counts toward
+   * them all.
+   */
+  allLines?: BudgetLine[] | undefined
 }
 
 /** Presentational budget-line + temporary-item management. Persistence lives in the caller. */
@@ -63,7 +82,33 @@ export function BudgetScreen({
   onDeleteItem,
   promoteDraft,
   onPromoteConsumed,
+  actual,
+  allLines = lines,
 }: BudgetScreenProps) {
+  const context: BudgetSpendContext | null =
+    actual?.periods != null
+      ? {
+          periods: actual.periods,
+          byPeriod: actual.byPeriod,
+          isCurrent: actual.isCurrent,
+          today: actual.today,
+        }
+      : null
+  const viewing = context && !context.isCurrent ? context.periods.fortnight : null
+  const listed = viewing ? allLines.filter((line) => overlaps(line, viewing)) : lines
+  const spend: BudgetLineSpend | undefined = context
+    ? {
+        line: (line) => lineSpend(context, line),
+        group: (group, planned) =>
+          groupSpendOf(
+            context,
+            group,
+            planned,
+            allLines,
+            allowances.map((allowance) => allowance.member_id),
+          ),
+      }
+    : undefined
   const drawable = allowances.flatMap((allowance) => {
     const member = members.find((candidate) => candidate.id === allowance.member_id)
     return member
@@ -93,8 +138,23 @@ export function BudgetScreen({
           />
         </Stack>
       )}
+      {actual && (
+        <ActualSpendBar
+          period={actual.periods?.fortnight ?? null}
+          isCurrent={actual.isCurrent}
+          notBudgeted={context && notBudgetedSpend(context)}
+          failed={actual.failed}
+          onPrevious={actual.previous}
+          onNext={actual.next}
+        />
+      )}
       <BudgetLineList
-        lines={lines}
+        lines={listed}
+        spend={spend}
+        subtotalFor={
+          viewing ? (group) => viewedSubtotal(group, viewing, listed, allowances) : undefined
+        }
+        isLive={(line) => line.retired_on === null || (context?.today ?? '') < line.retired_on}
         goals={goals}
         accounts={accounts}
         allowances={drawable}
@@ -107,6 +167,14 @@ export function BudgetScreen({
             lines={lines}
             accounts={accounts}
             onUpdate={onUpdateAllowance}
+            spendOf={
+              context
+                ? (memberId) => {
+                    const allowance = allowances.find((row) => row.member_id === memberId)
+                    return allowance ? allowanceSpend(context, allowance, allLines) : null
+                  }
+                : undefined
+            }
           />
         }
         breakdowns={breakdowns}

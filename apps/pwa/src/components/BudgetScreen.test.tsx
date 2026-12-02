@@ -1,7 +1,13 @@
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { makeBudgetLine, makeMemberAllowance, makeTemporaryItem } from '../test/fixtures'
+import { budgetSpendPeriods } from '../lib/spend'
+import {
+  makeActualSpend,
+  makeBudgetLine,
+  makeMemberAllowance,
+  makeTemporaryItem,
+} from '../test/fixtures'
 import { render, screen, waitFor, within } from '../test/render'
 import { BudgetScreen } from './BudgetScreen'
 
@@ -34,6 +40,66 @@ function renderScreen(overrides: Partial<Parameters<typeof BudgetScreen>[0]> = {
 }
 
 describe('BudgetScreen', () => {
+  it('shows the fortnight’s actual spend beside the plan', () => {
+    renderScreen({ actual: makeActualSpend() })
+    expect(screen.getByText('Spent this fortnight')).toBeInTheDocument()
+    expect(screen.getByLabelText('Reconciled fortnight')).toHaveTextContent(
+      '12 Nov 2026 – 25 Nov 2026',
+    )
+    expect(screen.getByRole('button', { name: 'Next fortnight' })).toBeDisabled()
+    expect(screen.getByText('$45.10 not budgeted (incl. $45.10 pending)')).toBeInTheDocument()
+    expect(screen.getByLabelText('Needs actual spend $120.00 spent')).toBeInTheDocument()
+    expect(screen.getByText('This fortnight · $120.00 of $500.00')).toBeInTheDocument()
+  })
+
+  it('steps to the previous fortnight and names a failed read', async () => {
+    const user = userEvent.setup()
+    const actual = makeActualSpend({ failed: true, isCurrent: false })
+    renderScreen({ actual })
+    await user.click(screen.getByRole('button', { name: 'Previous fortnight' }))
+    await user.click(screen.getByRole('button', { name: 'Next fortnight' }))
+    expect(actual.previous).toHaveBeenCalled()
+    expect(actual.next).toHaveBeenCalled()
+    expect(screen.getByText('Could not load spending. Please try again.')).toBeInTheDocument()
+  })
+
+  it('shows each allowance’s spend', () => {
+    renderScreen({
+      members: [
+        { id: 'm1', name: 'Ada' },
+        { id: 'm2', name: 'Bo' },
+      ],
+      allowances: [makeMemberAllowance(), makeMemberAllowance({ id: 'al2', member_id: 'm2' })],
+      actual: makeActualSpend(),
+    })
+    expect(screen.getAllByText('This fortnight · $0.00 of $200.00')).toHaveLength(2)
+  })
+
+  it('lists the lines in the plan during an earlier fortnight, a stopped one read-only', () => {
+    const periods = budgetSpendPeriods(
+      { periodStart: '2026-10-29', periodEnd: '2026-11-11' },
+      '2026-11-20',
+    )
+    renderScreen({
+      allLines: [
+        makeBudgetLine({ id: 'l1', line_group: 'needs', name: 'Rent' }),
+        makeBudgetLine({
+          id: 'l2',
+          line_group: 'needs',
+          name: 'Old gym',
+          retired_on: '2026-11-05',
+        }),
+        makeBudgetLine({ id: 'l3', line_group: 'needs', name: 'Gone', retired_on: '2026-10-01' }),
+      ],
+      actual: makeActualSpend({ periods, byPeriod: new Map(), isCurrent: false }),
+    })
+    expect(screen.getByText('Spent that fortnight')).toBeInTheDocument()
+    expect(screen.getByText('Old gym')).toBeInTheDocument()
+    expect(screen.queryByText('Gone')).not.toBeInTheDocument()
+    const card = screen.getByText('Old gym').closest('.mantine-Card-root') as HTMLElement
+    expect(within(card).queryByRole('button', { name: /edit/i })).not.toBeInTheDocument()
+  })
+
   it('renders the budget-line list and the temporary-item list', () => {
     renderScreen()
     expect(screen.getByRole('heading', { name: 'Budget' })).toBeInTheDocument()

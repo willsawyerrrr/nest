@@ -1,5 +1,7 @@
+import { vi } from 'vitest'
 import type { AccountDirectoryEntry } from '../hooks/useAccountDirectory'
 import type { Account } from '../hooks/useAccounts'
+import type { ActualSpend } from '../hooks/useActualSpend'
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import type { GiftDiscretionaryBudget, GiftPurchase } from '../hooks/useGifts'
 import type { Goal } from '../hooks/useGoals'
@@ -17,6 +19,7 @@ import {
   type GiftTransaction,
   type GiftTransactionDismissal,
 } from '../lib/giftCandidates'
+import { allPeriods, budgetSpendPeriods, periodKey, targetSpend } from '../lib/spend'
 import type { ReviewTransaction } from '../lib/transactionReview'
 
 /** Builds a household member row, overriding any field a test cares about. */
@@ -396,6 +399,41 @@ export function makeReviewTransaction(
     notes: null,
     reviewed_at: null,
     category_flagged_wrong_at: null,
+    ...overrides,
+  }
+}
+
+/** Builds the Budget screen's actual spend over the fortnight of 12 Nov 2026, $120 on `l1` and $45.10 pending Not budgeted. */
+export function makeActualSpend(overrides: Partial<ActualSpend> = {}): ActualSpend {
+  const periods = budgetSpendPeriods(
+    { periodStart: '2026-11-12', periodEnd: '2026-11-25' },
+    '2026-11-20',
+  )
+  const spend = targetSpend([
+    {
+      target_kind: 'budget_line',
+      budget_line_id: 'l1',
+      allowance_member_id: null,
+      status: 'settled',
+      spent_cents: 120_00,
+    },
+    {
+      target_kind: 'not_budgeted',
+      budget_line_id: null,
+      allowance_member_id: null,
+      status: 'pending',
+      spent_cents: 45_10,
+    },
+  ])
+  return {
+    today: '2026-11-20',
+    periods,
+    byPeriod: new Map(allPeriods(periods).map((period) => [periodKey(period), spend])),
+    failed: false,
+    isCurrent: true,
+    previous: vi.fn(),
+    next: vi.fn(),
+    reload: vi.fn(),
     ...overrides,
   }
 }

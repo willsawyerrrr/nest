@@ -30,6 +30,7 @@ vi.mock('../hooks/useTemporaryItems', () => ({ useTemporaryItems: hooks.useTempo
 vi.mock('../hooks/useGoals', () => ({ useGoals: hooks.useGoals }))
 vi.mock('../hooks/useGifts', () => ({ useGifts: hooks.useGifts }))
 vi.mock('../hooks/useBreakdowns', () => ({ useBreakdowns: hooks.useBreakdowns }))
+vi.mock('../hooks/useActualSpend', () => ({ useActualSpend: () => ({ periods: null }) }))
 vi.mock('../hooks/useAccountDirectory', () => ({
   useAccountDirectory: hooks.useAccountDirectory,
 }))

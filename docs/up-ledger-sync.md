@@ -583,8 +583,7 @@ Purely PostgREST + RLS (no new edge functions): the household already reads
 Every spend transaction counts toward a **target**: a budget item, a member's
 allowance, or Not budgeted. The native Budget screen shows each item's,
 allowance's and group's actual beside its plan, and Not budgeted's total, from
-the per-target reads below; the PWA's Budget tab shows each group's actual for a
-fortnight through the category → group map. The plan stays plan-only — nothing about a line or
+the per-target reads below, as does the PWA's. The plan stays plan-only — nothing about a line or
 the buffer moves with spend.
 
 ### Decisions
@@ -741,7 +740,14 @@ the buffer moves with spend.
   and write a choice through `set_transaction_spend_target` /
   `clear_transaction_spend_target`. See
   [`native-screens.md`](native-screens.md#budget-and-allowance).
-- The PWA's Budget tab shows the plan alone, with no actual spend.
+- The PWA's Budget and Allowance screens read the same per-target view:
+  `useActualSpend` places the fortnight from the stored inflows
+  (`baselineInflows`, never the planning sandbox) and reads
+  `actual_spend_by_target` for each distinct period through React Query, keyed
+  by its range; `lib/spend.ts` mirrors `SpendWindow`, `BudgetSpendPeriods` and
+  `BudgetSpendPresentation`. Stepping back lists the lines in the plan during
+  that fortnight, prorated, stopped ones read-only. A budget-line write
+  refetches the spend.
 
 ## 4. Actual PAYG tax paid vs estimate
 

@@ -1,5 +1,6 @@
 import { Progress, Stack, Text } from '@mantine/core'
 import { fortnightlyCents } from '@nest/plan'
+import type { ActualSpend } from '../hooks/useActualSpend'
 import type { BudgetLine, BudgetLineInput } from '../hooks/useBudgetLines'
 import { useConfirmDelete } from '../hooks/useConfirmDelete'
 import { useInlineEditing } from '../hooks/useInlineEditing'
@@ -8,6 +9,8 @@ import { allowanceChoices, allowanceName, toPlanAllowance } from '../lib/allowan
 import { resolveRoute } from '../lib/budgetLineRoute'
 import { formatFrequency } from '../lib/frequency'
 import { formatPerFortnight } from '../lib/money'
+import { allowanceSpend, lineSpend, type BudgetSpendContext } from '../lib/spend'
+import { ItemSpendLine } from './ActualSpend'
 import { AddButton } from './AddButton'
 import { BreakdownPageLayout } from './BreakdownPageLayout'
 import { BudgetLineForm } from './BudgetLineForm'
@@ -26,6 +29,10 @@ interface AllowanceScreenProps {
   onCreate: (input: BudgetLineInput) => Promise<void>
   onUpdate: (id: string, input: BudgetLineInput) => Promise<void>
   onDelete: (id: string) => Promise<void>
+  /** The current fortnight's actual spend; omitted shows the plan alone. */
+  actual?: ActualSpend | undefined
+  /** Every budget line, retired ones included, whose spend counts toward the allowance. */
+  allLines?: BudgetLine[] | undefined
 }
 
 /**
@@ -42,7 +49,19 @@ export function AllowanceScreen({
   onCreate,
   onUpdate,
   onDelete,
+  actual,
+  allLines = lines,
 }: AllowanceScreenProps) {
+  const context: BudgetSpendContext | null =
+    actual?.periods != null
+      ? {
+          periods: actual.periods,
+          byPeriod: actual.byPeriod,
+          isCurrent: actual.isCurrent,
+          today: actual.today,
+        }
+      : null
+  const spend = context && allowanceSpend(context, allowance, allLines)
   const name = allowanceName(memberName)
   const planAllowance = toPlanAllowance(allowance)
   const choices = allowanceChoices([{ name, allowance: planAllowance }], lines, allowance.member_id)
@@ -78,6 +97,7 @@ export function AllowanceScreen({
         <Text size="xs" c="dimmed">
           Drawn {formatPerFortnight(drawn)} · Left {formatPerFortnight(Math.max(0, share - drawn))}
         </Text>
+        {spend && <ItemSpendLine title={name} spend={spend} />}
       </Stack>
 
       <GroupSection title="Items" subtotalCents={drawn}>
@@ -103,6 +123,7 @@ export function AllowanceScreen({
               key={line.id}
               line={line}
               route={resolveRoute(line, goals, new Map(), allowanceNames)}
+              spend={context && lineSpend(context, line)}
               onEdit={() => startEditing(line.id)}
               onDelete={() =>
                 confirm({

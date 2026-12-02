@@ -6,7 +6,9 @@ import type { BudgetLine } from '../hooks/useBudgetLines'
 import { useIsWide } from '../hooks/useIsWide'
 import type { LineRoute } from '../lib/budgetLineRoute'
 import { formatFrequency } from '../lib/frequency'
+import type { ItemSpend } from '../lib/spend'
 import { AccountIcon } from './AccountIcon'
+import { ItemSpendLine } from './ActualSpend'
 import { AppCard } from './AppCard'
 import { EditAction } from './EditAction'
 import { EditDeleteActions } from './EditDeleteActions'
@@ -116,7 +118,7 @@ function BudgetLineRow({
   route?: LineRoute | undefined
   source?: DerivedSource | undefined
   onEdit?: (() => void) | undefined
-  onDelete?: () => void
+  onDelete?: (() => void) | undefined
 }) {
   const fortnightly = fortnightlyCents(
     line.amount_cents,
@@ -182,7 +184,7 @@ function BudgetLineCard({
   route?: LineRoute | undefined
   source?: DerivedSource | undefined
   onEdit?: (() => void) | undefined
-  onDelete?: () => void
+  onDelete?: (() => void) | undefined
 }) {
   const fortnightly = fortnightlyCents(
     line.amount_cents,
@@ -227,15 +229,27 @@ function BudgetLineCard({
 
 /**
  * A single budget line, rendered as a dense table-like row from the `sm`
- * breakpoint up and as a compact bordered card below it.
+ * breakpoint up and as a compact bordered card below it, with its actual spend
+ * beneath when given.
  */
-export function BudgetLineItem(props: {
+export function BudgetLineItem({
+  spend,
+  ...props
+}: {
   line: DisplayedBudgetLine
   route?: LineRoute | undefined
   source?: DerivedSource | undefined
   onEdit?: (() => void) | undefined
-  onDelete?: () => void
+  onDelete?: (() => void) | undefined
+  spend?: ItemSpend | null | undefined
 }) {
   const wide = useIsWide()
-  return wide ? <BudgetLineRow {...props} /> : <BudgetLineCard {...props} />
+  const item = wide ? <BudgetLineRow {...props} /> : <BudgetLineCard {...props} />
+  if (!spend) return item
+  return (
+    <Stack gap={2}>
+      {item}
+      <ItemSpendLine title={props.line.name} spend={spend} />
+    </Stack>
+  )
 }

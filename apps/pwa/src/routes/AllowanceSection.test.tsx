@@ -19,6 +19,7 @@ vi.mock('../components/LoadingScreen', () => ({
 }))
 vi.mock('../hooks/useBudgetLines', () => ({ useBudgetLines: hooks.useBudgetLines }))
 vi.mock('../hooks/useGoals', () => ({ useGoals: hooks.useGoals }))
+vi.mock('../hooks/useActualSpend', () => ({ useActualSpend: () => ({ periods: null }) }))
 vi.mock('../hooks/useAccountDirectory', () => ({
   useAccountDirectory: hooks.useAccountDirectory,
 }))

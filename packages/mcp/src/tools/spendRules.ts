@@ -126,17 +126,52 @@ async function currentRule(ctx: NestContext, id: string): Promise<CurrentRuleRow
     : new ToolError('not_found', 'No spend rule matches that id.')
 }
 
+interface ItemRuleRow {
+  budget_line_id: string
+  description_pattern: string
+  amount_cents: number
+  amount_min_cents: number
+  amount_max_cents: number
+  account_id: string | null
+  starts_on: string
+  retired_on: string | null
+}
+
 /**
- * The household's live spend rules the member can see (a co-member's
- * allowance rules are private to them), first match first: each rule's target,
- * conditions, current version and when it took effect (`valid_from`), and the
- * earliest posting time it applies to (`first_valid_from`).
+ * The spend rules the member can see. `item_rules` first: each budget item's
+ * implicit rule from its own details (payee contains its name, amount within
+ * 10% of its amount, on its funding account if set), applying within its
+ * lifespan, ordered by item name; the household's rules win where both match.
+ * Then `rules`, the household's live rules first match first (a co-member's
+ * allowance rules are private to them): each rule's target, conditions,
+ * current version and when it took effect (`valid_from`), and the earliest
+ * posting time it applies to (`first_valid_from`).
  */
 export async function listSpendRules(ctx: NestContext) {
-  const [rows, names] = await Promise.all([
+  const [rows, itemRows, names] = await Promise.all([
     selectAll<CurrentRuleRow>(ctx, 'current_spend_rules'),
+    selectAll<ItemRuleRow>(ctx, 'item_spend_rules'),
     loadNames(ctx),
   ])
+  const itemRules = itemRows.map((row) => ({
+    target: describeTarget(names, 'budget_line', row.budget_line_id, null),
+    conditions: {
+      ...NO_CONDITIONS,
+      payee: row.description_pattern,
+      payee_match: 'contains' as const,
+      account_ids: row.account_id === null ? null : [row.account_id],
+      amount_min_cents: row.amount_min_cents,
+      amount_max_cents: row.amount_max_cents,
+    },
+    item_amount_cents: row.amount_cents,
+    starts_on: row.starts_on,
+    retired_on: row.retired_on,
+  }))
+  itemRules.sort(
+    (a, b) =>
+      (a.target.budget_line?.name ?? '').localeCompare(b.target.budget_line?.name ?? '') ||
+      (a.target.budget_line?.id ?? '').localeCompare(b.target.budget_line?.id ?? ''),
+  )
   rows.sort(
     (a, b) =>
       a.sort_order - b.sort_order ||
@@ -144,6 +179,7 @@ export async function listSpendRules(ctx: NestContext) {
       a.id.localeCompare(b.id),
   )
   return {
+    item_rules: itemRules,
     rules: rows.map((row, index) => ({
       id: row.id,
       position: index + 1,

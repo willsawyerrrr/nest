@@ -282,6 +282,17 @@ add, edit or stop to a chosen day (the financial year's start by default); the
 first press previews what would move (`preview_spend_rule`) and the second saves.
 Refusals show fixed copy (`SpendRuleCopy`). Closing the sheet reloads the spend.
 
+An item with an implicit rule (`item_spend_rules`: every manual Needs, Wants and
+Discretionary item) shows it read-only at the top of its sheet, above "The
+household’s rules": "From the item’s details" with its conditions in words
+(payee contains its name, its funding account, amount 10% either side of its
+amount) and "Starts <date>" or "Until <date>" outside an open lifespan, then a
+footer saying it is built from the item's name, amount and funding account, so
+there's no need to add it as a rule, and that the household's rules below win
+where both match. Editing the item changes it; a budget-line write (including a
+planning commit) drops the cached `item_spend_rules`, spend reads and counted
+spend (`SpendReads.lineWrites`).
+
 `ActualSpendViewModel` loads independently of `BudgetViewModel`, so a failed
 spend read shows `NestError`'s fixed copy in the bar and leaves the plan in
 place. The fortnight comes from the engine's `spendFortnight` entry over the
@@ -1114,8 +1125,8 @@ transaction are read from `deduction` (`transaction_id` not null, bypassing the 
 cache).
 
 A spend transaction's row says "Counts toward <target>", and its editor has a
-Counts toward picker naming why (Chosen by hand, By a rule, Suggested or By
-default, with "Counts while pending" while Up holds it). It offers each group's
+Counts toward picker naming why (Chosen by hand, By a rule, Matches the item’s
+details, Suggested or By default, with "Counts while pending" while Up holds it). It offers each group's
 items live on the transaction's posting day, the member's own allowance and Not
 budgeted, plus Automatic once a choice is made; a pick saves at once through
 `set_transaction_spend_target` (Automatic through

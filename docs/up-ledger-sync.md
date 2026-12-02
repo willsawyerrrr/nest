@@ -590,8 +590,8 @@ the buffer moves with spend.
 ### Decisions
 
 - **Where spend counts, first that applies.** A member's choice (or a confirmed
-  suggestion) → the household's rules → an unconfirmed suggestion → the
-  default. The default is the member's allowance for spend from an account they
+  suggestion) → the household's rules → an item's own details → an
+  unconfirmed suggestion → the default. The default is the member's allowance for spend from an account they
   own, else the household's default item in force on the transaction's local
   posting day (`household_default_budget_line`, e.g. Discretionary spend), else
   Not budgeted. Real spending does not line up
@@ -609,6 +609,21 @@ the buffer moves with spend.
   against the absolute amount, so a refund matches its purchase's rule); the Up
   message, Up note, or the household's note contains a pattern. Up exposes no
   counterparty BSB or account number, so a bank payment matches on payee name.
+- **Items catch their own spending.** Every manual Needs, Wants and
+  Discretionary item (not derived from a breakdown or the gift tables) has an
+  implicit rule from its details: the payee contains the item's name, ignoring
+  case; the absolute amount is within 10% of the item's per-occurrence amount,
+  both bounds inclusive; and, when the item has a funding account, the spend is
+  on that account or covered from it, as a rule's account condition tests. So a Spotify item at $22.99 a month funded from Essentials
+  catches Spotify charges of $20.70 to $25.28 from Essentials with no rule set
+  up. Implicit rules sit after the household's rules, so an explicit rule wins
+  where both match, and are never stored or versioned: they are read from the
+  item as it is (`item_spend_rules`), applying within its lifespan, so renaming
+  or re-pricing an item changes what it catches, back to its start. Where
+  several items' rules match, the longest name wins (`Netflix Premium` over
+  `Netflix`), then the amount closest to the spend, then the lowest item id.
+  The reason reads "Matches the item's details" (`item_details`). An
+  allowance-drawn item's rule is private as an explicit rule targeting it is.
 - **Rules are versioned.** A change applies from a moment on: a new rule, an
   edit, a reorder, and a retirement each take effect from now, so a transaction
   resolves under the versions in force at its `posted_at` and earlier ones never
@@ -639,7 +654,7 @@ the buffer moves with spend.
   counts as Not budgeted. To send earlier spending to a new item, backdate its
   start.
 - **Retire, don't delete.** An item spending has ever counted toward (by member
-  choice, rule, suggestion or default) cannot be deleted (`budget_line_has_spend`);
+  choice, rule, its own details, suggestion or default) cannot be deleted (`budget_line_has_spend`);
   it is retired from a day instead, so past rent stays on a retired Rent item
   rather than falling to the default. Retiring closes its rules' versions at
   that day. "Change from a date" retires the item and starts a replacement
@@ -679,7 +694,7 @@ the buffer moves with spend.
 ### Implementation
 
 - Schema: `spend_rule`, `spend_rule_version`, `transaction_allocation`, the
-  `current_spend_rules` view, `budget_line.starts_on` / `retired_on`, and
+  `current_spend_rules` and `item_spend_rules` views, `budget_line.starts_on` / `retired_on`, and
   `household_default_budget_line` (see
   [`data-model.md`](data-model.md#spend-allocation)).
 - Writes: `set_transaction_spend_target` / `clear_transaction_spend_target`
@@ -691,8 +706,8 @@ the buffer moves with spend.
   and `change_budget_line_from(p_budget_line_id, p_change_on, p_line_group,
   p_name, p_amount_cents, p_frequency, p_interval_count)`.
 - Reads: `spend_resolution(p_start, p_end, p_transaction_ids)` — where each
-  transaction counts and why (member choice, rule and version, suggestion, or
-  default), for review and "why does this count here", over the internal
+  transaction counts and why (member choice, rule and version, the item's own
+  details, suggestion, or default), for review and "why does this count here", over the internal
   `household_spend_resolution` (which the delete guard reads household-wide);
   `budget_lines_with_counted_spend()` — the caller's lines spending has counted
   toward, which can be retired but not deleted;
@@ -704,7 +719,7 @@ the buffer moves with spend.
 - **Setting up by payee.** Most spending is placed by who was paid, so the
   native Payees screen lists the past three months by payee, largest first, and
   sending a payee somewhere makes a "Payee is" rule backdated over those months.
-  Review prompts on a payee no rule or member has placed before, offering the
+  Review prompts on a payee no rule, item's details or member has placed before, offering the
   same rule from its posting day, and once members have sent a payee to one
   target three times with no rule catching it, offers to make that a rule. Both
   reads are SECURITY INVOKER, so a co-member's private targets read as their
@@ -719,7 +734,8 @@ the buffer moves with spend.
   `BudgetSpendPresentation` compares each item and allowance over its cadence's
   period (`SpendWindow`) and the year to date against its accrual, sums each
   group's items, and totals Not budgeted. Rules are edited in `SpendRulesSheet`
-  (`Screens/Spend`) over `current_spend_rules`, with each write through the rule
+  (`Screens/Spend`) over `current_spend_rules`, an item's implicit rule from
+  `item_spend_rules` listed read-only above them, with each write through the rule
   RPCs and a backdate previewed through `preview_spend_rule`; transaction review
   and the Transactions list read `spend_resolution` for the shown transactions
   and write a choice through `set_transaction_spend_target` /

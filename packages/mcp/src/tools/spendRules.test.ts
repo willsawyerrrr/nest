@@ -20,6 +20,8 @@ const RULE = '8f14e45f-ceea-4d7a-8f4e-6c1f3f6b2a10'
 const OTHER_RULE = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed'
 const LINE = '2c9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bee'
 const TX = '3c9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bef'
+const OTHER_LINE = '4c9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bf0'
+const ACCOUNT = '5c9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bf1'
 
 const rule = {
   id: RULE,
@@ -43,7 +45,10 @@ const rule = {
 }
 const tables = {
   members,
-  budget_line: [{ id: LINE, name: 'Groceries' }],
+  budget_line: [
+    { id: LINE, name: 'Groceries' },
+    { id: OTHER_LINE, name: 'Spotify' },
+  ],
   current_spend_rules: [
     rule,
     {
@@ -59,6 +64,32 @@ const tables = {
     },
   ],
   spend_rule: [{ id: RULE }, { id: OTHER_RULE }],
+  item_spend_rules: [
+    {
+      budget_line_id: OTHER_LINE,
+      household_id: 'h-1',
+      description_pattern: 'Spotify',
+      amount_cents: 22_99,
+      amount_min_cents: 20_70,
+      amount_max_cents: 25_28,
+      account_id: ACCOUNT,
+      allowance_member_id: null,
+      starts_on: '2026-01-01',
+      retired_on: null,
+    },
+    {
+      budget_line_id: LINE,
+      household_id: 'h-1',
+      description_pattern: 'Groceries',
+      amount_cents: 200_00,
+      amount_min_cents: 180_00,
+      amount_max_cents: 220_00,
+      account_id: null,
+      allowance_member_id: null,
+      starts_on: '2026-01-01',
+      retired_on: '2027-01-01',
+    },
+  ],
 }
 
 describe('listSpendRules', () => {
@@ -81,6 +112,42 @@ describe('listSpendRules', () => {
       first_valid_from: '2026-09-01T00:00:00Z',
     })
     expect(rules[0]?.conditions.payee_match).toBeNull()
+  })
+})
+
+describe('listSpendRules item rules', () => {
+  it("lists each item's implicit rule first, by item name, read from its details", async () => {
+    const { ctx } = fakeContext({ tables })
+    const result = await listSpendRules(ctx)
+    expect(Object.keys(result)).toEqual(['item_rules', 'rules'])
+    expect(result.item_rules.map((r) => r.target.budget_line?.name)).toEqual([
+      'Groceries',
+      'Spotify',
+    ])
+    expect(result.item_rules[1]).toEqual({
+      target: {
+        kind: 'budget_line',
+        budget_line: { id: OTHER_LINE, name: 'Spotify' },
+        allowance_member: null,
+      },
+      conditions: {
+        payee: 'Spotify',
+        payee_match: 'contains',
+        up_category_ids: null,
+        account_ids: [ACCOUNT],
+        amount_cents: null,
+        amount_min_cents: 20_70,
+        amount_max_cents: 25_28,
+        note_contains: null,
+      },
+      item_amount_cents: 22_99,
+      starts_on: '2026-01-01',
+      retired_on: null,
+    })
+    expect(result.item_rules[0]).toMatchObject({
+      conditions: { account_ids: null },
+      retired_on: '2027-01-01',
+    })
   })
 })
 

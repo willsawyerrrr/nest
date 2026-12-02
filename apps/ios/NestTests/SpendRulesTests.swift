@@ -304,6 +304,13 @@ private let targets = SpendTargets(
         #expect(split.name == "Split")
         #expect(split.current == nil)
 
+        let caught = try #require(
+            CountsToward(
+                cafe, resolution: [resolution("t1", .budgetLine("g"), reason: .itemDetails)], targets: targets,
+                calendar: utc))
+        #expect(caught.detail == "Matches the item’s details")
+        #expect(!caught.isChosen)
+
         #expect(CountsToward(cafe, resolution: [], targets: targets, calendar: utc) == nil)
     }
 
@@ -318,6 +325,7 @@ private let targets = SpendTargets(
 @Suite struct SpendRulesViewModelTests {
     private final class Server: @unchecked Sendable {
         var rules = "[]"
+        var itemRules = "[]"
         var preview = "[]"
         var failing: Set<String> = []
         private let lock = NSLock()
@@ -331,6 +339,7 @@ private let targets = SpendTargets(
             if failing.contains(path) { return (500, "{}") }
             switch path {
             case "current_spend_rules": return (200, rules)
+            case "item_spend_rules": return (200, itemRules)
             case "transactions":
                 return (
                     200,
@@ -400,6 +409,32 @@ private let targets = SpendTargets(
         #expect(matches.first?.detail == "20 Nov 2026 · now Not budgeted")
         let since = try #require(server.requests.first { $0.path == "spend_resolution" })
         #expect(since.body["p_start"] as? String == "2026-08-25")
+    }
+
+    @Test func listsTheItemsOwnRuleReadOnlyFromItsDetails() async throws {
+        let server = Server()
+        server.itemRules = """
+            [{"budget_line_id":"g","household_id":"h","description_pattern":"Groceries","amount_cents":10000,\
+            "amount_min_cents":9000,"amount_max_cents":11000,"account_id":"acc","allowance_member_id":null,\
+            "starts_on":"2026-12-01","retired_on":null},\
+            {"budget_line_id":"r","household_id":"h","description_pattern":"Rent","amount_cents":200000,\
+            "amount_min_cents":180000,"amount_max_cents":220000,"account_id":null,"allowance_member_id":null,\
+            "starts_on":"2026-01-01","retired_on":null}]
+            """
+        let content = try await loaded(model(server))
+        let rule = try #require(content.itemRule)
+        #expect(
+            rule.conditions == [
+                "Payee contains “Groceries”", "Account is an account", "Amount is $90.00 to $110.00",
+            ])
+        #expect(rule.lifespan == "Starts 1 Dec 2026")
+        #expect(try await loaded(model(server, target: .budgetLine("r"))).itemRule?.lifespan == nil)
+        #expect(try await loaded(model(server, target: .notBudgeted)).itemRule == nil)
+    }
+
+    private func loaded(_ model: SpendRulesViewModel) async throws -> SpendRulesContent {
+        await model.load()
+        return try #require(model.state.value)
     }
 
     @Test func createsARuleForItsTargetAndReloads() async throws {

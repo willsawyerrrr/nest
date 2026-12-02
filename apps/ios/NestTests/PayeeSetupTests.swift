@@ -74,6 +74,7 @@ private let today = "2026-12-01"
         #expect(prompt(cafe, .default) == .newPayee(payee: "Cafe Lune"))
         #expect(prompt(cafe, .suggestion) == .newPayee(payee: "Cafe Lune"))
         #expect(prompt(cafe, .rule) == nil)
+        #expect(prompt(cafe, .itemDetails) == nil, "an item's own details place the payee")
         #expect(prompt(unnamed, .default) == nil)
     }
 

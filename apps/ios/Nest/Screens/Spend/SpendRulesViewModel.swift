@@ -11,6 +11,14 @@ struct SpendRuleRow: Equatable, Sendable, Identifiable {
     var id: String { rule.id }
 }
 
+/// A budget item's implicit rule as the editor lists it, read-only.
+struct ItemRuleRow: Equatable, Sendable {
+    /// Each condition in words: `Payee contains "Spotify"`.
+    let conditions: [String]
+    /// `Starts 1 Dec 2026` or `Until 1 Jul 2026`, outside the item's open lifespan.
+    let lifespan: String?
+}
+
 /// A recent transaction a draft rule matches, and where it counts now.
 struct SpendRuleMatch: Equatable, Sendable, Identifiable {
     let id: String
@@ -40,6 +48,21 @@ struct SpendRulesContent: Equatable, Sendable {
                 since: rule.firstValidFrom.map {
                     "Applies from \(BudgetPresentation.date(GiftsPresentation.localDate($0, calendar: calendar)))"
                 })
+        }
+    }
+
+    /// The target item's implicit rule, from its name, amount and funding account.
+    var itemRule: ItemRuleRow? {
+        rows.itemRule(for: target).map { rule in
+            let lifespan: String? =
+                if let starts = rule.startsOn, starts > today {
+                    "Starts \(BudgetPresentation.date(starts))"
+                } else if let retired = rule.retiredOn {
+                    "Until \(BudgetPresentation.date(retired))"
+                } else {
+                    nil
+                }
+            return ItemRuleRow(conditions: describe(rule.conditions), lifespan: lifespan)
         }
     }
 

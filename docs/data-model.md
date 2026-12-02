@@ -40,8 +40,8 @@ and so without the trigger.
     the reference. Written only through the `set_household_pay_account` RPC (see
     RPCs), not a broad households update.
 - **household_default_budget_line** — the household's **default item** over
-  time: the budget line spend counts toward when no member choice, rule, or
-  suggestion places it and it is not from a member's own account (see
+  time: the budget line spend counts toward when no member choice, rule, item's
+  details, or suggestion places it and it is not from a member's own account (see
   [Spend allocation](#spend-allocation)).
   - `household_id`, `valid_from` (a local date; together the primary key),
     `budget_line_id` (nullable: Not budgeted), `created_at`. A row is in force
@@ -721,7 +721,7 @@ Discretionary lines may be drawn from.
     the edge functions and native Pay splits pass `households.timezone`;
     the native app's other screens pass the device's timezone.
   - **Delete or retire.** A manual line spending has ever counted toward (by a
-    member choice, a rule, a suggestion, or the default) cannot be deleted:
+    member choice, a rule, its own details, a suggestion, or the default) cannot be deleted:
     `prevent_budget_line_delete_with_spend` raises `budget_line_has_spend`, so
     its history stays; retire it instead. A line with none deletes as before.
     Derived lines are the reconcile's and are neither guarded nor retirable, and
@@ -1231,12 +1231,18 @@ that applies:
 1. a member's choice, or a suggestion a member confirmed (`transaction_allocation`);
 2. the household's rules, under the rule versions in force at the transaction's
    `posted_at`, first match by `sort_order`;
-3. an unconfirmed suggestion (`transaction_allocation`);
-4. the default: spend from an account a member owns counts toward that member's
+3. a budget item's implicit rule from its own details (`item_spend_rules`):
+   the payee contains its name, ignoring case, the absolute amount is within
+   10% of its `amount_cents` (inclusive), and, when it has a
+   `destination_account_id`, the spend is on or covered from that account; several matches
+   pick the longest name, then the amount closest to the spend, then the
+   lowest item id;
+4. an unconfirmed suggestion (`transaction_allocation`);
+5. the default: spend from an account a member owns counts toward that member's
    allowance, anything else toward the `household_default_budget_line` row in
    force on its local posting day, or Not budgeted while there is none.
 
-A rule, suggestion, or default counts toward a budget line only on the days the
+A rule, item's details, suggestion, or default counts toward a budget line only on the days the
 line is active (`[starts_on, retired_on)`, see `budget_line`): a rule whose line
 is inactive on the transaction's day does not match, so the next rule is tried;
 a default whose line is inactive that day counts as Not budgeted. A member
@@ -1296,6 +1302,17 @@ ones count.
 - **current_spend_rules** (view) — each live rule at its current version: the
   `spend_rule` columns, the current version's columns, and `first_valid_from`
   (the earliest posting time it applies to). A plain invoker view.
+- **item_spend_rules** (view) — each budget item's implicit rule, derived live
+  from every manual (`breakdown_id` null, `is_gift_line` false) `needs`,
+  `wants` or `discretionary` line with a non-blank name and a positive amount:
+  `budget_line_id`, `household_id`, `description_pattern` (the trimmed name),
+  `amount_cents`, `amount_min_cents` / `amount_max_cents` (90% rounded up and
+  110% rounded down), `account_id` (the funding account, nullable),
+  `allowance_member_id`, `starts_on`, `retired_on`. Nothing is stored or
+  versioned, so a rule follows its item's current details. An invoker view
+  under the `budget_line` policy, so a co-member's allowance-drawn items'
+  rules are not listed; `household_spend_resolution` reads it past the policy,
+  as it reads explicit rules.
 - **Privacy.** A rule, or an allocation, targeting an allowance or a line drawn
   from one is its member's alone: `visible_spend_rule_ids()` (SECURITY DEFINER)
   gates both rule tables, and `transaction_allocation`'s policy adds the
@@ -1640,8 +1657,9 @@ that live in Vault:
   per allocation of every spend transaction the caller can see (posted on local
   dates `p_start`..`p_end` and among `p_transaction_ids` when given), with
   `amount_cents` positive spend (a refund negative) and `reason`
-  (`member_choice` | `confirmed_suggestion` | `rule` | `suggestion` |
-  `default`, the rule and version for `rule`). SECURITY DEFINER so a joint
+  (`member_choice` | `confirmed_suggestion` | `rule` | `item_details` |
+  `suggestion` | `default`, the rule and version for `rule`; `item_details`
+  names the item whose own details caught it). SECURITY DEFINER so a joint
   transaction resolves alike for both partners under every rule, a co-member's
   private ones included; it re-applies the `transactions` read predicate, and a
   target private to a co-member reads as `allowance` with their member id and no

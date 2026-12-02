@@ -69,6 +69,15 @@ struct SpendRuleConditions: Equatable, Sendable {
     }
 }
 
+extension ItemSpendRule {
+    /// The rule's conditions, as an explicit rule states them.
+    var conditions: SpendRuleConditions {
+        SpendRuleConditions(
+            descriptionPattern: descriptionPattern, descriptionMatch: .contains,
+            accountIds: accountId.map { [$0] }, amountMinCents: amountMinCents, amountMaxCents: amountMaxCents)
+    }
+}
+
 /// The rule form's fields as typed.
 struct SpendRuleDraft: Equatable, Sendable {
     enum AmountMode: Hashable, Sendable { case any, equals, range }
@@ -172,6 +181,11 @@ enum SpendRuleCopy {
         "Re-checks everything paid from that day on. Otherwise the change applies to transactions from now."
     static let saveFailed = "Could not save this rule. Please try again."
     static let moveFailed = "Could not reorder the rules. Please try again."
+    static let itemDetailsReason = "Matches the item’s details"
+    static let itemRuleTitle = "From the item’s details"
+    static let householdRulesTitle = "The household’s rules"
+    static let itemRuleFooter =
+        "Built from this item’s name, amount and funding account, so there’s no need to add it as a rule. The household’s rules below win where both match."
 
     /// What a failed rule write says: the fixed copy for a refusal, else `fallback`.
     static func failure(_ error: Error, fallback: String = saveFailed) -> String {
@@ -291,6 +305,8 @@ struct SpendRuleMove: Codable, Equatable, Sendable, Identifiable {
 struct SpendRulesRows: Codable, Sendable, Equatable {
     /// Every live rule the member can see, in the household's order.
     var rules: [CurrentSpendRule] = []
+    /// Every implicit item rule the member can see.
+    var itemRules: [ItemSpendRule] = []
     var categories: [UpCategory] = []
     var accounts: [AccountDirectoryEntry] = []
     var lines: [BudgetLine] = []
@@ -313,6 +329,7 @@ struct SpendRulesRows: Codable, Sendable, Equatable {
         let start = TransactionFilters.dayStart(since, offset: 0, calendar: calendar) ?? since
         return [
             .table(CurrentSpendRule.self, order: rulesOrder) { $0.rules = $1 },
+            .table(ItemSpendRule.self) { $0.itemRules = $1 },
             .table(UpCategory.self) { $0.categories = $1 },
             .table(AccountDirectoryEntry.self, order: [Order(column: "name")]) { $0.accounts = $1 },
             .table(BudgetLine.self) { $0.lines = $1 },
@@ -335,6 +352,11 @@ struct SpendRulesRows: Codable, Sendable, Equatable {
                 kind: $0.targetKind, budgetLineId: $0.budgetLineId,
                 allowanceMemberId: $0.allowanceMemberId) == target
         }
+    }
+
+    /// `target`'s implicit rule from its own details, if it is an item that has one.
+    func itemRule(for target: SpendTarget) -> ItemSpendRule? {
+        target.budgetLineId.flatMap { id in itemRules.first { $0.budgetLineId == id } }
     }
 
     /// Every visible live rule's id in the household's order after moving

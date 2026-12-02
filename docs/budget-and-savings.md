@@ -185,8 +185,11 @@ a charity payment to Not budgeted against a gifts-and-charity category rule. A
 rule, an edit, a reorder, or a retirement applies to transactions posted from
 then on, earlier ones keeping where they counted; "Also apply to earlier
 transactions" backdates it to a chosen day after a preview of what would move.
-Rules are household-wide; one sending spend to an allowance is that member's
-alone.
+Rules are household-wide, in one order across every target, so a rule for
+one item can sit ahead of another item's; the native Rule order screen moves
+any rule ahead of or behind any other, and a rule's form offers to put it ahead
+of the rules taking spend it matches. One sending spend to an allowance is that
+member's alone, keeping its slot in the order unseen by the co-member.
 
 A purchase Up covered from a saver (say, a 2Up purchase a member covers from
 their Holidays saver) matches a rule's account condition as though it came from

@@ -4,7 +4,8 @@ import SwiftUI
 /// of spending grouped by payee, largest first. Sending a payee to a budget
 /// item, the member's own allowance or Not budgeted makes a rule for exactly
 /// that payee, applied over those months; a payee members keep sending to one
-/// target offers that rule. Payees rules already place are listed apart.
+/// target offers that rule. Payees rules already place are listed apart, and
+/// Rule order opens the household's rules in the order they are tried.
 struct PayeeSetupScreen: View {
     @State private var model: PayeeSetupViewModel
 
@@ -23,6 +24,7 @@ struct PayeeSetupScreen: View {
 private struct PayeeSetupContentView: View {
     let model: PayeeSetupViewModel
     let presentation: PayeeSetupPresentation
+    @State private var showingOrder = false
 
     var body: some View {
         NestPageSection(
@@ -30,6 +32,7 @@ private struct PayeeSetupContentView: View {
             intro:
                 "The past three months of spending by payee, largest first. Send a payee somewhere to make a rule for it, applied to those months too. A choice made on a transaction still beats every rule."
         ) {
+            SpendRuleOrderButton { showingOrder = true }
             NestCard(padding: NestSpacing.sm) {
                 VStack(alignment: .leading, spacing: NestSpacing.xs) {
                     NestSectionHeader(title: "To sort")
@@ -51,6 +54,9 @@ private struct PayeeSetupContentView: View {
                     }
                 }
             }
+        }
+        .sheet(isPresented: $showingOrder, onDismiss: { Task { await model.load() } }) {
+            SpendRuleOrderSheet()
         }
     }
 }

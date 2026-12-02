@@ -33,6 +33,18 @@ struct SpendRuleMatch: Equatable, Sendable, Identifiable {
     }
 }
 
+/// The rules ahead of a draft rule that take some of the spend it matches.
+struct SpendRulesAhead: Equatable, Sendable {
+    let rules: [SpendRuleOrderRow]
+    /// How many of the window's transactions they take.
+    let count: Int
+
+    /// `Rules ahead take 2 of these transactions:`.
+    var heading: String {
+        "\(rules.count == 1 ? "A rule ahead takes" : "Rules ahead take") \(count) transaction\(count == 1 ? "" : "s") it matches:"
+    }
+}
+
 /// What the editor renders for one target.
 struct SpendRulesContent: Equatable, Sendable {
     let rows: SpendRulesRows
@@ -68,53 +80,58 @@ struct SpendRulesContent: Equatable, Sendable {
 
     var categoryGroups: [UpCategoryGroup] { UpCategories.groups(rows.categories) }
 
-    var accountOptions: [(id: String, name: String)] {
-        rows.accounts.compactMap { account in
-            guard let id = account.id, let name = account.name else { return nil }
-            return (id, accountLabel(name))
-        }
-    }
+    var words: SpendRuleWords { SpendRuleWords(categories: rows.categories, accounts: rows.accounts) }
+
+    var accountOptions: [(id: String, name: String)] { words.accountOptions }
 
     /// Each condition of `conditions` in words, as the list shows a rule.
-    func describe(_ conditions: SpendRuleConditions) -> [String] {
-        var lines: [String] = []
-        if let pattern = conditions.descriptionPattern {
-            lines.append(
-                "Payee \(conditions.descriptionMatch == .equals ? "is" : "contains") “\(pattern)”")
-        }
-        if let ids = conditions.upCategoryIds {
-            lines.append(
-                "Category is \(ids.map { UpCategories.pickerLabel(rows.categories, $0) }.joined(separator: ", "))")
-        }
-        if let ids = conditions.accountIds {
-            let names = Dictionary(accountOptions.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
-            lines.append("Account is \(ids.map { names[$0] ?? "an account" }.joined(separator: ", "))")
-        }
-        if let cents = conditions.amountCents {
-            lines.append("Amount is \(MoneyFormat.cents(cents))")
-        } else if let min = conditions.amountMinCents, let max = conditions.amountMaxCents {
-            lines.append("Amount is \(MoneyFormat.cents(min)) to \(MoneyFormat.cents(max))")
-        } else if let min = conditions.amountMinCents {
-            lines.append("Amount is at least \(MoneyFormat.cents(min))")
-        } else if let max = conditions.amountMaxCents {
-            lines.append("Amount is at most \(MoneyFormat.cents(max))")
-        }
-        if let text = conditions.textPattern { lines.append("A note or message contains “\(text)”") }
-        return lines
-    }
+    func describe(_ conditions: SpendRuleConditions) -> [String] { words.describe(conditions) }
 
     /// The window's spend transactions `conditions` matches and the rule would
     /// take, newest first, and where each counts now. A transaction a member
     /// sent somewhere (a split included) stays put, and one a live rule ahead
     /// takes is that rule's: a new rule (no `ruleID`) goes last in the
-    /// household's order, and the edited rule `ruleID` keeps its place. A
-    /// budget item's rule matches only within its lifespan.
-    func matches(_ conditions: SpendRuleConditions, editing ruleID: String? = nil) -> [SpendRuleMatch] {
+    /// household's order, and the edited rule `ruleID` keeps its place, unless
+    /// put just ahead of the earliest of the rules `aheadOf`. A budget item's
+    /// rule matches only within its lifespan.
+    func matches(
+        _ conditions: SpendRuleConditions, editing ruleID: String? = nil, aheadOf: Set<String> = []
+    ) -> [SpendRuleMatch] {
+        claims(conditions, editing: ruleID, aheadOf: aheadOf).compactMap {
+            if case .match(let match) = $0 { match } else { nil }
+        }
+    }
+
+    /// The rules ahead of the draft, in the household's order, that take
+    /// spend `conditions` matches from it, and how many transactions they take.
+    func rulesAhead(_ conditions: SpendRuleConditions, editing ruleID: String? = nil) -> SpendRulesAhead {
+        let taken = claims(conditions, editing: ruleID, aheadOf: []).compactMap {
+            if case .ahead(let id) = $0 { id } else { nil }
+        }
+        let ids = Set(taken)
+        return SpendRulesAhead(
+            rules: rows.rules.filter { ids.contains($0.id) }.map {
+                SpendRuleOrderRow($0, targets: targets, words: words)
+            },
+            count: taken.count)
+    }
+
+    private enum Claim {
+        case match(SpendRuleMatch)
+        /// The visible live rule ahead that takes it.
+        case ahead(String)
+    }
+
+    private func claims(
+        _ conditions: SpendRuleConditions, editing ruleID: String?, aheadOf: Set<String>
+    ) -> [Claim] {
         let resolved = Dictionary(grouping: rows.resolutions, by: \.transactionId)
         let line = target.budgetLineId.flatMap { id in rows.lines.first { $0.id == id } }
-        let position = ruleID.flatMap { id in rows.rules.firstIndex { $0.id == id } }
-        let ahead = rows.rules[..<(position ?? rows.rules.endIndex)].filter { $0.id != ruleID }
-        let edited = position.map { SpendRuleConditions(rows.rules[$0]) }
+        let current = ruleID.flatMap { id in rows.rules.firstIndex { $0.id == id } }
+        let earliest = rows.rules.firstIndex { aheadOf.contains($0.id) }
+        let position = min(current ?? rows.rules.endIndex, earliest ?? rows.rules.endIndex)
+        let ahead = rows.rules[..<position].filter { $0.id != ruleID }
+        let edited = current.map { SpendRuleConditions(rows.rules[$0]) }
         return rows.transactions.compactMap { transaction in
             guard let resolution = resolved[transaction.id], let now = resolution.first,
                 conditions.matches(transaction)
@@ -124,15 +141,16 @@ struct SpendRulesContent: Equatable, Sendable {
             if resolution.contains(where: { $0.reason == .memberChoice || $0.reason == .confirmedSuggestion }) {
                 return nil
             }
-            if ahead.contains(where: { takes($0, transaction, on: day) }) { return nil }
+            if let rule = ahead.first(where: { takes($0, transaction, on: day) }) { return .ahead(rule.id) }
             // A co-member's private rule, unnamed: ahead of a new rule, and of an
             // edited one whose saved conditions it beat.
             if now.reason == .rule, now.ruleId == nil, edited?.matches(transaction) ?? true { return nil }
-            return SpendRuleMatch(
-                id: transaction.id,
-                title: transaction.description.isEmpty ? "Card purchase" : transaction.description,
-                detail: "\(BudgetPresentation.date(day)) · now \(now.target.map(targets.name) ?? "")",
-                amountCents: transaction.amountCents)
+            return .match(
+                SpendRuleMatch(
+                    id: transaction.id,
+                    title: transaction.description.isEmpty ? "Card purchase" : transaction.description,
+                    detail: "\(BudgetPresentation.date(day)) · now \(now.target.map(targets.name) ?? "")",
+                    amountCents: transaction.amountCents))
         }
     }
 
@@ -217,21 +235,36 @@ final class SpendRulesViewModel {
         await load()
     }
 
-    /// Adds a rule for the target, at the end of the household's order.
-    func create(_ conditions: SpendRuleConditions, applyFrom: String?) async throws {
-        try await data.call(
+    /// Adds a rule for the target, at the end of the household's order or,
+    /// from now, just ahead of the earliest of the rules `aheadOf`.
+    func create(_ conditions: SpendRuleConditions, applyFrom: String?, aheadOf: Set<String> = []) async throws {
+        let order = state.value?.rows.rules.map(\.id) ?? []
+        let id = try await data.call(
             "create_spend_rule",
             params: SpendRuleParams(target: target, conditions: conditions, applyFrom: applyFrom),
-            invalidating: Self.invalidated)
+            invalidating: Self.invalidated, as: String.self)
+        if let order = SpendRulesRows.order(order + [id], putting: id, aheadOf: aheadOf) {
+            await reorder(order)
+        }
         await load()
     }
 
-    /// Replaces the rule `id`'s conditions, keeping its place in the order.
-    func update(id: String, _ conditions: SpendRuleConditions, applyFrom: String?) async throws {
-        try await data.call(
-            "update_spend_rule",
-            params: SpendRuleParams(ruleID: id, conditions: conditions, applyFrom: applyFrom),
-            invalidating: Self.invalidated)
+    /// Replaces the rule `id`'s conditions, keeping its place in the order or,
+    /// from now, putting it just ahead of the earliest of the rules `aheadOf`.
+    /// Unchanged conditions with no backdate write only the order.
+    func update(
+        id: String, _ conditions: SpendRuleConditions, applyFrom: String?, aheadOf: Set<String> = []
+    ) async throws {
+        let rules = state.value?.rows.rules ?? []
+        if applyFrom != nil || rules.first(where: { $0.id == id }).map(SpendRuleConditions.init) != conditions {
+            try await data.call(
+                "update_spend_rule",
+                params: SpendRuleParams(ruleID: id, conditions: conditions, applyFrom: applyFrom),
+                invalidating: Self.invalidated)
+        }
+        if let order = SpendRulesRows.order(rules.map(\.id), putting: id, aheadOf: aheadOf) {
+            await reorder(order)
+        }
         await load()
     }
 
@@ -265,6 +298,12 @@ final class SpendRulesViewModel {
         guard let order = state.value?.rows.reordered(moving: id, by: step, within: target) else {
             return
         }
+        await reorder(order)
+        await load()
+    }
+
+    /// Orders every visible live rule as `order`, from now; a failure lands in `moveFailure`.
+    private func reorder(_ order: [String]) async {
         moveFailure = nil
         do {
             try await data.call(
@@ -272,6 +311,5 @@ final class SpendRulesViewModel {
         } catch {
             moveFailure = SpendRuleCopy.failure(error, fallback: SpendRuleCopy.moveFailed)
         }
-        await load()
     }
 }

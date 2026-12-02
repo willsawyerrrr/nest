@@ -1,8 +1,10 @@
 import SwiftUI
 
 /// A target's spend rules in a sheet: each rule's conditions in the order they
-/// are tried, with move up and down, edit and stop, and Add rule. A rule's form
-/// previews the recent spend it matches and, backdated, what it would move.
+/// are tried, with move up and down, edit and stop, Add rule, and Rule order
+/// for the household's whole order. A rule's form previews the recent spend it
+/// matches, names the rules ahead that take some of it, and, backdated, what it
+/// would move.
 struct SpendRulesSheet: View {
     let title: String
     @State private var model: SpendRulesViewModel
@@ -50,6 +52,7 @@ private struct SpendRulesList: View {
     let content: SpendRulesContent
 
     @State private var editing: RuleEditing?
+    @State private var showingOrder = false
 
     var body: some View {
         ScrollView {
@@ -58,6 +61,7 @@ private struct SpendRulesList: View {
                     "Spend meeting every condition of a rule counts toward \(content.targets.name(content.target)). The household’s rules are tried in order and the first match wins; a choice made on a transaction beats every rule."
                 )
                 .font(NestFont.small).foregroundStyle(NestColor.dimmedText)
+                SpendRuleOrderButton { showingOrder = true }
                 if let itemRule = content.itemRule {
                     ItemRuleView(row: itemRule)
                     Text(SpendRuleCopy.householdRulesTitle).font(.system(size: 14, weight: .medium))
@@ -79,7 +83,8 @@ private struct SpendRulesList: View {
                             model: model, content: content, row: row, onDone: { editing = nil })
                     default:
                         SpendRuleRowView(
-                            row: row, isFirst: index == 0, isLast: index == rules.count - 1,
+                            conditions: row.conditions, since: row.since, isFirst: index == 0,
+                            isLast: index == rules.count - 1,
                             onMove: { step in Task { await model.move(id: row.id, by: step) } },
                             onEdit: { editing = .edit(row.id) },
                             onRetire: { editing = .retire(row.id) })
@@ -94,6 +99,9 @@ private struct SpendRulesList: View {
             }
             .padding(.horizontal, NestSpacing.lg)
             .padding(.bottom, NestSpacing.lg)
+        }
+        .sheet(isPresented: $showingOrder, onDismiss: { Task { await model.load() } }) {
+            SpendRuleOrderSheet()
         }
     }
 }
@@ -127,21 +135,29 @@ private struct ItemRuleView: View {
     }
 }
 
-private struct SpendRuleRowView: View {
-    let row: SpendRuleRow
+/// A rule in a list: its target as `title` where the list spans targets, its
+/// conditions, move up and down, and edit and stop where offered.
+struct SpendRuleRowView: View {
+    var title: String?
+    let conditions: [String]
+    var since: String?
     let isFirst: Bool
     let isLast: Bool
     let onMove: (Int) -> Void
-    let onEdit: () -> Void
-    let onRetire: () -> Void
+    var onEdit: (() -> Void)?
+    var onRetire: (() -> Void)?
 
     var body: some View {
         HStack(alignment: .top, spacing: NestSpacing.xs) {
             VStack(alignment: .leading, spacing: 2) {
-                ForEach(row.conditions, id: \.self) { condition in
+                if let title {
+                    Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(NestColor.text)
+                        .lineLimit(1)
+                }
+                ForEach(conditions, id: \.self) { condition in
                     Text(condition).font(NestFont.small).foregroundStyle(NestColor.text)
                 }
-                if let since = row.since {
+                if let since {
                     Text(since).font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
                 }
             }
@@ -149,8 +165,10 @@ private struct SpendRuleRowView: View {
             .accessibilityElement(children: .combine)
             icon("chevron.up", label: "Move rule up", disabled: isFirst) { onMove(-1) }
             icon("chevron.down", label: "Move rule down", disabled: isLast) { onMove(1) }
-            EditDeleteActions(onEdit: onEdit, editLabel: "Edit rule")
-            icon("calendar.badge.minus", label: "Stop rule", tint: NestColor.negative, action: onRetire)
+            if let onEdit { EditDeleteActions(onEdit: onEdit, editLabel: "Edit rule") }
+            if let onRetire {
+                icon("calendar.badge.minus", label: "Stop rule", tint: NestColor.negative, action: onRetire)
+            }
         }
         .padding(NestSpacing.xs)
         .background(
@@ -250,6 +268,7 @@ private struct SpendRuleFormView: View {
 
     @State private var draft: SpendRuleDraft
     @State private var save = PreviewedSave<SpendRuleDraft>()
+    @State private var putAhead = false
 
     init(
         model: SpendRulesViewModel, content: SpendRulesContent, rule: CurrentSpendRule?,
@@ -308,7 +327,11 @@ private struct SpendRuleFormView: View {
                 InflowTextInput(text: $draft.text, identifier: "spend-rule-text")
             }
             if let conditions = draft.conditions {
-                MatchesPreview(matches: content.matches(conditions, editing: rule?.id))
+                let ahead = content.rulesAhead(conditions, editing: rule?.id)
+                MatchesPreview(
+                    matches: content.matches(
+                        conditions, editing: rule?.id, aheadOf: putAhead ? Set(ahead.rules.map(\.id)) : []))
+                if !ahead.rules.isEmpty { RulesAheadView(ahead: ahead, putAhead: $putAhead) }
             }
             BackdateFields(applyFrom: $draft.applyFrom, today: content.today)
             if let moves = save.moves, save.isPreviewed(draft) {
@@ -325,6 +348,7 @@ private struct SpendRuleFormView: View {
 
     private func submit() {
         guard let conditions = draft.conditions, !save.submitting else { return }
+        let aheadOf = putAhead ? Set(content.rulesAhead(conditions, editing: rule?.id).rules.map(\.id)) : []
         let key = draft
         let applyFrom = draft.applyFrom
         save.submitting = true
@@ -335,10 +359,10 @@ private struct SpendRuleFormView: View {
                     save.moves = try await model.preview(id: rule?.id, conditions, applyFrom: applyFrom)
                     save.previewedFor = key
                 } else if let rule {
-                    try await model.update(id: rule.id, conditions, applyFrom: applyFrom)
+                    try await model.update(id: rule.id, conditions, applyFrom: applyFrom, aheadOf: aheadOf)
                     onDone()
                 } else {
-                    try await model.create(conditions, applyFrom: applyFrom)
+                    try await model.create(conditions, applyFrom: applyFrom, aheadOf: aheadOf)
                     onDone()
                 }
             } catch {
@@ -402,6 +426,32 @@ private struct SpendRuleRetireView: View {
             }
             save.submitting = false
         }
+    }
+}
+
+/// The rules ahead that take some of what a draft rule matches, and the
+/// switch putting the rule ahead of them.
+private struct RulesAheadView: View {
+    let ahead: SpendRulesAhead
+    @Binding var putAhead: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(ahead.heading).font(.system(size: 14, weight: .medium)).foregroundStyle(NestColor.text)
+            ForEach(ahead.rules) { rule in
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(rule.target).foregroundStyle(NestColor.text).lineLimit(1)
+                    Text(rule.conditions.joined(separator: " · ")).foregroundStyle(NestColor.dimmedText)
+                }
+                .font(NestFont.caption)
+                .accessibilityElement(children: .combine)
+            }
+            InflowSwitch(
+                label: SpendRuleCopy.putAheadLabel, description: SpendRuleCopy.putAheadDescription,
+                isOn: $putAhead)
+            .accessibilityIdentifier("spend-rule-put-ahead")
+        }
+        .accessibilityIdentifier("spend-rules-ahead")
     }
 }
 

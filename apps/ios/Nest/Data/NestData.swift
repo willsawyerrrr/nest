@@ -145,6 +145,15 @@ struct NestData: Sendable {
         try await write(invalidating: tables) { try await api.call(name, params: params) }
     }
 
+    /// Calls a Postgres function that writes and decodes what it returns, then
+    /// invalidates `tables` (the tables the function touches).
+    func call<R: Decodable & Sendable>(
+        _ name: String, params: some Encodable & Sendable, invalidating tables: Set<String>,
+        as _: R.Type
+    ) async throws -> R {
+        try await write(invalidating: tables) { try await api.rpc(name, params: params) }
+    }
+
     /// Calls the edge function `name` with `body` and decodes its response, then
     /// invalidates `tables` (the tables the function touches).
     func invoke<R: Decodable & Sendable>(

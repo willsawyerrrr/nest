@@ -184,6 +184,21 @@ private let targets = SpendTargets(
         #expect(rows.reordered(moving: "g1", by: -1, within: .budgetLine("g")) == nil)
         #expect(rows.reordered(moving: "n1", by: 1, within: .notBudgeted) == nil)
     }
+
+    @Test func movesARuleAcrossTargetsInTheHouseholdsOrder() {
+        var rows = SpendRulesRows()
+        rows.rules = [rule("g1", .budgetLine("g"), order: 1), rule("b1", .budgetLine("r"), order: 2)]
+        #expect(rows.reordered(moving: "b1", by: -1) == ["b1", "g1"])
+        #expect(rows.reordered(moving: "g1", by: -1) == nil)
+        #expect(rows.reordered(moving: "b1", by: 1) == nil)
+    }
+
+    @Test func putsARuleJustAheadOfTheEarliestOfSomeRules() {
+        let order = ["a", "b", "c", "d"]
+        #expect(SpendRulesRows.order(order, putting: "d", aheadOf: ["c", "b"]) == ["a", "d", "b", "c"])
+        #expect(SpendRulesRows.order(order, putting: "a", aheadOf: ["c"]) == nil)
+        #expect(SpendRulesRows.order(order, putting: "d", aheadOf: []) == nil)
+    }
 }
 
 @Suite struct SpendRuleMatchesTests {
@@ -216,6 +231,18 @@ private let targets = SpendTargets(
 
     @Test func leavesANewRuleWhatARuleAheadTakes() throws {
         #expect(try content().matches(groceries).map(\.id) == ["t2"])
+    }
+
+    @Test func namesTheRulesAheadAndCountsWhatTheyTakeOnceAhead() throws {
+        let content = try content()
+        let ahead = content.rulesAhead(groceries)
+        #expect(ahead.rules.map(\.id) == ["r1"])
+        #expect(ahead.rules.first?.target == "Rent")
+        #expect(ahead.rules.first?.conditions == ["Payee contains “Butcher”"])
+        #expect(ahead.count == 1)
+        #expect(ahead.heading == "A rule ahead takes 1 transaction it matches:")
+        #expect(content.matches(groceries, aheadOf: ["r1"]).map(\.id) == ["t1", "t2"])
+        #expect(content.rulesAhead(SpendRuleConditions(descriptionPattern: "Woolworths")).rules.isEmpty)
     }
 
     @Test func leavesAnEditedRuleOnlyWhatTheRulesBeforeItTake() throws {
@@ -355,6 +382,7 @@ private let targets = SpendTargets(
                     """
                 )
             case "preview_spend_rule": return (200, preview)
+            case "create_spend_rule": return (200, "\"s9\"")
             default: return (200, "[]")
             }
         }
@@ -362,22 +390,25 @@ private let targets = SpendTargets(
 
     private func model(_ server: Server, target: SpendTarget = .budgetLine("g")) -> SpendRulesViewModel {
         SpendRulesViewModel(
-            target: target,
-            data: NestData(
-                api: SupabaseAPI(
-                    baseURL: URL(string: "https://example.supabase.co")!, anonKey: "a", accessToken: { "t" },
-                    send: { request in
-                        let (status, body) = server.respond(request)
-                        return (
-                            Data(body.utf8),
-                            HTTPURLResponse(
-                                url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
-                    }),
-                cache: RowCache(
-                    directory: FileManager.default.temporaryDirectory
-                        .appendingPathComponent("SpendRulesTests-\(UUID().uuidString)")),
-                userID: { "u" }),
-            now: { Date(timeIntervalSince1970: 1_795_395_600) }, calendar: utc)
+            target: target, data: data(server), now: { Date(timeIntervalSince1970: 1_795_395_600) },
+            calendar: utc)
+    }
+
+    private func data(_ server: Server) -> NestData {
+        NestData(
+            api: SupabaseAPI(
+                baseURL: URL(string: "https://example.supabase.co")!, anonKey: "a", accessToken: { "t" },
+                send: { request in
+                    let (status, body) = server.respond(request)
+                    return (
+                        Data(body.utf8),
+                        HTTPURLResponse(
+                            url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+                }),
+            cache: RowCache(
+                directory: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("SpendRulesTests-\(UUID().uuidString)")),
+            userID: { "u" })
     }
 
     @Test func listsTheTargetsRulesAndPreviewsTheRecentSpendADraftMatches() async throws {
@@ -499,5 +530,54 @@ private let targets = SpendTargets(
         let reorder = server.requests.first { $0.path == "reorder_spend_rules" }
         #expect(reorder?.body["p_rule_ids"] as? [String] == ["s2", "s1"])
         #expect(model.moveFailure == SpendRuleCopy.moveFailed)
+    }
+
+    @Test func putsANewRuleAheadOfTheRulesThatTakeItsSpend() async throws {
+        let server = Server()
+        server.rules = "[\(Self.rule("s1", target: "budget_line", line: "r"))]"
+        let model = model(server)
+        await model.load()
+        try await model.create(SpendRuleConditions(amountCents: 1850_00), applyFrom: nil, aheadOf: ["s1"])
+        let reorder = try #require(server.requests.first { $0.path == "reorder_spend_rules" })
+        #expect(reorder.body["p_rule_ids"] as? [String] == ["s9", "s1"])
+        #expect(model.moveFailure == nil)
+    }
+
+    @Test func putsAnEditedRuleAheadWithoutRewritingUnchangedConditions() async throws {
+        let server = Server()
+        server.rules =
+            "[\(Self.rule("s1", target: "budget_line", line: "r")),\(Self.rule("s2", target: "budget_line", line: "g"))]"
+        let model = model(server)
+        await model.load()
+        try await model.update(
+            id: "s2", SpendRuleConditions(descriptionPattern: "s2", descriptionMatch: .contains), applyFrom: nil,
+            aheadOf: ["s1"])
+        #expect(server.requests.allSatisfy { $0.path != "update_spend_rule" })
+        let reorder = try #require(server.requests.first { $0.path == "reorder_spend_rules" })
+        #expect(reorder.body["p_rule_ids"] as? [String] == ["s2", "s1"])
+    }
+
+    @Test func theRuleOrderMovesARuleAcrossTargets() async throws {
+        let server = Server()
+        server.rules =
+            "[\(Self.rule("s1", target: "budget_line", line: "g")),\(Self.rule("s2", target: "not_budgeted", line: nil))]"
+        let order = SpendRuleOrderViewModel(data: data(server))
+        await order.load()
+        let content = try #require(order.state.value)
+        #expect(content.rules.map(\.target) == ["A budget item", "Not budgeted"])
+        #expect(content.rules.first?.conditions == ["Payee contains “s1”"])
+        await order.move(id: "s2", by: -1)
+        let reorder = try #require(server.requests.first { $0.path == "reorder_spend_rules" })
+        #expect(reorder.body["p_rule_ids"] as? [String] == ["s2", "s1"])
+        #expect(order.moveFailure == nil)
+    }
+
+    private static func rule(_ id: String, target: String, line: String?) -> String {
+        """
+        {"id":"\(id)","household_id":"h","target_kind":"\(target)","budget_line_id":\(line.map { "\"\($0)\"" } ?? "null"),\
+        "allowance_member_id":null,"created_at":null,"version":1,"valid_from":null,"first_valid_from":null,\
+        "sort_order":1,"description_pattern":"\(id)","description_match":"contains","up_category_ids":null,\
+        "account_ids":null,"amount_cents":null,"amount_min_cents":null,"amount_max_cents":null,"text_pattern":null}
+        """
     }
 }

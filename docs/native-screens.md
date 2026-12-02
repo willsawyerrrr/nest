@@ -185,7 +185,8 @@ Both screens edit as the PWA does, inline in place of the row
   Natively the form also takes **Starts** (default today; backdated or future) and,
   on an edit, a **Change from a date** switch with its day: saving then calls
   `change_budget_line_from`, stopping the item that day and starting a replacement
-  with the new group, name, amount and cadence and copies of its rules, while
+  with every field the form shows (funding account, goal, allowance and link
+  included) and copies of its rules, while
   leaving it off edits in place to correct the item for every period. A line
   spending has counted toward (`budget_lines_with_counted_spend`, read through
   `NestData.rpcRows`) has **Stop budgeting** instead of delete: an inline

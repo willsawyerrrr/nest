@@ -9,6 +9,8 @@ import {
 } from './budgetLines.ts'
 
 const ID = '8f14e45f-ceea-4d7a-8f4e-6c1f3f6b2a10'
+const ACCOUNT = '1b6453c4-6b6d-4c1a-9a43-2f0f1a2b3c4d'
+const OTHER_ACCOUNT = '2c7564d5-7c7e-4d2b-8b54-3a1a2b3c4d5e'
 const line = {
   id: ID,
   household_id: 'h-1',
@@ -171,7 +173,7 @@ describe('budget line lifespan', () => {
 
   it('changes a line from a date through change_budget_line_from, keeping the rest', async () => {
     const { ctx, state } = fakeContext({
-      tables: { budget_line: [line] },
+      tables: { budget_line: [{ ...line, destination_account_id: ACCOUNT }] },
       rpcResults: { change_budget_line_from: 'replacement-id' },
     })
     const result = await updateBudgetLine(ctx, {
@@ -190,16 +192,82 @@ describe('budget line lifespan', () => {
           p_name: 'Netflix',
           p_amount_cents: 25_99,
           p_frequency: 'monthly',
+          p_details: {
+            goal_id: null,
+            destination_account_id: ACCOUNT,
+            allowance_member_id: null,
+            management_url: null,
+          },
         },
       },
     ])
     expect(result).toMatchObject({ id: 'replacement-id', replaces: ID, starts_on: '2026-11-01' })
   })
 
-  it('refuses a change from a date that touches a field it does not carry', async () => {
+  it('changes the funding account and link from a date', async () => {
+    const { ctx, state } = fakeContext({
+      tables: {
+        budget_line: [{ ...line, destination_account_id: ACCOUNT }],
+        account_directory: [{ id: OTHER_ACCOUNT }],
+      },
+      rpcResults: { change_budget_line_from: 'replacement-id' },
+    })
+    const result = await updateBudgetLine(ctx, {
+      id: ID,
+      destination_account_id: OTHER_ACCOUNT,
+      management_url: 'netflix.com/account',
+      change_from: '2026-11-01',
+    })
+    expect(state.rpcCalls[0]?.args).toMatchObject({
+      p_details: {
+        destination_account_id: OTHER_ACCOUNT,
+        management_url: 'https://netflix.com/account',
+      },
+    })
+    expect(result).toMatchObject({
+      destination_account_id: OTHER_ACCOUNT,
+      management_url: 'https://netflix.com/account',
+    })
+  })
+
+  it('clears the funding account from a date', async () => {
+    const { ctx, state } = fakeContext({
+      tables: { budget_line: [{ ...line, destination_account_id: ACCOUNT }] },
+      rpcResults: { change_budget_line_from: 'replacement-id' },
+    })
+    await updateBudgetLine(ctx, { id: ID, destination_account_id: null, change_from: '2026-11-01' })
+    expect(state.rpcCalls[0]?.args).toMatchObject({ p_details: { destination_account_id: null } })
+  })
+
+  it('drops what the new group cannot carry when changing from a date', async () => {
+    const { ctx, state } = fakeContext({
+      tables: { budget_line: [{ ...line, destination_account_id: ACCOUNT }] },
+      rpcResults: { change_budget_line_from: 'replacement-id' },
+    })
+    await updateBudgetLine(ctx, { id: ID, group: 'savings', change_from: '2026-11-01' })
+    expect(state.rpcCalls[0]?.args).toMatchObject({
+      p_line_group: 'savings',
+      p_details: { destination_account_id: null },
+    })
+  })
+
+  it('refuses an account the member cannot see when changing from a date', async () => {
     const { ctx, state } = fakeContext({ tables: { budget_line: [line] } })
     const error = await failure(
-      updateBudgetLine(ctx, { id: ID, change_from: '2026-11-01', management_url: null }),
+      updateBudgetLine(ctx, {
+        id: ID,
+        destination_account_id: OTHER_ACCOUNT,
+        change_from: '2026-11-01',
+      }),
+    )
+    expect(error.code).toBe('invalid_account')
+    expect(state.rpcCalls).toEqual([])
+  })
+
+  it('refuses a start date with a change from a date', async () => {
+    const { ctx, state } = fakeContext({ tables: { budget_line: [line] } })
+    const error = await failure(
+      updateBudgetLine(ctx, { id: ID, change_from: '2026-11-01', starts_on: '2026-10-01' }),
     )
     expect(error.code).toBe('invalid_details')
     expect(state.rpcCalls).toEqual([])

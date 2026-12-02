@@ -203,7 +203,7 @@ struct BudgetLineFormState: Codable, Equatable, Sendable {
     var startsOn: String?
     /// The day an edit applies from, or `nil` to edit in place (correcting the
     /// line for every period). Set, the line retires that day and a replacement
-    /// starts with the new group, name, amount and cadence.
+    /// starts with the form's fields.
     var changeFrom: String?
     /// Today, the default start and change day.
     var today: String?

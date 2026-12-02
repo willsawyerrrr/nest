@@ -53,6 +53,27 @@ import Testing
         #expect(form.canSubmit)
     }
 
+    @Test func changingFromADaySendsEveryDetailTheFormHolds() throws {
+        var form = BudgetLineFormState(initial: try line(startsOn: "2026-01-01"), today: "2026-11-25")
+        form.destinationAccountId = "essentials"
+        form.managementUrl = ""
+        form.changeFrom = "2026-12-01"
+        let input = try #require(form.input)
+        let data = try JSONEncoder().encode(
+            BudgetLineChangeParams(budgetLineID: "b1", changeOn: "2026-12-01", input: input))
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(json["p_change_on"] as? String == "2026-12-01")
+        #expect(json["p_line_group"] as? String == "needs")
+        #expect(json["p_interval_count"] == nil)
+        let details = try #require(json["p_details"] as? [String: Any])
+        #expect(details["destination_account_id"] as? String == "essentials")
+        #expect(Set(details.keys)
+            == ["goal_id", "destination_account_id", "allowance_member_id", "management_url"])
+        #expect(details["goal_id"] is NSNull)
+        #expect(details["allowance_member_id"] is NSNull)
+        #expect(details["management_url"] is NSNull)
+    }
+
     @Test func stoppingTheDefaultNeedsTheItemThatTakesOver() throws {
         var form = BudgetLineRetireFormState(
             line: try line(startsOn: "2026-01-01"), today: "2026-11-25",

@@ -108,7 +108,7 @@ private func save(
 /// goal, allowance or funding account the group offers, and the management link.
 /// Natively it also takes the line's start date and, on an edit with
 /// `onChangeFrom`, "Change from a date": the save then stops the line on that
-/// day and starts a replacement with the new group, name, amount and cadence.
+/// day and starts a replacement with every field the form shows.
 struct BudgetLineFormView: View {
     let goals: [(id: String, name: String)]
     let accounts: [(id: String, name: String)]

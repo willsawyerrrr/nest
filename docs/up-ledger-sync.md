@@ -689,7 +689,7 @@ the buffer moves with spend.
   `set_household_default_budget_line(p_budget_line_id, p_from)`,
   `retire_budget_line(p_budget_line_id, p_retire_on, p_new_default_budget_line_id)`
   and `change_budget_line_from(p_budget_line_id, p_change_on, p_line_group,
-  p_name, p_amount_cents, p_frequency, p_interval_count)`.
+  p_name, p_amount_cents, p_frequency, p_interval_count, p_details)`.
 - Reads: `spend_resolution(p_start, p_end, p_transaction_ids)` — where each
   transaction counts and why (member choice, rule and version, suggestion, or
   default), for review and "why does this count here", over the internal

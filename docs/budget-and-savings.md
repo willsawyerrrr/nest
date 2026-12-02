@@ -123,9 +123,11 @@ instead.
   posted after its retirement, and is hidden from the Budget screen's current
   fortnight (an earlier fortnight still lists it; see below). An item no
   spending has counted toward can still be deleted.
-- **Change from a date.** For a change of amount, cadence, group or name that
-  applies from a day (a rent rise, a new gym price): the item retires that day
-  and a replacement starts with the new details, carrying copies of its rules,
+- **Change from a date.** For a change that applies from a day (a rent rise, a
+  new gym price, funding rent from another saver): the item retires that day
+  and a replacement starts with the new details — group, name, amount, cadence,
+  goal, funding account, allowance and management link — carrying copies of its
+  rules,
   so earlier spending stays on the old item and later spending counts toward the
   new one. Editing in place stays, for correcting mistakes, and rewrites the
   item for every period.

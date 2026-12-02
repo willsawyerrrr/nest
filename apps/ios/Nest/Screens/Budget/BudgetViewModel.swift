@@ -143,15 +143,11 @@ final class BudgetViewModel {
     }
 
     /// Changes the line `id` from `day`: it stops that day and a replacement
-    /// with `input`'s group, name, amount and cadence starts, carrying its
-    /// rules. Never sandboxed.
+    /// with `input`'s fields starts, carrying its rules. Never sandboxed.
     func changeLine(id: String, from day: String, _ input: BudgetLineInput) async throws {
         try await data.call(
             "change_budget_line_from",
-            params: ChangeParams(
-                budgetLineID: id, changeOn: day, lineGroup: input.lineGroup, name: input.name,
-                amountCents: input.amountCents, frequency: input.frequency,
-                intervalCount: input.intervalCount),
+            params: BudgetLineChangeParams(budgetLineID: id, changeOn: day, input: input),
             invalidating: Self.lifespanTables)
         await load()
     }
@@ -242,14 +238,13 @@ private struct RetireParams: Encodable, Sendable {
     }
 }
 
-private struct ChangeParams: Encodable, Sendable {
+/// `change_budget_line_from`'s arguments: the replacement takes every field of
+/// `input` (bar its start, which is the change day), each detail stated so the
+/// replacement clears what the form cleared.
+struct BudgetLineChangeParams: Encodable, Sendable {
     let budgetLineID: String
     let changeOn: String
-    let lineGroup: BudgetGroup
-    let name: String
-    let amountCents: Int
-    let frequency: Frequency
-    let intervalCount: Int?
+    let input: BudgetLineInput
 
     enum CodingKeys: String, CodingKey {
         case budgetLineID = "p_budget_line_id"
@@ -259,17 +254,30 @@ private struct ChangeParams: Encodable, Sendable {
         case amountCents = "p_amount_cents"
         case frequency = "p_frequency"
         case intervalCount = "p_interval_count"
+        case details = "p_details"
+    }
+
+    enum DetailKeys: String, CodingKey {
+        case goalId = "goal_id"
+        case destinationAccountId = "destination_account_id"
+        case allowanceMemberId = "allowance_member_id"
+        case managementUrl = "management_url"
     }
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(budgetLineID, forKey: .budgetLineID)
         try c.encode(changeOn, forKey: .changeOn)
-        try c.encode(lineGroup, forKey: .lineGroup)
-        try c.encode(name, forKey: .name)
-        try c.encode(amountCents, forKey: .amountCents)
-        try c.encode(frequency, forKey: .frequency)
-        try c.encodeIfPresent(intervalCount, forKey: .intervalCount)
+        try c.encode(input.lineGroup, forKey: .lineGroup)
+        try c.encode(input.name, forKey: .name)
+        try c.encode(input.amountCents, forKey: .amountCents)
+        try c.encode(input.frequency, forKey: .frequency)
+        try c.encodeIfPresent(input.intervalCount, forKey: .intervalCount)
+        var details = c.nestedContainer(keyedBy: DetailKeys.self, forKey: .details)
+        try details.encode(input.goalId, forKey: .goalId)
+        try details.encode(input.destinationAccountId, forKey: .destinationAccountId)
+        try details.encode(input.allowanceMemberId, forKey: .allowanceMemberId)
+        try details.encode(input.managementUrl, forKey: .managementUrl)
     }
 }
 

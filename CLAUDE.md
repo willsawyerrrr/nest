@@ -866,7 +866,8 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   counted toward is retired (`retire_budget_line`, never un-retired; retiring
   the default names its successor), not deleted (`budget_line_has_spend`), so
   its history stays; "Change from a date" (`change_budget_line_from`) retires it
-  and starts a replacement carrying its rules. See
+  and starts a replacement carrying its rules, with every field set anew
+  (funding account, goal, allowance and link included). See
   [`docs/budget-and-savings.md`](docs/budget-and-savings.md#item-lifespan).
   Each line carries an
   amount on a frequency (weekly through annual, or an arbitrary every-N-weeks or

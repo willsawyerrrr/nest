@@ -3095,6 +3095,7 @@ export type Database = {
           p_amount_cents: number
           p_budget_line_id: string
           p_change_on: string
+          p_details?: Json
           p_frequency: Database['public']['Enums']['frequency']
           p_interval_count?: number
           p_line_group: Database['public']['Enums']['budget_group']

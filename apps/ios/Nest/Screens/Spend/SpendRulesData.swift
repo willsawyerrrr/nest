@@ -36,7 +36,8 @@ struct SpendRuleConditions: Equatable, Sendable {
     }
 
     /// Whether `transaction` meets every condition set, as `spend_resolution`
-    /// tests it: text ignoring case, amounts against the absolute amount.
+    /// tests it: text ignoring case, amounts against the absolute amount, and
+    /// accounts against the saver Up covered it from, else its own account.
     func matches(_ transaction: LedgerTransaction) -> Bool {
         let amount = abs(transaction.amountCents)
         if let descriptionPattern {
@@ -51,7 +52,11 @@ struct SpendRuleConditions: Equatable, Sendable {
         if let upCategoryIds, !upCategoryIds.contains(transaction.externalCategory ?? "") {
             return false
         }
-        if let accountIds, !accountIds.contains(transaction.accountId) { return false }
+        if let accountIds,
+            !accountIds.contains(transaction.coveredFromAccountId ?? transaction.accountId)
+        {
+            return false
+        }
         if let amountCents, amount != amountCents { return false }
         if let amountMinCents, amount < amountMinCents { return false }
         if let amountMaxCents, amount > amountMaxCents { return false }

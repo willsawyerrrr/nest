@@ -1,5 +1,11 @@
 import { assertEquals } from '@std/assert'
-import { isAutomaticTransfer, mapAccount, mapTransaction, type SyncedAccount } from './map.ts'
+import {
+  isAutomaticTransfer,
+  mapAccount,
+  mapCover,
+  mapTransaction,
+  type SyncedAccount,
+} from './map.ts'
 import type { UpAccount, UpTransaction } from '../_shared/up.ts'
 
 function account(overrides: Partial<UpAccount['attributes']> = {}): UpAccount {
@@ -278,4 +284,38 @@ Deno.test('mapTransaction skips an automatic transfer', () => {
     transferAccount: 'acc-2',
   })
   assertEquals(mapTransaction(cover, accounts), null)
+})
+
+Deno.test('mapCover reads a spending-side cover and its undo', () => {
+  const cover = (description: string, valueInBaseUnits: number) =>
+    transaction(
+      {
+        description,
+        transactionType: 'Transfer',
+        isCategorizable: false,
+        amount: { currencyCode: 'AUD', value: String(valueInBaseUnits / 100), valueInBaseUnits },
+      },
+      { category: null, parentCategory: null, transferAccount: 'saver-1' },
+    )
+  assertEquals(mapCover(cover('Cover from Holidays', 4500)), {
+    external_id: 'tx-1',
+    from_external_account_id: 'saver-1',
+    amount_cents: 4500,
+    posted_at: '2026-01-02T08:00:00+11:00',
+  })
+  assertEquals(mapCover(cover('Undo Cover from Holidays', -4500))?.amount_cents, -4500)
+  assertEquals(mapCover(cover('Cover to 2Up Spending', -4500)), null, "the saver's mirror")
+  assertEquals(mapCover(cover('Undo Cover to 2Up Spending', 4500)), null)
+  assertEquals(mapCover(cover('Cover from Holidays', -4500)), null, 'a cover moves money in')
+  assertEquals(mapCover(cover('Forward from Holidays', 4500)), null)
+  assertEquals(
+    mapCover(transaction({ description: 'Cover from Holidays' })),
+    null,
+    'not a transfer',
+  )
+  assertEquals(
+    mapCover(transaction({ description: 'Cover from Holidays', transactionType: 'Transfer' })),
+    null,
+    'no saver named',
+  )
 })

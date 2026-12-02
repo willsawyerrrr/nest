@@ -5,7 +5,8 @@ struct ReviewRow: Equatable, Sendable, Identifiable {
     let transaction: LedgerTransaction
     /// Description, falling back to a generic label for an unnamed one.
     let title: String
-    /// Account and local date, e.g. `Spending · 20 Nov 2026`.
+    /// Account, the saver Up covered it from, and local date, e.g.
+    /// `2Up Spending · Covered from Holidays · 20 Nov 2026`.
     let meta: String
     /// `Parent › Child`, or `Uncategorised`.
     let category: String
@@ -64,7 +65,7 @@ struct TransactionReviewPresentation: Equatable, Sendable {
         rows = transactions.map {
             Self.row(
                 $0, categories: source.categories, accountName: names[$0.accountId],
-                hasDeduction: deducted.contains($0.id), countsToward: countsToward[$0.id],
+                coveredFrom: Self.coveredFromLabel($0, accountNames: names), hasDeduction: deducted.contains($0.id), countsToward: countsToward[$0.id],
                 calendar: calendar)
         }
         focusedID = focused?.id
@@ -74,14 +75,14 @@ struct TransactionReviewPresentation: Equatable, Sendable {
 
     static func row(
         _ transaction: LedgerTransaction, categories: [UpCategory], accountName: String?,
-        hasDeduction: Bool = false, countsToward: CountsToward? = nil, calendar: Calendar = .current
+        coveredFrom: String? = nil, hasDeduction: Bool = false, countsToward: CountsToward? = nil, calendar: Calendar = .current
     ) -> ReviewRow {
         let date = BudgetPresentation.date(
             GiftsPresentation.localDate(transaction.postedAt, calendar: calendar))
         return ReviewRow(
             transaction: transaction,
             title: transaction.description.isEmpty ? "Card purchase" : transaction.description,
-            meta: [accountName, date].compactMap { $0 }.joined(separator: " · "),
+            meta: [accountName, coveredFrom, date].compactMap { $0 }.joined(separator: " · "),
             category: UpCategories.label(categories, transaction.externalCategory) ?? "Uncategorised",
             pending: transaction.status == "pending",
             reviewed: transaction.reviewedAt != nil,
@@ -92,5 +93,13 @@ struct TransactionReviewPresentation: Equatable, Sendable {
             upMessage: transaction.upMessage.flatMap { $0.isEmpty ? nil : $0 },
             deepLink: transaction.deepLinkUrl.flatMap(URL.init(string:)),
             hasDeduction: hasDeduction, countsToward: countsToward)
+    }
+
+    /// `Covered from <saver>` for a purchase Up covered from a saver, naming a
+    /// saver the member cannot see `a saver`; nil when uncovered.
+    static func coveredFromLabel(
+        _ transaction: LedgerTransaction, accountNames: [String: String]
+    ) -> String? {
+        transaction.coveredFromAccountId.map { "Covered from \(accountNames[$0] ?? "a saver")" }
     }
 }

@@ -1085,7 +1085,9 @@ Review nav group) is native (`TransactionReviewScreen`), laid out as the
 PWA's review screen: the title and intro, then the member's unreviewed,
 categorisable Up transactions, newest first and capped at the newest 100, as
 bordered cards on iPhone and dense ruled rows on iPad and Mac. Each row shows the
-description, signed amount, account and date, a Pending pill while Up holds it,
+description, signed amount, account (with "Covered from <saver>" for a purchase
+Up covered from a saver, "a saver" where the member cannot see it) and date, a
+Pending pill while Up holds it,
 a Wrong category pill while a member's flag from the review notification awaits a fix,
 the Up category (`Parent › Child`), Up's own note and message (read-only), and
 an "Open in Up" link to the transaction's deep link, outside the disclosure.

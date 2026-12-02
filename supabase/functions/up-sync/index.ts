@@ -17,7 +17,8 @@
  * It then lands every Up transaction on those accounts in `transactions`, each
  * account resuming from its latest synced transaction, and rescans the
  * gift category over a trailing window so a transaction recategorised into or
- * out of gifts in the Up app is refreshed (see docs/up-ledger-sync.md). Once
+ * out of gifts in the Up app is refreshed (see docs/up-ledger-sync.md). A cover
+ * from a saver is never landed, but marks the purchase it covered. Once
  * per run it also refreshes `up_category` from Up's category taxonomy, and it
  * registers an Up webhook for any connected member without one. The rows it
  * newly inserts prompt their owner, or a joint account's purchaser, to review
@@ -180,6 +181,16 @@ Deno.serve(async (request) => {
         p_external_ids: externalIds,
       })
       if (error) throw new Error(`Failed to delete transactions: ${error.message}`)
+    },
+    // A SECURITY DEFINER RPC: records the covers Up never lands as transactions
+    // and pairs the account's covers with the purchases they cover.
+    recordCovers: async (householdId, accountId, covers) => {
+      const { error } = await supabase.rpc('record_up_covers', {
+        p_household_id: householdId,
+        p_account_id: accountId,
+        p_rows: covers,
+      })
+      if (error) throw new Error(`Failed to record covers: ${error.message}`)
     },
     listCategories: (token) => new UpClient(token).listCategories(),
     // A SECURITY DEFINER RPC: service_role holds no write grant on

@@ -60,6 +60,8 @@ struct TransactionListPresentation: Equatable, Sendable {
                 review: TransactionReviewPresentation.row(
                     transaction, categories: source.categories,
                     accountName: names[transaction.accountId],
+                    coveredFrom: TransactionReviewPresentation.coveredFromLabel(
+                        transaction, accountNames: names),
                     hasDeduction: deducted.contains(transaction.id),
                     countsToward: countsToward[transaction.id], calendar: calendar),
                 attribution: Self.attribution(source.members, transaction),

@@ -31,8 +31,10 @@ import {
 import {
   type AccountUpsert,
   type CategoryUpsert,
+  type CoverUpsert,
   mapAccount,
   mapCategory,
+  mapCover,
   mapTransaction,
   type SyncedAccount,
   type TransactionUpsert,
@@ -230,6 +232,12 @@ export interface SyncDeps {
   syncTransactions: (householdId: string, rows: TransactionUpsert[]) => Promise<SyncedTransaction[]>
   /** Deletes a household's Up rows Up no longer has, keeping any a gift purchase links. */
   deleteTransactions: (householdId: string, externalIds: string[]) => Promise<void>
+  /**
+   * Records the covers read on one of a household's accounts and re-pairs all
+   * of the account's covers with its purchases, setting each covered
+   * purchase's `covered_from_account_id`.
+   */
+  recordCovers: (householdId: string, accountId: string, covers: CoverUpsert[]) => Promise<void>
   /** Lists Up's category taxonomy with the token. */
   listCategories: (token: string) => Promise<UpCategory[]>
   /** Upserts the taxonomy into `up_category`. */
@@ -366,7 +374,10 @@ function mapTransactions(
  * read, automatic transfers included, only once the rows have landed, so a run
  * that fails part-way re-reads the same span next time. An account with
  * `ledger_resync_pending` re-reads from {@link backfillStart} instead,
- * refreshing every row it holds, and the flag clears once those rows have landed. An account already settled this run
+ * refreshing every row it holds, and the flag clears once those rows have landed.
+ * Once an account's rows have landed, the covers among the transactions read
+ * are recorded and the account's covers re-paired with its purchases, so a
+ * purchase that landed after its cover is resolved. An account already settled this run
  * (`settled`, a joint account seen through a partner's token) is skipped, and
  * one joins `settled` only once its rows have landed.
  */
@@ -388,6 +399,10 @@ async function syncLedger(
     const transactions = await deps.listAccountTransactions(token, account.external_id, since)
     const rows = mapTransactions(transactions, accounts)
     landed += await landTransactions(deps, member.householdId, rows, inserted)
+    const covers = transactions.map(mapCover).filter((cover): cover is CoverUpsert =>
+      cover !== null
+    )
+    await deps.recordCovers(member.householdId, account.id, covers)
     const readThrough = newestCreatedAt(transactions, account.ledger_read_through)
     if (account.ledger_resync_pending || readThrough !== account.ledger_read_through) {
       await deps.recordLedgerPass(account.id, readThrough)

@@ -48,6 +48,30 @@ import Testing
         #expect(row.deepLink == URL(string: "up://transaction/t1"))
     }
 
+    @Test func namesTheSaverAPurchaseWasCoveredFrom() throws {
+        let accounts = try JSONDecoder().decode(
+            [AccountDirectoryEntry].self,
+            from: Data(
+                """
+                [{"id":"a1","household_id":"h","name":"2Up Spending","owner_member_id":null,\
+                "source":"up","type":"transaction","deleted_from_source_at":null},\
+                {"id":"s1","household_id":"h","name":"Holidays","owner_member_id":"m1",\
+                "source":"up","type":"savings","deleted_from_source_at":null}]
+                """.utf8))
+        let rows = TransactionReviewRows(
+            transactions: [
+                try transaction(ReviewFixtures.transaction("t1", coveredFrom: "s1")),
+                try transaction(ReviewFixtures.transaction("t2", coveredFrom: "hidden")),
+                try transaction(ReviewFixtures.transaction("t3")),
+            ],
+            accounts: accounts)
+        let meta = TransactionReviewPresentation(rows: rows, calendar: Calendar(identifier: .gregorian))
+            .rows.map(\.meta)
+        #expect(meta[0].hasPrefix("2Up Spending · Covered from Holidays · "))
+        #expect(meta[1].hasPrefix("2Up Spending · Covered from a saver · "))
+        #expect(!meta[2].contains("Covered"))
+    }
+
     @Test func marksAFlaggedCategoryOnlyWhileItAwaitsReview() throws {
         let flagged = TransactionReviewPresentation.row(
             try transaction(ReviewFixtures.transaction("t1", flaggedAt: "2026-11-21T00:00:00Z")),

@@ -1136,7 +1136,9 @@ null; Up's own taxonomy is mirrored in `up_category`.
     `(reviewed_by_member_id, household_id)` → `members`, `on delete set null`),
     `category_flagged_wrong_at`, `category_flagged_wrong_by_member_id` (nullable,
     `(category_flagged_wrong_by_member_id, household_id)` → `members`,
-    `on delete set null`), `created_at`, `updated_at`.
+    `on delete set null`), `covered_from_account_id` (nullable,
+    `(covered_from_account_id, household_id)` → `accounts`, `on delete set
+    null`), `created_at`, `updated_at`.
     `unique (source, external_id)` is the sync's dedupe key, and
     `unique (id, household_id)` lets a gift purchase or dismissal reference a
     transaction without leaving the household.
@@ -1185,6 +1187,22 @@ null; Up's own taxonomy is mirrored in `up_category`.
   - Attribution mirrors the account: `member_id` is the resolved account's
     `owner_member_id`, null for a joint account. A synced transaction whose
     account is absent from `accounts` is skipped rather than landed.
+  - `covered_from_account_id` is the saver Up covered the purchase from, set
+    only by `resolve_up_covers` from `up_cover`; null when uncovered or the
+    cover was undone. A spend rule's account condition matches the purchase on
+    this account; its default, visibility and attribution keep `account_id`.
+- **up_cover** — Up's covers on a spending account, which are never landed as
+  transactions (see
+  [`up-ledger-sync.md`](up-ledger-sync.md#automatic-transfers)).
+  - `external_id` (Up's id, primary key), `household_id`, `account_id` (the
+    spending account, composite FK → `accounts`, `on delete cascade`),
+    `from_external_account_id` (Up's id for the saver), `amount_cents` (as Up
+    signs it on the spending account: positive for `Cover from …`, negative for
+    `Undo Cover from …`), `posted_at` (Up's `createdAt`), `transaction_id`
+    (nullable, composite FK → `transactions`, `on delete set null`: the purchase
+    the pairing covered, or for an undo uncovered).
+  - Service-role only through SECURITY DEFINER RPCs: RLS is on with no policy
+    and no role holds a grant.
 - **categories** — hierarchical income/expense taxonomy.
   - `id`, `household_id`, `parent_id` (nullable, self-referential), `name`,
     `kind` (`income` | `expense`), `is_archived`, `created_at`, `updated_at`.
@@ -1249,7 +1267,8 @@ ones count.
     `description_pattern` + `description_match` (`contains` | `equals`,
     case-insensitive, on the description — the payee Up shows; Up exposes no
     counterparty BSB or account), `up_category_ids` (`text[]`, the Up category
-    is one of), `account_ids` (`uuid[]`, the account is one of), `amount_cents`
+    is one of), `account_ids` (`uuid[]`, the account is one of, a covered
+    purchase reading as its `covered_from_account_id`), `amount_cents`
     (exact) or `amount_min_cents` / `amount_max_cents` (inclusive range), all
     positive and compared with the transaction's absolute amount so a refund
     matches the rule its purchase did, and `text_pattern` (contained,
@@ -1534,7 +1553,19 @@ that live in Vault:
   another household alone.
 - `delete_up_transactions(p_household_id, p_external_ids text[])` — deletes the
   household's named Up rows, the ones the gift rescan found Up no longer has,
-  keeping any a `gift_purchase` links.
+  keeping any a `gift_purchase` links, and the `up_cover` rows of those ids,
+  re-pairing the affected accounts' covers.
+- `record_up_covers(p_household_id, p_account_id, p_rows jsonb)` — `up-sync`'s
+  and `up-webhook`'s record of the covers read on one of the household's
+  accounts (each row's `external_id`, `from_external_account_id`,
+  `amount_cents`, `posted_at`), upserted on `external_id`, then
+  `resolve_up_covers(p_account_id)`; with no rows it only re-pairs. An account
+  outside the household is ignored.
+- `resolve_up_covers(p_account_id)` — replays the account's covers oldest
+  first: a cover takes the newest expense on the account of the equal and
+  opposite amount created at or before it that no earlier cover holds, and an
+  undo releases the newest cover of its amount from its saver; then sets each
+  purchase's `covered_from_account_id` to match. Idempotent. Granted to no role.
 - `sync_up_categories(p_rows jsonb)` — `up-sync`'s refresh of `up_category`:
   upserts every category, parents first; a category Up stops listing is kept.
 - `set_up_transaction_category(p_transaction_id, p_category text)` → `boolean`

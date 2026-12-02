@@ -2573,6 +2573,7 @@ export type Database = {
           category_flagged_wrong_at: string | null
           category_flagged_wrong_by_member_id: string | null
           category_id: string | null
+          covered_from_account_id: string | null
           created_at: string
           deep_link_url: string | null
           description: string
@@ -2604,6 +2605,7 @@ export type Database = {
           category_flagged_wrong_at?: string | null
           category_flagged_wrong_by_member_id?: string | null
           category_id?: string | null
+          covered_from_account_id?: string | null
           created_at?: string
           deep_link_url?: string | null
           description?: string
@@ -2634,6 +2636,7 @@ export type Database = {
           category_flagged_wrong_at?: string | null
           category_flagged_wrong_by_member_id?: string | null
           category_id?: string | null
+          covered_from_account_id?: string | null
           created_at?: string
           deep_link_url?: string | null
           description?: string
@@ -2695,6 +2698,27 @@ export type Database = {
             referencedColumns: ['id', 'household_id']
           },
           {
+            foreignKeyName: 'transactions_covered_from_account_fkey'
+            columns: ['covered_from_account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'account_directory'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'transactions_covered_from_account_fkey'
+            columns: ['covered_from_account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'transactions_covered_from_account_fkey'
+            columns: ['covered_from_account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'accounts_with_balance'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
             foreignKeyName: 'transactions_household_id_fkey'
             columns: ['household_id']
             isOneToOne: false
@@ -2741,6 +2765,73 @@ export type Database = {
             isOneToOne: false
             referencedRelation: 'up_category'
             referencedColumns: ['id']
+          },
+        ]
+      }
+      up_cover: {
+        Row: {
+          account_id: string
+          amount_cents: number
+          external_id: string
+          from_external_account_id: string
+          household_id: string
+          posted_at: string
+          transaction_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          amount_cents: number
+          external_id: string
+          from_external_account_id: string
+          household_id: string
+          posted_at: string
+          transaction_id?: string | null
+        }
+        Update: {
+          account_id?: string
+          amount_cents?: number
+          external_id?: string
+          from_external_account_id?: string
+          household_id?: string
+          posted_at?: string
+          transaction_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'up_cover_account_fkey'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'account_directory'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'up_cover_account_fkey'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'up_cover_account_fkey'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'accounts_with_balance'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'up_cover_household_id_fkey'
+            columns: ['household_id']
+            isOneToOne: false
+            referencedRelation: 'households'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'up_cover_transaction_fkey'
+            columns: ['transaction_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'transactions'
+            referencedColumns: ['id', 'household_id']
           },
         ]
       }
@@ -3089,6 +3180,7 @@ export type Database = {
           category_flagged_wrong_at: string | null
           category_flagged_wrong_by_member_id: string | null
           category_id: string | null
+          covered_from_account_id: string | null
           created_at: string
           deep_link_url: string | null
           description: string
@@ -3260,9 +3352,14 @@ export type Database = {
         }
         Returns: undefined
       }
+      record_up_covers: {
+        Args: { p_account_id: string; p_household_id: string; p_rows: Json }
+        Returns: undefined
+      }
       register_apns_device: { Args: { p_environment: string; p_token: string }; Returns: undefined }
       reorder_spend_rules: { Args: { p_rule_ids: string[] }; Returns: undefined }
       resend_api_key: { Args: Record<PropertyKey, never>; Returns: string }
+      resolve_up_covers: { Args: { p_account_id: string }; Returns: undefined }
       retirable_budget_line: {
         Args: { p_budget_line_id: string; p_on: string }
         Returns: {
@@ -3308,6 +3405,7 @@ export type Database = {
           category_flagged_wrong_at: string | null
           category_flagged_wrong_by_member_id: string | null
           category_id: string | null
+          covered_from_account_id: string | null
           created_at: string
           deep_link_url: string | null
           description: string

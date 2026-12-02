@@ -126,6 +126,7 @@ const credit = (overrides: Partial<Tables<'transactions'>>): Tables<'transaction
   reviewed_by_member_id: null,
   category_flagged_wrong_at: null,
   category_flagged_wrong_by_member_id: null,
+  covered_from_account_id: null,
   source: 'up',
   status: 'settled',
   transaction_type: 'Direct Credit',

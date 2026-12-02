@@ -480,6 +480,27 @@ A transfer the member makes (`Transfer to …`, `Quick save transfer …`,
 `Top Up to …`) or receives from someone else still lands. The
 20261127000000 migration deleted the automatic transfers already landed.
 
+**Covers.** A cover is never landed, but it says where the purchase's money came
+from. The spending-side row (`Cover from <saver>`, positive, its
+`transferAccount` the saver; or `Undo Cover from <saver>`, negative) is read by
+`mapCover` (`up-sync/map.ts`) and recorded in `up_cover` through
+`record_up_covers`; the saver's mirror (`Cover to …`) is ignored. Up gives no
+link from a cover to the purchase it covers, so `resolve_up_covers` pairs them:
+replaying the account's covers oldest first, a cover takes the newest expense on
+the same account of the equal and opposite amount created at or before it that
+no earlier cover holds, and an undo releases the newest cover of its amount from
+its saver. The pairing sets the purchase's `covered_from_account_id` (the saver,
+once it is synced). Replaying makes it idempotent and order-independent: the
+poll records each account's covers once its rows have landed and re-pairs every
+account it reads, and the webhook records a cover delivery and re-pairs an
+account whenever it lands an expense, so a cover read before its purchase
+resolves once the purchase lands. `delete_up_transactions` forgets a deleted
+cover and re-pairs. Spend rules match a covered purchase's account condition on
+the saver (see [reconciliation](#3-reconcile-actual-spend-vs-budget)). The
+20261202020000 migration set `ledger_resync_pending` on every Up spending
+account, so the next pass re-reads the backfill window and records the covers
+already made.
+
 **Pending vs settled.** Both are persisted. A `HELD` transaction lands as
 `pending`; when it settles, the webhook or the next poll upserts it to
 `settled`. `posted_at` is `createdAt` throughout, so a transaction is always
@@ -581,7 +602,10 @@ the buffer moves with spend.
   matches to an item, the member's own allowance, or Not budgeted, and ANDs its
   conditions: the description (the payee Up shows) contains or equals a
   pattern, case-insensitively; the Up category is one of a set; the account is
-  one of a set; the amount equals a figure or falls in a range (positive cents,
+  one of a set, a purchase Up covered from a saver matching as though it came
+  from the saver (`coalesce(covered_from_account_id, account_id)`, so a 2Up
+  purchase covered from a member's saver matches a rule on that saver, while its
+  default and visibility still follow the 2Up account); the amount equals a figure or falls in a range (positive cents,
   against the absolute amount, so a refund matches its purchase's rule); the Up
   message, Up note, or the household's note contains a pattern. Up exposes no
   counterparty BSB or account number, so a bank payment matches on payee name.

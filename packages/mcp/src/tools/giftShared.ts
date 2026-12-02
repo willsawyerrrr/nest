@@ -5,9 +5,6 @@ import { fixedError, ToolError } from '../errors.ts'
 /** The Up category the "From your card" inbox is built from. */
 export const GIFT_TRANSACTION_CATEGORY = 'gifts-and-charity'
 
-/** The zone a transaction's payment instant is read in to give the purchase date. */
-export const LOCAL_ZONE = 'Australia/Sydney'
-
 export interface RecipientRow {
   id: string
   name: string
@@ -110,9 +107,4 @@ export async function deleteRow(ctx: NestContext, table: string, id: string): Pr
     .select('id')
   if (error) throw fixedError('save_failed')
   if (!data || data.length === 0) throw new ToolError('not_found', 'No such record to delete.')
-}
-
-/** The local calendar date a transaction's payment was made (`YYYY-MM-DD`). */
-export function localDate(postedAt: string): string {
-  return new Date(postedAt).toLocaleDateString('en-CA', { timeZone: LOCAL_ZONE })
 }

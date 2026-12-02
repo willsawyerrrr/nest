@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { selectAll, type NestContext } from '../context.ts'
+import { localIsoDate } from '@nest/plan'
+import { householdTimeZone, selectAll, type NestContext } from '../context.ts'
 import { fixedError, ToolError } from '../errors.ts'
 import {
   deleteRow,
@@ -7,7 +8,6 @@ import {
   GIFT_TRANSACTION_CATEGORY,
   idSchema,
   insertRow,
-  localDate,
   mustFind,
   updateRow,
   type BudgetRow,
@@ -62,12 +62,17 @@ const OWN_GIFT_MESSAGE = 'Purchases for your own gifts are hidden from you and c
 const SPLIT_MISMATCH_MESSAGE =
   'The portions of a split must add up to the purchase it divides, or for a card transaction to the transaction.'
 
-function toCandidate(transaction: TransactionRow) {
+/** The household-local calendar date a transaction's payment was made (`YYYY-MM-DD`). */
+function postedOn(transaction: TransactionRow, timeZone: string): string {
+  return localIsoDate(new Date(transaction.posted_at), timeZone)
+}
+
+function toCandidate(transaction: TransactionRow, timeZone: string) {
   return {
     transaction_id: transaction.id,
     description: transaction.description,
     amount_cents: Math.abs(transaction.amount_cents),
-    posted_on: localDate(transaction.posted_at),
+    posted_on: postedOn(transaction, timeZone),
     pending: transaction.status === 'pending',
   }
 }
@@ -79,12 +84,13 @@ function toCandidate(transaction: TransactionRow) {
  * accounts and any transaction claimed as a gift for the member.
  */
 export async function listGiftCandidates(ctx: NestContext) {
-  const [transactions, purchases, dismissals] = await Promise.all([
+  const [transactions, purchases, dismissals, timeZone] = await Promise.all([
     selectAll<TransactionRow>(ctx, 'transactions', {
       external_category: GIFT_TRANSACTION_CATEGORY,
     }),
     selectAll<PurchaseRow>(ctx, 'gift_purchase'),
     selectAll<DismissalRow>(ctx, 'gift_transaction_dismissal'),
+    householdTimeZone(ctx),
   ])
   const claimed = new Set(
     purchases.map((p) => p.transaction_id).filter((id): id is string => id !== null),
@@ -96,11 +102,14 @@ export async function listGiftCandidates(ctx: NestContext) {
     candidates: transactions
       .filter((t) => !claimed.has(t.id) && !dismissalByTransaction.has(t.id))
       .sort(newestFirst)
-      .map(toCandidate),
+      .map((t) => toCandidate(t, timeZone)),
     dismissed: transactions
       .filter((t) => dismissalByTransaction.has(t.id))
       .sort(newestFirst)
-      .map((t) => ({ dismissal_id: dismissalByTransaction.get(t.id)!, ...toCandidate(t) })),
+      .map((t) => ({
+        dismissal_id: dismissalByTransaction.get(t.id)!,
+        ...toCandidate(t, timeZone),
+      })),
   }
 }
 
@@ -175,7 +184,7 @@ export async function addGiftPurchase(
       throw new ToolError('not_found', 'No gift transaction matches that id.')
     }
     amountCents = Math.abs(transaction.amount_cents)
-    purchasedOn = localDate(transaction.posted_at)
+    purchasedOn = postedOn(transaction, await householdTimeZone(ctx))
   } else if (amountCents === undefined || purchasedOn === undefined) {
     throw new ToolError('invalid_details', 'amount_cents and purchased_on are required.')
   }

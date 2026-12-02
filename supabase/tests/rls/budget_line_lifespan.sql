@@ -4,7 +4,8 @@
 -- Rent is retired mid-October: September and early-October rent stays on it,
 -- and rent paid after its retirement no longer matches its rule. Gym changes
 -- price from 10 October: earlier visits stay on the old item, later ones count
--- toward the replacement through the rule it carried over. An item with counted
+-- toward the replacement through the rule it carried over; Phone changes its
+-- funding account, link, goal and allowance from dates. An item with counted
 -- spend cannot be deleted; one with none can. The default item is dated, so
 -- uncaught spend resolves to the default in force when it was posted, and
 -- retiring the default needs a new one. A member choice is refused outside the
@@ -33,9 +34,16 @@ reset role;
 
 insert into public.accounts (household_id, owner_member_id, name, type, source, external_id) values
   (:'hid', null, 'Joint', 'transaction', 'up', 'bl-acc-joint'),
+  (:'hid', null, 'Essentials', 'savings', 'up', 'bl-acc-essentials'),
   (:'chid', null, 'Carol Joint', 'transaction', 'up', 'bl-acc-carol');
 select id as joint from public.accounts where external_id = 'bl-acc-joint' \gset
 select id as carol_acc from public.accounts where external_id = 'bl-acc-carol' \gset
+select set_config('bl.joint', :'joint', false);
+select set_config('bl.essentials', (select id::text from public.accounts where external_id = 'bl-acc-essentials'), false);
+select set_config('bl.carol_acc', :'carol_acc', false);
+select set_config('bl.carol_mid', (select id::text from public.members where household_id = :'chid'::uuid), false);
+insert into public.savings_goal (household_id, name, target_amount_cents) values (:'hid', 'Holiday', 5_000_00);
+select set_config('bl.goal', (select id::text from public.savings_goal where name = 'Holiday'), false);
 
 update public.member_allowance set amount_cents = 30_00, frequency = 'monthly' where member_id = :'amid';
 insert into public.budget_line (household_id, line_group, name, amount_cents, frequency, starts_on, allowance_member_id) values
@@ -44,6 +52,7 @@ insert into public.budget_line (household_id, line_group, name, amount_cents, fr
   (:'hid', 'discretionary', 'Discretionary spend', 100_00, 'fortnightly', '2026-01-01', null),
   (:'hid', 'discretionary', 'Fun money', 50_00, 'fortnightly', '2026-01-01', null),
   (:'hid', 'wants', 'Streaming', 20_00, 'monthly', '2026-01-01', null),
+  (:'hid', 'wants', 'Phone', 40_00, 'monthly', '2026-01-01', null),
   (:'hid', 'wants', 'Holiday fund', 100_00, 'monthly', '2027-03-01', null),
   (:'hid', 'discretionary', 'Alice''s books', 20_00, 'monthly', '2026-01-01', :'amid'),
   (:'chid', 'needs', 'Carol rent', 1_000_00, 'monthly', '2026-01-01', null);
@@ -54,6 +63,9 @@ select set_config('bl.gym', (select id::text from public.budget_line where name 
 select set_config('bl.disc', (select id::text from public.budget_line where name = 'Discretionary spend'), false);
 select set_config('bl.fun', (select id::text from public.budget_line where name = 'Fun money'), false);
 select set_config('bl.streaming', (select id::text from public.budget_line where name = 'Streaming'), false);
+select set_config('bl.phone', (select id::text from public.budget_line where name = 'Phone'), false);
+update public.budget_line set destination_account_id = :'joint', management_url = 'https://phone.example/account'
+  where name = 'Phone';
 select set_config('bl.holiday', (select id::text from public.budget_line where name = 'Holiday fund'), false);
 select set_config('bl.books', (select id::text from public.budget_line where name = 'Alice''s books'), false);
 select set_config('bl.carol_rent', (select id::text from public.budget_line where name = 'Carol rent'), false);
@@ -333,6 +345,101 @@ begin
   end;
 end $$;
 
+-- ── Change from a date: the replacement's details ─────────────────────────────
+
+do $$
+declare
+  v_a uuid;
+  v_b uuid;
+  v_c uuid;
+  v_d uuid;
+begin
+  -- Phone is funded from Joint; from 1 September it is funded from Essentials.
+  v_a := public.change_budget_line_from(
+    current_setting('bl.phone')::uuid, '2026-09-01', 'wants', 'Phone', 40_00, 'monthly',
+    p_details => jsonb_build_object('destination_account_id', current_setting('bl.essentials')));
+  assert (select destination_account_id from public.budget_line where id = v_a) = current_setting('bl.essentials')::uuid,
+    'the replacement is funded from the account given';
+  assert (select destination_account_id from public.budget_line where id = current_setting('bl.phone')::uuid)
+    = current_setting('bl.joint')::uuid,
+    'the retired item keeps its own funding account';
+  assert (select management_url from public.budget_line where id = v_a) = 'https://phone.example/account',
+    'an absent detail is kept';
+
+  v_b := public.change_budget_line_from(v_a, '2026-09-15', 'wants', 'Phone', 45_00, 'monthly');
+  assert (select destination_account_id = current_setting('bl.essentials')::uuid
+      and management_url = 'https://phone.example/account' from public.budget_line where id = v_b),
+    'a call without details keeps every one';
+
+  v_c := public.change_budget_line_from(v_b, '2026-10-01', 'wants', 'Phone', 45_00, 'monthly',
+    p_details => '{"destination_account_id": null, "management_url": "https://phone.example/new"}');
+  assert (select destination_account_id is null and management_url = 'https://phone.example/new'
+      from public.budget_line where id = v_c),
+    'a null detail clears it, and a link is set';
+
+  -- Into Savings with a goal: the funding account goes, the goal is given.
+  v_d := public.change_budget_line_from(v_c, '2026-10-15', 'savings', 'Phone fund', 45_00, 'monthly',
+    p_details => jsonb_build_object('goal_id', current_setting('bl.goal')));
+  assert (select goal_id = current_setting('bl.goal')::uuid and destination_account_id is null
+      from public.budget_line where id = v_d),
+    'a Savings replacement takes the goal given';
+  v_d := public.change_budget_line_from(v_d, '2026-10-20', 'savings', 'Phone fund', 50_00, 'monthly');
+  assert (select goal_id from public.budget_line where id = v_d) = current_setting('bl.goal')::uuid,
+    'a Savings replacement keeps its goal';
+
+  -- Each refusal leaves the item live.
+  begin
+    perform public.change_budget_line_from(v_d, '2026-11-01', 'savings', 'Phone fund', 50_00, 'monthly',
+      p_details => '{"destination": null}');
+    raise exception 'an unknown detail is refused';
+  exception when check_violation then
+    assert sqlerrm = 'budget_line_change_details_invalid', sqlerrm;
+  end;
+  begin
+    perform public.change_budget_line_from(v_d, '2026-11-01', 'savings', 'Phone fund', 50_00, 'monthly',
+      p_details => jsonb_build_object('destination_account_id', current_setting('bl.essentials')));
+    raise exception 'a Savings replacement cannot be funded from an account';
+  exception when check_violation then
+    assert sqlerrm like '%budget_line_destination_group%', sqlerrm;
+  end;
+  begin
+    perform public.change_budget_line_from(v_d, '2026-11-01', 'wants', 'Phone', 50_00, 'monthly',
+      p_details => jsonb_build_object('destination_account_id', current_setting('bl.carol_acc')));
+    raise exception 'another household''s account cannot fund the replacement';
+  exception when foreign_key_violation then null;
+  end;
+  begin
+    perform public.change_budget_line_from(v_d, '2026-11-01', 'discretionary', 'Phone', 5_00, 'monthly',
+      p_details => jsonb_build_object('allowance_member_id', current_setting('bl.carol_mid')));
+    raise exception 'the replacement cannot draw on someone else''s allowance';
+  exception when insufficient_privilege then
+    assert sqlerrm = 'budget_line_allowance_not_own', sqlerrm;
+  end;
+  begin
+    perform public.change_budget_line_from(
+      current_setting('bl.fun_new')::uuid, '2026-11-15', 'discretionary', 'Fun money', 5_00, 'fortnightly',
+      p_details => jsonb_build_object('allowance_member_id', current_setting('bl.amid')));
+    raise exception 'the default item cannot be drawn from an allowance';
+  exception when check_violation then
+    assert sqlerrm = 'default_budget_line_invalid', sqlerrm;
+  end;
+  assert (select retired_on is null from public.budget_line where id = v_d), 'a refused change leaves the item live';
+
+  -- Drawn from the member's own allowance, the replacement drops its own account.
+  update public.member_allowance set amount_cents = 100_00 where member_id = current_setting('bl.amid')::uuid;
+  v_d := public.change_budget_line_from(v_d, '2026-11-01', 'discretionary', 'Phone', 10_00, 'monthly',
+    p_details => jsonb_build_object('allowance_member_id', current_setting('bl.amid')));
+  assert (select allowance_member_id = current_setting('bl.amid')::uuid and destination_account_id is null and goal_id is null
+      from public.budget_line where id = v_d),
+    'a replacement drawn from the member''s own allowance';
+  begin
+    perform public.change_budget_line_from(v_d, '2026-11-15', 'discretionary', 'Phone', 500_00, 'monthly');
+    raise exception 'the replacement cannot overdraw the allowance';
+  exception when check_violation then
+    assert sqlerrm = 'allowance_overdrawn', sqlerrm;
+  end;
+end $$;
+
 -- ── Removing the household takes its items, spend or not ──────────────────────
 
 reset role;
@@ -347,7 +454,7 @@ end $$;
 do $$ begin
   assert has_function_privilege('authenticated', 'public.retire_budget_line(uuid, date, uuid)', 'execute'),
     'members retire items';
-  assert has_function_privilege('authenticated', 'public.change_budget_line_from(uuid, date, public.budget_group, text, bigint, public.frequency, integer)', 'execute'),
+  assert has_function_privilege('authenticated', 'public.change_budget_line_from(uuid, date, public.budget_group, text, bigint, public.frequency, integer, jsonb)', 'execute'),
     'members change items from a date';
   assert not has_function_privilege('authenticated', 'public.household_spend_resolution(uuid, boolean, date, date, uuid[])', 'execute'),
     'the unmasked resolver is internal';

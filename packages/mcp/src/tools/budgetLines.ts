@@ -263,22 +263,12 @@ async function manualLine(ctx: NestContext, id: string, verb: string): Promise<E
   return line
 }
 
-/**
- * Edits a manual budget line, changing only the fields given. A line derived
- * from a breakdown or gifts takes its figures from its roll-up and is refused.
- * With `change_from`, the change applies from that day instead: the line
- * retires then and a replacement carrying its rules starts with the new name,
- * group, amount, or cadence, so spending before the day stays on the old line.
- */
-export async function updateBudgetLine(
+/** `line`'s columns with `input`'s given fields over them, held to the rules of the resulting group. */
+async function mergedFields(
   ctx: NestContext,
+  line: ExistingLine,
   input: z.infer<typeof updateBudgetLineInput>,
 ) {
-  const line = await manualLine(ctx, input.id, 'edit')
-  if (input.change_from !== undefined) {
-    return changeBudgetLineFrom(ctx, line, { ...input, change_from: input.change_from })
-  }
-
   const frequency = input.frequency ?? line.frequency
   const intervalCount = intervalFor(
     frequency,
@@ -303,7 +293,7 @@ export async function updateBudgetLine(
     },
     input,
   )
-  const next = {
+  return {
     name: input.name ?? line.name,
     line_group: group,
     amount_cents: input.amount_cents ?? line.amount_cents,
@@ -311,6 +301,27 @@ export async function updateBudgetLine(
     interval_count: intervalCount,
     management_url: managementUrl,
     ...links,
+  }
+}
+
+/**
+ * Edits a manual budget line, changing only the fields given. A line derived
+ * from a breakdown or gifts takes its figures from its roll-up and is refused.
+ * With `change_from`, the change applies from that day instead: the line
+ * retires then and a replacement carrying its rules starts with the merged
+ * fields, so spending before the day stays on the old line.
+ */
+export async function updateBudgetLine(
+  ctx: NestContext,
+  input: z.infer<typeof updateBudgetLineInput>,
+) {
+  const line = await manualLine(ctx, input.id, 'edit')
+  if (input.change_from !== undefined) {
+    return changeBudgetLineFrom(ctx, line, { ...input, change_from: input.change_from })
+  }
+
+  const next = {
+    ...(await mergedFields(ctx, line, input)),
     ...(input.starts_on !== undefined && { starts_on: input.starts_on }),
   }
 
@@ -326,39 +337,19 @@ export async function updateBudgetLine(
   return { id: input.id, ...next }
 }
 
-/** Retires `line` from `change_from` and starts its replacement with the merged figures. */
+/** Retires `line` from `change_from` and starts its replacement with the merged fields. */
 async function changeBudgetLineFrom(
   ctx: NestContext,
   line: ExistingLine,
   input: z.infer<typeof updateBudgetLineInput> & { change_from: string },
 ) {
-  const fixed = [
-    'management_url',
-    'goal_id',
-    'destination_account_id',
-    'allowance_member',
-    'starts_on',
-  ]
-  if (fixed.some((field) => input[field as keyof typeof input] !== undefined)) {
+  if (input.starts_on !== undefined) {
     throw new ToolError(
       'invalid_details',
-      'change_from changes only name, group, amount_cents, frequency, and interval_count; edit the other fields in place.',
+      "change_from sets the replacement's start; starts_on cannot be given with it.",
     )
   }
-  const frequency = input.frequency ?? line.frequency
-  const intervalCount = intervalFor(
-    frequency,
-    input.frequency === undefined && input.interval_count === undefined
-      ? line.interval_count
-      : input.interval_count,
-  )
-  const next = {
-    name: input.name ?? line.name,
-    line_group: input.group ?? line.line_group,
-    amount_cents: input.amount_cents ?? line.amount_cents,
-    frequency,
-    interval_count: intervalCount,
-  }
+  const next = await mergedFields(ctx, line, input)
   const { data, error } = await ctx.supabase.rpc('change_budget_line_from', {
     p_budget_line_id: line.id,
     p_change_on: input.change_from,
@@ -366,7 +357,13 @@ async function changeBudgetLineFrom(
     p_name: next.name,
     p_amount_cents: next.amount_cents,
     p_frequency: next.frequency,
-    ...(intervalCount !== null && { p_interval_count: intervalCount }),
+    ...(next.interval_count !== null && { p_interval_count: next.interval_count }),
+    p_details: {
+      goal_id: next.goal_id,
+      destination_account_id: next.destination_account_id,
+      allowance_member_id: next.allowance_member_id,
+      management_url: next.management_url,
+    },
   })
   if (error || typeof data !== 'string') {
     throw writeError(error)

@@ -1590,11 +1590,20 @@ that live in Vault:
   `budget_line_not_found`, `budget_line_derived`, `budget_line_retired`,
   `budget_line_retire_before_start`, `budget_line_default_replacement_required`,
   `default_budget_line_invalid`.
-- `change_budget_line_from(p_budget_line_id, p_change_on, p_line_group, p_name, p_amount_cents, p_frequency, p_interval_count default null)`
+- `change_budget_line_from(p_budget_line_id, p_change_on, p_line_group, p_name, p_amount_cents, p_frequency, p_interval_count default null, p_details jsonb default '{}')`
   → `uuid` — changes a manual line from local day `p_change_on` (today when
   null): retires it that day and inserts its replacement starting that day with
-  the given group, name, amount and cadence, keeping its goal, funding account,
-  allowance and management link where the new group allows them. Each live rule
+  the given group, name, amount and cadence. `p_details` sets the replacement's
+  `goal_id`, `destination_account_id`, `allowance_member_id` and
+  `management_url` by key, JSON null clearing one; an absent key keeps the old
+  line's value where the new group allows it (a funding account only on a line
+  not drawn from an allowance), and any other key raises
+  `budget_line_change_details_invalid`. A given value the group cannot carry
+  fails the `budget_line` checks, and the composite foreign keys hold each to
+  the household. SECURITY DEFINER, so it holds the allowance policy itself: a
+  line drawn from another member's allowance raises
+  `budget_line_allowance_not_own`, and drawing the default item from one
+  `default_budget_line_invalid`. Each live rule
   targeting it is copied onto the replacement, in force from the change (or its
   own later start) at the same `sort_order`; where the line was the default the
   replacement takes over from that day. The retired line leaves the allowance

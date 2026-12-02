@@ -5,6 +5,8 @@ import { makeBudgetLine } from '../test/fixtures'
 import { render, screen, waitFor } from '../test/render'
 import { BudgetLineForm } from './BudgetLineForm'
 
+const TODAY = '2026-06-01'
+
 /** Picks an option from a Mantine `Select` identified by its label. */
 async function selectOption(
   user: ReturnType<typeof userEvent.setup>,
@@ -19,7 +21,7 @@ describe('BudgetLineForm', () => {
   it('submits a new line with dollars converted to cents', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
-    render(<BudgetLineForm defaultGroup="wants" onSubmit={onSubmit} />)
+    render(<BudgetLineForm today={TODAY} defaultGroup="wants" onSubmit={onSubmit} />)
 
     await user.type(screen.getByLabelText(/name/i), 'Dining out')
     await user.type(screen.getByLabelText(/amount/i), '250.50')
@@ -48,6 +50,7 @@ describe('BudgetLineForm', () => {
     const onSubmit = vi.fn()
     render(
       <BudgetLineForm
+        today={TODAY}
         draft={{ name: 'New couch', amountCents: 3_500_00 }}
         defaultGroup="discretionary"
         onSubmit={onSubmit}
@@ -72,7 +75,7 @@ describe('BudgetLineForm', () => {
   it('submits a savings line with a null goal', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
-    render(<BudgetLineForm onSubmit={onSubmit} />)
+    render(<BudgetLineForm today={TODAY} onSubmit={onSubmit} />)
 
     await selectOption(user, /group/i, 'Savings')
     await user.type(screen.getByLabelText(/name/i), 'Emergency fund')
@@ -101,7 +104,7 @@ describe('BudgetLineForm', () => {
   it('submits an every-N-weeks line with its interval', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
-    render(<BudgetLineForm defaultGroup="needs" onSubmit={onSubmit} />)
+    render(<BudgetLineForm today={TODAY} defaultGroup="needs" onSubmit={onSubmit} />)
 
     await user.type(screen.getByLabelText(/name/i), 'Bin night')
     await selectOption(user, /frequency/i, 'Every N weeks')
@@ -130,7 +133,7 @@ describe('BudgetLineForm', () => {
   it('submits an every-N-months line with its interval', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
-    render(<BudgetLineForm defaultGroup="needs" onSubmit={onSubmit} />)
+    render(<BudgetLineForm today={TODAY} defaultGroup="needs" onSubmit={onSubmit} />)
 
     await user.type(screen.getByLabelText(/name/i), 'Car service')
     await selectOption(user, /frequency/i, 'Every N months')
@@ -158,7 +161,7 @@ describe('BudgetLineForm', () => {
 
   it('keeps submit disabled on an every-N-months line until the interval is valid', async () => {
     const user = userEvent.setup()
-    render(<BudgetLineForm defaultGroup="needs" onSubmit={vi.fn()} />)
+    render(<BudgetLineForm today={TODAY} defaultGroup="needs" onSubmit={vi.fn()} />)
 
     await user.type(screen.getByLabelText(/name/i), 'Car service')
     await selectOption(user, /frequency/i, 'Every N months')
@@ -173,7 +176,7 @@ describe('BudgetLineForm', () => {
 
   it('keeps submit disabled on an every-N-weeks line until the interval is valid', async () => {
     const user = userEvent.setup()
-    render(<BudgetLineForm defaultGroup="needs" onSubmit={vi.fn()} />)
+    render(<BudgetLineForm today={TODAY} defaultGroup="needs" onSubmit={vi.fn()} />)
 
     await user.type(screen.getByLabelText(/name/i), 'Bin night')
     await selectOption(user, /frequency/i, 'Every N weeks')
@@ -188,7 +191,7 @@ describe('BudgetLineForm', () => {
 
   it('disables submit until required fields are filled', async () => {
     const user = userEvent.setup()
-    render(<BudgetLineForm onSubmit={vi.fn()} />)
+    render(<BudgetLineForm today={TODAY} onSubmit={vi.fn()} />)
 
     const button = screen.getByRole('button', { name: /add item/i })
     expect(button).toBeDisabled()
@@ -207,7 +210,7 @@ describe('BudgetLineForm', () => {
       amount_cents: 2_000_00,
       frequency: 'monthly',
     })
-    render(<BudgetLineForm initial={line} onSubmit={vi.fn()} />)
+    render(<BudgetLineForm today={TODAY} initial={line} onSubmit={vi.fn()} />)
 
     expect(screen.getByLabelText(/name/i)).toHaveValue('Rent')
     expect(screen.getByRole('combobox', { name: /group/i })).toHaveValue('Needs')
@@ -218,6 +221,7 @@ describe('BudgetLineForm', () => {
   it('hides the goal picker for non-savings groups', () => {
     render(
       <BudgetLineForm
+        today={TODAY}
         defaultGroup="needs"
         goals={[{ id: 'g1', name: 'House deposit' }]}
         onSubmit={vi.fn()}
@@ -229,6 +233,7 @@ describe('BudgetLineForm', () => {
   it('shows the goal picker for savings and investments groups', () => {
     render(
       <BudgetLineForm
+        today={TODAY}
         defaultGroup="investments"
         goals={[{ id: 'g1', name: 'House deposit' }]}
         onSubmit={vi.fn()}
@@ -242,6 +247,7 @@ describe('BudgetLineForm', () => {
     const onSubmit = vi.fn()
     render(
       <BudgetLineForm
+        today={TODAY}
         defaultGroup="savings"
         goals={[{ id: 'g1', name: 'House deposit' }]}
         onSubmit={onSubmit}
@@ -263,6 +269,7 @@ describe('BudgetLineForm', () => {
     const onSubmit = vi.fn()
     render(
       <BudgetLineForm
+        today={TODAY}
         defaultGroup="savings"
         goals={[{ id: 'g1', name: 'House deposit' }]}
         onSubmit={onSubmit}
@@ -286,6 +293,7 @@ describe('BudgetLineForm', () => {
   it('shows the funded-from picker for non-savings groups', () => {
     render(
       <BudgetLineForm
+        today={TODAY}
         defaultGroup="needs"
         accounts={[{ id: 'a1', name: 'Everyday' }]}
         onSubmit={vi.fn()}
@@ -297,6 +305,7 @@ describe('BudgetLineForm', () => {
   it('hides the funded-from picker for savings and investments groups', () => {
     render(
       <BudgetLineForm
+        today={TODAY}
         defaultGroup="savings"
         accounts={[{ id: 'a1', name: 'Everyday' }]}
         onSubmit={vi.fn()}
@@ -310,6 +319,7 @@ describe('BudgetLineForm', () => {
     const onSubmit = vi.fn()
     render(
       <BudgetLineForm
+        today={TODAY}
         defaultGroup="needs"
         accounts={[{ id: 'a1', name: 'Everyday' }]}
         onSubmit={onSubmit}
@@ -332,6 +342,7 @@ describe('BudgetLineForm', () => {
     const user = userEvent.setup()
     render(
       <BudgetLineForm
+        today={TODAY}
         defaultGroup="needs"
         accounts={[
           { id: 'a1', name: 'Everyday' },
@@ -356,6 +367,7 @@ describe('BudgetLineForm', () => {
     const onSubmit = vi.fn()
     render(
       <BudgetLineForm
+        today={TODAY}
         defaultGroup="needs"
         accounts={[{ id: 'a1', name: 'Everyday' }]}
         goals={[{ id: 'g1', name: 'House deposit' }]}
@@ -379,7 +391,9 @@ describe('BudgetLineForm', () => {
 
   it('ignores a submit while invalid', () => {
     const onSubmit = vi.fn()
-    const { container } = render(<BudgetLineForm defaultGroup="needs" onSubmit={onSubmit} />)
+    const { container } = render(
+      <BudgetLineForm today={TODAY} defaultGroup="needs" onSubmit={onSubmit} />,
+    )
 
     const form = container.querySelector('form') as HTMLFormElement
     form.requestSubmit()
@@ -390,7 +404,7 @@ describe('BudgetLineForm', () => {
   it('shows an error when the save fails', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn().mockRejectedValue(new Error('nope'))
-    render(<BudgetLineForm defaultGroup="needs" onSubmit={onSubmit} />)
+    render(<BudgetLineForm today={TODAY} defaultGroup="needs" onSubmit={onSubmit} />)
 
     await user.type(screen.getByLabelText(/name/i), 'Rent')
     await user.type(screen.getByLabelText(/amount/i), '1000')
@@ -409,7 +423,7 @@ describe('BudgetLineForm', () => {
       amount_cents: 500_00,
       goal_id: 'g1',
     })
-    render(<BudgetLineForm initial={line} onSubmit={onSubmit} />)
+    render(<BudgetLineForm today={TODAY} initial={line} onSubmit={onSubmit} />)
 
     await user.click(screen.getByRole('button', { name: /save changes/i }))
 
@@ -421,7 +435,7 @@ describe('BudgetLineForm', () => {
   it('saves a typed management link, adding https to a bare domain', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
-    render(<BudgetLineForm defaultGroup="wants" onSubmit={onSubmit} />)
+    render(<BudgetLineForm today={TODAY} defaultGroup="wants" onSubmit={onSubmit} />)
 
     await user.type(screen.getByLabelText(/name/i), 'Netflix')
     await user.type(screen.getByLabelText(/amount/i), '20')
@@ -438,7 +452,7 @@ describe('BudgetLineForm', () => {
   it('rejects a non-http(s) management link and blocks submit', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
-    render(<BudgetLineForm defaultGroup="wants" onSubmit={onSubmit} />)
+    render(<BudgetLineForm today={TODAY} defaultGroup="wants" onSubmit={onSubmit} />)
 
     await user.type(screen.getByLabelText(/name/i), 'Netflix')
     await user.type(screen.getByLabelText(/amount/i), '20')
@@ -457,7 +471,7 @@ describe('BudgetLineForm', () => {
       name: 'Netflix',
       management_url: 'https://www.netflix.com/account',
     })
-    render(<BudgetLineForm initial={line} onSubmit={onSubmit} />)
+    render(<BudgetLineForm today={TODAY} initial={line} onSubmit={onSubmit} />)
 
     const input = screen.getByLabelText(/management link/i)
     expect(input).toHaveValue('https://www.netflix.com/account')
@@ -477,6 +491,7 @@ describe('BudgetLineForm', () => {
       const onSubmit = vi.fn()
       render(
         <BudgetLineForm
+          today={TODAY}
           defaultGroup="discretionary"
           accounts={[{ id: 'a1', name: 'Everyday' }]}
           allowances={allowances}
@@ -507,7 +522,12 @@ describe('BudgetLineForm', () => {
     it('refuses an amount over what is left in the allowance, over a year', async () => {
       const user = userEvent.setup()
       render(
-        <BudgetLineForm defaultGroup="discretionary" allowances={allowances} onSubmit={vi.fn()} />,
+        <BudgetLineForm
+          today={TODAY}
+          defaultGroup="discretionary"
+          allowances={allowances}
+          onSubmit={vi.fn()}
+        />,
       )
 
       await user.type(screen.getByLabelText(/name/i), 'Gym')
@@ -534,6 +554,7 @@ describe('BudgetLineForm', () => {
       })
       render(
         <BudgetLineForm
+          today={TODAY}
           initial={line}
           allowances={[{ ...allowances[0]!, remainingAnnualCents: 0 }]}
           onSubmit={onSubmit}
@@ -555,6 +576,7 @@ describe('BudgetLineForm', () => {
       })
       render(
         <BudgetLineForm
+          today={TODAY}
           initial={line}
           allowances={[{ ...allowances[0]!, remainingAnnualCents: 0 }]}
           defaultAllowanceMemberId="m1"
@@ -568,7 +590,12 @@ describe('BudgetLineForm', () => {
       const user = userEvent.setup()
       const onSubmit = vi.fn().mockRejectedValue({ message: 'allowance_overdrawn' })
       render(
-        <BudgetLineForm defaultGroup="discretionary" allowances={allowances} onSubmit={onSubmit} />,
+        <BudgetLineForm
+          today={TODAY}
+          defaultGroup="discretionary"
+          allowances={allowances}
+          onSubmit={onSubmit}
+        />,
       )
 
       await user.type(screen.getByLabelText(/name/i), 'Gym')
@@ -580,12 +607,19 @@ describe('BudgetLineForm', () => {
     })
 
     it('does not offer the allowance outside Discretionary', () => {
-      render(<BudgetLineForm defaultGroup="wants" allowances={allowances} onSubmit={vi.fn()} />)
+      render(
+        <BudgetLineForm
+          today={TODAY}
+          defaultGroup="wants"
+          allowances={allowances}
+          onSubmit={vi.fn()}
+        />,
+      )
       expect(screen.queryByLabelText(/draw from allowance/i)).not.toBeInTheDocument()
     })
 
     it('does not offer it when nobody has an allowance', () => {
-      render(<BudgetLineForm defaultGroup="discretionary" onSubmit={vi.fn()} />)
+      render(<BudgetLineForm today={TODAY} defaultGroup="discretionary" onSubmit={vi.fn()} />)
       expect(screen.queryByLabelText(/draw from allowance/i)).not.toBeInTheDocument()
     })
 
@@ -597,7 +631,9 @@ describe('BudgetLineForm', () => {
         name: 'Gym',
         allowance_member_id: 'm1',
       })
-      render(<BudgetLineForm initial={line} allowances={allowances} onSubmit={onSubmit} />)
+      render(
+        <BudgetLineForm today={TODAY} initial={line} allowances={allowances} onSubmit={onSubmit} />,
+      )
 
       expect(screen.getByRole('combobox', { name: /draw from allowance/i })).toHaveValue(
         'Ada’s allowance',
@@ -610,6 +646,63 @@ describe('BudgetLineForm', () => {
           expect.objectContaining({ line_group: 'wants', allowance_member_id: null }),
         ),
       )
+    })
+  })
+  describe('lifespan', () => {
+    it('starts a new line on a picked day', async () => {
+      const user = userEvent.setup()
+      const onSubmit = vi.fn()
+      render(<BudgetLineForm today={TODAY} defaultGroup="wants" onSubmit={onSubmit} />)
+
+      await user.type(screen.getByLabelText(/name/i), 'Gym')
+      await user.type(screen.getByLabelText(/amount/i), '40')
+      const starts = screen.getByRole('textbox', { name: /starts/i })
+      await user.clear(starts)
+      await user.type(starts, '1 July 2026')
+      await user.tab()
+      await user.click(screen.getByRole('button', { name: /add item/i }))
+
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ starts_on: '2026-07-01' })),
+      )
+    })
+
+    it('keeps an edited line’s own start unless it moves', async () => {
+      const user = userEvent.setup()
+      const onSubmit = vi.fn()
+      render(
+        <BudgetLineForm
+          today={TODAY}
+          initial={makeBudgetLine({ line_group: 'needs', starts_on: '2026-07-01' })}
+          onSubmit={onSubmit}
+        />,
+      )
+      await user.click(screen.getByRole('button', { name: /save changes/i }))
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+      expect(onSubmit.mock.calls[0]![0]).not.toHaveProperty('starts_on')
+    })
+
+    it('refuses a change day on or before the line’s start', async () => {
+      const user = userEvent.setup()
+      const onChangeFrom = vi.fn()
+      render(
+        <BudgetLineForm
+          today={TODAY}
+          initial={makeBudgetLine({ line_group: 'needs', starts_on: TODAY })}
+          onSubmit={vi.fn()}
+          onChangeFrom={onChangeFrom}
+        />,
+      )
+      await user.click(screen.getByRole('switch', { name: /change from a date/i }))
+
+      expect(screen.getByText('Pick a day after this item starts.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Save from that day' })).toBeDisabled()
+    })
+
+    it('offers no Change from a date on a new line', () => {
+      render(<BudgetLineForm today={TODAY} onSubmit={vi.fn()} onChangeFrom={vi.fn()} />)
+      expect(screen.queryByRole('switch', { name: /change from a date/i })).toBeNull()
     })
   })
 })

@@ -31,9 +31,14 @@ export function toPlanDrawableLine(line: BudgetLine) {
   }
 }
 
-/** A budget line in the plan's shape, with its group. */
+/** A budget line in the plan's shape, with its group and lifespan. */
 export function toPlanBudgetLine(line: BudgetLine) {
-  return { ...toPlanDrawableLine(line), group: line.line_group }
+  return {
+    ...toPlanDrawableLine(line),
+    group: line.line_group,
+    startsOn: line.starts_on,
+    retiredOn: line.retired_on,
+  }
 }
 
 /** The allowances with their display name and funding account, ready for pay-split routing. */

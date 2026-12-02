@@ -5,9 +5,12 @@ import { makeBudgetLine, makeMemberAllowance } from '../test/fixtures'
 import { render, screen, waitFor, within } from '../test/render'
 import { AllowanceScreen } from './AllowanceScreen'
 
+const TODAY = '2026-06-01'
+
 function renderScreen(overrides: Partial<Parameters<typeof AllowanceScreen>[0]> = {}) {
   const props = {
     memberName: 'Ada',
+    today: TODAY,
     allowance: makeMemberAllowance(),
     lines: [],
     goals: [],
@@ -89,6 +92,40 @@ describe('AllowanceScreen', () => {
 
   it('shows an empty bar for a zero allowance', () => {
     renderScreen({ allowance: makeMemberAllowance({ amount_cents: 0 }) })
+    expect(screen.getByRole('progressbar', { name: 'Ada’s allowance drawn' })).toHaveAttribute(
+      'aria-valuenow',
+      '0',
+    )
+  })
+  it('stops an item spending has counted toward, with no default to hand on', async () => {
+    const user = userEvent.setup()
+    const onRetire = vi.fn().mockResolvedValue(undefined)
+    renderScreen({
+      lines: [makeBudgetLine({ id: 'l1', name: 'Gym', allowance_member_id: 'm1' })],
+      countedSpendIds: new Set(['l1']),
+      onRetire,
+    })
+    expect(screen.queryByRole('button', { name: /delete/i })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Stop budgeting for Gym' }))
+    expect(screen.queryByRole('combobox', { name: 'New default item' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Stop budgeting' }))
+    await waitFor(() =>
+      expect(onRetire).toHaveBeenCalledWith('l1', { retireOn: TODAY, newDefaultLineId: null }),
+    )
+  })
+
+  it('lists an item not yet started without counting it as drawn', () => {
+    renderScreen({
+      lines: [
+        makeBudgetLine({
+          id: 'l1',
+          name: 'Gym',
+          allowance_member_id: 'm1',
+          starts_on: '2026-07-01',
+        }),
+      ],
+    })
+    expect(screen.getByText('Starts 1 July 2026')).toBeInTheDocument()
     expect(screen.getByRole('progressbar', { name: 'Ada’s allowance drawn' })).toHaveAttribute(
       'aria-valuenow',
       '0',

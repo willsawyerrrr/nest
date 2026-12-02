@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { activeBudgetLineRows } from '@nest/household'
 import { localIsoDate } from '@nest/plan'
 import { useHouseholdTimeZone } from '../components/HouseholdProvider'
+import { liveBudgetLines } from '../lib/budgetLineLifespan'
 import type { Tables } from '../lib/database.types'
 import type { BudgetGroup, Frequency } from '../lib/domain'
 import { useHouseholdCollection } from './useCollection'
@@ -29,10 +30,16 @@ export interface BudgetLineInput {
   allowance_member_id: string | null
   /** Optional http(s) URL of the subscription's management page, or null. */
   management_url: string | null
+  /** The first local day the line applies, written only when stated: a new line without one starts today, an edit without one keeps its own. */
+  starts_on?: string
 }
 
 export interface UseBudgetLinesResult {
   lines: BudgetLine[] | null
+  /** The lines not yet retired, including those not yet started: what the Budget and Allowance screens list. */
+  liveLines: BudgetLine[] | null
+  /** The household's local day (`YYYY-MM-DD`) the lifespans are read on. */
+  today: string
   /** The budget lines before any planning-mode overrides — the real baseline for comparison. */
   baselineLines: BudgetLine[] | null
   loading: boolean
@@ -45,20 +52,22 @@ export interface UseBudgetLinesResult {
 /**
  * Loads and mutates the household's budget lines. RLS scopes reads to the
  * household. Only the lines active on the household's local day (started and
- * not retired) are returned, so every figure built on them is today's plan.
+ * not retired) are `lines`, so every figure built on them is today's plan;
+ * `liveLines` adds those not yet started, for the screens that list them.
  */
 export function useBudgetLines(): UseBudgetLinesResult {
   const { rows, baselineRows, loading, reload, create, update, remove } = useHouseholdCollection<
     'budget_line',
     BudgetLineInput
-  >({ table: 'budget_line', orderBy: 'name' })
+  >({ table: 'budget_line', orderBy: 'name', alsoInvalidate: ['household_default_budget_line'] })
   const timeZone = useHouseholdTimeZone()
   const [now] = useState(() => new Date())
   const today = localIsoDate(now, timeZone)
   const lines = useMemo(() => rows && activeBudgetLineRows(rows, today), [rows, today])
+  const liveLines = useMemo(() => rows && liveBudgetLines(rows, today), [rows, today])
   const baselineLines = useMemo(
     () => baselineRows && activeBudgetLineRows(baselineRows, today),
     [baselineRows, today],
   )
-  return { lines, baselineLines, loading, reload, create, update, remove }
+  return { lines, liveLines, today, baselineLines, loading, reload, create, update, remove }
 }

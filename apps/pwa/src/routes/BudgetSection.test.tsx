@@ -5,6 +5,13 @@ import { BudgetSection } from './BudgetSection'
 
 const hooks = vi.hoisted(() => ({
   useBudgetLines: vi.fn(),
+  lifespans: {
+    loading: false,
+    countedSpendIds: new Set<string>(),
+    defaultHistory: [],
+    retire: vi.fn(),
+    changeFrom: vi.fn(),
+  },
   useTemporaryItems: vi.fn(),
   useGoals: vi.fn(),
   useGifts: vi.fn(),
@@ -26,6 +33,9 @@ vi.mock('../components/LoadingScreen', () => ({
   LoadingScreen: () => <div data-testid="loading" />,
 }))
 vi.mock('../hooks/useBudgetLines', () => ({ useBudgetLines: hooks.useBudgetLines }))
+vi.mock('../hooks/useBudgetLineLifespans', () => ({
+  useBudgetLineLifespans: () => hooks.lifespans,
+}))
 vi.mock('../hooks/useTemporaryItems', () => ({ useTemporaryItems: hooks.useTemporaryItems }))
 vi.mock('../hooks/useGoals', () => ({ useGoals: hooks.useGoals }))
 vi.mock('../hooks/useGifts', () => ({ useGifts: hooks.useGifts }))
@@ -56,6 +66,8 @@ function loadedHooks() {
   hooks.useBudgetLines.mockReturnValue({
     loading: false,
     lines: [],
+    liveLines: [],
+    today: '2026-06-01',
     create: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
@@ -96,6 +108,8 @@ describe('BudgetSection', () => {
     hooks.useBudgetLines.mockReturnValue({
       loading: false,
       lines: [],
+      liveLines: [],
+      today: '2026-06-01',
       create: vi.fn(),
       update: vi.fn(),
       remove: vi.fn(),
@@ -148,6 +162,20 @@ describe('BudgetSection', () => {
     loadedHooks()
     render(<BudgetSection />)
     expect(hooks.screenProps?.onUpdateDerivedLine).toBeUndefined()
+  })
+
+  it('offers Stop budgeting and Change from a date outside planning mode only', () => {
+    loadedHooks()
+    render(<BudgetSection />)
+    expect(hooks.screenProps?.today).toBe('2026-06-01')
+    expect(hooks.screenProps?.countedSpendIds).toBe(hooks.lifespans.countedSpendIds)
+    expect(hooks.screenProps?.onRetireLine).toBe(hooks.lifespans.retire)
+    expect(hooks.screenProps?.onChangeLineFrom).toBe(hooks.lifespans.changeFrom)
+
+    hooks.usePlanningMode.mockReturnValue({ active: true })
+    render(<BudgetSection />)
+    expect(hooks.screenProps?.onRetireLine).toBeUndefined()
+    expect(hooks.screenProps?.onChangeLineFrom).toBeUndefined()
   })
 
   it('hands the screen the members and their allowances with the allowance edit', () => {

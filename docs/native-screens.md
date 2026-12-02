@@ -182,7 +182,7 @@ Both screens edit as the PWA does, inline in place of the row
   overdraw copy and cannot be saved; a database `allowance_overdrawn` refusal
   (`NestError.refusal`) shows the same copy. Edit and delete (behind "Delete budget
   item?") sit on each manual line; a line with a management link opens it.
-  Natively the form also takes **Starts** (default today; backdated or future) and,
+  As the PWA's, the form also takes **Starts** (default today; backdated or future) and,
   on an edit, a **Change from a date** switch with its day: saving then calls
   `change_budget_line_from`, stopping the item that day and starting a replacement
   with every field the form shows (funding account, goal, allowance and link

@@ -2,6 +2,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PlanningGoalEta, PlanningOverride } from '../components/PlanningScreen'
 import { PLAN_OVERDRAWS_ALLOWANCE } from '../lib/allowances'
+import { LIFESPAN_COPY } from '../lib/budgetLineLifespan'
 import {
   makeBudgetLine,
   makeGiftDiscretionaryBudget,
@@ -413,6 +414,21 @@ describe('PlanningSection', () => {
     })
 
     await waitFor(() => expect(hooks.screenProps?.saveError).toBe(PLAN_OVERDRAWS_ALLOWANCE))
+  })
+
+  it('says an item with counted spend cannot be deleted when the database refuses the save', async () => {
+    mockLoaded()
+    hooks.planning.save.mockRejectedValue({ message: 'budget_line_has_spend' })
+    renderSection()
+
+    await act(async () => {
+      const onSave = hooks.screenProps?.onSave as () => Promise<void>
+      await onSave()
+    })
+
+    await waitFor(() =>
+      expect(hooks.screenProps?.saveError).toBe(LIFESPAN_COPY.planDeletesCountedItem),
+    )
   })
 
   it('formats non-money fields, folds a re-edited new row, and reads the accrual inputs', () => {

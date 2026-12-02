@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { NumberInput, Select, Text, TextInput } from '@mantine/core'
+import { NumberInput, Select, Switch, Text, TextInput } from '@mantine/core'
+import { DateInput } from '@mantine/dates'
 import { annualCents } from '@nest/plan'
 import type { BudgetLine, BudgetLineInput } from '../hooks/useBudgetLines'
 import { useFormSubmit } from '../hooks/useFormSubmit'
@@ -9,6 +10,7 @@ import {
   type AllowanceChoice,
 } from '../lib/allowances'
 import { BUDGET_GROUPS } from '../lib/budgetGroups'
+import { LIFESPAN_COPY, refusal } from '../lib/budgetLineLifespan'
 import type { BudgetGroup, Frequency } from '../lib/domain'
 import { FREQUENCY_OPTIONS } from '../lib/frequency'
 import { isManagementUrlValid, normaliseManagementUrl } from '../lib/managementUrl'
@@ -30,8 +32,30 @@ interface BudgetLineFormProps {
   accounts?: { id: string; name: string }[]
   /** The members who have a spending allowance, offered as a source on Discretionary lines. */
   allowances?: AllowanceChoice[]
+  /** The household's local day: a new line's default start and the default change day. */
+  today: string
   onSubmit: (input: BudgetLineInput) => void | Promise<void>
+  /**
+   * On an edit, offers "Change from a date": the save then stops the line that
+   * day and starts a replacement with the form's fields. Omitted in planning mode.
+   */
+  onChangeFrom?: ((day: string, input: BudgetLineInput) => Promise<void>) | undefined
   onCancel?: () => void
+}
+
+/** The copy a failed save shows: a guard's refusal's own, else the generic. */
+function saveFailureMessage(thrown: unknown): string {
+  if (isAllowanceOverdrawn(thrown)) {
+    return ITEM_OVERDRAWS_ALLOWANCE
+  }
+  switch (refusal(thrown)) {
+    case 'budget_line_retire_before_start':
+      return LIFESPAN_COPY.changeBeforeStart
+    case 'budget_line_retired':
+      return LIFESPAN_COPY.alreadyRetired
+    default:
+      return 'Could not save this budget item. Please try again.'
+  }
 }
 
 /** Whether lines in a group may link to a savings goal (the DB CHECK allows only these). */
@@ -39,7 +63,11 @@ function groupLinksGoal(group: BudgetGroup): boolean {
   return group === 'savings' || group === 'investments'
 }
 
-/** Presentational add/edit form for a single manual budget line. Persistence lives in the caller. */
+/**
+ * Presentational add/edit form for a single manual budget line, with its start
+ * date and, on an edit with `onChangeFrom`, "Change from a date". Persistence
+ * lives in the caller.
+ */
 export function BudgetLineForm({
   initial,
   draft,
@@ -48,7 +76,9 @@ export function BudgetLineForm({
   goals = [],
   accounts = [],
   allowances = [],
+  today,
   onSubmit,
+  onChangeFrom,
   onCancel,
 }: BudgetLineFormProps) {
   const [group, setGroup] = useState<BudgetGroup>(initial?.line_group ?? defaultGroup ?? 'needs')
@@ -66,6 +96,14 @@ export function BudgetLineForm({
     initial?.allowance_member_id ?? defaultAllowanceMemberId ?? null,
   )
   const [managementUrl, setManagementUrl] = useState(initial?.management_url ?? '')
+  const [startsOn, setStartsOn] = useState<string | null>(initial?.starts_on ?? today)
+  // The day an edit applies from, or null to edit in place (correcting the line for every period).
+  const [changeFrom, setChangeFrom] = useState<string | null>(null)
+  const changingFromADate = onChangeFrom !== undefined && changeFrom !== null
+  const canChangeFrom = onChangeFrom !== undefined && initial != null && initial.retired_on == null
+  // A start before the line's retirement, where it has one; a change day after its start.
+  const startValid = !startsOn || !initial?.retired_on || startsOn < initial.retired_on
+  const changeFromValid = !changeFrom || !initial?.starts_on || changeFrom > initial.starts_on
   const showGoalPicker = groupLinksGoal(group)
   // Only a Discretionary item can be drawn from a member's allowance (the DB CHECK
   // allows only these), and one that is takes its funding from the allowance.
@@ -114,15 +152,13 @@ export function BudgetLineForm({
     amount !== '' &&
     (isEveryN ? interval !== '' && intervalValid : true) &&
     managementUrlValid &&
+    (changingFromADate ? changeFromValid : startValid) &&
     !overdraws
 
   const { submitting, error, handleSubmit } = useFormSubmit({
     canSubmit,
-    errorMessage: (thrown) =>
-      isAllowanceOverdrawn(thrown)
-        ? ITEM_OVERDRAWS_ALLOWANCE
-        : 'Could not save this budget item. Please try again.',
-    onSubmit,
+    errorMessage: saveFailureMessage,
+    onSubmit: (input) => (changingFromADate ? onChangeFrom(changeFrom, input) : onSubmit(input)),
     buildInput: (): BudgetLineInput => ({
       line_group: group,
       name: name.trim(),
@@ -136,6 +172,8 @@ export function BudgetLineForm({
       gift_recipient_member_id: null,
       is_gift_line: false,
       management_url: normaliseManagementUrl(managementUrl),
+      // Written only when moved: a new line starts today and an edit keeps its own start by default.
+      ...(startsOn && startsOn !== (initial?.starts_on ?? today) && { starts_on: startsOn }),
     }),
   })
 
@@ -146,6 +184,7 @@ export function BudgetLineForm({
       submitting={submitting}
       canSubmit={canSubmit}
       editing={Boolean(initial)}
+      submitLabel={changingFromADate ? 'Save from that day' : undefined}
       addLabel="item"
       onCancel={onCancel}
     >
@@ -268,6 +307,39 @@ export function BudgetLineForm({
           managementUrlValid ? undefined : 'Enter a web address starting with http:// or https://'
         }
       />
+
+      {canChangeFrom && (
+        <Switch
+          size="sm"
+          label={LIFESPAN_COPY.changeFromLabel}
+          description={LIFESPAN_COPY.changeFromDescription}
+          checked={changeFrom !== null}
+          onChange={(event) => setChangeFrom(event.currentTarget.checked ? today : null)}
+        />
+      )}
+
+      {changingFromADate ? (
+        <DateInput
+          label="From"
+          size="sm"
+          valueFormat="D MMM YYYY"
+          value={changeFrom}
+          onChange={(value) => value && setChangeFrom(value)}
+          error={changeFromValid ? undefined : LIFESPAN_COPY.changeBeforeStart}
+        />
+      ) : (
+        <DateInput
+          label="Starts"
+          size="sm"
+          description={LIFESPAN_COPY.startsDescription}
+          placeholder="Today"
+          valueFormat="D MMM YYYY"
+          clearable
+          value={startsOn}
+          onChange={setStartsOn}
+          error={startValid ? undefined : LIFESPAN_COPY.startAfterStop}
+        />
+      )}
     </FormShell>
   )
 }

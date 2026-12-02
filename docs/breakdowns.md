@@ -285,8 +285,8 @@ Owned by a breakdown; every breakdown is generic.
     reads better. The amount and date are fixed to the transaction — a linked
     purchase follows its transaction's amount — and the form says so. Saving writes a
     `gift_purchase` carrying `transaction_id`, its `purchased_on` the transaction's
-    `posted_at` as a **local** calendar date rather than a slice of the UTC
-    timestamp, so a late-evening purchase is not dated a day out.
+    `posted_at` as a calendar date in the household's `timezone` rather than a
+    slice of the UTC timestamp, so a late-evening purchase is not dated a day out.
   - The two pickers are dependent, so neither list is long on a phone. The recipient
     list holds only recipients with a linkable gift budget, by name; the occasion
     list holds only that recipient's budgeted occasions, in occasion order (dated

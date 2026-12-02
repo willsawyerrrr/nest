@@ -66,6 +66,15 @@ const budgets = [
     event_date: '2026-11-01',
   },
 ]
+// 23:30 on 1 December in Brisbane (UTC+10), already 2 December in Sydney's daylight saving (UTC+11).
+const brisbaneLateNight = {
+  id: 't-late',
+  description: 'Etsy',
+  amount_cents: -45_50,
+  posted_at: '2026-12-01T13:30:00Z',
+  status: 'settled',
+  external_category: 'gifts-and-charity',
+}
 // Row-level security has already withheld the purchases for Alex's own gift.
 const purchases = [
   {
@@ -109,7 +118,8 @@ const purchases = [
     transaction_id: 't-linked',
   },
 ]
-const tables = () => ({
+const tables = (timezone = 'Australia/Sydney') => ({
+  households: [{ id: 'h-1', timezone }],
   gift_recipient: recipients,
   gift_occasion: occasions,
   gift_budget: budgets,
@@ -223,6 +233,14 @@ describe('listGiftCandidates', () => {
       },
     ])
     expect(result.dismissed).toMatchObject([{ dismissal_id: 'x-1', transaction_id: 't-charity' }])
+  })
+
+  it("dates a payment on the household's local day", async () => {
+    const { ctx } = giftContext({
+      tables: { ...tables('Australia/Brisbane'), transactions: [brisbaneLateNight] },
+    })
+    const result = await listGiftCandidates(ctx)
+    expect(result.candidates).toMatchObject([{ transaction_id: 't-late', posted_on: '2026-12-01' }])
   })
 })
 
@@ -470,6 +488,14 @@ describe('addGiftPurchase', () => {
       transaction_id: 't-new',
       description: 'Mug',
     })
+  })
+
+  it("dates a linked purchase on the household's local day", async () => {
+    const { ctx, state } = giftContext({
+      tables: { ...tables('Australia/Brisbane'), transactions: [brisbaneLateNight] },
+    })
+    await addGiftPurchase(ctx, { gift_budget_id: 'b-nan', transaction_id: 't-late' })
+    expect(state.inserts[0]?.row).toMatchObject({ purchased_on: '2026-12-01' })
   })
 
   it('refuses a linked purchase that states its own amount, and a non-gift transaction', async () => {

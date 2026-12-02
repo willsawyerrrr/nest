@@ -181,6 +181,11 @@ enum SpendRuleCopy {
         "Re-checks everything paid from that day on. Otherwise the change applies to transactions from now."
     static let saveFailed = "Could not save this rule. Please try again."
     static let moveFailed = "Could not reorder the rules. Please try again."
+    static let orderTitle = "Rule order"
+    static let orderIntro =
+        "Every rule, in the order they’re tried: the first match wins, and a choice made on a transaction beats every rule. A change applies to transactions from now."
+    static let putAheadLabel = "Put this rule ahead of them"
+    static let putAheadDescription = "From now. Earlier transactions keep where they counted."
     static let itemDetailsReason = "Matches the item’s details"
     static let itemRuleTitle = "From the item’s details"
     static let householdRulesTitle = "The household’s rules"
@@ -347,11 +352,7 @@ struct SpendRulesRows: Codable, Sendable, Equatable {
 
     /// `target`'s rules in the order they are tried.
     func rules(for target: SpendTarget) -> [CurrentSpendRule] {
-        rules.filter {
-            SpendTarget(
-                kind: $0.targetKind, budgetLineId: $0.budgetLineId,
-                allowanceMemberId: $0.allowanceMemberId) == target
-        }
+        rules.filter { $0.target == target }
     }
 
     /// `target`'s implicit rule from its own details, if it is an item that has one.
@@ -369,5 +370,74 @@ struct SpendRulesRows: Codable, Sendable, Equatable {
         moved.swapAt(from, from + step)
         var next = moved.makeIterator()
         return rules.map { own.contains($0.id) ? next.next()! : $0.id }
+    }
+
+    /// Every visible live rule's id in the household's order after moving the
+    /// rule `id` by `step` among them all. Nil when the rule cannot move that way.
+    func reordered(moving id: String, by step: Int) -> [String]? {
+        var order = rules.map(\.id)
+        guard let from = order.firstIndex(of: id), order.indices.contains(from + step) else { return nil }
+        order.swapAt(from, from + step)
+        return order
+    }
+
+    /// `order` with `id` moved to just ahead of the earliest of `ahead`; nil
+    /// when it is ahead of them all already.
+    static func order(_ order: [String], putting id: String, aheadOf ahead: Set<String>) -> [String]? {
+        guard let from = order.firstIndex(of: id), let to = order.firstIndex(where: ahead.contains), to < from
+        else { return nil }
+        var moved = order
+        moved.remove(at: from)
+        moved.insert(id, at: to)
+        return moved
+    }
+}
+
+/// Turns a rule's conditions into words, naming its categories and accounts.
+struct SpendRuleWords: Equatable, Sendable {
+    let categories: [UpCategory]
+    let accounts: [AccountDirectoryEntry]
+
+    /// Each account the member can see, by its label.
+    var accountOptions: [(id: String, name: String)] {
+        accounts.compactMap { account in
+            guard let id = account.id, let name = account.name else { return nil }
+            return (id, accountLabel(name))
+        }
+    }
+
+    /// Each condition of `conditions` in words: `Payee contains “Woolworths”`.
+    func describe(_ conditions: SpendRuleConditions) -> [String] {
+        var lines: [String] = []
+        if let pattern = conditions.descriptionPattern {
+            lines.append(
+                "Payee \(conditions.descriptionMatch == .equals ? "is" : "contains") “\(pattern)”")
+        }
+        if let ids = conditions.upCategoryIds {
+            lines.append(
+                "Category is \(ids.map { UpCategories.pickerLabel(categories, $0) }.joined(separator: ", "))")
+        }
+        if let ids = conditions.accountIds {
+            let names = Dictionary(accountOptions.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+            lines.append("Account is \(ids.map { names[$0] ?? "an account" }.joined(separator: ", "))")
+        }
+        if let cents = conditions.amountCents {
+            lines.append("Amount is \(MoneyFormat.cents(cents))")
+        } else if let min = conditions.amountMinCents, let max = conditions.amountMaxCents {
+            lines.append("Amount is \(MoneyFormat.cents(min)) to \(MoneyFormat.cents(max))")
+        } else if let min = conditions.amountMinCents {
+            lines.append("Amount is at least \(MoneyFormat.cents(min))")
+        } else if let max = conditions.amountMaxCents {
+            lines.append("Amount is at most \(MoneyFormat.cents(max))")
+        }
+        if let text = conditions.textPattern { lines.append("A note or message contains “\(text)”") }
+        return lines
+    }
+}
+
+extension CurrentSpendRule {
+    /// Where the rule sends spend.
+    var target: SpendTarget? {
+        SpendTarget(kind: targetKind, budgetLineId: budgetLineId, allowanceMemberId: allowanceMemberId)
     }
 }

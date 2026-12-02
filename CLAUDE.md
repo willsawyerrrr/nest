@@ -830,7 +830,10 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   date against what should have accrued, Not budgeted shows its own total,
   pending spend counts and is named, each item, the member's own allowance and
   Not budgeted has a rules sheet (ordered rules with a preview of the recent
-  spend a draft matches and a backdate previewed before it saves), and
+  spend a draft matches, the rules ahead taking some of it with an offer to
+  put the rule ahead of them, and a backdate previewed before it saves), a
+  Rule order sheet (from the rules sheets and the Payees screen) moves any rule
+  across targets in the household's one order, and
   transaction review and the Transactions list carry a Counts toward picker
   (an item live that day, the member's own allowance, Not budgeted, or
   Automatic). A payee no rule or member has placed before prompts there for

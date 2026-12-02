@@ -269,7 +269,10 @@ Each manual or derived item, and the member's own allowance, has a rules button
 "Not budgeted rules": the target's live rules in the household's order, each
 condition in words with "Applies from <date>", moved up or down among the
 target's own rules (`reorder_spend_rules`, the others keeping their places),
-edited, stopped, or added. The rule form ANDs payee (contains or is), Up
+edited, stopped, or added. Its Rule order link opens `SpendRuleOrderSheet`:
+every live rule the member can see, in the household's order, each naming its
+target above its conditions in words, moved up or down across targets
+(`reorder_spend_rules`, from now; a co-member's private rules keep their slots). The rule form ANDs payee (contains or is), Up
 categories, accounts, amount (any, exactly, or between) and Up message / Up note
 / Nest note text, and previews the spend from the last 90 days it matches
 (`SpendRuleConditions.matches`, mirroring `spend_resolution`'s tests) and would
@@ -278,7 +281,12 @@ each counts now: not spend a member sent somewhere (a split
 included), nor spend a live rule ahead of it takes. A new rule goes last in the
 household's order and an edited one keeps its place; a co-member's private rule,
 known only by its claim, is ahead of a new rule and of an edited one whose saved
-conditions it beat. "Also apply to earlier transactions" backdates an
+conditions it beat. Where visible rules ahead take some of the draft's matches,
+the form names them (target and conditions) and how many they take, with "Put
+this rule ahead of them": on, the preview counts those matches too, and saving
+moves the rule just ahead of the earliest of them, from now (after creating a
+new rule; an edit with unchanged conditions and no backdate writes only the
+order). "Also apply to earlier transactions" backdates an
 add, edit or stop to a chosen day (the financial year's start by default); the
 first press previews what would move (`preview_spend_rule`) and the second saves.
 Refusals show fixed copy (`SpendRuleCopy`). Closing the sheet reloads the spend.
@@ -1233,6 +1241,9 @@ each largest first:
   or Not now.
 - **Sorted by rules**: payees every transaction of which a rule or member choice
   places, at least one by a rule; read-only.
+
+A Rule order link above the cards opens the household's rule order
+(`SpendRuleOrderSheet`, as from a rules sheet), reloading the payees on close.
 
 It reads `payee_spend` (bypassing the row cache), `budget_line`,
 `member_allowance` and `members`, then `payee_spend_choices` for the listed

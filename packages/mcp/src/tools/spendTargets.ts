@@ -94,8 +94,8 @@ interface ResolutionRow {
 /**
  * Where each of `ids` counts, from `spend_resolution`: one entry per
  * allocation (a whole transaction is one), with the reason (`member_choice`,
- * `confirmed_suggestion`, `rule`, `suggestion`, or `default`) and the matching
- * rule. A transaction that is not spend has no entry. A target private to a
+ * `confirmed_suggestion`, `rule`, `item_details` (the budget item's own
+ * details), `suggestion`, or `default`) and the matching rule. A transaction that is not spend has no entry. A target private to a
  * co-member reads as their allowance.
  */
 export async function countsToward(ctx: NestContext, ids: string[]) {

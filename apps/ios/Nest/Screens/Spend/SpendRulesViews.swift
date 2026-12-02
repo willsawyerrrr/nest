@@ -58,6 +58,11 @@ private struct SpendRulesList: View {
                     "Spend meeting every condition of a rule counts toward \(content.targets.name(content.target)). The household’s rules are tried in order and the first match wins; a choice made on a transaction beats every rule."
                 )
                 .font(NestFont.small).foregroundStyle(NestColor.dimmedText)
+                if let itemRule = content.itemRule {
+                    ItemRuleView(row: itemRule)
+                    Text(SpendRuleCopy.householdRulesTitle).font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(NestColor.text)
+                }
                 if let failure = model.moveFailure { FormError(message: failure) }
                 let rules = content.rules
                 if rules.isEmpty && editing != .add {
@@ -90,6 +95,35 @@ private struct SpendRulesList: View {
             .padding(.horizontal, NestSpacing.lg)
             .padding(.bottom, NestSpacing.lg)
         }
+    }
+}
+
+/// The item's implicit rule, read-only, above the household's rules.
+private struct ItemRuleView: View {
+    let row: ItemRuleRow
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: NestSpacing.xs) {
+            Text(SpendRuleCopy.itemRuleTitle).font(.system(size: 14, weight: .medium))
+                .foregroundStyle(NestColor.text)
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(row.conditions, id: \.self) { condition in
+                    Text(condition).font(NestFont.small).foregroundStyle(NestColor.text)
+                }
+                if let lifespan = row.lifespan {
+                    Text(lifespan).font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(NestSpacing.xs)
+            .background(
+                NestColor.surfaceRaised,
+                in: RoundedRectangle(cornerRadius: NestRadius.sm, style: .continuous))
+            .accessibilityElement(children: .combine)
+            Text(SpendRuleCopy.itemRuleFooter).font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
+        }
+        .padding(.bottom, NestSpacing.sm)
+        .accessibilityIdentifier("item-spend-rule")
     }
 }
 

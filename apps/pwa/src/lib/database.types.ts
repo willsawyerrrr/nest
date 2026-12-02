@@ -1221,6 +1221,13 @@ export type Database = {
             referencedColumns: ['id', 'household_id']
           },
           {
+            foreignKeyName: 'household_default_budget_line_budget_line_id_household_id_fkey'
+            columns: ['budget_line_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'item_spend_rules'
+            referencedColumns: ['budget_line_id', 'household_id']
+          },
+          {
             foreignKeyName: 'household_default_budget_line_household_id_fkey'
             columns: ['household_id']
             isOneToOne: false
@@ -2060,6 +2067,13 @@ export type Database = {
             referencedColumns: ['id', 'household_id']
           },
           {
+            foreignKeyName: 'spend_rule_budget_line_id_household_id_fkey'
+            columns: ['budget_line_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'item_spend_rules'
+            referencedColumns: ['budget_line_id', 'household_id']
+          },
+          {
             foreignKeyName: 'spend_rule_household_id_fkey'
             columns: ['household_id']
             isOneToOne: false
@@ -2542,6 +2556,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: 'budget_line'
             referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'transaction_allocation_budget_line_id_household_id_fkey'
+            columns: ['budget_line_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'item_spend_rules'
+            referencedColumns: ['budget_line_id', 'household_id']
           },
           {
             foreignKeyName: 'transaction_allocation_household_id_fkey'
@@ -3031,7 +3052,90 @@ export type Database = {
             referencedColumns: ['id', 'household_id']
           },
           {
+            foreignKeyName: 'spend_rule_budget_line_id_household_id_fkey'
+            columns: ['budget_line_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'item_spend_rules'
+            referencedColumns: ['budget_line_id', 'household_id']
+          },
+          {
             foreignKeyName: 'spend_rule_household_id_fkey'
+            columns: ['household_id']
+            isOneToOne: false
+            referencedRelation: 'households'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      item_spend_rules: {
+        Row: {
+          account_id: string | null
+          allowance_member_id: string | null
+          amount_cents: number | null
+          amount_max_cents: number | null
+          amount_min_cents: number | null
+          budget_line_id: string | null
+          description_pattern: string | null
+          household_id: string | null
+          retired_on: string | null
+          starts_on: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_id?: string | null
+          allowance_member_id?: string | null
+          amount_cents?: number | null
+          amount_max_cents?: never
+          amount_min_cents?: never
+          budget_line_id?: string | null
+          description_pattern?: never
+          household_id?: string | null
+          retired_on?: string | null
+          starts_on?: string | null
+        }
+        Update: {
+          account_id?: string | null
+          allowance_member_id?: string | null
+          amount_cents?: number | null
+          amount_max_cents?: never
+          amount_min_cents?: never
+          budget_line_id?: string | null
+          description_pattern?: never
+          household_id?: string | null
+          retired_on?: string | null
+          starts_on?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'budget_line_allowance_member_id_household_id_fkey'
+            columns: ['allowance_member_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'member_allowance'
+            referencedColumns: ['member_id', 'household_id']
+          },
+          {
+            foreignKeyName: 'budget_line_destination_account_id_household_id_fkey'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'account_directory'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'budget_line_destination_account_id_household_id_fkey'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'budget_line_destination_account_id_household_id_fkey'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'accounts_with_balance'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'budget_line_household_id_fkey'
             columns: ['household_id']
             isOneToOne: false
             referencedRelation: 'households'
@@ -3619,7 +3723,12 @@ export type Database = {
       payslip_tax_component: 'payg' | 'stsl'
       spend_allocation_origin: 'member_choice' | 'confirmed_suggestion' | 'suggestion'
       spend_resolution_reason:
-        'member_choice' | 'confirmed_suggestion' | 'rule' | 'suggestion' | 'default'
+        | 'member_choice'
+        | 'confirmed_suggestion'
+        | 'rule'
+        | 'item_details'
+        | 'suggestion'
+        | 'default'
       spend_rule_text_match: 'contains' | 'equals'
       spend_target_kind: 'budget_line' | 'allowance' | 'not_budgeted'
       super_contribution_kind:
@@ -3786,6 +3895,7 @@ export const Constants = {
         'member_choice',
         'confirmed_suggestion',
         'rule',
+        'item_details',
         'suggestion',
         'default',
       ],

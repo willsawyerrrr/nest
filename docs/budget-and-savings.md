@@ -165,8 +165,12 @@ allowance, or **Not budgeted**. Where it counts, first that applies:
    suggestion. It never changes on its own.
 2. **Rules** — the household's ordered rules, under the versions in force when
    the transaction was posted; the first match wins.
-3. **Suggestion** — one not yet confirmed.
-4. **Default** — spend from a member's own account counts toward their
+3. **The item's own details** — every Needs, Wants and Discretionary item
+   typed by hand catches spend whose payee contains its name (ignoring case),
+   within 10% of its amount, from (or covered from) its funding account when it
+   has one.
+4. **Suggestion** — one not yet confirmed.
+5. **Default** — spend from a member's own account counts toward their
    allowance; anything else toward the household's default item in force when
    it was posted (say, Discretionary spend), or Not budgeted while it has none.
 
@@ -190,10 +194,18 @@ that saver, so a rule on Holidays catches it. Its default still follows the
 account it was made on. The Transactions and review screens show it as
 "Covered from Holidays".
 
+An item's own details work as a rule nobody has to write: a Spotify item at
+$22.99 a month funded from Essentials catches Spotify charges of $20.70 to
+$25.28 from Essentials. Nothing is stored, so renaming or re-pricing the item
+changes what it catches, within its lifespan. The household's rules win where
+both match; where several items match, the longest name wins, then the amount
+closest to the spend. Its rules sheet shows the item's own rule at the top,
+read-only, and a transaction it caught reads "Matches the item’s details".
+
 The native Payees screen sets rules up a payee at a time: the past three months
 of spending by payee, largest first, where sending a payee somewhere makes a
 "Payee is" rule applied over those months. Review asks where a new payee's
-spending counts, offering to make that a rule, and once members have sent a
+spending counts (one an item's details caught is already placed), offering to make that a rule, and once members have sent a
 payee to the same place three times, offers to make it a rule.
 
 Pending transactions always count, shown as pending. Transfers between the

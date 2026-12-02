@@ -88,7 +88,7 @@ struct SpendChoiceSection: Equatable, Sendable, Identifiable {
 struct CountsToward: Equatable, Sendable {
     /// The target's name, or `Split` across several.
     let name: String
-    /// `Chosen by hand`, `By a rule`, `Suggested` or `By default`.
+    /// `Chosen by hand`, `By a rule`, `Matches the item’s details`, `Suggested` or `By default`.
     let reason: String
     let pending: Bool
     /// Whether a member's choice placed it, so it can return to automatic.
@@ -133,6 +133,7 @@ struct CountsToward: Equatable, Sendable {
         case .memberChoice: "Chosen by hand"
         case .confirmedSuggestion: "Confirmed suggestion"
         case .rule: "By a rule"
+        case .itemDetails: SpendRuleCopy.itemDetailsReason
         case .suggestion: "Suggested"
         case .default: "By default"
         }

@@ -183,6 +183,15 @@ instance and can also be run locally.
   the allowance; the dated default resolving old uncaught spend to the old
   default and needing a replacement to retire; and a household's removal taking
   its items.
+- `item_spend_rules.sql` — the assertions for budget items' implicit rules: an
+  item catches spend whose payee contains its name (ignoring case) within 10%
+  of its amount (both bounds inclusive) on its funding account when it has one,
+  refunds included; member choices and explicit rules win; several matches pick
+  the longest name, then the closest amount, then the lowest id; an item not yet
+  started and a savings line catch nothing; a renamed or re-priced item stops
+  matching; caught spend refuses the item's delete; `payee_spend` reports the
+  reason; and a co-member reads an allowance-drawn item's catch as that
+  member's allowance, unnamed, with its rule unlisted in `item_spend_rules`.
 - `transaction_review.sql` — the assertions that `review_transaction` and
   `flag_transaction_category` are the only client write paths to
   `transactions`: members hold no update grant, a note is stored trimmed (blank

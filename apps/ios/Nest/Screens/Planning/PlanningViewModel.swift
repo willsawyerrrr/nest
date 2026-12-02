@@ -123,7 +123,7 @@ final class PlanningViewModel {
         do {
             try await data.call(
                 "commit_planning_changes", params: CommitPlanningParams(planning.state),
-                invalidating: Set(PlanningTable.allCases.map(\.rawValue)))
+                invalidating: Set(PlanningTable.allCases.map(\.rawValue)).union(SpendReads.lineWrites))
             planning.discard()
         } catch {
             saveError = (NestError.from(error) as? NestError) ?? NestError(.unknown)

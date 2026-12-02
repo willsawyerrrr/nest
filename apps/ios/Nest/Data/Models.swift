@@ -1085,6 +1085,7 @@ enum SpendResolutionReason: String, Codable, CaseIterable, Sendable {
     case memberChoice = "member_choice"
     case confirmedSuggestion = "confirmed_suggestion"
     case rule
+    case itemDetails = "item_details"
     case suggestion
     case `default`
 }
@@ -1137,6 +1138,38 @@ struct CurrentSpendRule: NestRow {
         case upCategoryIds = "up_category_ids"
         case validFrom = "valid_from"
         case version
+    }
+}
+
+/// Row of `item_spend_rules`: a budget item's implicit rule, derived from its
+/// current details and applying within its lifespan.
+struct ItemSpendRule: NestRow {
+    static let table = "item_spend_rules"
+
+    let accountId: String?
+    let allowanceMemberId: String?
+    let amountCents: Int
+    let amountMaxCents: Int
+    let amountMinCents: Int
+    let budgetLineId: String
+    let descriptionPattern: String
+    let householdId: String?
+    let retiredOn: String?
+    let startsOn: String?
+
+    var id: String { budgetLineId }
+
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case accountId = "account_id"
+        case allowanceMemberId = "allowance_member_id"
+        case amountCents = "amount_cents"
+        case amountMaxCents = "amount_max_cents"
+        case amountMinCents = "amount_min_cents"
+        case budgetLineId = "budget_line_id"
+        case descriptionPattern = "description_pattern"
+        case householdId = "household_id"
+        case retiredOn = "retired_on"
+        case startsOn = "starts_on"
     }
 }
 

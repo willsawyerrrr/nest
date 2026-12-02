@@ -46,6 +46,11 @@ enum SpendReads {
     static let ruleWrites: Set<String> = functions.union([
         CurrentSpendRule.table, "spend_rule", "spend_rule_version",
     ])
+    /// What every budget item write invalidates: an item's details are its
+    /// implicit rule, so a write can move spend and counted spend.
+    static let lineWrites: Set<String> = functions.union([
+        ItemSpendRule.table, BudgetRows.countedSpendFunction,
+    ])
 }
 
 /// One row of `actual_spend_by_target`: a target's spend of one status over a period.

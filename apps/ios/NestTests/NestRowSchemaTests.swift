@@ -75,6 +75,7 @@ import Testing
         check(AccountBalance.self)
         check(Breakdown.self)
         check(CurrentSpendRule.self)
+        check(ItemSpendRule.self)
         check(BreakdownItem.self)
         check(WishlistItem.self)
         check(Trade.self)

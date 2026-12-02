@@ -823,7 +823,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   household's pay cycle (stepped from the earliest confirmed salary/wage payday,
   else 2020-07-01, from the stored inflows so planning mode never moves it;
   steppers back and forward to today's) beside its planned subtotal, as spent
-  and left or over. Natively a group's actual is the sum of its items', each
+  and left or over. A group's actual is the sum of its items', each
   item and allowance also shows its actual over its own cadence's period
   (fortnightly and weekly per pay-cycle fortnight, monthly per calendar month,
   quarterly per quarter, annual per financial year) and the financial year to
@@ -842,7 +842,8 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   screen (`/transactions/payees`) lists the past three months by payee
   (`payee_spend`), largest first, sending a payee somewhere as a rule backdated
   over them (`payee_spend_choices` counts the choices, both SECURITY INVOKER).
-  The PWA's Budget tab shows the plan alone, with no actual spend.
+  The PWA's Budget and Allowance screens show the same actual spend (fortnight
+  bar, group, item and allowance lines, Not budgeted).
   Per target, every spend transaction counts toward a budget item, a member's
   allowance, or Not budgeted: a member's choice (`transaction_allocation`,
   split-capable, written whole by `set_transaction_spend_target`) beats the
@@ -867,7 +868,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   Every item has a lifespan, `budget_line.starts_on` (default today, backdated
   or future) to the optional `retired_on`: today's plan, the buffer, pay splits,
   goal funding, Siri and the calendar feed count only the items active today, a
-  future item shows as "starts <date>", the native Budget screen stepped back to
+  future item shows as "starts <date>", the Budget screen stepped back to
   an earlier fortnight lists and totals the items active in it (each prorated by
   its days there, stopped versions read-only), and spend counts toward an item only
   within its lifespan (choices outside it refused). An item spending has

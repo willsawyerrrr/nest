@@ -2,6 +2,7 @@ import { Navigate } from 'react-router-dom'
 import { AllowanceScreen } from '../components/AllowanceScreen'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { useAccountDirectory } from '../hooks/useAccountDirectory'
+import { useActualSpend } from '../hooks/useActualSpend'
 import { useBudgetLines } from '../hooks/useBudgetLines'
 import { useCurrentMember } from '../hooks/useCurrentMember'
 import { useGoals } from '../hooks/useGoals'
@@ -16,6 +17,7 @@ export function AllowanceSection() {
   const superProfiles = useSuperProfiles()
   const memberAllowances = useMemberAllowances()
   const currentMember = useCurrentMember()
+  const actual = useActualSpend()
 
   if (
     budgetLines.loading ||
@@ -53,6 +55,8 @@ export function AllowanceSection() {
       onCreate={budgetLines.create}
       onUpdate={budgetLines.update}
       onDelete={budgetLines.remove}
+      actual={actual}
+      allLines={budgetLines.allLines ?? []}
     />
   )
 }

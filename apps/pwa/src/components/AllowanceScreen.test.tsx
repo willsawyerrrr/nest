@@ -1,7 +1,7 @@
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { makeBudgetLine, makeMemberAllowance } from '../test/fixtures'
+import { makeActualSpend, makeBudgetLine, makeMemberAllowance } from '../test/fixtures'
 import { render, screen, waitFor, within } from '../test/render'
 import { AllowanceScreen } from './AllowanceScreen'
 
@@ -37,6 +37,15 @@ describe('AllowanceScreen', () => {
     expect(screen.getByText('Gym')).toBeInTheDocument()
     expect(screen.queryByText('Rent')).toBeNull()
     expect(screen.getByRole('link', { name: /budget/i })).toHaveAttribute('href', '/budget')
+  })
+
+  it('shows the allowance’s spend with what is drawn from it, and each item’s', () => {
+    renderScreen({
+      lines: [makeBudgetLine({ id: 'l1', name: 'Gym', allowance_member_id: 'm1' })],
+      actual: makeActualSpend(),
+    })
+    expect(screen.getByText('This fortnight · $120.00 of $200.00')).toBeInTheDocument()
+    expect(screen.getByText('This fortnight · $120.00 of $500.00')).toBeInTheDocument()
   })
 
   it('says when nothing is drawn yet', () => {

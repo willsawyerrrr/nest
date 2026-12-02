@@ -55,10 +55,14 @@ export interface CollectionConfig<T extends HouseholdTable> {
    * instance, rewrites the derived lines when a `breakdown_item`, `breakdown`,
    * `gift_budget`, `gift_recipient`, or `gift_occasion` row changes, and the Pay
    * splits tab reads those raw lines directly; `upsert_payslip_with_lines`
-   * likewise writes a slip's `payslip_line` rows with the slip.
+   * likewise writes a slip's `payslip_line` rows with the slip. A read a write
+   * here moves (an RPC such as `actual_spend_by_target`) is named the same way.
    */
-  alsoInvalidate?: readonly HouseholdTable[]
+  alsoInvalidate?: readonly CacheName[]
 }
+
+/** A cache entry's name: a table, or a {@link useHouseholdQuery} key's first segment. */
+type CacheName = HouseholdTable | (string & {})
 
 /** The load, create, update, and remove surface of a household collection. */
 export interface HouseholdCollection<RowType, CreateInput, UpdateInput> {

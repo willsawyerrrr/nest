@@ -118,7 +118,8 @@ struct BudgetSpendPresentation {
     }
 
     /// The line `id`'s spend over its window and the year to date; nil for a
-    /// line not yet started or until its window's spend has loaded.
+    /// line not yet started or until its window's spend has loaded. Viewing an
+    /// earlier fortnight, the plan is the share of the window the line was in it.
     func line(id: String) -> ActualSpendPresentation.ItemSpend? {
         guard let index = rows.budgetLines.firstIndex(where: { $0.id == id }) else { return nil }
         let line = rows.budgetLines[index]
@@ -126,7 +127,7 @@ struct BudgetSpendPresentation {
         return item(
             SpendWindow(line.frequency, interval: line.intervalCount),
             amounts: overview.lines[index], startsOn: line.startsOn, retiredOn: line.retiredOn,
-            spent: { $0[.budgetLine(id)] })
+            prorating: presentation.viewing == nil ? nil : line, spent: { $0[.budgetLine(id)] })
     }
 
     /// `memberID`'s allowance spend: what counts toward it and every line drawn
@@ -160,13 +161,15 @@ struct BudgetSpendPresentation {
 
     private func item(
         _ window: SpendWindow, amounts: BudgetSummary.Amounts, startsOn: String?, retiredOn: String?,
-        spent: (TargetSpend) -> SpendTotals
+        prorating line: BudgetLine? = nil, spent: (TargetSpend) -> SpendTotals
     ) -> ActualSpendPresentation.ItemSpend? {
         guard let period = spend.spend(window) else { return nil }
         let periods = spend.periods
+        let planned = window.plannedCents(amounts)
         return ActualSpendPresentation.itemSpend(
             window: ActualSpendPresentation.windowLabel(window, periods: periods, isCurrent: isCurrent),
-            spent: spent(period), plannedCents: window.plannedCents(amounts),
+            spent: spent(period),
+            plannedCents: line?.prorated(planned, over: periods.period(window)) ?? planned,
             yearLabel: periods.yearLabel, toDate: spend.yearToDate.map(spent),
             accruedCents: periods.accruedCents(
                 annualCents: amounts.annualCents, startsOn: startsOn, retiredOn: retiredOn))

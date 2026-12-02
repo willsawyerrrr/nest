@@ -60,11 +60,21 @@ struct BudgetLineRow: Equatable, Identifiable, Sendable {
     var startsOn: String?
     /// Whether spending has counted toward the line, so it stops rather than deletes.
     var hasCountedSpend = false
+    /// The day the line started, when that falls inside an earlier fortnight being viewed.
+    var startedOn: String?
+    /// The day the line stopped, when that falls inside an earlier fortnight being viewed.
+    var stoppedOn: String?
+    /// Whether the line is still live today, so it can be edited, stopped or
+    /// changed; a version that has stopped is read-only.
+    var isLive = true
 
-    /// The cadence, route and any start day, as the row's subtitle reads them.
+    /// The cadence, route and any start or stop day, as the row's subtitle reads them.
     var subtitle: String {
-        [cadence, route, startsOn.map(BudgetLifespanCopy.starts)].compactMap { $0 }
-            .joined(separator: " · ")
+        [
+            cadence, route, startsOn.map(BudgetLifespanCopy.starts),
+            startedOn.map(BudgetLifespanCopy.started), stoppedOn.map(BudgetLifespanCopy.stopped),
+        ]
+        .compactMap { $0 }.joined(separator: " · ")
     }
 
     /// Where a derived line's amount comes from and is edited.
@@ -138,6 +148,8 @@ struct TemporaryRow: Equatable, Identifiable, Sendable {
 /// surfaces list, route and label the engine's figures identically.
 struct BudgetPresentation: Sendable {
     let content: BudgetContent
+    /// The earlier fortnight the Budget screen is viewing; `nil` for today's.
+    var viewing: SpendPeriod?
 
     /// What the Allowance screen says an allowance is: a budgeting envelope, not extra money.
     static let allowanceNote =
@@ -169,8 +181,15 @@ struct BudgetPresentation: Sendable {
             managementURL: line.managementUrl.flatMap(URL.init(string:)),
             source: line.isGiftLine
                 ? .gifts : line.breakdownId.map { BudgetLineRow.DerivedSource.breakdown(id: $0) },
-            startsOn: line.isUpcoming(on: today) ? line.startsOn : nil,
-            hasCountedSpend: rows.hasCountedSpend(line.id))
+            startsOn: viewing == nil && line.isUpcoming(on: today) ? line.startsOn : nil,
+            hasCountedSpend: rows.hasCountedSpend(line.id),
+            startedOn: viewing.flatMap { period in
+                line.startsOn.flatMap { $0 > period.periodStart ? $0 : nil }
+            },
+            stoppedOn: viewing.flatMap { period in
+                line.retiredOn.flatMap { $0 <= period.periodEnd ? $0 : nil }
+            },
+            isLive: !line.isRetired(on: today))
     }
 
     /// Whether the line `id` is the household default on `day` or later.
@@ -245,21 +264,53 @@ struct BudgetPresentation: Sendable {
         return rows.accounts.first { $0.id == line.destinationAccountId }?.name.map(accountLabel)
     }
 
-    /// The five groups with the engine's subtotals, listing every line not yet
-    /// retired (one not yet started shows its start day and is not totalled).
+    /// The five groups. For today's fortnight: the engine's subtotals over every
+    /// line not yet retired (one not yet started shows its start day and is not
+    /// totalled). For an earlier fortnight being viewed: every line in the plan on
+    /// any of its days, totalled over the share of the fortnight each was in it.
     /// The signed-in member's allowance items are on the Allowance screen, not here.
     var groups: [BudgetGroupSection] {
         let own = content.currentMemberID
         let hasOwnAllowance = own != nil && rows.memberAllowances.contains { $0.memberId == own }
         return BudgetGroup.allCases.map { group in
             BudgetGroupSection(
-                group: group, subtotalCents: content.overview.groups[group],
+                group: group,
+                subtotalCents: viewing.map { subtotal(group, over: $0) } ?? content.overview.groups[group],
                 lines: rows.budgetLines.enumerated().compactMap { index, line in
-                    guard line.lineGroup == group, !line.isRetired(on: today) else { return nil }
+                    guard line.lineGroup == group, isListed(line) else { return nil }
                     if hasOwnAllowance && line.allowanceMemberId == own { return nil }
                     return row(line, at: index)
                 })
         }
+    }
+
+    /// Whether `line` is listed: in the plan during the fortnight viewed, or for
+    /// today's, not yet retired.
+    private func isListed(_ line: BudgetLine) -> Bool {
+        viewing.map(line.overlaps) ?? !line.isRetired(on: today)
+    }
+
+    /// `group`'s fortnightly subtotal over `period`, as the engine totals it: each
+    /// line not drawn from an allowance at the share of `period` it was in the
+    /// plan, and every allowance in full in Discretionary.
+    private func subtotal(_ group: BudgetGroup, over period: SpendPeriod) -> Int64 {
+        let allowanceMembers = Set(rows.memberAllowances.map(\.memberId))
+        let lines = rows.budgetLines.enumerated().reduce(Int64(0)) { total, entry in
+            let (index, line) = entry
+            guard line.lineGroup == group,
+                !(line.allowanceMemberId.map(allowanceMembers.contains) ?? false)
+            else { return total }
+            return total + line.prorated(content.overview.lines[index].fortnightlyCents, over: period)
+        }
+        guard group == .discretionary else { return lines }
+        return content.overview.allowances.reduce(lines) { $0 + $1.allowance.fortnightlyCents }
+    }
+
+    /// What an empty group says.
+    func emptyText(_ section: BudgetGroupSection) -> String {
+        viewing == nil
+            ? "No \(section.title.lowercased()) items yet."
+            : "No \(section.title.lowercased()) items that fortnight."
     }
 
     /// `groups` as the PWA's `BudgetLineList` lists them for `search` and `sort`:

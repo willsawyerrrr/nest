@@ -710,7 +710,9 @@ Discretionary lines may be drawn from.
     (`guard_budget_line_retired_on`, `budget_line_retired_on_immutable`): a
     retired line never returns. Today's plan, the fortnightly buffer, pay
     splits, goal funding and the Budget screen's totals count only the lines
-    active today; a line not yet started is listed as "starts <date>". Spend
+    active today; a line not yet started is listed as "starts <date>". The
+    native Budget screen viewing an earlier fortnight lists and totals the
+    lines active in it instead. Spend
     counts toward a line only within its lifespan (see
     [Spend allocation](#spend-allocation)). "Today" is the local day in the
     household's `timezone`: the engines take it as a required argument

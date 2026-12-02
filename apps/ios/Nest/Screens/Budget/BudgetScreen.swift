@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The native Budget route: budget lines by group with the engine's fortnightly
-/// subtotals and each group's actual spend this pay-cycle fortnight, each line's
-/// and allowance's actual over its own cadence and the year to date, each
-/// member's allowance, and temporary items, with the PWA's add, edit and delete
+/// The native Budget route: budget lines by group with their fortnightly
+/// subtotals and each group's actual spend for the pay-cycle fortnight shown
+/// (an earlier one lists the lines in the plan then, stopped versions
+/// read-only), each line's and allowance's actual over its own cadence and the
+/// year to date, each member's allowance, and temporary items, with the PWA's add, edit and delete
 /// for lines, the allowance edit, and each target's spend rules. A `draft` (a
 /// wishlist item promoted to a budget line) opens a prefilled add form above the list.
 struct BudgetScreen: View {
@@ -24,7 +25,8 @@ struct BudgetScreen: View {
     var body: some View {
         ScreenStateView(state: model.state, retry: { Task { await model.retry() } }) { content in
             BudgetContentView(
-                model: model, spend: spend, presentation: BudgetPresentation(content: content),
+                model: model, spend: spend,
+                presentation: BudgetPresentation(content: content, viewing: spend.viewing),
                 draft: $draft)
         }
         .task(id: planning.revision) { await model.load() }
@@ -119,7 +121,7 @@ struct BudgetContentView: View {
                     }
                 } lines: {
                     if !searching && section.lines.isEmpty && editing != .add(section.group) {
-                        NestEmptyState(text: "No \(section.title.lowercased()) items yet.")
+                        NestEmptyState(text: presentation.emptyText(section))
                     }
                     ForEach(section.lines) { row in
                         lineRow(row)
@@ -180,7 +182,10 @@ struct BudgetContentView: View {
     }
 
     @ViewBuilder private func lineRow(_ row: BudgetLineRow) -> some View {
-        if editing == .line(row.id), let line = presentation.line(id: row.id) {
+        if !row.isLive {
+            // A version that has stopped is read-only.
+            BudgetLineRowView(row: row, spend: spendPresentation?.line(id: row.id))
+        } else if editing == .line(row.id), let line = presentation.line(id: row.id) {
             if row.source != nil {
                 DerivedLineFormView(
                     line: row,

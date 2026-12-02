@@ -194,7 +194,13 @@ Both screens edit as the PWA does, inline in place of the row
   (`household_default_budget_line`), the item that takes over, and calls
   `retire_budget_line`. A future item lists as "Starts <date>" and stays out of
   the subtotals (`budgetOverview` reads `today`); a retired item is hidden. Both
-  are real, dated writes, withheld in planning mode.
+  are real, dated writes, withheld in planning mode. Stepping the actual-spend bar
+  back to an earlier fortnight (`ActualSpendViewModel.viewing`) lists instead the
+  lines in the plan on any of its days (`BudgetPresentation(viewing:)`,
+  `BudgetLine.overlaps`), each group's subtotal and each item's window plan
+  prorated by the days each line was in it (`BudgetLine.activeShare`), a line
+  starting or stopping inside it subtitled "Started <date>" or "Stopped <date>",
+  and a line retired by today read-only (no rules, edit, delete or stop).
 - **Derived lines** (a gift line or a generic breakdown's) carry an edit pencil and
   a chevron to Gifts or Breakdowns instead of delete. `DerivedLineFormView`
   (`DerivedBudgetLineForm`) edits the group (Needs, Wants or Discretionary), the

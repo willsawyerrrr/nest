@@ -154,3 +154,36 @@ enum SpendDates {
         return calendar.date(from: DateComponents(year: y, month: m, day: d))
     }
 }
+
+extension SpendPeriod {
+    /// How many days the period spans, both ends included.
+    var days: Int { SpendDates.days(from: periodStart, through: periodEnd) }
+}
+
+extension BudgetLine {
+    /// Whether the line is in the plan on any day of `period`.
+    func overlaps(_ period: SpendPeriod) -> Bool {
+        (startsOn.map { $0 <= period.periodEnd } ?? true)
+            && (retiredOn.map { $0 > period.periodStart } ?? true)
+    }
+
+    /// The share of `period`'s days the line is in the plan, from its start up
+    /// to the day before it retired.
+    func activeShare(of period: SpendPeriod) -> Double {
+        let from = max(period.periodStart, startsOn ?? period.periodStart)
+        let through = retiredOn.map { min(period.periodEnd, SpendDates.adding(-1, to: $0)) } ?? period.periodEnd
+        let total = period.days
+        guard total > 0, from <= through else { return 0 }
+        return Double(SpendDates.days(from: from, through: through)) / Double(total)
+    }
+
+    /// `cents` over `period`, scaled to the share of it the line is in the plan.
+    func prorated(_ cents: Int64, over period: SpendPeriod) -> Int64 {
+        Int64((Double(cents) * activeShare(of: period)).rounded())
+    }
+}
+
+extension [BudgetLine] {
+    /// The lines in the plan on any day of `period`.
+    func active(in period: SpendPeriod) -> [BudgetLine] { filter { $0.overlaps(period) } }
+}

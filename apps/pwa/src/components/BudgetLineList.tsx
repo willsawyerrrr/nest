@@ -7,6 +7,12 @@ import { useInlineEditing } from '../hooks/useInlineEditing'
 import { useSortPreference } from '../hooks/useSortPreference'
 import { allowanceChoices, toPlanBudgetLine } from '../lib/allowances'
 import { BUDGET_GROUPS } from '../lib/budgetGroups'
+import {
+  activeBudgetLines,
+  defaultCandidates,
+  upcomingStart,
+  type BudgetLineRetirement,
+} from '../lib/budgetLineLifespan'
 import { resolveRoute } from '../lib/budgetLineRoute'
 import { budgetLineSearch, visibleBudgetLines, type BudgetLineSortKey } from '../lib/budgetLineSort'
 import type { BudgetGroup } from '../lib/domain'
@@ -15,12 +21,20 @@ import type { GroupSpend, ItemSpend } from '../lib/spend'
 import { AddButton } from './AddButton'
 import { BudgetLineForm } from './BudgetLineForm'
 import { BudgetLineItem, type DerivedSource } from './BudgetLineItem'
+import { BudgetLineRetireForm } from './BudgetLineRetireForm'
 import { DerivedBudgetLineForm, type DerivedLineValues } from './DerivedBudgetLineForm'
 import { EmptyState } from './EmptyState'
 import { GroupSection } from './GroupSection'
 
 interface BudgetLineListProps {
+  /** The lines not yet retired; one not yet started is listed but not totalled. */
   lines: BudgetLine[]
+  /** The household's local day the lifespans are read on. */
+  today: string
+  /** The lines spending has counted toward, which stop rather than delete. */
+  countedSpendIds?: ReadonlySet<string> | undefined
+  /** Whether the line `id` is the household default on `day` or later. */
+  isDefaultFrom?: ((id: string, day: string) => boolean) | undefined
   goals: { id: string; name: string; linkedAccountId?: string | null }[]
   /** The household's accounts, offered as the funding destination on non-savings/investments lines. */
   accounts?: { id: string; name: string }[]
@@ -49,6 +63,10 @@ interface BudgetLineListProps {
    */
   onUpdateDerivedLine?: ((lineId: string, values: DerivedLineValues) => Promise<void>) | undefined
   onDelete: (id: string) => void
+  /** Stops budgeting for a line spending has counted toward. Omitted in planning mode. */
+  onRetire?: ((id: string, retirement: BudgetLineRetirement) => Promise<void>) | undefined
+  /** Changes a line from a date. Omitted in planning mode. */
+  onChangeFrom?: ((id: string, day: string, input: BudgetLineInput) => Promise<void>) | undefined
   /** Each line's and group's actual spend; omitted shows none. */
   spend?: BudgetLineSpend | undefined
   /** Each group's subtotal in place of today's plan, as for an earlier fortnight. */
@@ -84,10 +102,15 @@ const SORT_OPTIONS: { value: BudgetLineSortKey; label: string }[] = [
  * like a manual line — a generic line's name and group flow to the breakdown and
  * its funding account to the line — but its amount stays roll-up-owned, so it
  * carries an edit pencil and a chevron to its source (its breakdown, or the Gifts
- * tab) rather than a delete control.
+ * tab) rather than a delete control. A manual line spending has counted toward
+ * offers Stop budgeting instead of delete (neither in planning mode), and a line
+ * not yet started is listed with its start day but left out of the subtotals.
  */
 export function BudgetLineList({
   lines,
+  today,
+  countedSpendIds = new Set(),
+  isDefaultFrom = () => false,
   goals,
   accounts = [],
   allowances = [],
@@ -98,6 +121,8 @@ export function BudgetLineList({
   onUpdate,
   onUpdateDerivedLine,
   onDelete,
+  onRetire,
+  onChangeFrom,
   spend,
   subtotalFor,
   isLive = () => true,
@@ -109,19 +134,36 @@ export function BudgetLineList({
     allowances.map(({ name, allowance }) => [allowance.memberId, name]),
   )
   const planAllowances = allowances.map(({ allowance }) => allowance)
-  const drawChoices = allowanceChoices(allowances, lines, ownAllowanceMemberId)
+  const drawChoices = allowanceChoices(
+    allowances,
+    activeBudgetLines(lines, today),
+    ownAllowanceMemberId,
+  )
   const ownAllowance = allowances.find(
     ({ allowance }) => allowance.memberId === ownAllowanceMemberId,
   )
-  const overview = budgetOverview(lines.map(toPlanBudgetLine), planAllowances)
+  const overview = budgetOverview(lines.map(toPlanBudgetLine), planAllowances, today)
   const breakdownsById = new Map(breakdowns.map((breakdown) => [breakdown.id, breakdown]))
-  const {
-    editingId,
-    adding,
-    startAdding: startAddingContext,
-    startEditing,
-    close: closeForms,
-  } = useInlineEditing<AddContext>()
+  const inline = useInlineEditing<AddContext>()
+  const { editingId, adding } = inline
+  // The line whose Stop budgeting form is open, exclusive with the add and edit forms.
+  const [retiringId, setRetiringId] = useState<string | null>(null)
+  const startAddingContext = (context: AddContext) => {
+    setRetiringId(null)
+    inline.startAdding(context)
+  }
+  const startEditing = (id: string) => {
+    setRetiringId(null)
+    inline.startEditing(id)
+  }
+  const startRetiring = (id: string) => {
+    inline.close()
+    setRetiringId(id)
+  }
+  const closeForms = () => {
+    setRetiringId(null)
+    inline.close()
+  }
   const { confirm, modal } = useConfirmDelete()
   const addingItem = adding?.kind === 'item'
   const addingGroup = adding?.kind === 'group' ? adding.group : null
@@ -199,40 +241,76 @@ export function BudgetLineList({
           line={line}
           route={resolveRoute(line, goals, accountNames, allowanceNames)}
           source={source}
+          startsOn={upcomingStart(line, today)}
           onEdit={onUpdateDerivedLine ? () => startEditing(line.id) : undefined}
           spend={lineSpend}
           onRules={rules}
         />
       )
     }
-    return editingId === line.id ? (
-      <BudgetLineForm
-        key={line.id}
-        initial={line}
-        goals={goals}
-        accounts={accounts}
-        allowances={drawChoices}
-        onSubmit={async (input) => {
-          await onUpdate(line.id, input)
-          closeForms()
-        }}
-        onCancel={closeForms}
-      />
-    ) : (
+    if (editingId === line.id) {
+      return (
+        <BudgetLineForm
+          key={line.id}
+          initial={line}
+          goals={goals}
+          accounts={accounts}
+          allowances={drawChoices}
+          today={today}
+          onSubmit={async (input) => {
+            await onUpdate(line.id, input)
+            closeForms()
+          }}
+          onChangeFrom={
+            onChangeFrom &&
+            (async (day, input) => {
+              await onChangeFrom(line.id, day, input)
+              closeForms()
+            })
+          }
+          onCancel={closeForms}
+        />
+      )
+    }
+    if (retiringId === line.id && onRetire) {
+      return (
+        <BudgetLineRetireForm
+          key={line.id}
+          line={line}
+          today={today}
+          isDefaultFrom={(day) => isDefaultFrom(line.id, day)}
+          defaultCandidates={(day) => defaultCandidates(lines, line.id, day)}
+          onSubmit={async (retirement) => {
+            await onRetire(line.id, retirement)
+            closeForms()
+          }}
+          onCancel={closeForms}
+        />
+      )
+    }
+    // A line spending has counted toward is stopped, never deleted; planning
+    // mode offers neither, as stopping is a real, dated change.
+    const hasCountedSpend = countedSpendIds.has(line.id)
+    return (
       <BudgetLineItem
         key={line.id}
         line={line}
         route={resolveRoute(line, goals, accountNames, allowanceNames)}
+        startsOn={upcomingStart(line, today)}
         spend={lineSpend}
         onRules={rules}
         onEdit={() => startEditing(line.id)}
-        onDelete={() =>
-          confirm({
-            title: 'Delete budget item?',
-            itemLabel: line.name,
-            onConfirm: () => onDelete(line.id),
-          })
+        onDelete={
+          hasCountedSpend
+            ? undefined
+            : () =>
+                confirm({
+                  title: 'Delete budget item?',
+                  itemLabel: line.name,
+                  onConfirm: () => onDelete(line.id),
+                })
         }
+        onRetire={hasCountedSpend && onRetire ? () => startRetiring(line.id) : undefined}
       />
     )
   }
@@ -280,6 +358,7 @@ export function BudgetLineList({
           goals={goals}
           accounts={accounts}
           allowances={drawChoices}
+          today={today}
           onSubmit={async (input) => {
             await onCreate(input)
             closeForms()
@@ -318,6 +397,7 @@ export function BudgetLineList({
                   goals={goals}
                   accounts={accounts}
                   allowances={drawChoices}
+                  today={today}
                   onSubmit={async (input) => {
                     await onCreate(input)
                     closeForms()

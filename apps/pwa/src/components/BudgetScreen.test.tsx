@@ -11,8 +11,11 @@ import {
 import { render, screen, waitFor, within } from '../test/render'
 import { BudgetScreen } from './BudgetScreen'
 
+const TODAY = '2026-06-01'
+
 function renderScreen(overrides: Partial<Parameters<typeof BudgetScreen>[0]> = {}) {
   const props: Parameters<typeof BudgetScreen>[0] = {
+    today: TODAY,
     lines: [makeBudgetLine({ id: 'l1', line_group: 'needs', name: 'Rent' })],
     goals: [],
     accounts: [],

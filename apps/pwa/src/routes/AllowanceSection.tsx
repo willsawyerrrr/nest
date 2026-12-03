@@ -6,6 +6,7 @@ import { usePlanningMode } from '../components/PlanningModeProvider'
 import { SpendRulesModal, type SpendRulesTarget } from '../components/SpendRulesModal'
 import { useAccountDirectory } from '../hooks/useAccountDirectory'
 import { useActualSpend } from '../hooks/useActualSpend'
+import { useBudgetLineLifespans } from '../hooks/useBudgetLineLifespans'
 import { useBudgetLines } from '../hooks/useBudgetLines'
 import { useCurrentMember } from '../hooks/useCurrentMember'
 import { useGoals } from '../hooks/useGoals'
@@ -15,17 +16,21 @@ import { superAccountIds } from '../lib/super'
 
 export function AllowanceSection() {
   const budgetLines = useBudgetLines()
+  const lifespans = useBudgetLineLifespans()
+  // Stopping and changing an item from a date are real, dated changes, so
+  // planning mode offers neither.
+  const { active: planning } = usePlanningMode()
   const goals = useGoals()
   const accounts = useAccountDirectory()
   const superProfiles = useSuperProfiles()
   const memberAllowances = useMemberAllowances()
   const currentMember = useCurrentMember()
   const actual = useActualSpend()
-  const { active: planning } = usePlanningMode()
   const [rules, setRules] = useState<SpendRulesTarget | null>(null)
 
   if (
     budgetLines.loading ||
+    lifespans.loading ||
     goals.loading ||
     accounts.loading ||
     superProfiles.loading ||
@@ -49,7 +54,9 @@ export function AllowanceSection() {
       <AllowanceScreen
         memberName={member.name}
         allowance={allowance}
-        lines={budgetLines.lines ?? []}
+        lines={budgetLines.liveLines ?? []}
+        today={budgetLines.today}
+        countedSpendIds={lifespans.countedSpendIds}
         goals={(goals.goals ?? []).map((g) => ({
           id: g.id,
           name: g.name,
@@ -61,6 +68,8 @@ export function AllowanceSection() {
         onCreate={budgetLines.create}
         onUpdate={budgetLines.update}
         onDelete={budgetLines.remove}
+        onRetire={planning ? undefined : lifespans.retire}
+        onChangeFrom={planning ? undefined : lifespans.changeFrom}
         actual={actual}
         allLines={budgetLines.allLines ?? []}
         onOpenRules={planning ? undefined : setRules}

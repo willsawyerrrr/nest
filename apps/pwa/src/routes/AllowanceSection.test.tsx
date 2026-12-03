@@ -7,6 +7,14 @@ import { AllowanceSection } from './AllowanceSection'
 
 const hooks = vi.hoisted(() => ({
   useBudgetLines: vi.fn(),
+  lifespans: {
+    loading: false,
+    countedSpendIds: new Set<string>(),
+    defaultHistory: [],
+    retire: vi.fn(),
+    changeFrom: vi.fn(),
+  },
+  usePlanningMode: vi.fn(() => ({ active: false })),
   useGoals: vi.fn(),
   useAccountDirectory: vi.fn(),
   useSuperProfiles: vi.fn(),
@@ -19,6 +27,10 @@ vi.mock('../components/LoadingScreen', () => ({
   LoadingScreen: () => <div data-testid="loading" />,
 }))
 vi.mock('../hooks/useBudgetLines', () => ({ useBudgetLines: hooks.useBudgetLines }))
+vi.mock('../hooks/useBudgetLineLifespans', () => ({
+  useBudgetLineLifespans: () => hooks.lifespans,
+}))
+vi.mock('../components/PlanningModeProvider', () => ({ usePlanningMode: hooks.usePlanningMode }))
 vi.mock('../hooks/useGoals', () => ({ useGoals: hooks.useGoals }))
 vi.mock('../hooks/useActualSpend', () => ({ useActualSpend: () => ({ periods: null }) }))
 vi.mock('../hooks/useAccountDirectory', () => ({
@@ -29,9 +41,6 @@ vi.mock('../hooks/useMemberAllowances', () => ({
   useMemberAllowances: hooks.useMemberAllowances,
 }))
 vi.mock('../hooks/useCurrentMember', () => ({ useCurrentMember: hooks.useCurrentMember }))
-vi.mock('../components/PlanningModeProvider', () => ({
-  usePlanningMode: () => ({ active: false }),
-}))
 vi.mock('../components/SpendRulesModal', () => ({
   SpendRulesModal: ({ rules, onClose }: { rules: { title: string }; onClose: () => void }) => (
     <button type="button" onClick={onClose}>
@@ -54,6 +63,8 @@ function setup({
   hooks.useBudgetLines.mockReturnValue({
     loading,
     lines: loaded ? [] : undefined,
+    liveLines: loaded ? [] : undefined,
+    today: '2026-06-01',
     create: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),

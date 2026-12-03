@@ -1,9 +1,15 @@
 import { Link } from 'react-router-dom'
 import { ActionIcon, Badge, Box, Group, Stack, Text } from '@mantine/core'
-import { IconChevronRight, IconExternalLink, IconWallet } from '@tabler/icons-react'
+import {
+  IconCalendarMinus,
+  IconChevronRight,
+  IconExternalLink,
+  IconWallet,
+} from '@tabler/icons-react'
 import { fortnightlyCents } from '@nest/plan'
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import { useIsWide } from '../hooks/useIsWide'
+import { startsLabel } from '../lib/budgetLineLifespan'
 import type { LineRoute } from '../lib/budgetLineRoute'
 import { formatFrequency } from '../lib/frequency'
 import type { ItemSpend } from '../lib/spend'
@@ -82,6 +88,47 @@ function ManagementLink({ line }: { line: DisplayedBudgetLine }) {
   )
 }
 
+/** The controls a manual line carries: edit, then delete or, once spending has counted toward it, stop budgeting. */
+function ManualLineControls({
+  name,
+  onEdit,
+  onDelete,
+  onRetire,
+}: {
+  name: string
+  onEdit: () => void
+  onDelete?: (() => void) | undefined
+  onRetire?: (() => void) | undefined
+}) {
+  if (onDelete) {
+    return <EditDeleteActions onEdit={onEdit} onDelete={onDelete} />
+  }
+  return (
+    <>
+      <EditAction onClick={onEdit} />
+      {onRetire && (
+        <ActionIcon
+          variant="subtle"
+          color="red"
+          aria-label={`Stop budgeting for ${name}`}
+          onClick={onRetire}
+        >
+          <IconCalendarMinus size={16} />
+        </ActionIcon>
+      )}
+    </>
+  )
+}
+
+/** A badge naming the day a line not yet started starts. */
+function StartsBadge({ startsOn }: { startsOn?: string | undefined }) {
+  return startsOn ? (
+    <Badge size="xs" variant="light" color="blue">
+      {startsLabel(startsOn)}
+    </Badge>
+  ) : null
+}
+
 /** A subtle badge naming where a line routes: its linked goal or its funding account. */
 function RouteBadge({ route }: { route: LineRoute }) {
   return (
@@ -115,6 +162,8 @@ function BudgetLineRow({
   source,
   onEdit,
   onDelete,
+  onRetire,
+  startsOn,
   onRules,
 }: {
   line: DisplayedBudgetLine
@@ -122,6 +171,9 @@ function BudgetLineRow({
   source?: DerivedSource | undefined
   onEdit?: (() => void) | undefined
   onDelete?: (() => void) | undefined
+  onRetire?: (() => void) | undefined
+  /** The day a line not yet started starts; listed but not yet in the plan. */
+  startsOn?: string | undefined
   onRules?: (() => void) | undefined
 }) {
   const fortnightly = fortnightlyCents(
@@ -136,6 +188,7 @@ function BudgetLineRow({
           {line.name}
         </Text>
         <ManagementLink line={line} />
+        <StartsBadge startsOn={startsOn} />
         {route && <RouteBadge route={route} />}
       </Group>
       <MoneyText
@@ -160,12 +213,14 @@ function BudgetLineRow({
         {source ? (
           <DerivedLineControls source={source} onEdit={onEdit} />
         ) : (
-          onEdit &&
-          (onDelete ? (
-            <EditDeleteActions onEdit={onEdit} onDelete={onDelete} />
-          ) : (
-            <EditAction onClick={onEdit} />
-          ))
+          onEdit && (
+            <ManualLineControls
+              name={line.name}
+              onEdit={onEdit}
+              onDelete={onDelete}
+              onRetire={onRetire}
+            />
+          )
         )}
       </Group>
     </ListRow>
@@ -184,6 +239,8 @@ function BudgetLineCard({
   source,
   onEdit,
   onDelete,
+  onRetire,
+  startsOn,
   onRules,
 }: {
   line: DisplayedBudgetLine
@@ -191,6 +248,9 @@ function BudgetLineCard({
   source?: DerivedSource | undefined
   onEdit?: (() => void) | undefined
   onDelete?: (() => void) | undefined
+  onRetire?: (() => void) | undefined
+  /** The day a line not yet started starts; listed but not yet in the plan. */
+  startsOn?: string | undefined
   onRules?: (() => void) | undefined
 }) {
   const fortnightly = fortnightlyCents(
@@ -214,6 +274,7 @@ function BudgetLineCard({
             <Badge size="xs" variant="default">
               {formatFrequency(line.frequency, line.interval_count)}
             </Badge>
+            <StartsBadge startsOn={startsOn} />
           </Group>
         </Stack>
         <Group gap="xxs" wrap="nowrap" style={{ flexShrink: 0 }}>
@@ -222,12 +283,14 @@ function BudgetLineCard({
           {source ? (
             <DerivedLineControls source={source} onEdit={onEdit} />
           ) : (
-            onEdit &&
-            (onDelete ? (
-              <EditDeleteActions onEdit={onEdit} onDelete={onDelete} />
-            ) : (
-              <EditAction onClick={onEdit} />
-            ))
+            onEdit && (
+              <ManualLineControls
+                name={line.name}
+                onEdit={onEdit}
+                onDelete={onDelete}
+                onRetire={onRetire}
+              />
+            )
           )}
         </Group>
       </Group>
@@ -238,7 +301,9 @@ function BudgetLineCard({
 /**
  * A single budget line, rendered as a dense table-like row from the `sm`
  * breakpoint up and as a compact bordered card below it, with its actual spend
- * beneath when given.
+ * beneath when given. A line not yet started carries a "Starts <date>" badge; a
+ * manual line spending has counted toward offers Stop budgeting in place of
+ * delete.
  */
 export function BudgetLineItem({
   spend,
@@ -249,6 +314,9 @@ export function BudgetLineItem({
   source?: DerivedSource | undefined
   onEdit?: (() => void) | undefined
   onDelete?: (() => void) | undefined
+  onRetire?: (() => void) | undefined
+  /** The day a line not yet started starts; listed but not yet in the plan. */
+  startsOn?: string | undefined
   /** Opens the line's spend rules; omitted shows no rules control. */
   onRules?: (() => void) | undefined
   spend?: ItemSpend | null | undefined

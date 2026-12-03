@@ -1,0 +1,123 @@
+import { isBudgetLineActive, isBudgetLineRetired } from '@nest/plan'
+import type { BudgetLine } from '../hooks/useBudgetLines'
+import { formatIsoDate } from './dates'
+
+/** A `household_default_budget_line` row: the default item from `valid_from` until the next row. */
+export interface DefaultBudgetLineRow {
+  valid_from: string
+  budget_line_id: string | null
+}
+
+/** What stopping a line saves: the day it stops, and the default that takes over. */
+export interface BudgetLineRetirement {
+  retireOn: string
+  /** The item that takes over as the default from `retireOn`, when the line is the default. */
+  newDefaultLineId: string | null
+}
+
+/** The lifespan copy: start dates, stopping, and changing from a date. */
+export const LIFESPAN_COPY = {
+  startsDescription:
+    'The first day it counts toward the plan and its spending. Backdate it to count earlier spending, or pick a later day to plan ahead.',
+  changeFromLabel: 'Change from a date',
+  changeFromDescription:
+    'Stops this item on that day and starts a new one with these details and its rules, so earlier spending stays here. Leave it off to correct the item for every period.',
+  changeBeforeStart: 'Pick a day after this item starts.',
+  startAfterStop: 'Pick a day before this item stops.',
+  alreadyRetired: 'This item has already stopped.',
+  stopDescription:
+    'It leaves the plan from that day and its rules stop there. Spending already counted toward it stays.',
+  newDefaultDescription:
+    'This is the item uncaught spending counts toward. Pick the one that takes over from that day.',
+  newDefaultInvalid: 'Pick an item that is live that day to take over as the default.',
+  planDeletesCountedItem:
+    'An item spending has counted toward cannot be deleted. Nothing was lost; restore it, then stop budgeting for it once planning mode is off.',
+} as const
+
+/** `Starts 1 Mar 2027`. */
+export function startsLabel(iso: string): string {
+  return `Starts ${formatIsoDate(iso)}`
+}
+
+/** The lines listed for today: every line not yet retired, including one not yet started. */
+export function liveBudgetLines<Line extends Pick<BudgetLine, 'retired_on'>>(
+  lines: readonly Line[],
+  today: string,
+): Line[] {
+  return lines.filter((line) => !isBudgetLineRetired({ retiredOn: line.retired_on }, today))
+}
+
+/** The lines in today's plan: started and not yet retired. */
+export function activeBudgetLines<Line extends Pick<BudgetLine, 'starts_on' | 'retired_on'>>(
+  lines: readonly Line[],
+  today: string,
+): Line[] {
+  return lines.filter((line) =>
+    isBudgetLineActive({ startsOn: line.starts_on, retiredOn: line.retired_on }, today),
+  )
+}
+
+/** The day a line not yet started starts, or undefined once it is in the plan. */
+export function upcomingStart(
+  line: Pick<BudgetLine, 'starts_on'>,
+  today: string,
+): string | undefined {
+  return line.starts_on > today ? line.starts_on : undefined
+}
+
+/** Whether the line `id` is the household default on the local day `day` or later. */
+export function isDefaultBudgetLineFrom(
+  history: readonly DefaultBudgetLineRow[],
+  id: string,
+  day: string,
+): boolean {
+  const ordered = [...history].sort((a, b) => a.valid_from.localeCompare(b.valid_from))
+  const inForce = ordered.filter((row) => row.valid_from <= day).at(-1)
+  return (
+    inForce?.budget_line_id === id ||
+    ordered.some((row) => row.valid_from > day && row.budget_line_id === id)
+  )
+}
+
+/**
+ * The lines that may take over from `id` as the default on `day`: live there,
+ * not drawn from an allowance, and not `id` itself, by name.
+ */
+export function defaultCandidates(
+  lines: readonly BudgetLine[],
+  id: string,
+  day: string,
+): { id: string; name: string }[] {
+  return lines
+    .filter(
+      (line) =>
+        line.id !== id &&
+        line.allowance_member_id == null &&
+        line.retired_on == null &&
+        line.starts_on <= day,
+    )
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(({ id: lineId, name }) => ({ id: lineId, name }))
+}
+
+/** The database refusal token an error carries, e.g. `budget_line_retired`. */
+export function refusal(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && 'message' in error
+    ? String(error.message)
+    : undefined
+}
+
+/** The copy a failed Stop budgeting shows. */
+export function retireFailureMessage(error: unknown): string {
+  switch (refusal(error)) {
+    case 'budget_line_retire_before_start':
+      return LIFESPAN_COPY.changeBeforeStart
+    case 'budget_line_retired':
+      return LIFESPAN_COPY.alreadyRetired
+    case 'budget_line_default_replacement_required':
+    case 'default_budget_line_invalid':
+      return LIFESPAN_COPY.newDefaultInvalid
+    default:
+      return 'Could not stop budgeting for this item. Please try again.'
+  }
+}

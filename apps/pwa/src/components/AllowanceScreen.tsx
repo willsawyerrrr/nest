@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Group, Progress, Stack, Text } from '@mantine/core'
 import { fortnightlyCents } from '@nest/plan'
 import type { ActualSpend } from '../hooks/useActualSpend'
@@ -6,6 +7,11 @@ import { useConfirmDelete } from '../hooks/useConfirmDelete'
 import { useInlineEditing } from '../hooks/useInlineEditing'
 import type { MemberAllowance } from '../hooks/useMemberAllowances'
 import { allowanceChoices, allowanceName, toPlanAllowance } from '../lib/allowances'
+import {
+  activeBudgetLines,
+  upcomingStart,
+  type BudgetLineRetirement,
+} from '../lib/budgetLineLifespan'
 import { resolveRoute } from '../lib/budgetLineRoute'
 import { formatFrequency } from '../lib/frequency'
 import { formatPerFortnight } from '../lib/money'
@@ -15,6 +21,7 @@ import { AddButton } from './AddButton'
 import { BreakdownPageLayout } from './BreakdownPageLayout'
 import { BudgetLineForm } from './BudgetLineForm'
 import { BudgetLineItem } from './BudgetLineItem'
+import { BudgetLineRetireForm } from './BudgetLineRetireForm'
 import { EmptyState } from './EmptyState'
 import { GroupSection } from './GroupSection'
 import { MoneyText } from './MoneyText'
@@ -24,13 +31,24 @@ import type { SpendRulesTarget } from './SpendRulesModal'
 interface AllowanceScreenProps {
   memberName: string
   allowance: MemberAllowance
-  /** The signed-in member's budget lines; those drawn from their allowance are listed. */
+  /**
+   * The signed-in member's lines not yet retired; those drawn from their
+   * allowance are listed, and those in today's plan count as drawn.
+   */
   lines: BudgetLine[]
+  /** The household's local day the lifespans are read on. */
+  today: string
+  /** The lines spending has counted toward, which stop rather than delete. */
+  countedSpendIds?: ReadonlySet<string> | undefined
   goals: { id: string; name: string; linkedAccountId?: string | null }[]
   accounts: { id: string; name: string }[]
   onCreate: (input: BudgetLineInput) => Promise<void>
   onUpdate: (id: string, input: BudgetLineInput) => Promise<void>
   onDelete: (id: string) => Promise<void>
+  /** Stops budgeting for a line from a date. Omitted in planning mode. */
+  onRetire?: ((id: string, retirement: BudgetLineRetirement) => Promise<void>) | undefined
+  /** Changes a line from a date. Omitted in planning mode. */
+  onChangeFrom?: ((id: string, day: string, input: BudgetLineInput) => Promise<void>) | undefined
   /** The current fortnight's actual spend; omitted shows the plan alone. */
   actual?: ActualSpend | undefined
   /** Every budget line, retired ones included, whose spend counts toward the allowance. */
@@ -41,18 +59,26 @@ interface AllowanceScreenProps {
 
 /**
  * The signed-in member's spending allowance and the items drawn from it: what
- * the allowance provides, how much is drawn and left, and add/edit/delete for
- * each drawn item. Reached from the allowance's card on the Budget tab.
+ * the allowance provides, how much is drawn and left, the actual spend against
+ * it and each item when given, and add/edit/delete for each drawn item (Stop
+ * budgeting in place of delete once spending has counted toward it, and Change
+ * from a date on an edit; neither in planning mode). An item not yet started
+ * is listed with its start day but not counted as drawn.
+ * Reached from the allowance's card on the Budget tab.
  */
 export function AllowanceScreen({
   memberName,
   allowance,
   lines,
+  today,
+  countedSpendIds = new Set(),
   goals,
   accounts,
   onCreate,
   onUpdate,
   onDelete,
+  onRetire,
+  onChangeFrom,
   actual,
   allLines = lines,
   onOpenRules,
@@ -69,7 +95,12 @@ export function AllowanceScreen({
   const spend = context && allowanceSpend(context, allowance, allLines)
   const name = allowanceName(memberName)
   const planAllowance = toPlanAllowance(allowance)
-  const choices = allowanceChoices([{ name, allowance: planAllowance }], lines, allowance.member_id)
+  const activeLines = activeBudgetLines(lines, today)
+  const choices = allowanceChoices(
+    [{ name, allowance: planAllowance }],
+    activeLines,
+    allowance.member_id,
+  )
   const allowanceNames = new Map([[allowance.member_id, name]])
   const drawnLines = lines.filter((line) => line.allowance_member_id === allowance.member_id)
   const share = fortnightlyCents(
@@ -77,13 +108,31 @@ export function AllowanceScreen({
     allowance.frequency,
     allowance.interval_count ?? undefined,
   )
-  const { editingId, adding, startAdding, startEditing, close } = useInlineEditing<true>()
+  const inline = useInlineEditing<true>()
+  const { editingId, adding } = inline
+  // The line whose Stop budgeting form is open, exclusive with the add and edit forms.
+  const [retiringId, setRetiringId] = useState<string | null>(null)
+  const startAdding = () => {
+    setRetiringId(null)
+    inline.startAdding(true)
+  }
+  const startEditing = (id: string) => {
+    setRetiringId(null)
+    inline.startEditing(id)
+  }
+  const close = () => {
+    setRetiringId(null)
+    inline.close()
+  }
   const { confirm, modal } = useConfirmDelete()
-  const drawn = drawnLines.reduce(
-    (total, line) =>
-      total + fortnightlyCents(line.amount_cents, line.frequency, line.interval_count ?? undefined),
-    0,
-  )
+  const drawn = activeLines
+    .filter((line) => line.allowance_member_id === allowance.member_id)
+    .reduce(
+      (total, line) =>
+        total +
+        fortnightlyCents(line.amount_cents, line.frequency, line.interval_count ?? undefined),
+      0,
+    )
 
   return (
     <BreakdownPageLayout backTo="/budget" backLabel="Budget" title={name}>
@@ -123,25 +172,55 @@ export function AllowanceScreen({
         {drawnLines.length === 0 && !adding && (
           <EmptyState>Nothing drawn from your allowance yet.</EmptyState>
         )}
-        {drawnLines.map((line) =>
-          editingId === line.id ? (
-            <BudgetLineForm
-              key={line.id}
-              initial={line}
-              goals={goals}
-              accounts={accounts}
-              allowances={choices}
-              onSubmit={async (input) => {
-                await onUpdate(line.id, input)
-                close()
-              }}
-              onCancel={close}
-            />
-          ) : (
+        {drawnLines.map((line) => {
+          if (editingId === line.id) {
+            return (
+              <BudgetLineForm
+                key={line.id}
+                initial={line}
+                goals={goals}
+                accounts={accounts}
+                allowances={choices}
+                today={today}
+                onSubmit={async (input) => {
+                  await onUpdate(line.id, input)
+                  close()
+                }}
+                onChangeFrom={
+                  onChangeFrom &&
+                  (async (day, input) => {
+                    await onChangeFrom(line.id, day, input)
+                    close()
+                  })
+                }
+                onCancel={close}
+              />
+            )
+          }
+          if (retiringId === line.id && onRetire) {
+            // An allowance item is never the household default.
+            return (
+              <BudgetLineRetireForm
+                key={line.id}
+                line={line}
+                today={today}
+                isDefaultFrom={() => false}
+                defaultCandidates={() => []}
+                onSubmit={async (retirement) => {
+                  await onRetire(line.id, retirement)
+                  close()
+                }}
+                onCancel={close}
+              />
+            )
+          }
+          const hasCountedSpend = countedSpendIds.has(line.id)
+          return (
             <BudgetLineItem
               key={line.id}
               line={line}
               route={resolveRoute(line, goals, new Map(), allowanceNames)}
+              startsOn={upcomingStart(line, today)}
               spend={context && lineSpend(context, line)}
               onRules={
                 onOpenRules &&
@@ -152,16 +231,27 @@ export function AllowanceScreen({
                   }))
               }
               onEdit={() => startEditing(line.id)}
-              onDelete={() =>
-                confirm({
-                  title: 'Delete budget item?',
-                  itemLabel: line.name,
-                  onConfirm: () => void onDelete(line.id),
-                })
+              onDelete={
+                hasCountedSpend
+                  ? undefined
+                  : () =>
+                      confirm({
+                        title: 'Delete budget item?',
+                        itemLabel: line.name,
+                        onConfirm: () => void onDelete(line.id),
+                      })
+              }
+              onRetire={
+                hasCountedSpend && onRetire
+                  ? () => {
+                      inline.close()
+                      setRetiringId(line.id)
+                    }
+                  : undefined
               }
             />
-          ),
-        )}
+          )
+        })}
         {adding ? (
           <BudgetLineForm
             defaultGroup="discretionary"
@@ -169,6 +259,7 @@ export function AllowanceScreen({
             goals={goals}
             accounts={accounts}
             allowances={choices}
+            today={today}
             onSubmit={async (input) => {
               await onCreate(input)
               close()
@@ -176,7 +267,7 @@ export function AllowanceScreen({
             onCancel={close}
           />
         ) : (
-          <AddButton label="Add allowance item" onClick={() => startAdding(true)} />
+          <AddButton label="Add allowance item" onClick={startAdding} />
         )}
       </GroupSection>
       {modal}

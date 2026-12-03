@@ -4,6 +4,7 @@ import type { BudgetLine, BudgetLineInput } from '../hooks/useBudgetLines'
 import type { MemberAllowance, MemberAllowanceInput } from '../hooks/useMemberAllowances'
 import type { TemporaryItem, TemporaryItemInput } from '../hooks/useTemporaryItems'
 import { allowanceChoices, allowanceName, toPlanAllowance } from '../lib/allowances'
+import { activeBudgetLines, type BudgetLineRetirement } from '../lib/budgetLineLifespan'
 import type { BudgetGroup } from '../lib/domain'
 import type { PromoteDraft } from '../lib/promoteDraft'
 import {
@@ -25,7 +26,14 @@ import type { SpendRulesTarget } from './SpendRulesModal'
 import { TemporaryItemList } from './TemporaryItemList'
 
 interface BudgetScreenProps {
+  /** The lines not yet retired, including those not yet started. */
   lines: BudgetLine[]
+  /** The household's local day the lifespans are read on. */
+  today: string
+  /** The lines spending has counted toward, which stop rather than delete. */
+  countedSpendIds?: ReadonlySet<string> | undefined
+  /** Whether the line `id` is the household default on `day` or later. */
+  isDefaultFrom?: ((id: string, day: string) => boolean) | undefined
   goals: { id: string; name: string; linkedAccountId?: string | null }[]
   accounts: { id: string; name: string }[]
   /** The household's generic breakdowns, naming the tap-through link on each derived line and seeding its editor. */
@@ -46,6 +54,11 @@ interface BudgetScreenProps {
    */
   onUpdateDerivedLine?: ((lineId: string, values: DerivedLineValues) => Promise<void>) | undefined
   onDeleteLine: (id: string) => Promise<void>
+  /** Stops budgeting for a line from a date. Omitted in planning mode. */
+  onRetireLine?: ((id: string, retirement: BudgetLineRetirement) => Promise<void>) | undefined
+  /** Changes a line from a date. Omitted in planning mode. */
+  onChangeLineFrom?:
+    ((id: string, day: string, input: BudgetLineInput) => Promise<void>) | undefined
   onCreateItem: (input: TemporaryItemInput) => Promise<void>
   onUpdateItem: (id: string, input: TemporaryItemInput) => Promise<void>
   onDeleteItem: (id: string) => Promise<void>
@@ -68,6 +81,9 @@ interface BudgetScreenProps {
 /** Presentational budget-line + temporary-item management. Persistence lives in the caller. */
 export function BudgetScreen({
   lines,
+  today,
+  countedSpendIds,
+  isDefaultFrom,
   goals,
   accounts,
   breakdowns,
@@ -80,6 +96,8 @@ export function BudgetScreen({
   onUpdateLine,
   onUpdateDerivedLine,
   onDeleteLine,
+  onRetireLine,
+  onChangeLineFrom,
   onCreateItem,
   onUpdateItem,
   onDeleteItem,
@@ -119,7 +137,9 @@ export function BudgetScreen({
       ? [{ name: allowanceName(member.name), allowance: toPlanAllowance(allowance) }]
       : []
   })
-  const choices = allowanceChoices(drawable, lines, currentMemberId)
+  // Only the lines in today's plan draw on an allowance.
+  const activeLines = activeBudgetLines(lines, today)
+  const choices = allowanceChoices(drawable, activeLines, currentMemberId)
   return (
     <PageSection title="Budget">
       {promoteDraft && (
@@ -134,6 +154,7 @@ export function BudgetScreen({
             goals={goals}
             accounts={accounts}
             allowances={choices}
+            today={today}
             onSubmit={async (input) => {
               await onCreateLine(input)
               onPromoteConsumed?.()
@@ -158,6 +179,9 @@ export function BudgetScreen({
       )}
       <BudgetLineList
         lines={listed}
+        today={today}
+        countedSpendIds={countedSpendIds}
+        isDefaultFrom={isDefaultFrom}
         spend={spend}
         subtotalFor={
           viewing ? (group) => viewedSubtotal(group, viewing, listed, allowances) : undefined
@@ -180,7 +204,7 @@ export function BudgetScreen({
             members={members}
             allowances={allowances}
             currentMemberId={currentMemberId}
-            lines={lines}
+            lines={activeLines}
             accounts={accounts}
             onUpdate={onUpdateAllowance}
             onRules={
@@ -206,6 +230,8 @@ export function BudgetScreen({
         onUpdate={onUpdateLine}
         onUpdateDerivedLine={onUpdateDerivedLine}
         onDelete={(id) => void onDeleteLine(id)}
+        onRetire={onRetireLine}
+        onChangeFrom={onChangeLineFrom}
       />
       <TemporaryItemList
         items={temporaryItems}

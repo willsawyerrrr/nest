@@ -7,6 +7,8 @@ import { fireEvent, render, screen, waitFor } from '../test/render'
 import type { AllowanceChoice } from './allowances'
 import { isManagementUrlValid, normaliseManagementUrl } from './managementUrl'
 
+const TODAY = '2026-06-01'
+
 /**
  * The budget line and allowance form rules the native forms are held to. Each case
  * opens the PWA's own form on a stored row and records whether it can be saved
@@ -178,6 +180,7 @@ describe('the native budget form parity fixture', () => {
       const onSubmit = vi.fn()
       const result = await outcome(
         <BudgetLineForm
+          today={TODAY}
           initial={testCase.line}
           allowances={testCase.allowances}
           onSubmit={onSubmit}

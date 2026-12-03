@@ -32,12 +32,15 @@ Everything else keeps writing real data while planning mode is on:
   control.
 - **Stopping and changing items from a date** — `retire_budget_line` and
   `change_budget_line_from` are dated, real changes to an item's lifespan, so
-  the native app withholds Stop budgeting and Change from a date while planning
-  mode is on. A sandboxed delete of an item spending has counted toward is
+  both apps withhold Stop budgeting and Change from a date while planning mode
+  is on (`BudgetSection` and `AllowanceSection` pass no retire or change
+  handler). A sandboxed delete of an item spending has counted toward would be
   refused when the sandbox is saved (`budget_line_has_spend`), failing the
-  whole save, and the native app offers no delete for such an item. The
-  sandbox reads only the items active today, so a retired or not-yet-started
-  item is out of every planned figure.
+  whole save, so neither app offers delete for such an item; should one reach
+  the save anyway, the PWA names the refusal rather than the generic failure.
+  A start date is an ordinary column, so it is sandboxed like any other edit.
+  The sandbox's planned figures read only the items active today, so a retired
+  or not-yet-started item is out of every one.
 - **Everything RPC-backed or outside the three tables** — tax profile, HELP
   debt, super contributions, deductions, equity, payslips, gifts, breakdowns,
   account balances, pay splits, temporary items. These forms stay live and save

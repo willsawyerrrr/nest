@@ -153,8 +153,18 @@ instead.
   refused, and a default whose item is inactive that day counts as Not budgeted.
 - **Historical views** read the items active in each period.
 
+Both apps offer all of this: the item form's **Starts** date and, on an edit,
+its **Change from a date** switch; **Stop budgeting** (with the successor
+default where needed) in place of delete on an item spending has counted toward
+(`budget_lines_with_counted_spend`); and future items listed with their start.
+In the PWA, `useBudgetLines`' `liveLines` feed the Budget and Allowance screens
+and `useBudgetLineLifespans` reads counted spend and the default history and
+calls `retire_budget_line` and `change_budget_line_from`; earlier fortnights are
+native only.
+
 Planning mode sandboxes edits in place; stopping an item and changing it from a
-date are real, dated changes and are not offered while planning.
+date are real, dated changes and are not offered while planning, nor is delete
+on an item spending has counted toward.
 
 ### Actual spend
 

@@ -5,6 +5,8 @@ import { makeBudgetLine as line } from '../test/fixtures'
 import { render, screen, setWideViewport, waitFor, within } from '../test/render'
 import { BudgetLineList } from './BudgetLineList'
 
+const TODAY = '2026-06-01'
+
 const lines = [
   line({
     id: 'a',
@@ -30,6 +32,7 @@ describe('BudgetLineList', () => {
   it('renders every group with a fortnightly subtotal', () => {
     render(
       <BudgetLineList
+        today={TODAY}
         lines={lines}
         goals={[]}
         onCreate={vi.fn()}
@@ -52,6 +55,7 @@ describe('BudgetLineList', () => {
   it('groups each line under its group and shows its normalized fortnightly amount', () => {
     render(
       <BudgetLineList
+        today={TODAY}
         lines={lines}
         goals={[]}
         onCreate={vi.fn()}
@@ -69,6 +73,7 @@ describe('BudgetLineList', () => {
   it('shows an empty hint for a group with no lines', () => {
     render(
       <BudgetLineList
+        today={TODAY}
         lines={lines}
         goals={[]}
         onCreate={vi.fn()}
@@ -83,6 +88,7 @@ describe('BudgetLineList', () => {
     setWideViewport()
     render(
       <BudgetLineList
+        today={TODAY}
         lines={[
           line({ id: 'n', line_group: 'needs', name: 'Rent', destination_account_id: 'acc1' }),
           line({ id: 's', line_group: 'savings', name: 'Deposit saver', goal_id: 'g1' }),
@@ -102,6 +108,7 @@ describe('BudgetLineList', () => {
   it('shows each line’s route badge on the mobile card', () => {
     render(
       <BudgetLineList
+        today={TODAY}
         lines={[
           line({ id: 'n', line_group: 'needs', name: 'Rent', destination_account_id: 'acc1' }),
           line({ id: 's', line_group: 'savings', name: 'Deposit saver', goal_id: 'g1' }),
@@ -124,6 +131,7 @@ describe('BudgetLineList', () => {
     setWideViewport()
     render(
       <BudgetLineList
+        today={TODAY}
         lines={[
           line({ id: 'n', line_group: 'needs', name: 'Rent', destination_account_id: 'acc1' }),
           line({ id: 's', line_group: 'savings', name: 'Deposit saver', goal_id: 'g1' }),
@@ -145,6 +153,7 @@ describe('BudgetLineList', () => {
   it('shows no route badge for an unrouted line', () => {
     render(
       <BudgetLineList
+        today={TODAY}
         lines={[line({ id: 'n', line_group: 'needs', name: 'Rent' })]}
         goals={[]}
         accounts={[{ id: 'acc1', name: 'Everyday' }]}
@@ -162,6 +171,7 @@ describe('BudgetLineList', () => {
     const user = userEvent.setup()
     render(
       <BudgetLineList
+        today={TODAY}
         lines={lines}
         goals={[]}
         onCreate={vi.fn()}
@@ -182,6 +192,7 @@ describe('BudgetLineList', () => {
     const onUpdate = vi.fn().mockResolvedValue(undefined)
     render(
       <BudgetLineList
+        today={TODAY}
         lines={lines}
         goals={[]}
         onCreate={vi.fn()}
@@ -207,6 +218,7 @@ describe('BudgetLineList', () => {
     const onDelete = vi.fn()
     render(
       <BudgetLineList
+        today={TODAY}
         lines={lines}
         goals={[]}
         onCreate={vi.fn()}
@@ -227,6 +239,7 @@ describe('BudgetLineList', () => {
     const onCreate = vi.fn().mockResolvedValue(undefined)
     render(
       <BudgetLineList
+        today={TODAY}
         lines={[]}
         goals={[]}
         onCreate={onCreate}
@@ -251,6 +264,7 @@ describe('BudgetLineList', () => {
     const onCreate = vi.fn().mockResolvedValue(undefined)
     render(
       <BudgetLineList
+        today={TODAY}
         lines={[]}
         goals={[]}
         onCreate={onCreate}
@@ -276,6 +290,7 @@ describe('BudgetLineList', () => {
     const user = userEvent.setup()
     render(
       <BudgetLineList
+        today={TODAY}
         lines={lines}
         goals={[]}
         accounts={[{ id: 'acc1', name: 'Everyday' }]}
@@ -296,6 +311,7 @@ describe('BudgetLineList', () => {
     const user = userEvent.setup()
     render(
       <BudgetLineList
+        today={TODAY}
         lines={[]}
         goals={[]}
         onCreate={vi.fn()}
@@ -315,6 +331,7 @@ describe('BudgetLineList', () => {
     const user = userEvent.setup()
     render(
       <BudgetLineList
+        today={TODAY}
         lines={lines}
         goals={[]}
         onCreate={vi.fn()}
@@ -336,6 +353,7 @@ describe('BudgetLineList', () => {
     const user = userEvent.setup()
     render(
       <BudgetLineList
+        today={TODAY}
         lines={lines}
         goals={[]}
         onCreate={vi.fn()}
@@ -355,6 +373,7 @@ describe('BudgetLineList', () => {
   it('shows no route badge for a savings line with an unresolved goal', () => {
     render(
       <BudgetLineList
+        today={TODAY}
         lines={[line({ id: 's', line_group: 'savings', name: 'Mystery saver', goal_id: 'gone' })]}
         goals={[{ id: 'g1', name: 'House deposit' }]}
         onCreate={vi.fn()}
@@ -370,6 +389,7 @@ describe('BudgetLineList', () => {
   it('shows no route badge for a savings line with no linked goal', () => {
     render(
       <BudgetLineList
+        today={TODAY}
         lines={[line({ id: 's', line_group: 'savings', name: 'Unlinked', goal_id: null })]}
         goals={[{ id: 'g1', name: 'House deposit' }]}
         onCreate={vi.fn()}
@@ -386,6 +406,7 @@ describe('BudgetLineList', () => {
     setWideViewport()
     render(
       <BudgetLineList
+        today={TODAY}
         lines={[line({ id: 's', line_group: 'savings', name: 'Deposit', goal_id: 'g1' })]}
         goals={[{ id: 'g1', name: 'House', linkedAccountId: 'acc1' }]}
         accounts={[{ id: 'acc1', name: 'Up House Saver' }]}
@@ -402,6 +423,7 @@ describe('BudgetLineList', () => {
     const user = userEvent.setup()
     render(
       <BudgetLineList
+        today={TODAY}
         lines={lines}
         goals={[]}
         onCreate={vi.fn()}
@@ -425,6 +447,7 @@ describe('BudgetLineList', () => {
     const user = userEvent.setup()
     render(
       <BudgetLineList
+        today={TODAY}
         lines={[
           line({
             id: 'r',
@@ -471,6 +494,7 @@ describe('BudgetLineList', () => {
     render(
       <MemoryRouter>
         <BudgetLineList
+          today={TODAY}
           lines={[line({ id: 'g', line_group: 'wants', name: 'Presents', breakdown_id: 'b1' })]}
           goals={[]}
           breakdowns={[{ id: 'b1', name: 'Gifts', line_group: 'wants' }]}
@@ -505,6 +529,7 @@ describe('BudgetLineList', () => {
       render(
         <MemoryRouter>
           <BudgetLineList
+            today={TODAY}
             lines={[
               line({ id: 'n', line_group: 'needs', name: 'Rent', destination_account_id: 'acc1' }),
               line({ id: 'g', line_group: 'wants', name: 'Presents', breakdown_id: 'b1' }),
@@ -531,6 +556,7 @@ describe('BudgetLineList', () => {
     const user = userEvent.setup()
     const { unmount } = render(
       <BudgetLineList
+        today={TODAY}
         lines={lines}
         goals={[]}
         onCreate={vi.fn()}
@@ -552,6 +578,7 @@ describe('BudgetLineList', () => {
     unmount()
     render(
       <BudgetLineList
+        today={TODAY}
         lines={lines}
         goals={[]}
         onCreate={vi.fn()}
@@ -571,6 +598,7 @@ describe('BudgetLineList', () => {
     render(
       <MemoryRouter>
         <BudgetLineList
+          today={TODAY}
           lines={[line({ id: 'g', line_group: 'wants', name: 'Presents', breakdown_id: 'b1' })]}
           goals={[]}
           breakdowns={[{ id: 'b1', name: 'Gifts', line_group: 'wants' }]}
@@ -598,6 +626,7 @@ describe('BudgetLineList', () => {
     render(
       <MemoryRouter>
         <BudgetLineList
+          today={TODAY}
           lines={[
             line({ id: 'meds', line_group: 'needs', name: 'Meds', breakdown_id: 'b-meds' }),
             line({
@@ -636,6 +665,7 @@ describe('BudgetLineList', () => {
     render(
       <MemoryRouter>
         <BudgetLineList
+          today={TODAY}
           lines={[
             line({
               id: 'g',
@@ -675,6 +705,7 @@ describe('BudgetLineList', () => {
     render(
       <MemoryRouter>
         <BudgetLineList
+          today={TODAY}
           lines={[line({ id: 'g', line_group: 'wants', name: 'Presents', breakdown_id: 'b1' })]}
           goals={[]}
           breakdowns={[{ id: 'b1', name: 'Gifts', line_group: 'wants' }]}
@@ -701,6 +732,7 @@ describe('BudgetLineList', () => {
     render(
       <MemoryRouter>
         <BudgetLineList
+          today={TODAY}
           lines={[line({ id: 'g', line_group: 'wants', name: 'Presents', breakdown_id: 'b1' })]}
           goals={[]}
           accounts={[{ id: 'acc1', name: 'Everyday' }]}
@@ -733,6 +765,7 @@ describe('BudgetLineList', () => {
     render(
       <MemoryRouter>
         <BudgetLineList
+          today={TODAY}
           lines={[
             line({
               id: 'g',
@@ -779,6 +812,7 @@ describe('BudgetLineList', () => {
     try {
       render(
         <BudgetLineList
+          today={TODAY}
           lines={lines}
           goals={[]}
           onCreate={vi.fn()}
@@ -804,6 +838,7 @@ describe('BudgetLineList', () => {
     const user = userEvent.setup()
     render(
       <BudgetLineList
+        today={TODAY}
         lines={lines}
         goals={[]}
         onCreate={vi.fn()}
@@ -829,6 +864,7 @@ describe('BudgetLineList', () => {
     }
     render(
       <BudgetLineList
+        today={TODAY}
         lines={[
           line({
             id: 'n',
@@ -873,6 +909,7 @@ describe('BudgetLineList', () => {
     it('counts the allowance in Discretionary, not the lines drawn from it', () => {
       render(
         <BudgetLineList
+          today={TODAY}
           lines={discretionary}
           goals={[]}
           allowances={allowances}
@@ -891,6 +928,7 @@ describe('BudgetLineList', () => {
     it('badges a drawn line with its allowance', () => {
       render(
         <BudgetLineList
+          today={TODAY}
           lines={discretionary}
           goals={[]}
           allowances={allowances}
@@ -908,6 +946,7 @@ describe('BudgetLineList', () => {
       const user = userEvent.setup()
       render(
         <BudgetLineList
+          today={TODAY}
           lines={discretionary}
           goals={[]}
           allowances={allowances}
@@ -925,6 +964,7 @@ describe('BudgetLineList', () => {
     it('leaves the signed-in member’s allowance items to the allowance page', () => {
       render(
         <BudgetLineList
+          today={TODAY}
           lines={discretionary}
           goals={[]}
           allowances={allowances}
@@ -947,6 +987,7 @@ describe('BudgetLineList', () => {
       const user = userEvent.setup()
       render(
         <BudgetLineList
+          today={TODAY}
           lines={[]}
           goals={[]}
           allowances={allowances}
@@ -963,6 +1004,138 @@ describe('BudgetLineList', () => {
       )
       await user.click(screen.getByRole('button', { name: 'Add Discretionary item' }))
       expect(screen.queryByRole('combobox', { name: /draw from allowance/i })).toBeNull()
+    })
+  })
+  describe('lifespans', () => {
+    const rent = line({ id: 'rent', line_group: 'needs', name: 'Rent', amount_cents: 100_00 })
+    const gym = line({
+      id: 'gym',
+      line_group: 'needs',
+      name: 'Gym',
+      amount_cents: 40_00,
+      starts_on: '2026-07-01',
+    })
+    const groceries = line({ id: 'groc', line_group: 'needs', name: 'Groceries' })
+
+    it('lists a line not yet started with its start day, out of the subtotal', () => {
+      render(
+        <BudgetLineList
+          today={TODAY}
+          lines={[rent, gym]}
+          goals={[]}
+          onCreate={vi.fn()}
+          onUpdate={vi.fn()}
+          onDelete={vi.fn()}
+        />,
+      )
+      expect(screen.getByText('Starts 1 July 2026')).toBeInTheDocument()
+      expect(screen.getByLabelText('Needs fortnightly subtotal')).toHaveTextContent('$100.00 / fn')
+    })
+
+    it('stops a line spending has counted toward instead of deleting it, naming the new default', async () => {
+      const user = userEvent.setup()
+      const onRetire = vi.fn().mockResolvedValue(undefined)
+      render(
+        <BudgetLineList
+          today={TODAY}
+          lines={[rent, groceries]}
+          countedSpendIds={new Set(['rent'])}
+          isDefaultFrom={(id) => id === 'rent'}
+          goals={[]}
+          onCreate={vi.fn()}
+          onUpdate={vi.fn()}
+          onDelete={vi.fn()}
+          onRetire={onRetire}
+        />,
+      )
+      const rentCard = screen.getByText('Rent').closest('.mantine-Card-root') as HTMLElement
+      expect(within(rentCard).queryByRole('button', { name: 'Delete' })).toBeNull()
+      await user.click(within(rentCard).getByRole('button', { name: 'Stop budgeting for Rent' }))
+
+      expect(screen.getByRole('button', { name: 'Stop budgeting' })).toBeDisabled()
+      await user.click(screen.getByRole('combobox', { name: 'New default item' }))
+      await user.click(await screen.findByRole('option', { name: 'Groceries' }))
+      await user.click(screen.getByRole('button', { name: 'Stop budgeting' }))
+
+      await waitFor(() =>
+        expect(onRetire).toHaveBeenCalledWith('rent', {
+          retireOn: TODAY,
+          newDefaultLineId: 'groc',
+        }),
+      )
+    })
+
+    it('stops a counted line that is not the default without naming a new one', async () => {
+      const user = userEvent.setup()
+      const onRetire = vi.fn().mockResolvedValue(undefined)
+      render(
+        <BudgetLineList
+          today={TODAY}
+          lines={[rent, groceries]}
+          countedSpendIds={new Set(['rent'])}
+          goals={[]}
+          onCreate={vi.fn()}
+          onUpdate={vi.fn()}
+          onDelete={vi.fn()}
+          onRetire={onRetire}
+        />,
+      )
+      await user.click(screen.getByRole('button', { name: 'Stop budgeting for Rent' }))
+      expect(screen.queryByRole('combobox', { name: 'New default item' })).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Stop budgeting' }))
+
+      await waitFor(() =>
+        expect(onRetire).toHaveBeenCalledWith('rent', { retireOn: TODAY, newDefaultLineId: null }),
+      )
+    })
+
+    it('offers neither delete nor stop on a counted line in planning mode', () => {
+      render(
+        <BudgetLineList
+          today={TODAY}
+          lines={[rent]}
+          countedSpendIds={new Set(['rent'])}
+          goals={[]}
+          onCreate={vi.fn()}
+          onUpdate={vi.fn()}
+          onDelete={vi.fn()}
+        />,
+      )
+      expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+      expect(screen.queryByRole('button', { name: /stop budgeting/i })).toBeNull()
+      expect(screen.getByRole('button', { name: /edit/i })).toBeInTheDocument()
+    })
+
+    it('changes a line from a date with every field the form shows', async () => {
+      const user = userEvent.setup()
+      const onChangeFrom = vi.fn().mockResolvedValue(undefined)
+      const onUpdate = vi.fn()
+      render(
+        <BudgetLineList
+          today={TODAY}
+          lines={[rent]}
+          goals={[]}
+          onCreate={vi.fn()}
+          onUpdate={onUpdate}
+          onDelete={vi.fn()}
+          onChangeFrom={onChangeFrom}
+        />,
+      )
+      await user.click(screen.getByRole('button', { name: /edit/i }))
+      const amount = screen.getByLabelText(/amount/i)
+      await user.clear(amount)
+      await user.type(amount, '120')
+      await user.click(screen.getByRole('switch', { name: /change from a date/i }))
+      await user.click(screen.getByRole('button', { name: 'Save from that day' }))
+
+      await waitFor(() =>
+        expect(onChangeFrom).toHaveBeenCalledWith(
+          'rent',
+          TODAY,
+          expect.objectContaining({ name: 'Rent', amount_cents: 120_00 }),
+        ),
+      )
+      expect(onUpdate).not.toHaveBeenCalled()
     })
   })
 })

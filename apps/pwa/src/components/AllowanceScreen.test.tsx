@@ -5,9 +5,12 @@ import { makeActualSpend, makeBudgetLine, makeMemberAllowance } from '../test/fi
 import { render, screen, waitFor, within } from '../test/render'
 import { AllowanceScreen } from './AllowanceScreen'
 
+const TODAY = '2026-06-01'
+
 function renderScreen(overrides: Partial<Parameters<typeof AllowanceScreen>[0]> = {}) {
   const props = {
     memberName: 'Ada',
+    today: TODAY,
     allowance: makeMemberAllowance(),
     lines: [],
     goals: [],
@@ -101,6 +104,72 @@ describe('AllowanceScreen', () => {
     expect(screen.getByRole('progressbar', { name: 'Ada’s allowance drawn' })).toHaveAttribute(
       'aria-valuenow',
       '0',
+    )
+  })
+  it('stops an item spending has counted toward, with no default to hand on', async () => {
+    const user = userEvent.setup()
+    const onRetire = vi.fn().mockResolvedValue(undefined)
+    renderScreen({
+      lines: [makeBudgetLine({ id: 'l1', name: 'Gym', allowance_member_id: 'm1' })],
+      countedSpendIds: new Set(['l1']),
+      onRetire,
+    })
+    expect(screen.queryByRole('button', { name: /delete/i })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Stop budgeting for Gym' }))
+    expect(screen.queryByRole('combobox', { name: 'New default item' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Stop budgeting' }))
+    await waitFor(() =>
+      expect(onRetire).toHaveBeenCalledWith('l1', { retireOn: TODAY, newDefaultLineId: null }),
+    )
+  })
+
+  it('lists an item not yet started without counting it as drawn', () => {
+    renderScreen({
+      lines: [
+        makeBudgetLine({
+          id: 'l1',
+          name: 'Gym',
+          allowance_member_id: 'm1',
+          starts_on: '2026-07-01',
+        }),
+      ],
+    })
+    expect(screen.getByText('Starts 1 July 2026')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Ada’s allowance drawn' })).toHaveAttribute(
+      'aria-valuenow',
+      '0',
+    )
+  })
+
+  it('changes an item from a date', async () => {
+    const user = userEvent.setup()
+    const onChangeFrom = vi.fn().mockResolvedValue(undefined)
+    const { onUpdate } = renderScreen({
+      lines: [
+        makeBudgetLine({
+          id: 'l1',
+          name: 'Gym',
+          line_group: 'discretionary',
+          amount_cents: 10_00,
+          allowance_member_id: 'm1',
+        }),
+      ],
+      onChangeFrom,
+    })
+    await user.click(screen.getByRole('button', { name: /edit/i }))
+    await user.click(screen.getByRole('switch', { name: /change from a date/i }))
+    await user.click(screen.getByRole('button', { name: 'Save from that day' }))
+
+    await waitFor(() =>
+      expect(onChangeFrom).toHaveBeenCalledWith(
+        'l1',
+        TODAY,
+        expect.objectContaining({ name: 'Gym', allowance_member_id: 'm1' }),
+      ),
+    )
+    expect(onUpdate).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Save from that day' })).toBeNull(),
     )
   })
 })

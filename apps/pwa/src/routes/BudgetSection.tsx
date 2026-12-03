@@ -5,6 +5,7 @@ import { usePlanningMode } from '../components/PlanningModeProvider'
 import { useAccountDirectory } from '../hooks/useAccountDirectory'
 import { useActualSpend } from '../hooks/useActualSpend'
 import { useBreakdowns } from '../hooks/useBreakdowns'
+import { useBudgetLineLifespans } from '../hooks/useBudgetLineLifespans'
 import { useBudgetLines } from '../hooks/useBudgetLines'
 import { useCurrentMember } from '../hooks/useCurrentMember'
 import { useDerivedLineEditor } from '../hooks/useDerivedLineEditor'
@@ -15,12 +16,14 @@ import { useMembers } from '../hooks/useMembers'
 import { useSuperProfiles } from '../hooks/useSuperProfiles'
 import { useTemporaryItems } from '../hooks/useTemporaryItems'
 import { derivedAmountContext } from '../lib/breakdowns'
+import { isDefaultBudgetLineFrom } from '../lib/budgetLineLifespan'
 import { applyBreakdownAmounts } from '../lib/derivedBudget'
 import { takeBudgetDraft } from '../lib/promoteDraft'
 import { superAccountIds } from '../lib/super'
 
 export function BudgetSection() {
   const budgetLines = useBudgetLines()
+  const lifespans = useBudgetLineLifespans()
   const temporaryItems = useTemporaryItems()
   const goals = useGoals()
   const gifts = useGifts()
@@ -52,7 +55,7 @@ export function BudgetSection() {
   )
 
   const handleUpdateDerivedLine = useDerivedLineEditor({
-    lines: budgetLines.lines,
+    lines: budgetLines.liveLines,
     updateBreakdown: breakdowns.update,
     updateLine: budgetLines.update,
   })
@@ -60,10 +63,13 @@ export function BudgetSection() {
   // A derived line's edit writes its breakdown or gift row — real data the
   // sandbox does not cover, and which cannot reflow without the DB trigger. In
   // planning mode those lines are read-only; only manual lines stay editable.
+  // Stopping and changing an item from a date are real, dated changes, so
+  // planning mode offers neither.
   const { active: planning } = usePlanningMode()
 
   if (
     budgetLines.loading ||
+    lifespans.loading ||
     temporaryItems.loading ||
     goals.loading ||
     gifts.loading ||
@@ -81,7 +87,10 @@ export function BudgetSection() {
   const superIds = superAccountIds(superProfiles.profiles ?? [])
   return (
     <BudgetScreen
-      lines={applyBreakdownAmounts(budgetLines.lines ?? [], context)}
+      lines={applyBreakdownAmounts(budgetLines.liveLines ?? [], context)}
+      today={budgetLines.today}
+      countedSpendIds={lifespans.countedSpendIds}
+      isDefaultFrom={(id, day) => isDefaultBudgetLineFrom(lifespans.defaultHistory, id, day)}
       goals={(goals.goals ?? []).map((g) => ({
         id: g.id,
         name: g.name,
@@ -104,6 +113,8 @@ export function BudgetSection() {
       onUpdateLine={budgetLines.update}
       onUpdateDerivedLine={planning ? undefined : handleUpdateDerivedLine}
       onDeleteLine={budgetLines.remove}
+      onRetireLine={planning ? undefined : lifespans.retire}
+      onChangeLineFrom={planning ? undefined : lifespans.changeFrom}
       onCreateItem={temporaryItems.create}
       onUpdateItem={temporaryItems.update}
       onDeleteItem={temporaryItems.remove}

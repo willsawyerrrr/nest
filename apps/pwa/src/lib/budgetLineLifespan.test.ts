@@ -6,6 +6,7 @@ import {
   isDefaultBudgetLineFrom,
   LIFESPAN_COPY,
   liveBudgetLines,
+  refusal,
   retireFailureMessage,
   startsLabel,
   upcomingStart,
@@ -55,11 +56,15 @@ describe('budget line lifespans', () => {
     const lines = [
       makeBudgetLine({ id: 'x', name: 'Rent', starts_on: '2026-01-01' }),
       makeBudgetLine({ id: 'y', name: 'Groceries', starts_on: '2026-01-01' }),
+      makeBudgetLine({ id: 'z', name: 'Utilities', starts_on: '2026-06-01' }),
       makeBudgetLine({ id: 'later', name: 'Gym', starts_on: '2026-07-01' }),
       makeBudgetLine({ id: 'drawn', name: 'Coffee', allowance_member_id: 'm1' }),
       makeBudgetLine({ id: 'gone', name: 'Old', retired_on: '2026-07-01' }),
     ]
-    expect(defaultCandidates(lines, 'x', TODAY)).toEqual([{ id: 'y', name: 'Groceries' }])
+    expect(defaultCandidates(lines, 'x', TODAY)).toEqual([
+      { id: 'y', name: 'Groceries' },
+      { id: 'z', name: 'Utilities' },
+    ])
   })
 
   it('names each refusal of Stop budgeting', () => {
@@ -72,6 +77,16 @@ describe('budget line lifespans', () => {
     expect(retireFailureMessage({ message: 'default_budget_line_invalid' })).toBe(
       LIFESPAN_COPY.newDefaultInvalid,
     )
+    expect(retireFailureMessage({ message: 'budget_line_default_replacement_required' })).toBe(
+      LIFESPAN_COPY.newDefaultInvalid,
+    )
     expect(retireFailureMessage(new Error('boom'))).toMatch(/could not stop budgeting/i)
+  })
+
+  it('reads a refusal only from an error carrying a message', () => {
+    expect(refusal({ message: 'budget_line_retired' })).toBe('budget_line_retired')
+    expect(refusal({})).toBeUndefined()
+    expect(refusal(null)).toBeUndefined()
+    expect(refusal('budget_line_retired')).toBeUndefined()
   })
 })

@@ -93,4 +93,38 @@ describe('useBudgetLineLifespans', () => {
       result.current.retire('l1', { retireOn: '2026-06-01', newDefaultLineId: null }),
     ).rejects.toEqual({ message: 'budget_line_retired' })
   })
+
+  it('reads nothing counted and no default history when either read fails', async () => {
+    rpcMock.mockResolvedValueOnce({ data: null, error: { message: 'boom' } })
+    builder.result = { data: null, error: { message: 'boom' } }
+    const { result } = renderHook(() => useBudgetLineLifespans(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.countedSpendIds.size).toBe(0)
+    expect(result.current.defaultHistory).toEqual([])
+  })
+
+  it('states the interval of a line changed to every few periods', async () => {
+    const { result } = renderHook(() => useBudgetLineLifespans(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    await act(() =>
+      result.current.changeFrom('l1', '2026-06-01', {
+        ...input,
+        frequency: 'weekly',
+        interval_count: 3,
+      }),
+    )
+    expect(rpcMock).toHaveBeenCalledWith(
+      'change_budget_line_from',
+      expect.objectContaining({ p_frequency: 'weekly', p_interval_count: 3 }),
+    )
+  })
+
+  it('throws a refused change', async () => {
+    const { result } = renderHook(() => useBudgetLineLifespans(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    rpcMock.mockResolvedValueOnce({ data: null, error: { message: 'budget_line_retired' } })
+    await expect(result.current.changeFrom('l1', '2026-06-01', input)).rejects.toEqual({
+      message: 'budget_line_retired',
+    })
+  })
 })

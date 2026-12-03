@@ -140,4 +140,36 @@ describe('AllowanceScreen', () => {
       '0',
     )
   })
+
+  it('changes an item from a date', async () => {
+    const user = userEvent.setup()
+    const onChangeFrom = vi.fn().mockResolvedValue(undefined)
+    const { onUpdate } = renderScreen({
+      lines: [
+        makeBudgetLine({
+          id: 'l1',
+          name: 'Gym',
+          line_group: 'discretionary',
+          amount_cents: 10_00,
+          allowance_member_id: 'm1',
+        }),
+      ],
+      onChangeFrom,
+    })
+    await user.click(screen.getByRole('button', { name: /edit/i }))
+    await user.click(screen.getByRole('switch', { name: /change from a date/i }))
+    await user.click(screen.getByRole('button', { name: 'Save from that day' }))
+
+    await waitFor(() =>
+      expect(onChangeFrom).toHaveBeenCalledWith(
+        'l1',
+        TODAY,
+        expect.objectContaining({ name: 'Gym', allowance_member_id: 'm1' }),
+      ),
+    )
+    expect(onUpdate).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Save from that day' })).toBeNull(),
+    )
+  })
 })

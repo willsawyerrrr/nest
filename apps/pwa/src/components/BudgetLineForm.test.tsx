@@ -1,6 +1,7 @@
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ITEM_OVERDRAWS_ALLOWANCE } from '../lib/allowances'
+import { LIFESPAN_COPY } from '../lib/budgetLineLifespan'
 import { makeBudgetLine } from '../test/fixtures'
 import { render, screen, waitFor } from '../test/render'
 import { BudgetLineForm } from './BudgetLineForm'
@@ -698,6 +699,42 @@ describe('BudgetLineForm', () => {
 
       expect(screen.getByText('Pick a day after this item starts.')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Save from that day' })).toBeDisabled()
+    })
+
+    it('changes a line from a picked day, naming each refusal', async () => {
+      const user = userEvent.setup()
+      const onChangeFrom = vi
+        .fn()
+        .mockRejectedValueOnce({ message: 'budget_line_retired' })
+        .mockRejectedValueOnce({ message: 'budget_line_retire_before_start' })
+        .mockResolvedValue(undefined)
+      render(
+        <BudgetLineForm
+          today={TODAY}
+          initial={makeBudgetLine({ line_group: 'needs', starts_on: '2026-01-01' })}
+          onSubmit={vi.fn()}
+          onChangeFrom={onChangeFrom}
+        />,
+      )
+      await user.click(screen.getByRole('switch', { name: /change from a date/i }))
+      const from = screen.getByRole('textbox', { name: /from/i })
+      await user.clear(from)
+      await user.type(from, '1 July 2026')
+      await user.tab()
+      const save = screen.getByRole('button', { name: 'Save from that day' })
+
+      await user.click(save)
+      expect(await screen.findByRole('alert')).toHaveTextContent(LIFESPAN_COPY.alreadyRetired)
+      await user.click(save)
+      await waitFor(() =>
+        expect(screen.getByRole('alert')).toHaveTextContent(LIFESPAN_COPY.changeBeforeStart),
+      )
+      await user.click(save)
+      await waitFor(() => expect(onChangeFrom).toHaveBeenCalledTimes(3))
+      expect(onChangeFrom).toHaveBeenLastCalledWith(
+        '2026-07-01',
+        expect.objectContaining({ line_group: 'needs' }),
+      )
     })
 
     it('offers no Change from a date on a new line', () => {

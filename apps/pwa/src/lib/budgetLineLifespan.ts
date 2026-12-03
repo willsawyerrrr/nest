@@ -62,7 +62,7 @@ export function upcomingStart(
   line: Pick<BudgetLine, 'starts_on'>,
   today: string,
 ): string | undefined {
-  return line.starts_on != null && line.starts_on > today ? line.starts_on : undefined
+  return line.starts_on > today ? line.starts_on : undefined
 }
 
 /** Whether the line `id` is the household default on the local day `day` or later. */
@@ -94,7 +94,7 @@ export function defaultCandidates(
         line.id !== id &&
         line.allowance_member_id == null &&
         line.retired_on == null &&
-        (line.starts_on == null || line.starts_on <= day),
+        line.starts_on <= day,
     )
     .sort((a, b) => a.name.localeCompare(b.name))
     .map(({ id: lineId, name }) => ({ id: lineId, name }))

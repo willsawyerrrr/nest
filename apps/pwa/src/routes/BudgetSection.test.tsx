@@ -172,6 +172,8 @@ describe('BudgetSection', () => {
     expect(hooks.screenProps?.countedSpendIds).toBe(hooks.lifespans.countedSpendIds)
     expect(hooks.screenProps?.onRetireLine).toBe(hooks.lifespans.retire)
     expect(hooks.screenProps?.onChangeLineFrom).toBe(hooks.lifespans.changeFrom)
+    const isDefaultFrom = hooks.screenProps?.isDefaultFrom as (id: string, day: string) => boolean
+    expect(isDefaultFrom('l1', '2026-06-01')).toBe(false)
 
     hooks.usePlanningMode.mockReturnValue({ active: true })
     render(<BudgetSection />)

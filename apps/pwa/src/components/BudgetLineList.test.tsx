@@ -1065,6 +1065,30 @@ describe('BudgetLineList', () => {
       )
     })
 
+    it('stops a counted line that is not the default without naming a new one', async () => {
+      const user = userEvent.setup()
+      const onRetire = vi.fn().mockResolvedValue(undefined)
+      render(
+        <BudgetLineList
+          today={TODAY}
+          lines={[rent, groceries]}
+          countedSpendIds={new Set(['rent'])}
+          goals={[]}
+          onCreate={vi.fn()}
+          onUpdate={vi.fn()}
+          onDelete={vi.fn()}
+          onRetire={onRetire}
+        />,
+      )
+      await user.click(screen.getByRole('button', { name: 'Stop budgeting for Rent' }))
+      expect(screen.queryByRole('combobox', { name: 'New default item' })).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Stop budgeting' }))
+
+      await waitFor(() =>
+        expect(onRetire).toHaveBeenCalledWith('rent', { retireOn: TODAY, newDefaultLineId: null }),
+      )
+    })
+
     it('offers neither delete nor stop on a counted line in planning mode', () => {
       render(
         <BudgetLineList

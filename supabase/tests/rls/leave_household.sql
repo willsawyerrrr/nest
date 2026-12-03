@@ -358,4 +358,36 @@ do $$ begin
     'its balance is untouched';
 end $$;
 
+-- ── The new household's name always fits `households_name_valid` ─────────────
+
+reset role;
+insert into auth.users (instance_id, id, aud, role, email) values
+  ('00000000-0000-0000-0000-000000000000', '47000000-0000-0000-0000-000000000004', 'authenticated', 'authenticated', 'leave-dana@example.com'),
+  ('00000000-0000-0000-0000-000000000000', '47000000-0000-0000-0000-000000000005', 'authenticated', 'authenticated', 'leave-erin@example.com'),
+  ('00000000-0000-0000-0000-000000000000', '47000000-0000-0000-0000-000000000006', 'authenticated', 'authenticated', 'leave-finn@example.com');
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"47000000-0000-0000-0000-000000000004","email":"leave-dana@example.com"}', true);
+select public.create_household('Long names', 'Dana');
+select invite_code as code2 from public.create_invite_code() \gset
+select set_config('request.jwt.claims', '{"sub":"47000000-0000-0000-0000-000000000005","email":"leave-erin@example.com"}', true);
+select public.join_household(:'code2', '  ' || repeat('e', 150) || '  ');
+select public.leave_household() ->> 'household_id' as long_nid \gset
+select set_config('request.jwt.claims', '{"sub":"47000000-0000-0000-0000-000000000004","email":"leave-dana@example.com"}', true);
+select invite_code as code3 from public.create_invite_code() \gset
+select set_config('request.jwt.claims', '{"sub":"47000000-0000-0000-0000-000000000006","email":"leave-finn@example.com"}', true);
+select public.join_household(:'code3', '   ');
+select public.leave_household() ->> 'household_id' as blank_nid \gset
+reset role;
+select set_config('lv.long_nid', :'long_nid', false);
+select set_config('lv.blank_nid', :'blank_nid', false);
+do $$ begin
+  assert (select name from public.households where id = current_setting('lv.long_nid')::uuid)
+    = repeat('e', 88) || '''s household',
+    'a long member name is cut so the new household''s name is at most 100 characters';
+  assert (select name from public.households where id = current_setting('lv.blank_nid')::uuid)
+    = 'Household',
+    'a blank member name names the new household "Household"';
+end $$;
+
 rollback;

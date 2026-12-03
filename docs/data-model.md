@@ -1466,8 +1466,9 @@ not-yet-member can act past RLS in the narrow ways allowed:
 - `join_household(code, member_name)` — enrol the caller via an active,
   unexpired invite code, then consume the code.
 - `leave_household()` → `jsonb` — move the caller's member, keeping its id, and
-  everything they own into a new household named `<name>'s household` with the
-  old one's timezone, returning `{ household_id, files }`. Refused for the
+  everything they own into a new household named `<name>'s household` (the
+  trimmed name cut to 88 characters so it fits `households_name_valid`, or
+  `Household` for a blank name) with the old one's timezone, returning `{ household_id, files }`. Refused for the
   household's only member (`household_sole_member`) and for a caller with no
   household (`not_a_member`); called by the `leave-household` edge function,
   which then moves each listed file (`{ bucket, from, to }`) in Storage with the

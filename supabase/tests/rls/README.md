@@ -280,8 +280,9 @@ instance and can also be run locally.
   becoming an external one so the "Gifts for" line folds away; spend placed
   across the boundary is discarded; each household sees only its own rows
   afterwards; the only member (and a user with no household) is refused; a
-  sync never takes another household's account; and every composite foreign
-  key is deferrable.
+  sync never takes another household's account; the new household's name
+  fits `households_name_valid` (a long member name is cut, a blank one names
+  it "Household"); and every composite foreign key is deferrable.
 - `household_name.sql` — the assertions that a member renames their own
   household, a blank name or one over 100 characters is refused, and a user
   outside the household renames nothing.

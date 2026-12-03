@@ -34,7 +34,8 @@ and so without the trigger.
     `updated_at`. `name` is never blank and at most 100 characters
     (`households_name_valid`); any member renames it with a direct update, which
     the members' update policy limits to their own household. The native
-    screens (`FinancialYear.containing(_:in:)`), the web app (`useCurrentFinancialYear`), the summary and net-worth engines
+    screens (`FinancialYear.containing(_:in:)`), the web app
+    (`useCurrentFinancialYear`), the summary and net-worth engines
     (`financialYearInTimeZone`), the assistant's tools when no year is given
     (`householdFinancialYear`) and the `notify-eval` and `intent-summary` edge
     functions (`loadBudgetSummaryBundle`) pick the current financial year by

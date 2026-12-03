@@ -35,6 +35,10 @@ export interface RunResult {
    * model ran. The app rejects such a file, so it scores as a decline.
    */
   unreadable?: string
+  /** The model's text, up to 500 characters, when it replied without calling the tool. */
+  reply?: string
+  /** Why the model stopped, where the engine reports it. */
+  stopReason?: string | null
   ms: number
   /** Tokens in the model's prompt, where the engine reports them. */
   promptTokens?: number
@@ -205,10 +209,14 @@ function claimsKind(extractor: DocKind, raw: unknown): boolean {
   }
 }
 
+/** Whether the model replied in text without calling the tool. */
+export const textOnly = (run: RunResult): boolean =>
+  run.error === 'no_tool_call' && run.reply !== undefined
+
 /**
  * Scores one run. A document of another kind is one unit: right when the engine
- * declines it, as it does an unreadable file. A failed run scores none of its
- * units.
+ * declines it, as it does an unreadable file or answers in text alone. A failed
+ * run scores none of its units.
  */
 export function scoreRun(
   doc: CorpusDoc,
@@ -220,7 +228,7 @@ export function scoreRun(
     run = { ...run, raw: acceptPrintedDates(run.raw) }
   }
   if (doc.kind !== extractor) {
-    const declined = run.unreadable !== undefined ||
+    const declined = run.unreadable !== undefined || textOnly(run) ||
       (run.raw !== undefined && !claimsKind(extractor, run.raw))
     return { units: 1, correct: declined ? 1 : 0, spurious: 0 }
   }
@@ -298,9 +306,10 @@ export interface RunOutcome {
   source: string
   /**
    * `declined` is an answer the app rejects as not the extractor's kind;
-   * `rateLimited` is a run the model never answered for being rate limited.
+   * `rateLimited` is a run the model never answered for being rate limited;
+   * `missedRead` is a text-only reply to a document the model could have read.
    */
-  status: 'answered' | 'declined' | 'failed' | 'rateLimited'
+  status: 'answered' | 'declined' | 'failed' | 'rateLimited' | 'missedRead'
   /** Empty unless the document is of the extractor's kind. */
   fields: FieldOutcome[]
   ms: number
@@ -571,6 +580,13 @@ export function outcomeOf(
   if (run.rateLimited) {
     return { ...base, status: 'rateLimited', fields: target ? unanswered(target) : [] }
   }
+  if (textOnly(run)) {
+    // A text-only reply declines what the app would reject: a document of another
+    // kind, or a file the model cannot read. Otherwise the model missed the read.
+    const unreadable = doc.textLayer === false || doc.fault !== undefined
+    const status = target && !unreadable ? 'missedRead' : 'declined'
+    return { ...base, status, fields: target ? unanswered(target) : [] }
+  }
   const read = run.raw === undefined ? null : readAnswer(extractor, run.raw)
   if (read === null) {
     return { ...base, status: 'failed', fields: target ? unanswered(target) : [] }
@@ -607,6 +623,8 @@ export interface Summary {
   declined: number
   /** Runs the model never answered for being rate limited; not counted in `failed`. */
   rateLimited: number
+  /** Text-only replies to documents the model could have read; counted in cannot-answer. */
+  missedRead: number
   /** Impact weight of every unit, and of those correct. */
   weight: number
   correctWeight: number
@@ -651,6 +669,7 @@ export function summarise(outcomes: RunOutcome[]): Summary {
     failed: outcomes.filter((run) => run.status === 'failed').length,
     declined: outcomes.filter((run) => run.status === 'declined').length,
     rateLimited: outcomes.filter((run) => run.status === 'rateLimited').length,
+    missedRead: outcomes.filter((run) => run.status === 'missedRead').length,
     weight,
     correctWeight,
     accuracy: weight === 0 ? 0 : correctWeight / weight,
@@ -666,7 +685,7 @@ export function summarise(outcomes: RunOutcome[]): Summary {
 /**
  * How well an engine told documents apart: the share of documents of another
  * kind it declined, and the share of documents of the extractor's kind it
- * declined. Failed and rate-limited runs are neither.
+ * declined. Failed, rate-limited and missed-read runs are neither.
  */
 export function declineStats(outcomes: RunOutcome[]): {
   negatives: number
@@ -674,7 +693,7 @@ export function declineStats(outcomes: RunOutcome[]): {
   positives: number
   declinedPositives: number
 } {
-  const answered = outcomes.filter((run) => run.status !== 'failed' && run.status !== 'rateLimited')
+  const answered = outcomes.filter((run) => run.status === 'answered' || run.status === 'declined')
   const [positive, negative] = [
     answered.filter((run) => run.kind === run.extractor),
     answered.filter((run) => run.kind !== run.extractor),

@@ -92,7 +92,9 @@ Deno.test('the report lists one row per engine and extractor', () => {
   }])
   assertEquals(table.split('\n').length, 3)
   assertEquals(
-    table.includes('| stub | deduction | 3/3 (100%) | 3/3 (100%) | 0 | 0/1 | 0/1 | 5 | 300 |'),
+    table.includes(
+      '| stub | deduction | 3/3 (100%) | 3/3 (100%) | 0 | 0/1 | 0/1 | 0/1 | 5 | 300 |',
+    ),
     true,
   )
 })
@@ -436,4 +438,32 @@ Deno.test('the report counts a rate-limited run apart from a failed one', () => 
     results: { [resultKey(doc.id, 'deduction')]: { rateLimited: true, error: 'x', ms: 1 } },
   }
   assertEquals(report([doc], [engine]).includes('| 0/1 | 1/1 |'), true)
+})
+
+const textReply = { error: 'no_tool_call', reply: 'This is not a receipt.', ms: 1 }
+
+Deno.test('a text-only reply declines a non-document or an unreadable variant', () => {
+  const doc = receipt('receipt-1')
+  const cases: CorpusDoc[] = [
+    find('other-letter'),
+    { ...doc, textLayer: false },
+    { ...doc, fault: 'imageOnly' },
+  ]
+  for (const target of cases) {
+    assertEquals(outcomeOf(target, 'deduction', textReply).status, 'declined')
+  }
+  assertEquals(scoreRun(find('other-letter'), 'deduction', textReply).correct, 1)
+})
+
+Deno.test('a text-only reply to a readable document is a missed read, shown apart', () => {
+  const doc = receipt('receipt-1')
+  const missed = outcomeOf(doc, 'deduction', textReply)
+  assertEquals(missed.status, 'missedRead')
+  assertEquals(missed.fields.every((u) => u.cls === 'missing' && !u.filled), true)
+  const summary = summarise([missed])
+  assertEquals([summary.failed, summary.declined, summary.missedRead], [0, 0, 1])
+  assertEquals(declineStats([missed]).positives, 0)
+  const engine = { engine: 'e', results: { [resultKey(doc.id, 'deduction')]: textReply } }
+  assertEquals(evaluate([doc], [engine]).deduction[0].cannotAnswer, 1)
+  assertEquals(report([doc], [engine]).includes('| 0/1 | 0/1 | 1/1 |'), true)
 })

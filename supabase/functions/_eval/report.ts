@@ -27,6 +27,7 @@ import {
   stability,
   summarise,
   type Summary,
+  textOnly,
   validatorConfidence,
 } from './score.ts'
 import {
@@ -50,8 +51,8 @@ const percentile = (values: number[], p: number): number => {
 /** One row per engine and extractor: accuracy, spurious extras, failures, latency, tokens. */
 export function report(corpus: CorpusDoc[], engines: EngineResults[]): string {
   const lines = [
-    '| Engine | Extractor | Correct | Correct, printed dates accepted | Spurious | Failed | Rate limited | Median ms | Max prompt tokens |',
-    '| -- | -- | -- | -- | -- | -- | -- | -- | -- |',
+    '| Engine | Extractor | Correct | Correct, printed dates accepted | Spurious | Failed | Rate limited | Missed read | Median ms | Max prompt tokens |',
+    '| -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |',
   ]
   for (const engine of engines) {
     for (const extractor of EXTRACTORS) {
@@ -59,6 +60,7 @@ export function report(corpus: CorpusDoc[], engines: EngineResults[]): string {
       let lenient = 0
       let failed = 0
       let rateLimited = 0
+      let missedRead = 0
       let runs = 0
       const times: number[] = []
       const tokens: number[] = []
@@ -72,7 +74,10 @@ export function report(corpus: CorpusDoc[], engines: EngineResults[]): string {
         total.spurious += score.spurious
         lenient += scoreRun(doc, extractor, run, { printedDates: true }).correct
         if (run.rateLimited) rateLimited++
-        else if (run.raw === undefined && run.unreadable === undefined) failed++
+        else if (outcomeOf(doc, extractor, run).status === 'missedRead') missedRead++
+        else if (run.raw === undefined && run.unreadable === undefined && !textOnly(run)) {
+          failed++
+        }
         times.push(run.ms)
         if (run.promptTokens !== undefined) tokens.push(run.promptTokens)
       }
@@ -84,7 +89,7 @@ export function report(corpus: CorpusDoc[], engines: EngineResults[]): string {
           pct(total.correct)
         }%) | ${lenient}/${total.units} (${
           pct(lenient)
-        }%) | ${total.spurious} | ${failed}/${runs} | ${rateLimited}/${runs} | ${
+        }%) | ${total.spurious} | ${failed}/${runs} | ${rateLimited}/${runs} | ${missedRead}/${runs} | ${
           percentile(times, 0.5)
         } | ${tokens.length ? Math.max(...tokens) : '-'} |`,
       )
@@ -407,7 +412,7 @@ export function evaluate(
         adjustedP: null,
         wrongConfidentUpper: binomialUpper(summary.wrongConfident, summary.filled),
         decline: declineStats(runs),
-        cannotAnswer: (summary.failed + summary.rateLimited) / runs.length,
+        cannotAnswer: (summary.failed + summary.rateLimited + summary.missedRead) / runs.length,
         p95Ms: percentile(times, 0.95),
         stability: meanStability(runs),
       }
@@ -469,7 +474,7 @@ export function decisionMatrix(
     out.push(
       `### ${TYPE_NAMES[extractor]}`,
       '',
-      '| Arm | Accuracy (CI) | Wrong-confident (upper) | Decline | Cannot-answer | p95 latency | $/1000 | Offline | Coverage | Gates | Score |',
+      '| Arm | Accuracy (CI) | Wrong-confident (upper) | Decline | Cannot-answer (missed read) | p95 latency | $/1000 | Offline | Coverage | Gates | Score |',
       '| -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |',
     )
     for (const row of rows[extractor]) {
@@ -492,13 +497,13 @@ export function decisionMatrix(
             : `${points(summary.wrongConfident / summary.filled)} (${
               points(row.wrongConfidentUpper)
             })`
-        } | ${declined} | ${points(row.cannotAnswer)} | ${
-          row.p95Ms === null ? '-' : `${row.p95Ms} ms`
-        } | ${cost === undefined ? '-' : cost} | ${
-          profile ? (profile.offline ? 'yes' : 'no') : '-'
-        } | ${profile?.coverage === undefined ? '-' : points(profile.coverage)} | ${
-          gateCell(row.gates)
-        } | ${row.score === null ? '-' : row.score.toFixed(1)} |`,
+        } | ${declined} | ${points(row.cannotAnswer)} (${
+          points(row.summary.missedRead / row.summary.runs)
+        }) | ${row.p95Ms === null ? '-' : `${row.p95Ms} ms`} | ${
+          cost === undefined ? '-' : cost
+        } | ${profile ? (profile.offline ? 'yes' : 'no') : '-'} | ${
+          profile?.coverage === undefined ? '-' : points(profile.coverage)
+        } | ${gateCell(row.gates)} | ${row.score === null ? '-' : row.score.toFixed(1)} |`,
       )
     }
     out.push('')

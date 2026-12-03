@@ -216,6 +216,12 @@ Each engine writes `results/claude-<arm>[-<effort>]-<media>.json`: the scorer's
 price table), `stopReason` and `ms` (including SDK retries), and `meta` with the
 model id, corpus SHA-256 and git commit.
 
+A reply that calls no tool is recorded as `no_tool_call` with its first 500
+characters in `reply`. The scorer treats it as a decline when the document is not
+of the extractor's kind, or is unreadable or picture-only (`fault`, or
+`textLayer: false`). Otherwise it is a `missedRead`: every field missing, counted
+in the cannot-answer rate and shown apart from failed runs.
+
 ## Results
 
 Foundation Models on-device (`AFM 3 Core`), one run per document, macOS 27.2.1.

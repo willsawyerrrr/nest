@@ -49,6 +49,7 @@ export function SuperSection() {
     inflows.inflows ?? [],
     contributions.contributions ?? [],
     members,
+    config,
   )
 
   return (

@@ -8,11 +8,7 @@ import {
   type RetirementAssumptions,
 } from '@nest/plan'
 import type { Tables } from './database.types'
-import {
-  currentTaxConfig,
-  netAnnualSuperContributionFromRows,
-  superCapSummaryFromRows,
-} from './tax'
+import { netAnnualSuperContributionFromRows, superCapSummaryFromRows, taxConfigFor } from './tax'
 
 /**
  * The households the native Super screen is held to. The rows are written in full,
@@ -24,6 +20,7 @@ import {
  */
 const FIXTURE = '../../../ios/NestTests/Fixtures/super-parity.json'
 const NOW = '2026-12-01T00:00:00Z'
+const config = taxConfigFor(2027)
 const STAMP = '2026-01-01T00:00:00Z'
 const base = { household_id: 'h1', created_at: STAMP, updated_at: STAMP }
 
@@ -186,10 +183,15 @@ const figures = (household: (typeof households)[number]) => {
     rows.inflows,
     rows.profiles,
     rows.contributions,
-    currentTaxConfig(),
+    config,
     rows.members,
   )
-  const net = netAnnualSuperContributionFromRows(rows.inflows, rows.contributions, rows.members)
+  const net = netAnnualSuperContributionFromRows(
+    rows.inflows,
+    rows.contributions,
+    rows.members,
+    config,
+  )
   const now = new Date(NOW)
   const members = rows.members.map(({ id }) => {
     const row = rows.profiles.find((candidate) => candidate.member_id === id)
@@ -226,7 +228,7 @@ const figures = (household: (typeof households)[number]) => {
   })
   return {
     summary: {
-      preservationAge: currentTaxConfig().super.preservationAge,
+      preservationAge: config.super.preservationAge,
       defaultAssumptions: DEFAULT_ASSUMPTIONS,
       members,
     },

@@ -374,9 +374,10 @@ channel:
     zero. Dedupe: the financial year, re-sent after 14 days.
   - **goal_eta_slipped** — a dated goal's `projectGoal()` completion is past its
     `target_date` or unreachable. Dedupe: `<goal_id>:<target_date>`.
-  - **temporary_item_expiring** — a `temporary_item.target_date` within 14 days.
-    Dedupe: the item id.
-  - **fy_boundary** — within 14 days of 30 June. Dedupe: the financial year.
+  - **temporary_item_expiring** — a `temporary_item.target_date` within 14 days
+    of the household's local day. Dedupe: the item id.
+  - **fy_boundary** — the household's local day is within 14 days of 30 June.
+    Dedupe: the financial year containing it.
   - **gift_purchase_unassigned** — a `gift_purchase` created within the last 7
     days that counts against neither a `gift_budget` nor the discretionary
     buffer, so it can be assigned and detailed while fresh. Dedupe: the purchase

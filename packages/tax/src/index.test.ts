@@ -948,7 +948,7 @@ describe('FY2027_CONFIG', () => {
 describe('configsByYear', () => {
   it('has a published config for the current financial year', () => {
     // A release tripwire, not a fixed-date check: once real time passes the last
-    // configured year, `currentTaxConfig()` starts silently serving a stale
+    // configured year, `taxConfigFor` starts silently serving a stale
     // config. This fails first, as a reminder to add the next FY to configs.ts.
     const currentFy = financialYearForDate(new Date())
     expect(

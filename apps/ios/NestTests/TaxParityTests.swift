@@ -17,8 +17,8 @@ import Testing
 
     struct Fixture: Decodable, Sendable {
         var name: String
-        var now: String
         var financialYear: Int
+        var currentFinancialYear: Int
         var rows: TaxRows
         var baselineInflows: [Inflow]
         var expected: Expected
@@ -38,7 +38,7 @@ import Testing
         // The fixture's rows are the proposed ones; the baseline is the real rows.
         return fixture.rows.input(
             financialYear: fixture.financialYear,
-            now: ISO8601DateFormatter().date(from: fixture.now)!,
+            currentFinancialYear: fixture.currentFinancialYear,
             real: planning ? sandboxed : nil)
     }
 

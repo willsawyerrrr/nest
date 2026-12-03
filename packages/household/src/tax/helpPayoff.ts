@@ -4,15 +4,14 @@
  */
 
 import {
-  financialYearForDate,
   projectHelpPayoff,
+  type FinancialYear,
   type HelpPayoffProjection,
   type HouseholdTaxEstimate,
   type TaxBreakdown,
   type TaxYearConfig,
 } from '@nest/tax'
 import type { HelpDebtRow } from '../rows.ts'
-import { currentTaxConfig } from './config.ts'
 import { helpDebtCentsByMember } from './superBases.ts'
 
 /** Years the HELP/HECS payoff projection runs before giving up on clearing the debt. */
@@ -20,20 +19,20 @@ export const HELP_PAYOFF_MAX_YEARS = 40
 
 /**
  * Projects when a member's HELP/HECS debt is paid off, holding their repayment
- * income (from the tax breakdown) constant and starting from the financial year
- * `now` falls in. `config` reuses the current year's rates for every future year.
+ * income (from the tax breakdown) constant and starting from `financialYear`, the
+ * household's current one. `config` reuses that year's rates for every future year.
  */
 export function helpPayoffForBreakdown(
   breakdown: TaxBreakdown,
   balanceCents: number,
   config: TaxYearConfig,
-  now: Date = new Date(),
+  financialYear: FinancialYear,
 ): HelpPayoffProjection {
   return projectHelpPayoff(
     balanceCents,
     breakdown.repaymentIncomeCents,
     config,
-    financialYearForDate(now),
+    financialYear,
     HELP_PAYOFF_MAX_YEARS,
   )
 }
@@ -55,13 +54,14 @@ export function helpPayoffSummary(projection: HelpPayoffProjection): string {
 
 /**
  * Each member's HELP/HECS payoff projection, keyed by member id, for those whose
- * HELP balance is positive. Members without a HELP debt are omitted.
+ * HELP balance is positive, projected from `financialYear` (see
+ * {@link helpPayoffForBreakdown}). Members without a HELP debt are omitted.
  */
 export function helpPayoffByMember(
   estimate: HouseholdTaxEstimate,
   helpDebts: readonly HelpDebtRow[],
-  config: TaxYearConfig = currentTaxConfig(),
-  now: Date = new Date(),
+  config: TaxYearConfig,
+  financialYear: FinancialYear,
 ): Map<string, HelpPayoffProjection> {
   const balanceByMember = helpDebtCentsByMember(helpDebts)
   const byMember = new Map<string, HelpPayoffProjection>()
@@ -70,7 +70,7 @@ export function helpPayoffByMember(
     if (balanceCents > 0) {
       byMember.set(
         member.memberId,
-        helpPayoffForBreakdown(member.breakdown, balanceCents, config, now),
+        helpPayoffForBreakdown(member.breakdown, balanceCents, config, financialYear),
       )
     }
   }

@@ -26,6 +26,8 @@ import type { TradeRow } from './useTrades'
  */
 export interface EofyShareData {
   financialYear: number
+  /** The household's IANA timezone (`households.timezone`), whose local day picks its current financial year. */
+  timeZone: string
   /** `{ id, name, date_of_birth }` only — never email or user_id. */
   members: Pick<Member, 'id' | 'name' | 'date_of_birth'>[]
   inflows: Inflow[]

@@ -27,7 +27,6 @@ import {
  * same rows, runs the bundled engine and must return identical figures.
  */
 const FIXTURE = '../../../ios/NestTests/Fixtures/tax-parity.json'
-const NOW = '2026-12-01T00:00:00Z'
 const FINANCIAL_YEAR = 2027
 const STAMP = '2026-01-01T00:00:00Z'
 const base = { household_id: 'h1', created_at: STAMP, updated_at: STAMP }
@@ -377,7 +376,7 @@ const caps = superCapSummaryFromRows(
   config,
   members,
 )
-const payoff = helpPayoffByMember(estimate, rows.helpDebts, config, new Date(NOW))
+const payoff = helpPayoffByMember(estimate, rows.helpDebts, config, FINANCIAL_YEAR)
 const counts = payslipCountByMember(rows.payslips)
 const interestByMember = (memberId: string) =>
   interest.filter((i) => i.memberId === memberId).reduce((t, i) => t + (i.amountCents ?? 0), 0)
@@ -428,8 +427,8 @@ describe('the native Tax and EOFY parity fixture', () => {
     [
       {
         name: 'a two-member household',
-        now: NOW,
         financialYear: FINANCIAL_YEAR,
+        currentFinancialYear: FINANCIAL_YEAR,
         rows,
         baselineInflows,
         expected,

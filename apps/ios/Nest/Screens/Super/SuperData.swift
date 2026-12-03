@@ -35,9 +35,10 @@ struct SuperRows: Codable, Sendable, Equatable {
     /// The household new rows belong to (every member row shares it).
     var householdID: String? { members.first?.householdId }
 
-    /// The `summariseSuper` input at `now`: each member's confirmed balance from
-    /// their linked account, with the rows the cap summary reads.
-    func input(now: Date) -> SuperInput {
+    /// The `summariseSuper` input at `now` in the household's `timeZone`: each
+    /// member's confirmed balance from their linked account, with the rows the cap
+    /// summary reads.
+    func input(now: Date, timeZone: TimeZone) -> SuperInput {
         SuperInput(
             inflows: inflows, profiles: profiles, contributions: contributions, members: members,
             baselines: members.map { member in
@@ -45,7 +46,7 @@ struct SuperRows: Codable, Sendable, Equatable {
                     memberId: member.id, baselineCents: account(of: member)?.balanceCents ?? 0,
                     balanceAsOf: profile(of: member)?.balanceAsOf)
             },
-            now: SummaryRows.iso(now))
+            now: SummaryRows.iso(now), timeZone: timeZone.identifier)
     }
 }
 
@@ -63,6 +64,7 @@ struct SuperInput: Encodable, Sendable {
     let members: [Member]
     let baselines: [Baseline]
     let now: String
+    let timeZone: String
 }
 
 /// The retirement projection's household-wide assumptions; percentages are whole

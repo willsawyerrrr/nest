@@ -26,6 +26,8 @@ export interface FlowResult {
 export type Row = Record<string, unknown>
 
 export interface EofyShareRows {
+  /** The household's IANA timezone (`households.timezone`), whose local day picks its current financial year. */
+  timeZone: string
   /**
    * `{ id, name, date_of_birth }` — never email or user_id, which the shared
    * view has no use for. `date_of_birth` is not rendered; it feeds

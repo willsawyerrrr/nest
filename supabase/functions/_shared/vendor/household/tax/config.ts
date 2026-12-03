@@ -7,14 +7,14 @@
  * against, and the set of years a config is published for.
  */
 
-import { configsByYear, financialYearForDate, FY2027_CONFIG, type TaxYearConfig } from '@nest/tax'
+import { configsByYear, FY2027_CONFIG, type TaxYearConfig } from '@nest/tax'
 
 /**
- * The verified tax + super config for the current financial year, falling back
- * to FY2027 for years without a published config.
+ * The verified tax + super config for `financialYear`, falling back to FY2027
+ * for a year without a published config.
  */
-export function currentTaxConfig(): TaxYearConfig {
-  return configsByYear[financialYearForDate(new Date())] ?? FY2027_CONFIG
+export function taxConfigFor(financialYear: number): TaxYearConfig {
+  return configsByYear[financialYear] ?? FY2027_CONFIG
 }
 
 /** Every financial year with a published tax config, most recent first. */

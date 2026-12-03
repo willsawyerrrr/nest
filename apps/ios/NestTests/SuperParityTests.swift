@@ -33,7 +33,7 @@ import Testing
     @Test func screenAssemblyMatchesThePWAFigures() async throws {
         let engine = try Engine(bundle: Bundle(for: Engine.self))
         for fixture in Self.fixtures {
-            let summary = try await engine.summariseSuper(fixture.rows.input(now: Self.now))
+            let summary = try await engine.summariseSuper(fixture.rows.input(now: Self.now, timeZone: TimeZone(identifier: "Australia/Sydney")!))
             #expect(summary == fixture.expected.summary, "\(fixture.name)")
             let projections = try await engine.projectSuper(
                 SuperProjectionsInput(

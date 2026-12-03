@@ -14,7 +14,7 @@ import {
 import {
   annualGrossCents,
   configsByYear,
-  financialYearForDate,
+  financialYearInTimeZone,
   FY2027_CONFIG,
   type OneOffPaymentSplit,
 } from '@nest/tax'
@@ -53,8 +53,10 @@ export function summariseInflows(input: InflowsInput) {
 
 /** The input of {@link previewInflowDraft}: what the add/edit form has entered so far. */
 export interface InflowDraftInput {
-  /** ISO 8601 instant; it picks the tax year the one-off split is read against. */
+  /** ISO 8601 instant; its day in `timeZone` picks the tax year the one-off split is read against. */
   now: string
+  /** The household's IANA timezone (`households.timezone`). */
+  timeZone: string
   isWage: boolean
   schedule: Frequency
   interval?: number
@@ -104,7 +106,8 @@ export function previewInflowDraft(input: InflowDraftInput): InflowDraftPreview 
           : { amountCents: input.amountCents ?? 0 }),
       })
     : null
-  const config = configsByYear[financialYearForDate(new Date(input.now))] ?? FY2027_CONFIG
+  const config =
+    configsByYear[financialYearInTimeZone(new Date(input.now), input.timeZone)] ?? FY2027_CONFIG
   return {
     statedAnnualCents,
     perPayment: describePerPayment(

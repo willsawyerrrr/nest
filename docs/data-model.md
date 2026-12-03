@@ -37,7 +37,11 @@ and so without the trigger.
     (`householdFinancialYear`) and the `notify-eval` and `intent-summary` edge
     functions (`loadBudgetSummaryBundle`) pick the current financial year by
     the household's local day, so it turns over at the household's midnight on
-    1 July.
+    1 July. Its tax rules follow: the shared calculations take the year's config
+    (`taxConfigFor`) or the household's timezone as an argument, never the
+    clock's UTC year, and the HELP payoff projection starts from the
+    household's current year. The public EOFY share (`eofy-share`) returns the
+    household's `timeZone` for that projection.
   - `invite_code` (nullable, unique) and `invite_code_expires_at` (nullable) —
     a single-use, opt-in code a partner redeems to join. Both are null unless a
     member has generated one; it expires after 7 days and is consumed on join.

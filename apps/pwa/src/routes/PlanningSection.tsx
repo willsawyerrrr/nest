@@ -23,7 +23,7 @@ import { useHelpDebts } from '../hooks/useHelpDebts'
 import { useInflows, type Inflow } from '../hooks/useInflows'
 import { useMemberAllowances } from '../hooks/useMemberAllowances'
 import { useMembers } from '../hooks/useMembers'
-import { useNow } from '../hooks/useNow'
+import { useCurrentTaxConfig, useNow } from '../hooks/useNow'
 import { useSavers } from '../hooks/useSavers'
 import { useSuperContributions } from '../hooks/useSuperContributions'
 import { useSuperProfiles } from '../hooks/useSuperProfiles'
@@ -172,6 +172,7 @@ export function PlanningSection() {
   const inflows = useInflows()
   const budgetLines = useBudgetLines()
   const timeZone = useHouseholdTimeZone()
+  const config = useCurrentTaxConfig()
   const goals = useGoals()
   const savers = useSavers()
   const accounts = useAccounts()
@@ -281,7 +282,7 @@ export function PlanningSection() {
       contributionRows,
       helpDebtRows,
       deductionRows,
-      undefined,
+      config,
       undefined,
       members,
       projectedInterestIncomeInputs(gls, saverRows, members),

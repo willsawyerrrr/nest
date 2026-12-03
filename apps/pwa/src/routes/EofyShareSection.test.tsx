@@ -35,6 +35,7 @@ function renderAt(entry = '/share/eofy/a-token') {
 }
 const shareData: EofyShareData = {
   financialYear: 2027,
+  timeZone: 'Australia/Sydney',
   members: [{ id: 'm1', name: 'Alex', date_of_birth: null }],
   inflows: [],
   taxProfiles: [],

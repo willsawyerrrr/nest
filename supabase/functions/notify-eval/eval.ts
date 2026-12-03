@@ -10,7 +10,7 @@
  * not already been told, logging each send as its dedupe.
  */
 
-import { fortnightlyCents, type Frequency, projectGoal } from '@nest/plan'
+import { fortnightlyCents, type Frequency, localIsoDate, projectGoal } from '@nest/plan'
 import { financialYearInTimeZone } from '@nest/tax'
 import {
   type BudgetLineRow as BufferBudgetLineRow,
@@ -175,18 +175,18 @@ export interface NotifyEvalSummary extends DeliverySummary {
   firings: number
 }
 
-/** Whole days from `now`'s calendar date to the ISO date `iso`, both at UTC midnight. */
-export function daysUntil(now: Date, iso: string): number {
-  const target = Date.parse(`${iso}T00:00:00Z`)
-  const today = Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00Z`)
-  return Math.round((target - today) / 86_400_000)
+/** Whole days from the ISO date `today` to the ISO date `iso`. */
+export function daysUntil(today: string, iso: string): number {
+  return Math.round(
+    (Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000,
+  )
 }
 
-/** The next 30 June on or after `now` (ISO). */
-export function upcomingJune30(now: Date): string {
-  const year = now.getUTCFullYear()
+/** The next 30 June on or after the ISO date `today` (ISO). */
+export function upcomingJune30(today: string): string {
+  const year = Number(today.slice(0, 4))
   const thisYear = `${year}-06-30`
-  return daysUntil(now, thisYear) >= 0 ? thisYear : `${year + 1}-06-30`
+  return daysUntil(today, thisYear) >= 0 ? thisYear : `${year + 1}-06-30`
 }
 
 /**
@@ -246,6 +246,7 @@ function goalSlipped(
 export function evaluateHousehold(bundle: HouseholdBundle, now: Date): Firing[] {
   const firings: Firing[] = []
   const financialYear = financialYearInTimeZone(now, bundle.timeZone)
+  const today = localIsoDate(now, bundle.timeZone)
 
   const buffer = bufferFortnightlyCents(bundle, now)
   if (buffer < 0) {
@@ -276,7 +277,7 @@ export function evaluateHousehold(bundle: HouseholdBundle, now: Date): Firing[] 
   }
 
   for (const item of bundle.temporaryItems) {
-    const days = daysUntil(now, item.target_date)
+    const days = daysUntil(today, item.target_date)
     if (days >= 0 && days <= EXPIRY_WINDOW_DAYS) {
       firings.push({
         trigger: 'temporary_item_expiring',
@@ -290,7 +291,7 @@ export function evaluateHousehold(bundle: HouseholdBundle, now: Date): Firing[] 
     }
   }
 
-  const daysToJune30 = daysUntil(now, upcomingJune30(now))
+  const daysToJune30 = daysUntil(today, upcomingJune30(today))
   if (daysToJune30 >= 0 && daysToJune30 <= EXPIRY_WINDOW_DAYS) {
     firings.push({
       trigger: 'fy_boundary',

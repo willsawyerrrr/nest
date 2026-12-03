@@ -411,10 +411,13 @@ export function computeNetWorth<A extends NetWorthAccountRow>({
   timeZone,
 }: NetWorthComputeInput<A>): NetWorthComputeResult<A> {
   const superIds = superAccountIds(superProfiles)
+  const financialYear = financialYearInTimeZone(now, timeZone)
+  const config = configsByYear[financialYear] ?? FY2027_CONFIG
   const netContributionByMember = netAnnualSuperContributionFromRows(
     inflows,
     contributions,
     members,
+    config,
   )
   const effectiveAccounts = accountsWithEffectiveSuperBalances(
     accounts,
@@ -425,7 +428,6 @@ export function computeNetWorth<A extends NetWorthAccountRow>({
   const breakdown = netWorthBreakdown(effectiveAccounts, superIds)
   const totalCents = netWorthBreakdown(effectiveAccounts, superIds, liabilities, equity).totalCents
 
-  const config = configsByYear[financialYearInTimeZone(now, timeZone)] ?? FY2027_CONFIG
   const estimate = estimateHouseholdTaxFromRows(
     inflows,
     taxProfiles,
@@ -438,7 +440,7 @@ export function computeNetWorth<A extends NetWorthAccountRow>({
   )
   const helpNowCents = helpDebts.reduce((total, debt) => total + Math.max(0, debt.balance_cents), 0)
   const helpCentsByYear = combinedHelpCentsByYear(
-    helpPayoffByMember(estimate, helpDebts, config, now).values(),
+    helpPayoffByMember(estimate, helpDebts, config, financialYear).values(),
     helpNowCents,
     horizonYears,
   )

@@ -211,7 +211,7 @@ const drafts: Draft[] = [
 ]
 
 const cases = drafts.map((draft) => ({
-  input: { now: NOW, ...draft },
+  input: { now: NOW, timeZone: 'Australia/Sydney', ...draft },
   expected: previewOf(draft),
 }))
 

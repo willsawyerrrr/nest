@@ -783,7 +783,7 @@ Discretionary lines may be drawn from.
   - `id`, `household_id`, `member_id`, `amount_cents` (`>= 0`; zero until set), `frequency` (the
     shared enum), `interval_count` (the same non-null-iff-every-N rule as
     `budget_line_interval_count`), `destination_account_id` (nullable),
-    `created_at`, `updated_at`.
+    `remainder_budget_line_id` (nullable), `created_at`, `updated_at`.
   - Unique on `(member_id, household_id)` — exactly one allowance per member, and the
     target of `budget_line.allowance_member_id`. Composite FK
     `(member_id, household_id)` → `members` `on delete cascade`; nullable
@@ -813,6 +813,26 @@ Discretionary lines may be drawn from.
   - `@nest/plan`'s `summarise` counts the allowance once as Discretionary with the
     lines drawn from it inside it, and pay splits route it as one line — see
     [budget-and-savings.md](budget-and-savings.md#member-spending-allowances).
+  - A household with one member has no allowance
+    (`20261203020000_sole_member_allowance.sql`).
+    `convert_sole_member_allowance(household_id)` (SECURITY DEFINER, no client
+    grant; run by the migration for every such household and by
+    `leave_household`) clears `allowance_member_id` on the lines drawn from it
+    (a live one taking the allowance's `destination_account_id`), inserts the
+    undrawn annual remainder, on the allowance's own cadence, as a manual
+    Discretionary line named `<name>’s allowance` with its funding account,
+    starting on the household's first day of spend (none when nothing is left),
+    retargets `spend_rule` and `transaction_allocation` rows aimed at the
+    allowance to that line (else to a live line from an earlier conversion, else
+    `not_budgeted`), zeroes the amount, and records the line in
+    `remainder_budget_line_id` (composite FK → `budget_line`, `on delete set
+    null`). It returns the new line's id, and changes nothing on a second run.
+    While the household has one member, `allowance_sole_member` triggers on
+    `budget_line`, `member_allowance`, `spend_rule`, and
+    `transaction_allocation` (named to fire before the overdraw guards) and
+    `assert_spend_target` refuse, with that fixed `check_violation`, drawing a
+    line, an amount above zero, and a rule or allocation aimed at an allowance.
+    A second member joining converts nothing back.
 - **savings_goal** — a persistent savings target.
   - `id`, `household_id`, `name`, `target_amount_cents`, `target_date`
     (nullable), `current_balance_cents` (default 0), `linked_account_id`
@@ -1244,9 +1264,12 @@ that applies:
    pick the longest name, then the amount closest to the spend, then the
    lowest item id;
 4. an unconfirmed suggestion (`transaction_allocation`);
-5. the default: spend from an account a member owns counts toward that member's
-   allowance, anything else toward the `household_default_budget_line` row in
-   force on its local posting day, or Not budgeted while there is none.
+5. the default: spend from an account a member owns counts toward their
+   allowance's `remainder_budget_line_id` line while it is live and no other
+   member had joined (`members.created_at`) by its posting, else, in a
+   household with more than one member, toward that member's allowance;
+   anything else toward the `household_default_budget_line` row in force on its
+   local posting day, or Not budgeted while there is none.
 
 A rule, item's details, suggestion, or default counts toward a budget line only on the days the
 line is active (`[starts_on, retired_on)`, see `budget_line`): a rule whose line
@@ -1513,8 +1536,10 @@ not-yet-member can act past RLS in the narrow ways allowed:
     toward a shared item or a co-member's allowance, or a shared transaction
     toward the member's allowance or items — with the rest of its
     transaction's allocation set (`discard_transaction_allocation_set`).
-  The new household's own member gift recipient is created, and both
-  households' derived lines are reconciled.
+  The new household's own member gift recipient is created, both
+  households' derived lines are reconciled, and each household left with one
+  member turns its allowance into plain items (`convert_sole_member_allowance`;
+  the moved allowance forgets `remainder_budget_line_id` first).
 - `create_invite_code()` — generate a single-use code (7-day expiry) for the
   caller's household.
 - `revoke_invite_code()` — clear the caller's household's invite code.

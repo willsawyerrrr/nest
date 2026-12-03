@@ -280,8 +280,19 @@ instance and can also be run locally.
   becoming an external one so the "Gifts for" line folds away; spend placed
   across the boundary is discarded; each household sees only its own rows
   afterwards; the only member (and a user with no household) is refused; a
-  sync never takes another household's account; and every composite foreign
-  key is deferrable.
+  sync never takes another household's account; every composite foreign
+  key is deferrable; and both households, each left with one member, turn
+  their allowances into plain items.
+- `sole_member_allowance.sql` — the assertions that a household with one
+  member budgets with plain items: `convert_sole_member_allowance` (not
+  callable by clients) makes drawn items ordinary (live ones funded from the
+  allowance's account), turns the undrawn remainder into an item named after
+  the allowance on its cadence from the household's first day of spend, aims
+  rules and choices at it (Not budgeted when nothing was left undrawn), zeroes
+  the allowance, and changes nothing on a second run; uncaught spend on the
+  member's own account counts toward the item; every use of an allowance is
+  refused as `allowance_sole_member`; and when a second member joins nothing
+  converts back, spend from before the join staying on the item.
 
 ## What runs
 
@@ -294,7 +305,8 @@ instance and can also be run locally.
 `reconcile_source_accounts.sql` → `reconcile_joint_up_accounts.sql` →
 `member_vault_cleanup.sql` → `redbark_connection.sql` → `wishlist_item.sql` → `calendar_feed.sql` →
 `inflow_joint_split.sql` → `trade.sql` → `trade_unit_price.sql` →
-`equity_exercise_sale.sql` → `leave_household.sql`.
+`equity_exercise_sale.sql` → `leave_household.sql` →
+`sole_member_allowance.sql`.
 Because the real migrations and policies are applied, the assertions test the
 actual security boundary and trigger behaviour, not a reimplementation.
 

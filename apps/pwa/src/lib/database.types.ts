@@ -1402,6 +1402,7 @@ export type Database = {
           id: string
           interval_count: number | null
           member_id: string
+          remainder_budget_line_id: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -1414,6 +1415,7 @@ export type Database = {
           id?: string
           interval_count?: number | null
           member_id: string
+          remainder_budget_line_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -1425,6 +1427,7 @@ export type Database = {
           id?: string
           interval_count?: number | null
           member_id?: string
+          remainder_budget_line_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1462,6 +1465,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: 'members'
             referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'member_allowance_remainder_budget_line_fkey'
+            columns: ['remainder_budget_line_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'budget_line'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'member_allowance_remainder_budget_line_fkey'
+            columns: ['remainder_budget_line_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'item_spend_rules'
+            referencedColumns: ['budget_line_id', 'household_id']
           },
         ]
       }
@@ -3224,6 +3241,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      convert_sole_member_allowance: { Args: { p_household_id: string }; Returns: string }
       create_calendar_feed_token: { Args: Record<PropertyKey, never>; Returns: string }
       create_deduction_with_receipt: {
         Args: { p_deduction: Json; p_receipt_path?: string }
@@ -3334,6 +3352,7 @@ export type Database = {
         Args: { p_day: string; p_household_id: string }
         Returns: string
       }
+      household_has_one_member: { Args: { p_household_id: string }; Returns: boolean }
       household_ids_for_current_user: { Args: Record<PropertyKey, never>; Returns: string[] }
       household_spend_resolution: {
         Args: {

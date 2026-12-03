@@ -181,8 +181,10 @@ allowance, or **Not budgeted**. Where it counts, first that applies:
    has one.
 4. **Suggestion** — one not yet confirmed.
 5. **Default** — spend from a member's own account counts toward their
-   allowance; anything else toward the household's default item in force when
-   it was posted (say, Discretionary spend), or Not budgeted while it has none.
+   allowance (in a household with one member, toward the item their allowance
+   became, for spend posted before anyone else joined); anything else toward
+   the household's default item in force when it was posted (say,
+   Discretionary spend), or Not budgeted while it has none.
 
 A rule sends spend to an item, the member's own allowance, or Not budgeted, and
 matches on every condition it sets: the payee contains or equals a phrase
@@ -300,6 +302,30 @@ of the allowance, so it counts against the allowance rather than on top of it:
   Discretionary items.
 - The cash-flow Sankey's drill-down shows the allowance in place of its drawn
   items.
+
+#### A household with one member
+
+An allowance keeps a partner's spending private from the other, so a household
+with one member has none; it budgets with plain items. Its allowance becomes
+ordinary Discretionary items:
+
+- Items drawn from it become ordinary items, live ones funded from the
+  allowance's account.
+- What it left undrawn becomes an item named after it (`Alex’s allowance`), on
+  its cadence and funding account, starting on the household's first day of
+  spend so past fortnights keep their plan. Nothing left, no item.
+- Rules and choices aimed at it move to that item, or to Not budgeted when there
+  is none. Uncaught spend from the member's own account counts toward the item.
+- The allowance drops to zero.
+
+This happens to every household with one member, and to both households when a
+member leaves. While a household has one member the native app and the MCP
+server show no allowance (no Allowance screen, "Draw from allowance", "Your
+allowance" section, or allowance as a target), `@nest/plan` summaries report
+none, and the database refuses drawing from, setting, or targeting one
+(`allowance_sole_member`). When a second member joins nothing converts back:
+both members have zero allowances, the converted items stay plain shared items,
+and spend from before the join stays where it counted.
 
 ### Derived budget lines
 

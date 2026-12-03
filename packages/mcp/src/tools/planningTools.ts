@@ -161,7 +161,7 @@ export function registerPlanningTools(server: McpServer, ctx: NestContext, respo
     'list_member_allowances',
     {
       description:
-        'List each member spending allowance: amount, cadence, fortnightly and annual cents, and the account that funds it.',
+        'List each member spending allowance: amount, cadence, fortnightly and annual cents, and the account that funds it. A household with one member has none.',
       annotations: { readOnlyHint: true },
     },
     () => respond(() => listMemberAllowances(ctx)),
@@ -170,7 +170,7 @@ export function registerPlanningTools(server: McpServer, ctx: NestContext, respo
   server.registerTool(
     'update_member_allowance',
     {
-      description: `Set a member's spending allowance (the signed-in member's when member is omitted); only the fields given change. amount_cents may be 0. ${FREQUENCY_NOTE} destination_account_id (from the account directory) funds it in the pay splits; null clears it. Refused with allowance_overdrawn when it would fall below what is drawn from it.`,
+      description: `Set a member's spending allowance (the signed-in member's when member is omitted); only the fields given change. amount_cents may be 0. ${FREQUENCY_NOTE} destination_account_id (from the account directory) funds it in the pay splits; null clears it. Refused with allowance_overdrawn when it would fall below what is drawn from it, and with allowance_sole_member in a household with one member, which budgets with plain items instead.`,
       inputSchema: updateMemberAllowanceInput.shape,
     },
     (input) => respond(() => updateMemberAllowance(ctx, input)),

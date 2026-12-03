@@ -286,6 +286,10 @@ describe('summariseHouseholdFromRows', () => {
         line({ line_group: 'discretionary', amount_cents: 60_00, allowance_member_id: 'm1' }),
         line({ line_group: 'discretionary', amount_cents: 20_00 }),
       ],
+      members: [
+        { id: 'm1', date_of_birth: null },
+        { id: 'm2', date_of_birth: null },
+      ],
       memberAllowances: [
         { member_id: 'm1', amount_cents: 200_00, frequency: 'fortnightly', interval_count: null },
       ],
@@ -299,6 +303,20 @@ describe('summariseHouseholdFromRows', () => {
       memberId: 'm1',
       remaining: { fortnightlyCents: 140_00, annualCents: 3_640_00 },
     })
+  })
+
+  it('budgets with no allowance in a household with one member', () => {
+    const result = summariseHouseholdFromRows(
+      bundle({
+        budgetLines: [line({ line_group: 'discretionary', amount_cents: 20_00 })],
+        memberAllowances: [
+          { member_id: 'm1', amount_cents: 0, frequency: 'fortnightly', interval_count: null },
+        ],
+      }),
+      NOW,
+    )
+    expect(result.allowances).toEqual([])
+    expect(result.groups.discretionary.fortnightlyCents).toBe(20_00)
   })
 
   it('reads a derived line at its canonical annual amount, not re-rolled', () => {

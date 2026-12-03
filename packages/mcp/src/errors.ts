@@ -31,6 +31,7 @@ export const ERROR_CODES = [
   'private_gift',
   'split_mismatch',
   'allowance_overdrawn',
+  'allowance_sole_member',
   'invalid_account',
   'automatic_group',
   'not_categorisable',
@@ -68,6 +69,7 @@ export const FIXED_MESSAGES = {
   save_failed: 'The record could not be saved.',
   delete_failed: 'The record could not be deleted.',
   allowance_overdrawn: 'The allowance cannot cover what is drawn from it.',
+  allowance_sole_member: 'A household with one member budgets with plain items, not an allowance.',
   invalid_account: 'That account cannot be used here.',
 } as const satisfies Partial<Record<ErrorCode, string>>
 
@@ -160,7 +162,7 @@ export function spendError(error: unknown): ToolError {
 }
 
 /**
- * The failure for a rejected write: the allowance guard's and the lifespan
+ * The failure for a rejected write: the allowance guards' and the lifespan
  * guards' refusals by name (raised as the message, or a check constraint named
  * in it), anything else a plain save failure.
  */
@@ -173,5 +175,8 @@ export function writeError(error: unknown): ToolError {
     )
     if (token) return LIFESPAN_REFUSALS[token]!
   }
-  return fixedError(message === 'allowance_overdrawn' ? 'allowance_overdrawn' : 'save_failed')
+  if (message === 'allowance_overdrawn' || message === 'allowance_sole_member') {
+    return fixedError(message)
+  }
+  return fixedError('save_failed')
 }

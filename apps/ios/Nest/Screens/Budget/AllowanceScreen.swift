@@ -3,7 +3,8 @@ import SwiftUI
 /// The native Allowance route: the signed-in member's allowance, how much of it
 /// is drawn, left and spent, its spend rules, and the items drawn from it with
 /// the PWA's add, edit and delete and each one's actual spend. With no allowance
-/// it says so.
+/// it says so; a household with one member has none, and is told it budgets with
+/// plain items.
 struct AllowanceScreen: View {
     @State private var model: BudgetViewModel
     @State private var spend: ActualSpendViewModel
@@ -139,7 +140,9 @@ struct AllowanceContentView: View {
                     }
                 }
             } else {
-                NestEmptyState(text: "You have no spending allowance yet.")
+                NestEmptyState(
+                    text: presentation.isSoleMember
+                        ? AllowanceCopy.soleMember : "You have no spending allowance yet.")
             }
         }
         .budgetLineDeleteAlert($deleting) { try await model.deleteLine(id: $0) }

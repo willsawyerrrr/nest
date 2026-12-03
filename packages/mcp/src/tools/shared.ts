@@ -1,10 +1,20 @@
-import { selectAll, type NestContext } from '../context.ts'
+import { listMembers, selectAll, type NestContext } from '../context.ts'
 import { fixedError, ToolError } from '../errors.ts'
 
 interface AccountRef {
   id: string
   type: string
   source: string
+}
+
+/** Whether the household budgets with allowances: a household with one member has none. */
+export async function hasAllowances(ctx: NestContext): Promise<boolean> {
+  return (await listMembers(ctx)).length > 1
+}
+
+/** Refuses an allowance in a household with one member (`allowance_sole_member`). */
+export async function requireAllowances(ctx: NestContext): Promise<void> {
+  if (!(await hasAllowances(ctx))) throw fixedError('allowance_sole_member')
 }
 
 /** Confirms `id` names an account the member can see, as a funding destination. */

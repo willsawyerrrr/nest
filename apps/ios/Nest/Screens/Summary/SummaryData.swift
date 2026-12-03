@@ -62,7 +62,8 @@ struct SummaryRows: Codable, Sendable, Equatable {
             bundle: SummaryBundle(
                 inflows: inflows, taxProfiles: taxProfiles, contributions: contributions,
                 helpDebts: helpDebts, deductions: deductions, members: members,
-                budgetLines: budgetLines, memberAllowances: memberAllowances,
+                budgetLines: budgetLines,
+                memberAllowances: MemberAllowance.budgeted(memberAllowances, members: members),
                 temporaryItems: temporaryItems, savingsGoals: savingsGoals,
                 savers: savers.compactMap(SaverInput.init),
                 timeZone: timeZone.identifier),

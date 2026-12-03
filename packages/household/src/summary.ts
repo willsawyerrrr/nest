@@ -21,6 +21,7 @@
  */
 
 import {
+  budgetedAllowances,
   localIsoDate,
   summarise,
   type Amounts,
@@ -197,7 +198,8 @@ function reportedSummary(wholeYear: BudgetSummary, activeNow: BudgetSummary): Bu
  *
  * One-off money is reported beside the plan, never inside it, so the take-home
  * the ledger divides is net of it in both estimates, as are the tax and
- * salary-sacrifice slices the gross basis rebuilds Gross from.
+ * salary-sacrifice slices the gross basis rebuilds Gross from. A household with
+ * one member budgets with no allowance.
  */
 export function summariseHouseholdFromRows(bundle: BudgetSummaryBundle, now: Date): BudgetSummary {
   const financialYear = financialYearForDate(now)
@@ -219,7 +221,7 @@ export function summariseHouseholdFromRows(bundle: BudgetSummaryBundle, now: Dat
       inflows: bundle.inflows,
       budgetLines: bundle.budgetLines,
       today,
-      memberAllowances: bundle.memberAllowances,
+      memberAllowances: budgetedAllowances(bundle.memberAllowances, bundle.members.length),
       temporaryItems: bundle.temporaryItems,
       salarySacrificeAnnualCents: estimate.annualNetConcessionalSuperCents,
       taxAnnualCents:

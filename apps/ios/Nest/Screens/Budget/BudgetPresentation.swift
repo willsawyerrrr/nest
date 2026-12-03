@@ -161,6 +161,9 @@ struct BudgetPresentation: Sendable {
 
     private var rows: BudgetRows { content.rows }
 
+    /// Whether the household has one member, who budgets with plain items and no allowance.
+    var isSoleMember: Bool { rows.isSoleMember }
+
     /// The household's local day the screen reads lifespans on.
     var today: String { rows.today(at: content.now) }
 
@@ -218,13 +221,14 @@ struct BudgetPresentation: Sendable {
 
     /// The member allowance row of `memberID`.
     func allowance(of memberID: String) -> MemberAllowance? {
-        rows.memberAllowances.first { $0.memberId == memberID }
+        rows.allowances.first { $0.memberId == memberID }
     }
 
     /// The signed-in member's allowance as the one a Discretionary line may draw
-    /// from, with what is left of it over a year, as the PWA's `allowanceChoices`.
+    /// from, with what is left of it over a year, as the PWA's `allowanceChoices`;
+    /// none in a household with one member.
     var allowanceChoices: [AllowanceChoice] {
-        guard let own = content.currentMemberID,
+        guard let own = content.currentMemberID, allowance(of: own) != nil,
             let summary = content.overview.allowances.first(where: { $0.memberId == own }),
             let member = rows.members.first(where: { $0.id == own })
         else { return [] }
@@ -271,7 +275,7 @@ struct BudgetPresentation: Sendable {
     /// The signed-in member's allowance items are on the Allowance screen, not here.
     var groups: [BudgetGroupSection] {
         let own = content.currentMemberID
-        let hasOwnAllowance = own != nil && rows.memberAllowances.contains { $0.memberId == own }
+        let hasOwnAllowance = own != nil && rows.allowances.contains { $0.memberId == own }
         return BudgetGroup.allCases.map { group in
             BudgetGroupSection(
                 group: group,
@@ -294,7 +298,7 @@ struct BudgetPresentation: Sendable {
     /// line not drawn from an allowance at the share of `period` it was in the
     /// plan, and every allowance in full in Discretionary.
     private func subtotal(_ group: BudgetGroup, over period: SpendPeriod) -> Int64 {
-        let allowanceMembers = Set(rows.memberAllowances.map(\.memberId))
+        let allowanceMembers = Set(rows.allowances.map(\.memberId))
         let lines = rows.budgetLines.enumerated().reduce(Int64(0)) { total, entry in
             let (index, line) = entry
             guard line.lineGroup == group,
@@ -342,7 +346,7 @@ struct BudgetPresentation: Sendable {
     /// Every member's allowance, in the engine's order; only the owner's carries drawn and left.
     var allowances: [AllowanceRow] {
         content.overview.allowances.compactMap { summary in
-            guard let allowance = rows.memberAllowances.first(where: { $0.memberId == summary.memberId }),
+            guard let allowance = rows.allowances.first(where: { $0.memberId == summary.memberId }),
                 let member = rows.members.first(where: { $0.id == summary.memberId })
             else { return nil }
             let own = summary.memberId == content.currentMemberID

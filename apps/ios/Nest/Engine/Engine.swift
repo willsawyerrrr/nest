@@ -178,9 +178,9 @@ actor Engine {
         try call(.deductionFigures, input)
     }
 
-    /// The current financial year and every year with a published tax config.
-    func financialYearOptions(_ input: some Encodable) throws -> FinancialYearOptions {
-        try call(.financialYearOptions, input)
+    /// Every financial year with a published tax config, most recent first.
+    func financialYearOptions() throws -> FinancialYearOptions {
+        try call(.financialYearOptions, [String: String]())
     }
 
     /// Each equity grant's vested quantity, units exercised, sold and held, and

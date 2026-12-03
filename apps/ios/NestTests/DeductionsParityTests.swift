@@ -19,12 +19,6 @@ import Testing
         var expected: DeductionFigures
     }
 
-    struct YearsCase: Decodable, Sendable {
-        struct Input: Decodable, Sendable { var now: String }
-        var input: Input
-        var expected: FinancialYearOptions
-    }
-
     struct Household: Decodable, Sendable {
         struct Rows: Decodable, Sendable {
             var deductions: [Deduction]
@@ -53,7 +47,7 @@ import Testing
 
     struct Fixture: Decodable, Sendable {
         var figures: [FiguresCase]
-        var years: [YearsCase]
+        var years: FinancialYearOptions
         var household: Household
     }
 
@@ -78,11 +72,7 @@ import Testing
 
     @Test func financialYearOptionsMatchThePWA() async throws {
         let engine = try Engine(bundle: Bundle(for: Engine.self))
-        for example in Self.fixture.years {
-            let options = try await engine.financialYearOptions(
-                FinancialYearOptionsInput(now: example.input.now))
-            #expect(options == example.expected, "\(example.input.now)")
-        }
+        #expect(try await engine.financialYearOptions() == Self.fixture.years)
     }
 
     @Test func groupingAndTotalsMatchThePWA() {

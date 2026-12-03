@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import type { Frequency } from '@nest/plan'
-import { financialYearForDate } from '@nest/tax'
-import type { NestContext } from '../context.ts'
+import { householdFinancialYear, type NestContext } from '../context.ts'
 import { fixedError, ToolError } from '../errors.ts'
 
 export const FREQUENCIES = [
@@ -23,9 +22,12 @@ export const intervalCountSchema = z.number().int().min(1).max(1_000)
 /** An AU financial year, labelled by its ending year. */
 export const financialYearSchema = z.number().int().min(2000).max(2100)
 
-/** The given financial year, else the one `ctx.now()` falls in. */
-export function financialYearOrCurrent(ctx: NestContext, given: number | undefined): number {
-  return given ?? financialYearForDate(ctx.now())
+/** The given financial year, else the one the household's day at `ctx.now()` falls in. */
+export async function financialYearOrCurrent(
+  ctx: NestContext,
+  given: number | undefined,
+): Promise<number> {
+  return given ?? (await householdFinancialYear(ctx))
 }
 
 export const hasInterval = (frequency: string | null | undefined) =>

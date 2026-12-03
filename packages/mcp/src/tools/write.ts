@@ -1,7 +1,7 @@
 import { basename } from 'node:path'
 import { z } from 'zod'
 import { financialYearForDate } from '@nest/tax'
-import { resolveMember, type NestContext } from '../context.ts'
+import { householdFinancialYear, resolveMember, type NestContext } from '../context.ts'
 import { fixedError, ToolError } from '../errors.ts'
 import {
   canExtract,
@@ -232,7 +232,7 @@ async function createDeductionFromBytes(
       const hintYear =
         input.deduction_date !== undefined
           ? financialYearForDate(new Date(`${input.deduction_date}T00:00:00Z`))
-          : (input.financial_year ?? financialYearForDate(ctx.now()))
+          : (input.financial_year ?? (await householdFinancialYear(ctx)))
       extracted = await extractFields(ctx, objectPath, input.category, hintYear)
     }
 

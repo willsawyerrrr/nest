@@ -306,6 +306,13 @@ describe('getFortnightlyBuffer', () => {
     ],
   }
 
+  it("reads the year the household's day falls in, not UTC's", async () => {
+    const { ctx } = fakeContext({ tables: rows })
+    // 00:30 on 1 July in Sydney; still 30 June in UTC.
+    ctx.now = () => new Date('2026-06-30T14:30:00Z')
+    expect((await getFortnightlyBuffer(ctx)).financial_year).toBe(2027)
+  })
+
   it('matches the shared summarise logic over the member-visible rows', async () => {
     const { ctx } = fakeContext({ tables: rows })
     const result = await getFortnightlyBuffer(ctx)

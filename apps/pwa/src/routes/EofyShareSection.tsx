@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { useParams } from 'react-router-dom'
 import { Center, Stack, Title } from '@mantine/core'
-import { configsByYear } from '@nest/tax'
+import { configsByYear, FY2027_CONFIG } from '@nest/tax'
 import { EmptyState } from '../components/EmptyState'
 import { EofyScreen, type EofyPayslipDocument } from '../components/EofyScreen'
 import { HouseholdYearSummary } from '../components/HouseholdYearSummary'
@@ -10,7 +10,6 @@ import { useEofyShareData } from '../hooks/useEofyShareData'
 import { paygWithheldFromRows, payslipCountByMember } from '../lib/payslips'
 import { supabase } from '../lib/supabase'
 import {
-  currentTaxConfig,
   estimateHouseholdTaxFromRows,
   helpPayoffByMember,
   projectedInterestIncomeInputs,
@@ -88,7 +87,7 @@ export function EofyShareSection() {
   }
 
   const { data } = outcome
-  const config = configsByYear[data.financialYear] ?? currentTaxConfig()
+  const config = configsByYear[data.financialYear] ?? FY2027_CONFIG
   const estimate = estimateHouseholdTaxFromRows(
     data.inflows,
     data.taxProfiles,

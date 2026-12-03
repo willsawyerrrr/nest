@@ -119,7 +119,7 @@ Deno.serve(async (request) => {
       if (error) throw new Error(`Failed to list households: ${error.message}`)
       return [...new Set((data ?? []).map((row) => row.household_id as string))]
     },
-    loadBundle: async (householdId, financialYear): Promise<HouseholdBundle> => {
+    loadBundle: async (householdId, now): Promise<HouseholdBundle> => {
       const [
         base,
         accountBalances,
@@ -130,7 +130,7 @@ Deno.serve(async (request) => {
         reviewTransactions,
         upHandles,
       ] = await Promise.all([
-        loadBudgetSummaryBundle(admin, householdId, financialYear),
+        loadBudgetSummaryBundle(admin, householdId, now),
         readHouseholdTable(admin, householdId, 'account_balance'),
         readHouseholdTable(admin, householdId, 'gift_purchase'),
         // Only gift-category rows can be candidates; the ledger holds every Up

@@ -32,9 +32,11 @@ and so without the trigger.
 - **households** — the shared container for a household's members and data.
   - `id`, `name`, `timezone` (default `Australia/Sydney`), `created_at`,
     `updated_at`. The native screens (`FinancialYear.containing(_:in:)`), the
-    web app (`useCurrentFinancialYear`) and the summary and net-worth engines
-    (`financialYearInTimeZone`) pick the current financial year by the
-    household's local day, so it turns over at the household's midnight on
+    web app (`useCurrentFinancialYear`), the summary and net-worth engines
+    (`financialYearInTimeZone`), the assistant's tools when no year is given
+    (`householdFinancialYear`) and the `notify-eval` and `intent-summary` edge
+    functions (`loadBudgetSummaryBundle`) pick the current financial year by
+    the household's local day, so it turns over at the household's midnight on
     1 July.
   - `invite_code` (nullable, unique) and `invite_code_expires_at` (nullable) —
     a single-use, opt-in code a partner redeems to join. Both are null unless a

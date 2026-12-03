@@ -72,6 +72,14 @@ describe('listDeductionGroups', () => {
 })
 
 describe('deduction groups', () => {
+  it("defaults to the year the household's day falls in, not UTC's", async () => {
+    const { ctx, state } = fakeContext({ tables: { members } })
+    // 00:30 on 1 July in Sydney; still 30 June in UTC.
+    ctx.now = () => new Date('2026-06-30T14:30:00Z')
+    await createDeductionGroup(ctx, { name: 'Adobe' })
+    expect(state.inserts[0]?.row).toMatchObject({ financial_year: 2027 })
+  })
+
   it('creates a standard group for the member and current year', async () => {
     const { ctx, state } = fakeContext({ tables: { members } })
     expect(await createDeductionGroup(ctx, { name: 'Adobe' })).toMatchObject({

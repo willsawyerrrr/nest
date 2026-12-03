@@ -92,6 +92,25 @@ Deno.test('buffer_negative fires when the plan spends more than comes in', () =>
   assert(firings[0].payload.body.includes('$500.00'))
 })
 
+Deno.test("buffer_negative keys on the year the household's day falls in, not UTC's", () => {
+  const [firing] = evaluateHousehold(
+    bundle({
+      inflows: [],
+      taxProfiles: [],
+      budgetLines: [{
+        line_group: 'needs',
+        amount_cents: 500_00,
+        frequency: 'fortnightly',
+        interval_count: null,
+        goal_id: null,
+      }],
+    }),
+    // 00:30 on 1 July in Sydney; still 30 June in UTC.
+    new Date('2027-06-30T14:30:00Z'),
+  )
+  assertEquals(firing.dedupeKey, '2028')
+})
+
 Deno.test('buffer_negative does not fire when income covers the plan', () => {
   const firings = evaluateHousehold(
     bundle({

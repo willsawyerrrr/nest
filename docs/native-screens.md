@@ -375,7 +375,7 @@ the bulk receipt review and drag-to-group filing, laid out like the web
 cards, inputs, segmented control, select, alert and Add button). Rows come from
 `member`, `deduction` and `deduction_group` (scoped to the year, ordered as the PWA
 hooks read them) and `deduction_receipt`. The financial-year picker offers the years the
-engine reports (`financialYearOptions`), opening on the current one.
+engine reports (`financialYearOptions`), opening on the household's current one.
 
 - **Add card.** Opens on the kind of deduction (work expense, donation, tax agent fee),
   the receipt input (a file, a photo, or files dropped on it) and "Enter details

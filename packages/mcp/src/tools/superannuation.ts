@@ -103,7 +103,7 @@ const isoDate = (date: Date) => date.toISOString().slice(0, 10)
 
 /** Each member's super profile for the financial year (current by default) with the linked account's balance. */
 export async function listSuperProfiles(ctx: NestContext, input: z.infer<typeof listSuperInput>) {
-  const financialYear = financialYearOrCurrent(ctx, input.financial_year)
+  const financialYear = await financialYearOrCurrent(ctx, input.financial_year)
   const [members, profiles, accounts] = await Promise.all([
     listMembers(ctx),
     selectAll<SuperProfileRecord>(ctx, 'super_profile', { financial_year: financialYear }),
@@ -142,7 +142,7 @@ export async function setSuperProfile(
   input: z.infer<typeof setSuperProfileInput>,
 ) {
   const member = await resolveMember(ctx, input.member)
-  const financialYear = financialYearOrCurrent(ctx, input.financial_year)
+  const financialYear = await financialYearOrCurrent(ctx, input.financial_year)
   const existing = (
     await selectAll<SuperProfileRecord>(ctx, 'super_profile', {
       member_id: member.id,
@@ -227,7 +227,7 @@ export async function listSuperContributions(
   ctx: NestContext,
   input: z.infer<typeof listSuperContributionsInput>,
 ) {
-  const financialYear = financialYearOrCurrent(ctx, input.financial_year)
+  const financialYear = await financialYearOrCurrent(ctx, input.financial_year)
   const [rows, members] = await Promise.all([
     selectAll<ContributionRecord>(ctx, 'super_contribution', { financial_year: financialYear }),
     listMembers(ctx),
@@ -321,7 +321,7 @@ export async function addSuperContribution(
   const row = await resolveContribution(
     ctx,
     null,
-    { member_id: member.id, financial_year: financialYearOrCurrent(ctx, financial_year) },
+    { member_id: member.id, financial_year: await financialYearOrCurrent(ctx, financial_year) },
     rest,
   )
   const id = await insertRow(ctx, 'super_contribution', { household_id: ctx.householdId, ...row })

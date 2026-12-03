@@ -10,7 +10,7 @@ import {
   isBudgetLineRetired,
   type Frequency,
 } from '@nest/plan'
-import { financialYearForDate } from '@nest/tax'
+import { financialYearInTimeZone } from '@nest/tax'
 import {
   householdTimeZone,
   householdToday,
@@ -215,7 +215,8 @@ export async function listWishlist(ctx: NestContext) {
  */
 export async function getFortnightlyBuffer(ctx: NestContext) {
   const now = ctx.now()
-  const financialYear = financialYearForDate(now)
+  const timeZone = await householdTimeZone(ctx)
+  const financialYear = financialYearInTimeZone(now, timeZone)
   const scoped = { financial_year: financialYear }
   const [
     inflows,
@@ -229,7 +230,6 @@ export async function getFortnightlyBuffer(ctx: NestContext) {
     temporaryItems,
     savingsGoals,
     accounts,
-    timeZone,
   ] = await Promise.all([
     selectAll<BudgetSummaryBundle['inflows'][number]>(ctx, 'inflows'),
     selectAll<BudgetSummaryBundle['taxProfiles'][number]>(ctx, 'tax_profile', scoped),
@@ -242,7 +242,6 @@ export async function getFortnightlyBuffer(ctx: NestContext) {
     selectAll<BudgetSummaryBundle['temporaryItems'][number]>(ctx, 'temporary_item'),
     selectAll<BudgetSummaryBundle['savingsGoals'][number]>(ctx, 'savings_goal'),
     selectAll<AccountRecord>(ctx, 'accounts_with_balance'),
-    householdTimeZone(ctx),
   ])
   const savers: SaverRow[] = accounts
     .filter((account) => account.source === 'up' && account.type === 'savings')

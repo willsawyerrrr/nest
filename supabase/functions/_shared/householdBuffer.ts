@@ -13,6 +13,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { BudgetSummaryBundle, SaverRow } from '@nest/household'
+import { financialYearInTimeZone } from '@nest/tax'
 
 /** A raw `accounts` row, as much of it as the saver derivation reads. */
 export interface AccountRow {
@@ -74,16 +75,30 @@ export async function readHouseholdTable(
 
 /**
  * Loads every table {@link summariseHouseholdFromRows} reads for one household.
- * The financial-year-scoped tables are filtered to `financialYear`, matching how
- * each PWA hook scopes its own read.
+ * The financial-year-scoped tables are filtered to the year containing the
+ * household's local day at `now`, matching how each PWA hook scopes its own read.
  */
 export async function loadBudgetSummaryBundle(
   admin: SupabaseClient,
   householdId: string,
-  financialYear: number,
+  now: Date,
 ): Promise<BudgetSummaryBundle> {
   const forHousehold = (table: string, fy?: number) =>
     readHouseholdTable(admin, householdId, table, fy)
+
+  const household = await admin
+    .from('households')
+    .select('timezone')
+    .eq('id', householdId)
+    .maybeSingle()
+  if (household.error) {
+    throw new Error(`Failed to read households: ${household.error.message}`)
+  }
+  if (!household.data) {
+    throw new Error(`No household ${householdId}`)
+  }
+  const timeZone = household.data.timezone as string
+  const financialYear = financialYearInTimeZone(now, timeZone)
 
   const [
     inflows,
@@ -98,7 +113,6 @@ export async function loadBudgetSummaryBundle(
     savingsGoals,
     accounts,
     accountBalances,
-    household,
   ] = await Promise.all([
     forHousehold('inflows'),
     forHousehold('tax_profile', financialYear),
@@ -112,14 +126,7 @@ export async function loadBudgetSummaryBundle(
     forHousehold('savings_goal'),
     forHousehold('accounts'),
     forHousehold('account_balance'),
-    admin.from('households').select('timezone').eq('id', householdId).maybeSingle(),
   ])
-  if (household.error) {
-    throw new Error(`Failed to read households: ${household.error.message}`)
-  }
-  if (!household.data) {
-    throw new Error(`No household ${householdId}`)
-  }
 
   return {
     inflows,
@@ -133,6 +140,6 @@ export async function loadBudgetSummaryBundle(
     temporaryItems,
     savingsGoals,
     savers: toSaverRows(accounts, accountBalances),
-    timeZone: household.data.timezone as string,
+    timeZone,
   }
 }

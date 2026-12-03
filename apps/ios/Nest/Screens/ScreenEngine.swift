@@ -92,10 +92,8 @@ enum ScreenEngine {
         }
     }
 
-    static func financialYearOptions(_ input: FinancialYearOptionsInput) async throws
-        -> FinancialYearOptions
-    {
-        do { return try await shared.value.financialYearOptions(input) } catch {
+    static func financialYearOptions() async throws -> FinancialYearOptions {
+        do { return try await shared.value.financialYearOptions() } catch {
             throw NestError(.unknown)
         }
     }

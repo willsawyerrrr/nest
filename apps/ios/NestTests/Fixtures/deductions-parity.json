@@ -78,44 +78,12 @@
       }
     }
   ],
-  "years": [
-    {
-      "input": {
-        "now": "2026-06-30T23:59:59Z"
-      },
-      "expected": {
-        "current": 2026,
-        "available": [
-          2027,
-          2026
-        ]
-      }
-    },
-    {
-      "input": {
-        "now": "2026-07-01T00:00:00Z"
-      },
-      "expected": {
-        "current": 2027,
-        "available": [
-          2027,
-          2026
-        ]
-      }
-    },
-    {
-      "input": {
-        "now": "2027-03-15T10:00:00Z"
-      },
-      "expected": {
-        "current": 2027,
-        "available": [
-          2027,
-          2026
-        ]
-      }
-    }
-  ],
+  "years": {
+    "available": [
+      2027,
+      2026
+    ]
+  },
   "household": {
     "rows": {
       "deductions": [

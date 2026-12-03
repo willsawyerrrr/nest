@@ -6,7 +6,7 @@ import {
   financialYearForDate,
   workFromHomeDeductionCents,
 } from '@nest/tax'
-import { resolveMember, selectAll, type NestContext } from '../context.ts'
+import { householdFinancialYear, resolveMember, selectAll, type NestContext } from '../context.ts'
 import { fixedError, ToolError } from '../errors.ts'
 import {
   MAX_REMOTE_CONTENT_LENGTH,
@@ -92,7 +92,7 @@ export const listDeductionsInput = z.object({
 
 /** Lists deductions (default: the current financial year) with their group and whether a receipt is stored. */
 export async function listDeductions(ctx: NestContext, input: z.infer<typeof listDeductionsInput>) {
-  const financialYear = input.financial_year ?? financialYearForDate(ctx.now())
+  const financialYear = input.financial_year ?? (await householdFinancialYear(ctx))
   const member = input.member === undefined ? null : await resolveMember(ctx, input.member)
   const [deductions, groups, receipts, members] = await Promise.all([
     selectAll<DeductionRow>(ctx, 'deduction', { financial_year: financialYear }),

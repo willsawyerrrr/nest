@@ -471,14 +471,8 @@ struct DeductionFigures: Codable, Equatable, Sendable {
         apportionedCents: 0)
 }
 
-/// The engine's `FinancialYearOptionsInput`: the ISO 8601 instant picking the current year.
-struct FinancialYearOptionsInput: Encodable, Equatable, Sendable {
-    var now: String
-}
-
-/// The current financial year and every year with a published tax config, most recent first.
+/// Every financial year with a published tax config, most recent first.
 struct FinancialYearOptions: Codable, Equatable, Sendable {
-    var current: Int
     var available: [Int]
 }
 

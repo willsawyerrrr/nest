@@ -48,7 +48,7 @@ export async function listTaxProfiles(
   ctx: NestContext,
   input: z.infer<typeof listTaxProfilesInput>,
 ) {
-  const financialYear = financialYearOrCurrent(ctx, input.financial_year)
+  const financialYear = await financialYearOrCurrent(ctx, input.financial_year)
   const [members, profiles] = await Promise.all([
     selectAll<MemberRecord>(ctx, 'members'),
     selectAll<TaxProfileRecord>(ctx, 'tax_profile', { financial_year: financialYear }),
@@ -76,7 +76,7 @@ export async function listTaxProfiles(
  */
 export async function setTaxProfile(ctx: NestContext, input: z.infer<typeof setTaxProfileInput>) {
   const member = await resolveMember(ctx, input.member)
-  const financialYear = financialYearOrCurrent(ctx, input.financial_year)
+  const financialYear = await financialYearOrCurrent(ctx, input.financial_year)
   const existing = (
     await selectAll<TaxProfileRecord>(ctx, 'tax_profile', {
       member_id: member.id,
@@ -148,7 +148,7 @@ export async function setHelpDebt(ctx: NestContext, input: z.infer<typeof setHel
  * payslip withholding or add savings-goal interest.
  */
 export async function getTaxEstimate(ctx: NestContext, input: z.infer<typeof getTaxEstimateInput>) {
-  const financialYear = financialYearOrCurrent(ctx, input.financial_year)
+  const financialYear = await financialYearOrCurrent(ctx, input.financial_year)
   const config = configsByYear[financialYear]
   if (!config) {
     throw invalid('No tax configuration is published for that financial year.')

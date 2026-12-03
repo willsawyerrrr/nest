@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { availableFinancialYears } from '@nest/household'
-import {
-  carExpenseDeductionCents,
-  configsByYear,
-  financialYearForDate,
-  workFromHomeDeductionCents,
-} from '@nest/tax'
+import { carExpenseDeductionCents, configsByYear, workFromHomeDeductionCents } from '@nest/tax'
 import type { Tables } from './database.types'
 import { droppedGroupId, groupDropId, UNGROUPED_DROP_ID } from './deductionDrop'
 import { groupDeductions } from './deductionGroups'
@@ -124,15 +119,7 @@ const figures = figureInputs.map((input) => {
   }
 })
 
-const years = ['2026-06-30T23:59:59Z', '2026-07-01T00:00:00Z', '2027-03-15T10:00:00Z'].map(
-  (now) => ({
-    input: { now },
-    expected: {
-      current: financialYearForDate(new Date(now)),
-      available: [...availableFinancialYears],
-    },
-  }),
-)
+const years = { available: [...availableFinancialYears] }
 
 const memberGroups = groups.filter((g) => g.member_id === 'm1' && g.financial_year === 2027)
 const memberDeductions = deductions.filter((d) => d.member_id === 'm1')

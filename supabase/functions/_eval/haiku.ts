@@ -231,6 +231,9 @@ export interface ClaudeRunResult extends RunResult {
   stopReason?: string | null
 }
 
+/** The longest reply text kept on a run that called no tool. */
+export const REPLY_LIMIT = 500
+
 export interface ClaudeEngineResults extends EngineResults {
   results: Record<string, ClaudeRunResult>
   repeats: Record<string, ClaudeRunResult[]>
@@ -288,7 +291,13 @@ export async function runOnce(
   if (message.stop_reason === 'refusal') return { ...usage, error: 'refused' }
   if (message.stop_reason === 'max_tokens') return { ...usage, error: 'cut_short' }
   const toolUse = message.content.find((block) => block.type === 'tool_use')
-  if (!toolUse) return { ...usage, error: 'no_tool_call' }
+  if (!toolUse) {
+    const reply = message.content
+      .flatMap((block) => block.type === 'text' ? [block.text] : [])
+      .join('\n')
+      .slice(0, REPLY_LIMIT)
+    return { ...usage, error: 'no_tool_call', reply }
+  }
   const raw = EXTRACTOR_SPECS[kind].read(toolUse.input)
   return raw ? { ...usage, raw } : { ...usage, error: 'malformed' }
 }

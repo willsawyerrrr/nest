@@ -404,7 +404,7 @@ and 1 at a tenth of it or free (log scale, 0 at ten times), latency as one
 minus p95 over the type's limit, offline and coverage as stated. Run the report
 over T3 alone as well as over the whole corpus; the gates apply to each.
 
-| Arm        | Accuracy (CI) | Wrong-confident (upper) | Decline | Cannot-answer | p95 latency | $/1000 | Offline | Coverage | Gates | Score |
+| Arm        | Accuracy (CI) | Wrong-confident (upper) | Decline | Cannot-answer (missed read) | p95 latency | $/1000 | Offline | Coverage | Gates | Score |
 | ---------- | ------------- | ----------------------- | ------- | ------------- | ----------- | ------ | ------- | -------- | ----- | ----- |
 | On-device  |               |                         |         |               |             | 0      | yes     |          |       |       |
 | PCC        |               |                         |         |               |             | 0      | no      |          |       |       |

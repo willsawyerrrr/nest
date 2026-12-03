@@ -50,7 +50,9 @@ struct SpendRulesContent: Equatable, Sendable {
     let rows: SpendRulesRows
     let target: SpendTarget
     let targets: SpendTargets
+    /// The household's local day.
     let today: String
+    /// In the household's timezone, whose local day dates each timestamp.
     let calendar: Calendar
 
     var rules: [SpendRuleRow] {
@@ -181,7 +183,8 @@ final class SpendRulesViewModel {
     let target: SpendTarget
     private let data: NestData
     private let now: @Sendable () -> Date
-    private let calendar: Calendar
+    /// Local days are read in the household's timezone once its row is read.
+    private var calendar: Calendar
 
     init(
         target: SpendTarget, data: NestData = .live, now: @escaping @Sendable () -> Date = Date.init,
@@ -193,13 +196,15 @@ final class SpendRulesViewModel {
         self.calendar = calendar
     }
 
-    var today: String { InflowsPresentation.isoDate(now()) }
+    /// The household's local day.
+    var today: String { InflowsPresentation.isoDate(now(), in: calendar.timeZone) }
 
     /// What every rule write invalidates.
     static let invalidated = SpendReads.ruleWrites
 
     /// Streams the rows until the fresh fetch lands. Call from `.task`.
     func load() async {
+        calendar = await data.householdCalendar(calendar)
         let today = today
         let userID = try? await data.userID()
         let stream = RowsCombiner.stream(

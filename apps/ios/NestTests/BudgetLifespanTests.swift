@@ -120,6 +120,36 @@ import Testing
         // 11:30pm on 30 November in Brisbane, already 1 December in Sydney.
         #expect(active("2026-11-30T13:30:00Z") == ["retires"])
     }
+
+    private static func household(_ timezone: String) -> Household {
+        Household(
+            createdAt: "2026-01-01T00:00:00Z", id: "h1", inviteCode: nil, inviteCodeExpiresAt: nil,
+            name: "Home", payAccountId: nil, timezone: timezone, updatedAt: "2026-01-01T00:00:00Z")
+    }
+
+    @Test func everyScreenReadsTodayInTheHouseholdsTimezone() {
+        // 11:30pm on 30 November in Perth, already 1 December in Sydney.
+        let instant = ISO8601DateFormatter().date(from: "2026-11-30T15:30:00Z")!
+        let perth = [Self.household("Australia/Perth")]
+        let sydney = [Self.household("Australia/Sydney")]
+
+        var budget = BudgetRows()
+        budget.households = perth
+        #expect(budget.input(now: instant).today == "2026-11-30")
+        budget.households = sydney
+        #expect(budget.input(now: instant).today == "2026-12-01")
+
+        var summary = SummaryRows()
+        summary.households = perth
+        #expect(summary.input(now: instant).bundle.timeZone == "Australia/Perth")
+
+        var netWorth = NetWorthRows()
+        netWorth.households = sydney
+        #expect(netWorth.input(horizon: .fiveYears, now: instant).timeZone == "Australia/Sydney")
+
+        #expect(GoalsRows(households: sydney).timeZone.identifier == "Australia/Sydney")
+        #expect(InflowsRows(households: perth).timeZone.identifier == "Australia/Perth")
+    }
 }
 
 /// The Budget screen viewing an earlier fortnight: the items in the plan then,

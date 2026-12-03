@@ -320,7 +320,8 @@ struct GiftsPresentation: Equatable, Sendable {
         let claimed = Set(rows.purchases.compactMap(\.transactionId))
             .union(rows.dismissals.map(\.transactionId))
         return rows.transactions.filter { !claimed.contains($0.id) }
-            .sorted(by: Self.transactionsNewestFirst).map { Self.candidate($0, dismissalID: nil) }
+            .sorted(by: Self.transactionsNewestFirst)
+            .map { Self.candidate($0, dismissalID: nil, calendar: rows.calendar) }
     }
 
     /// Candidates set aside as "not a gift", newest first. A dismissal with no
@@ -330,7 +331,7 @@ struct GiftsPresentation: Equatable, Sendable {
             rows.dismissals.map { ($0.transactionId, $0.id) }, uniquingKeysWith: { first, _ in first })
         return rows.transactions.filter { dismissals[$0.id] != nil }
             .sorted(by: Self.transactionsNewestFirst)
-            .map { Self.candidate($0, dismissalID: dismissals[$0.id]) }
+            .map { Self.candidate($0, dismissalID: dismissals[$0.id], calendar: rows.calendar) }
     }
 
     /// The recipients a purchase can be linked to, name-ordered, each with their
@@ -397,12 +398,12 @@ struct GiftsPresentation: Equatable, Sendable {
         a.postedAt == b.postedAt ? a.id < b.id : a.postedAt > b.postedAt
     }
 
-    private static func candidate(_ transaction: LedgerTransaction, dismissalID: String?)
-        -> GiftCandidate
-    {
+    private static func candidate(
+        _ transaction: LedgerTransaction, dismissalID: String?, calendar: Calendar
+    ) -> GiftCandidate {
         GiftCandidate(
             transactionId: transaction.id, description: transaction.description,
-            amountCents: abs(transaction.amountCents), postedOn: localDate(transaction.postedAt),
+            amountCents: abs(transaction.amountCents), postedOn: localDate(transaction.postedAt, calendar: calendar),
             pending: transaction.status == "pending", dismissalId: dismissalID)
     }
 

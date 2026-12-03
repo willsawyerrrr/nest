@@ -61,7 +61,8 @@ final class ActualSpendViewModel {
     /// cached first. Call from `.task(id: request)`.
     func load() async {
         let request = request
-        let today = InflowsPresentation.isoDate(now())
+        let today = InflowsPresentation.isoDate(
+            now(), in: await data.householdCalendar(.current).timeZone)
         var loaded: SpendPeriod?
         error = nil
         do {

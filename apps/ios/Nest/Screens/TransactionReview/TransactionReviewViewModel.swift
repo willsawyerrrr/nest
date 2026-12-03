@@ -17,7 +17,8 @@ final class TransactionReviewViewModel {
 
     private let data: NestData
     private let focusID: String?
-    private let calendar: Calendar
+    /// Local days are read in the household's timezone once its row is read.
+    private var calendar: Calendar
     private let dismissals: RuleSuggestionDismissals
     private let now: @Sendable () -> Date
 
@@ -35,6 +36,7 @@ final class TransactionReviewViewModel {
     /// Streams the screen's rows until the fresh fetch lands, then reads where
     /// each transaction counts. Call from `.task`.
     func load() async {
+        calendar = await data.householdCalendar(calendar)
         let userID = try? await data.userID()
         let stream = RowsCombiner.stream(
             initial: TransactionReviewRows(),

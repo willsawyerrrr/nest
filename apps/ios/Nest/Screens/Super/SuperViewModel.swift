@@ -118,12 +118,13 @@ final class SuperViewModel {
             values: AccountBalanceUpsert(
                 accountID: accountID, householdID: household, balanceCents: values.balanceCents),
             onConflict: "account_id", also: accountTables)
+        let timeZone = await data.householdCalendar(.current).timeZone
         try await data.upsert(
             SuperProfile.self,
             values: SuperProfileUpsert(
                 householdID: household, financialYear: content.financialYear, memberID: member.id,
                 fundName: fundName, linkedAccountID: accountID,
-                balanceAsOf: PayslipDraft.todayIso(now())),
+                balanceAsOf: PayslipDraft.iso(now(), timeZone: timeZone)),
             onConflict: "member_id,financial_year")
         await load()
     }

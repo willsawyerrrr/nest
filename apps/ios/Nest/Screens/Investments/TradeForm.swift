@@ -27,7 +27,7 @@ struct TradeForm: View {
     @State private var error: String?
 
     init(
-        memberID: String, editing: Trade?, initial: TradeValues? = nil,
+        memberID: String, editing: Trade?, initial: TradeValues? = nil, today: String,
         presentation: InvestmentsPresentation,
         figures: @escaping (TradeFiguresInput) async -> TradeFigures?,
         attachment: AnyView? = nil, busy: Bool = false, showFields: Bool = true,
@@ -48,7 +48,6 @@ struct TradeForm: View {
         self.register = register
         self.onSubmit = onSubmit
         self.onCancel = onCancel
-        let today = Self.iso(Date())
         _draft = State(
             initialValue: editing.map(TradeDraft.init(trade:))
                 ?? initial.map { TradeDraft(values: $0, today: today) }

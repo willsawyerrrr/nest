@@ -43,11 +43,13 @@ final class PayslipsViewModel {
     /// Streams the screen's rows until the fresh fetch lands. Call from `.task`.
     func load() async {
         let year = financialYear
+        let calendar = await data.householdCalendar(.current)
         let stream = RowsCombiner.stream(
-            initial: PayslipsRows(), sources: PayslipsRows.sources(financialYear: year), data: data)
+            initial: PayslipsRows(), sources: PayslipsRows.sources(financialYear: year, calendar: calendar),
+            data: data)
         do {
             for try await snapshot in stream {
-                let overview = try await measure(snapshot.rows.input(financialYear: year))
+                let overview = try await measure(snapshot.rows.input(financialYear: year, calendar: calendar))
                 state = .loaded(
                     PayslipsContent(rows: snapshot.rows, overview: overview, financialYear: year),
                     isRefreshing: snapshot.isCached, refreshError: nil)

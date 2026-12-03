@@ -354,6 +354,7 @@ private let targets = SpendTargets(
         var rules = "[]"
         var itemRules = "[]"
         var preview = "[]"
+        var households = "[]"
         var failing: Set<String> = []
         private let lock = NSLock()
         private var recorded: [(path: String, body: [String: Any])] = []
@@ -383,15 +384,18 @@ private let targets = SpendTargets(
                 )
             case "preview_spend_rule": return (200, preview)
             case "create_spend_rule": return (200, "\"s9\"")
+            case "households": return (200, households)
             default: return (200, "[]")
             }
         }
     }
 
-    private func model(_ server: Server, target: SpendTarget = .budgetLine("g")) -> SpendRulesViewModel {
+    private func model(
+        _ server: Server, target: SpendTarget = .budgetLine("g"), calendar: Calendar = utc
+    ) -> SpendRulesViewModel {
         SpendRulesViewModel(
             target: target, data: data(server), now: { Date(timeIntervalSince1970: 1_795_395_600) },
-            calendar: utc)
+            calendar: calendar)
     }
 
     private func data(_ server: Server) -> NestData {
@@ -466,6 +470,32 @@ private let targets = SpendTargets(
     private func loaded(_ model: SpendRulesViewModel) async throws -> SpendRulesContent {
         await model.load()
         return try #require(model.state.value)
+    }
+
+    @Test func datesARuleInTheHouseholdsTimezoneNotTheDevices() async throws {
+        let server = Server()
+        server.households = """
+            [{"id":"h","name":"Home","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z",\
+            "invite_code":null,"invite_code_expires_at":null,"pay_account_id":null,\
+            "timezone":"Australia/Sydney"}]
+            """
+        // Backdated to 1 Jan: midnight in Sydney, still 31 Dec in Brisbane.
+        server.rules = """
+            [{"id":"s1","household_id":"h","target_kind":"budget_line","budget_line_id":"g",\
+            "allowance_member_id":null,"created_at":null,"version":1,"valid_from":null,\
+            "first_valid_from":"2025-12-31T13:00:00+00:00","sort_order":1,\
+            "description_pattern":"Woolworths","description_match":"contains","up_category_ids":null,\
+            "account_ids":null,"amount_cents":null,"amount_min_cents":null,"amount_max_cents":null,\
+            "text_pattern":null}]
+            """
+        var brisbane = Calendar(identifier: .gregorian)
+        brisbane.timeZone = TimeZone(identifier: "Australia/Brisbane")!
+        let model = model(server, calendar: brisbane)
+        await model.load()
+
+        let content = try #require(model.state.value)
+        #expect(content.rules.first?.since == "Applies from 1 Jan 2026")
+        #expect(content.calendar.timeZone.identifier == "Australia/Sydney")
     }
 
     @Test func createsARuleForItsTargetAndReloads() async throws {

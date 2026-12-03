@@ -44,7 +44,7 @@ struct EquityGrantFormView: View {
     @State private var error: String?
 
     init(
-        memberID: String, editing: EquityGrant?,
+        memberID: String, editing: EquityGrant?, today: String,
         onSubmit: @escaping (EquityGrantInput) async throws -> Void, onCancel: @escaping () -> Void
     ) {
         self.memberID = memberID
@@ -53,7 +53,7 @@ struct EquityGrantFormView: View {
         self.onCancel = onCancel
         _draft = State(
             initialValue: editing.map(GrantDraft.init(grant:))
-                ?? GrantDraft(today: PayslipDraft.todayIso()))
+                ?? GrantDraft(today: today))
     }
 
     var body: some View {
@@ -120,7 +120,7 @@ struct EquityExerciseFormView: View {
     @State private var error: String?
 
     init(
-        memberID: String, grants: [EquityGrant], rows: EquityRows, editing: EquityExercise?,
+        memberID: String, grants: [EquityGrant], rows: EquityRows, editing: EquityExercise?, today: String,
         onSubmit: @escaping (EquityExerciseInput) async throws -> Void,
         onCancel: @escaping () -> Void
     ) {
@@ -132,7 +132,7 @@ struct EquityExerciseFormView: View {
         self.onCancel = onCancel
         _draft = State(
             initialValue: editing.map(ExerciseDraft.init(exercise:))
-                ?? ExerciseDraft(grants: grants, today: PayslipDraft.todayIso()))
+                ?? ExerciseDraft(grants: grants, today: today))
     }
 
     private var grant: EquityGrant? { grants.first { $0.id == draft.grantID } }
@@ -203,7 +203,7 @@ struct EquitySaleFormView: View {
     @State private var error: String?
 
     init(
-        memberID: String, grants: [EquityGrant], rows: EquityRows, editing: EquitySale?,
+        memberID: String, grants: [EquityGrant], rows: EquityRows, editing: EquitySale?, today: String,
         onSubmit: @escaping (EquitySaleInput) async throws -> Void, onCancel: @escaping () -> Void
     ) {
         self.memberID = memberID
@@ -214,7 +214,7 @@ struct EquitySaleFormView: View {
         self.onCancel = onCancel
         _draft = State(
             initialValue: editing.map(SaleDraft.init(sale:))
-                ?? SaleDraft(grants: grants, today: PayslipDraft.todayIso()))
+                ?? SaleDraft(grants: grants, today: today))
     }
 
     private var grant: EquityGrant? { grants.first { $0.id == draft.grantID } }

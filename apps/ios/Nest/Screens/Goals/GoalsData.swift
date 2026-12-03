@@ -23,6 +23,9 @@ struct GoalsRows: Codable, Sendable, Equatable {
     var budgetLines: [BudgetLine] = []
     var savers: [AccountWithBalance] = []
     var members: [Member] = []
+    /// The household row, whose timezone decides which budget lines apply today;
+    /// absent from rows cached or captured before it was read.
+    var households: [Household]?
 
     static var sources: [TableSource<GoalsRows>] {
         [
@@ -36,8 +39,12 @@ struct GoalsRows: Codable, Sendable, Equatable {
                 order: [Order(column: "name")]
             ) { $0.savers = $1 },
             .table(Member.self) { $0.members = $1 },
+            .table(Household.self) { $0.households = $1 },
         ]
     }
+
+    /// The household's timezone (`households.timezone`); the device's until it loads.
+    var timeZone: TimeZone { Household.timeZone(of: households) }
 
     var saverList: [GoalSaver] { savers.compactMap(GoalSaver.init) }
 
@@ -62,9 +69,9 @@ struct GoalsRows: Codable, Sendable, Equatable {
     }
 
     /// Each goal's fortnightly funding: the sum of the fortnightly figures of its
-    /// linked lines active on the local day at `now`.
+    /// linked lines active on the household's local day at `now`.
     func contributions(overview: BudgetOverview, now: Date) -> [String: Int] {
-        let today = InflowsPresentation.isoDate(now)
+        let today = InflowsPresentation.isoDate(now, in: timeZone)
         var totals: [String: Int] = [:]
         for (line, amounts) in zip(budgetLines, overview.lines) where line.isActive(on: today) {
             if let goalID = line.goalId { totals[goalID, default: 0] += Int(amounts.fortnightlyCents) }

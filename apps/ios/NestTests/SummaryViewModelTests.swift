@@ -141,7 +141,7 @@ private enum Fixtures {
             Set(server.paths) == [
                 "inflows", "tax_profile", "super_contribution", "help_debt", "deduction", "members",
                 "budget_line", "member_allowance", "temporary_item", "savings_goal",
-                "accounts_with_balance", "notification_preference",
+                "accounts_with_balance", "notification_preference", "households",
             ])
     }
 

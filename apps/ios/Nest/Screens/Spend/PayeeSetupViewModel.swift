@@ -91,7 +91,8 @@ final class PayeeSetupViewModel {
 
     private let data: NestData
     private let now: @Sendable () -> Date
-    private let calendar: Calendar
+    /// Local days are read in the household's timezone once its row is read.
+    private var calendar: Calendar
     private let dismissals: RuleSuggestionDismissals
     private var lines: [BudgetLine] = []
 
@@ -105,6 +106,7 @@ final class PayeeSetupViewModel {
         self.dismissals = dismissals
     }
 
+    /// The household's local day.
     var today: String { InflowsPresentation.isoDate(now(), in: calendar.timeZone) }
 
     /// The first local day the screen reads: three calendar months before today.
@@ -113,6 +115,7 @@ final class PayeeSetupViewModel {
     /// Streams the rows until the fresh fetch lands, then reads the member
     /// choices made for the payees. Call from `.task`.
     func load() async {
+        calendar = await data.householdCalendar(calendar)
         let today = today
         let userID = try? await data.userID()
         let stream = RowsCombiner.stream(

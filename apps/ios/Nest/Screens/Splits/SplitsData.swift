@@ -35,7 +35,7 @@ struct SplitsRows: Codable, Sendable, Equatable {
     /// The household's timezone (`households.timezone`), whose local day decides
     /// which budget lines apply; the device's until the household row loads.
     var timeZone: TimeZone {
-        household.flatMap { TimeZone(identifier: $0.timezone) } ?? .current
+        household?.timeZone ?? .current
     }
 
     /// The local day (`YYYY-MM-DD`) `now` falls on in the household's timezone.

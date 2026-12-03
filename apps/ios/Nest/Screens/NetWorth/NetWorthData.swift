@@ -30,6 +30,9 @@ struct NetWorthRows: Codable, Sendable, Equatable {
     var equityExercises: [EquityExercise] = []
     var equitySales: [EquitySale] = []
     var trades: [Trade] = []
+    /// The household row, whose timezone decides which budget lines apply today;
+    /// absent from rows cached or captured before it was read.
+    var households: [Household]?
 
     /// The tables, scoped to `financialYear` where the PWA hooks scope them and
     /// ordered as they read them.
@@ -61,8 +64,12 @@ struct NetWorthRows: Codable, Sendable, Equatable {
             .table(
                 Trade.self, order: [Order(column: "traded_on"), Order(column: "created_at")]
             ) { $0.trades = $1 },
+            .table(Household.self) { $0.households = $1 },
         ]
     }
+
+    /// The household's timezone (`households.timezone`); the device's until it loads.
+    var timeZone: TimeZone { Household.timeZone(of: households) }
 
     /// The engine input at `now` for `horizon`.
     func input(horizon: ProjectionHorizon, now: Date) -> NetWorthInput {
@@ -73,7 +80,7 @@ struct NetWorthRows: Codable, Sendable, Equatable {
             budgetLines: budgetLines, equityGrants: equityGrants,
             equityExercises: equityExercises, equitySales: equitySales, trades: trades,
             horizon: horizon.rawValue, now: SummaryRows.iso(now),
-            timeZone: TimeZone.current.identifier)
+            timeZone: timeZone.identifier)
     }
 
     /// The rows with the planning sandbox laid over the three tables it covers here.

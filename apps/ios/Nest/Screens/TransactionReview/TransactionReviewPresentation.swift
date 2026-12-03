@@ -8,6 +8,8 @@ struct ReviewRow: Equatable, Sendable, Identifiable {
     /// Account, the saver Up covered it from, and local date, e.g.
     /// `2Up Spending · Covered from Holidays · 20 Nov 2026`.
     let meta: String
+    /// The local `yyyy-MM-dd` day the transaction posted.
+    let postedOn: String
     /// `Parent › Child`, or `Uncategorised`.
     let category: String
     let pending: Bool
@@ -29,7 +31,7 @@ struct ReviewRow: Equatable, Sendable, Identifiable {
     /// The deduction form's prefill, offered for an outflow with no deduction yet.
     var deductionDraft: TransactionDeductionDraft? {
         transaction.amountCents < 0 && !hasDeduction
-            ? TransactionDeductionDraft(transaction: transaction) : nil
+            ? TransactionDeductionDraft(transaction: transaction, date: postedOn) : nil
     }
 }
 
@@ -77,12 +79,13 @@ struct TransactionReviewPresentation: Equatable, Sendable {
         _ transaction: LedgerTransaction, categories: [UpCategory], accountName: String?,
         coveredFrom: String? = nil, hasDeduction: Bool = false, countsToward: CountsToward? = nil, calendar: Calendar = .current
     ) -> ReviewRow {
-        let date = BudgetPresentation.date(
-            GiftsPresentation.localDate(transaction.postedAt, calendar: calendar))
+        let postedOn = GiftsPresentation.localDate(transaction.postedAt, calendar: calendar)
+        let date = BudgetPresentation.date(postedOn)
         return ReviewRow(
             transaction: transaction,
             title: transaction.description.isEmpty ? "Card purchase" : transaction.description,
             meta: [accountName, coveredFrom, date].compactMap { $0 }.joined(separator: " · "),
+            postedOn: postedOn,
             category: UpCategories.label(categories, transaction.externalCategory) ?? "Uncategorised",
             pending: transaction.status == "pending",
             reviewed: transaction.reviewedAt != nil,

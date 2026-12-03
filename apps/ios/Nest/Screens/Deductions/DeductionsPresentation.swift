@@ -83,11 +83,12 @@ struct TransactionDeductionDraft: Hashable, Sendable {
         self.date = date
     }
 
-    init(transaction: LedgerTransaction, calendar: Calendar = .current) {
+    /// The draft for `transaction`, paid on the local day `date`.
+    init(transaction: LedgerTransaction, date: String) {
         transactionID = transaction.id
         description = transaction.description.isEmpty ? "Card purchase" : transaction.description
         amountCents = abs(transaction.amountCents)
-        date = GiftsPresentation.localDate(transaction.postedAt, calendar: calendar)
+        self.date = date
     }
 
     /// The financial year the deduction is claimed in.

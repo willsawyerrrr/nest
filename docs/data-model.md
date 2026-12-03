@@ -722,8 +722,8 @@ Discretionary lines may be drawn from.
     household's `timezone`: the engines take it as a required argument
     (`localIsoDate`'s zone, the summary and net-worth inputs' `timeZone`) with
     no fallback zone, and the PWA (`useHouseholdTimeZone`), the MCP server,
-    the edge functions and native Pay splits pass `households.timezone`;
-    the native app's other screens pass the device's timezone.
+    the edge functions and every native screen pass `households.timezone`
+    (the device's only until the household row loads).
   - **Delete or retire.** A manual line spending has ever counted toward (by a
     member choice, a rule, its own details, a suggestion, or the default) cannot be deleted:
     `prevent_budget_line_delete_with_spend` raises `budget_line_has_spend`, so

@@ -40,7 +40,7 @@ struct PayslipFormView: View {
 
     init(
         member: Member, inflows: [Inflow], mode: PayslipFormMode, household: String,
-        financialYear: Int, service: any PayslipsServicing, today: String = PayslipDraft.todayIso(),
+        financialYear: Int, service: any PayslipsServicing, today: String,
         cancelLabel: String = "Cancel", controls: DraftControls? = nil,
         onAddFiles: (([UploadRules.PickedFile]) -> Void)? = nil,
         onSubmit: @escaping (PayslipSubmission) async throws -> Void,

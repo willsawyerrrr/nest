@@ -109,7 +109,7 @@ private enum BudgetFixtures {
             Set(server.paths) == [
                 "budget_line", "member_allowance", "members", "account_directory", "savings_goal",
                 "temporary_item", "breakdown", "super_profile", "household_default_budget_line",
-                "budget_lines_with_counted_spend",
+                "budget_lines_with_counted_spend", "households",
             ])
     }
 

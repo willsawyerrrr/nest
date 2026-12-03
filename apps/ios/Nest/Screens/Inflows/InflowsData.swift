@@ -4,10 +4,13 @@ import Foundation
 struct InflowsRows: Codable, Sendable, Equatable {
     var inflows: [Inflow] = []
     var members: [Member] = []
+    /// The household row, whose timezone decides the local day an inflow ends on.
+    var households: [Household] = []
 
-    init(inflows: [Inflow] = [], members: [Member] = []) {
+    init(inflows: [Inflow] = [], members: [Member] = [], households: [Household] = []) {
         self.inflows = inflows
         self.members = members
+        self.households = households
     }
 
     /// A fixture or cached snapshot may carry only the inflows.
@@ -15,15 +18,20 @@ struct InflowsRows: Codable, Sendable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         inflows = try container.decode([Inflow].self, forKey: .inflows)
         members = try container.decodeIfPresent([Member].self, forKey: .members) ?? []
+        households = try container.decodeIfPresent([Household].self, forKey: .households) ?? []
     }
 
-    /// The two tables, the inflows ordered by name as the PWA reads them.
+    /// The tables, the inflows ordered by name as the PWA reads them.
     static var sources: [TableSource<InflowsRows>] {
         [
             .table(Inflow.self, order: [Order(column: "name")]) { $0.inflows = $1 },
             .table(Member.self) { $0.members = $1 },
+            .table(Household.self) { $0.households = $1 },
         ]
     }
+
+    /// The household's timezone (`households.timezone`); the device's until it loads.
+    var timeZone: TimeZone { Household.timeZone(of: households) }
 
     /// The engine input: the inflows, from which each fortnightly figure is drawn.
     var input: InflowsInput { InflowsInput(inflows: inflows) }

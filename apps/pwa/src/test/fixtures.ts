@@ -15,6 +15,12 @@ import type { TaxProfile } from '../hooks/useTaxProfiles'
 import type { TemporaryItem } from '../hooks/useTemporaryItems'
 import type { WishlistItem } from '../hooks/useWishlist'
 import {
+  spendChoices,
+  type CountsToward,
+  type CurrentSpendRule,
+  type SpendTargets,
+} from '../lib/countsToward'
+import {
   GIFT_TRANSACTION_CATEGORY,
   type GiftTransaction,
   type GiftTransactionDismissal,
@@ -399,6 +405,7 @@ export function makeReviewTransaction(
     notes: null,
     reviewed_at: null,
     category_flagged_wrong_at: null,
+    covered_from_account_id: null,
     ...overrides,
   }
 }
@@ -434,6 +441,60 @@ export function makeActualSpend(overrides: Partial<ActualSpend> = {}): ActualSpe
     previous: vi.fn(),
     next: vi.fn(),
     reload: vi.fn(),
+    ...overrides,
+  }
+}
+
+/** Builds the spend targets member `m1` sees: Groceries (Needs) and Rent (Needs, retired 1 Nov 2026), and their allowance. */
+export function makeSpendTargets(overrides: Partial<SpendTargets> = {}): SpendTargets {
+  return {
+    lines: [
+      makeBudgetLine({ id: 'l1', name: 'Groceries', line_group: 'needs' }),
+      makeBudgetLine({ id: 'l2', name: 'Rent', line_group: 'needs', retired_on: '2026-11-01' }),
+    ],
+    allowances: [makeMemberAllowance()],
+    members: [makeMember(), makeMember({ id: 'm2', name: 'Ada', user_id: 'u2' })],
+    currentMemberId: 'm1',
+    ...overrides,
+  }
+}
+
+/** Builds a live spend rule with no conditions set, sending spend to `l1`. */
+export function makeSpendRule(overrides: Partial<CurrentSpendRule> = {}): CurrentSpendRule {
+  return {
+    id: 'r1',
+    household_id: 'h1',
+    target_kind: 'budget_line',
+    budget_line_id: 'l1',
+    allowance_member_id: null,
+    description_pattern: null,
+    description_match: null,
+    up_category_ids: null,
+    account_ids: null,
+    amount_cents: null,
+    amount_min_cents: null,
+    amount_max_cents: null,
+    text_pattern: null,
+    sort_order: 0,
+    version: 1,
+    valid_from: null,
+    first_valid_from: null,
+    created_at: null,
+    ...overrides,
+  }
+}
+
+/** Builds where a transaction counts: Groceries by default, posted 20 Nov 2026. */
+export function makeCountsToward(overrides: Partial<CountsToward> = {}): CountsToward {
+  return {
+    name: 'Groceries',
+    reason: 'By default',
+    pending: false,
+    isChosen: false,
+    current: { kind: 'budget_line', id: 'l1' },
+    choices: spendChoices(makeSpendTargets(), '2026-11-20'),
+    postedOn: '2026-11-20',
+    prompt: null,
     ...overrides,
   }
 }

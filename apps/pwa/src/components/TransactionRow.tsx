@@ -25,6 +25,7 @@ import {
 } from '@tabler/icons-react'
 import { useIsWide } from '../hooks/useIsWide'
 import type { ReviewInput } from '../hooks/useTransactionReview'
+import { countsTowardSummary, type CountsToward, type SpendChoiceAction } from '../lib/countsToward'
 import { formatIsoDate, isoDate } from '../lib/dates'
 import { GIFT_TRANSACTION_CATEGORY } from '../lib/giftCandidates'
 import { createDeductionPath, isOutflow } from '../lib/transactionDeduction'
@@ -40,11 +41,18 @@ import {
   type UpCategory,
 } from '../lib/transactionReview'
 import { AppCard } from './AppCard'
+import { CountsTowardPicker } from './CountsTowardPicker'
 import { FormError } from './FormError'
 import { MoneyText } from './MoneyText'
 
 /** Saves a review of a transaction; rejects with a {@link ReviewError}. */
 type OnReview = (transactionId: string, input: ReviewInput) => Promise<void>
+
+/** Carries out a Counts toward action; resolves with the failure's fixed copy, or null. */
+export type OnSpendChoice = (
+  transactionId: string,
+  action: SpendChoiceAction,
+) => Promise<string | null>
 
 /** Which action is saving, so only its button shows progress. */
 type Action = 'confirm' | 'save' | 'gift'
@@ -87,18 +95,22 @@ function UpWords({ transaction }: { transaction: ReviewTransaction }) {
   )
 }
 
-/** The editor under an expanded row: category, Nest note, and the review actions. */
+/** The editor under an expanded row: category, where it counts, Nest note, and the review actions. */
 function ReviewForm({
   transaction,
   groups,
   deducted,
+  countsToward,
   onReview,
+  onSpendChoice,
   onGiftFiled,
 }: {
   transaction: ReviewTransaction
   groups: CategoryGroup[]
   deducted: boolean
+  countsToward: CountsToward | undefined
   onReview: OnReview
+  onSpendChoice: OnSpendChoice | undefined
   onGiftFiled: () => void
 }) {
   const [categoryId, setCategoryId] = useState(transaction.external_category)
@@ -138,6 +150,12 @@ function ReviewForm({
         disabled={!categorisable}
         description={categorisable ? undefined : 'Up does not let this transaction be categorised.'}
       />
+      {countsToward && onSpendChoice && (
+        <CountsTowardPicker
+          countsToward={countsToward}
+          onAction={(action) => onSpendChoice(transaction.id, action)}
+        />
+      )}
       <Textarea
         label="Nest note"
         placeholder="Only your household sees this"
@@ -193,8 +211,8 @@ function ReviewForm({
 
 /**
  * One transaction: a header summarising it — description, pending, transfer,
- * reviewed, wrong-category and deduction pills, who it belongs to when `attribution` is given,
- * account and date, Up's category and its words, the signed
+ * reviewed, wrong-category, deduction and new-payee pills, who it belongs to when `attribution` is given,
+ * account and date, Up's category, where its spend counts, and Up's words, the signed
  * amount — that expands to the review form, beside an "Open in Up" link that
  * stays outside the disclosure. Up exposes no cover data, so the link is how a
  * cover is fixed. Wide screens render a dense row, narrow ones a compact card.
@@ -208,9 +226,11 @@ export function TransactionRow({
   attribution,
   focused = false,
   deducted,
+  countsToward,
   selected,
   onSelect,
   onReview,
+  onSpendChoice,
   onGiftFiled,
 }: {
   transaction: ReviewTransaction
@@ -221,10 +241,13 @@ export function TransactionRow({
   attribution?: string
   focused?: boolean
   deducted: boolean
+  /** Where its spend counts; undefined for one that is not spend, or until that loads. */
+  countsToward?: CountsToward | undefined
   /** Whether the row is selected for a bulk action; undefined when it cannot be (already reviewed). */
   selected?: boolean | undefined
   onSelect?: (selected: boolean) => void
   onReview: OnReview
+  onSpendChoice?: OnSpendChoice
   onGiftFiled: () => void
 }) {
   const wide = useIsWide()
@@ -295,6 +318,11 @@ export function TransactionRow({
                   Deduction
                 </Badge>
               )}
+              {countsToward?.prompt?.kind === 'new_payee' && (
+                <Badge size="xs" color="info" variant="light" style={{ flexShrink: 0 }}>
+                  New payee
+                </Badge>
+              )}
             </Group>
             <Group gap="xxs" wrap="nowrap" style={{ minWidth: 0 }}>
               {attribution && (
@@ -309,6 +337,11 @@ export function TransactionRow({
             <Text size="xs" truncate>
               {category ?? 'Uncategorised'}
             </Text>
+            {countsToward && (
+              <Text size="xs" c="dimmed" truncate>
+                {countsTowardSummary(countsToward)}
+              </Text>
+            )}
             <UpWords transaction={transaction} />
           </Stack>
           <MoneyText
@@ -345,7 +378,9 @@ export function TransactionRow({
           transaction={transaction}
           groups={groups}
           deducted={deducted}
+          countsToward={countsToward}
           onReview={onReview}
+          onSpendChoice={onSpendChoice}
           onGiftFiled={onGiftFiled}
         />
       )}

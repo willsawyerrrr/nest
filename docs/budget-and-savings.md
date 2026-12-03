@@ -215,7 +215,7 @@ both match; where several items match, the longest name wins, then the amount
 closest to the spend. Its rules sheet shows the item's own rule at the top,
 read-only, and a transaction it caught reads "Matches the item’s details".
 
-The native Payees screen sets rules up a payee at a time: the past three months
+The Payees screen, native and PWA, sets rules up a payee at a time: the past three months
 of spending by payee, largest first, where sending a payee somewhere makes a
 "Payee is" rule applied over those months. Review asks where a new payee's
 spending counts (one an item's details caught is already placed), offering to make that a rule, and once members have sent a

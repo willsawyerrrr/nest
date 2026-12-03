@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { TransactionReviewScreen } from '../components/TransactionReviewScreen'
 import { useAccountDirectory } from '../hooks/useAccountDirectory'
+import { useCountsToward } from '../hooks/useCountsToward'
 import { useDeductedTransactionIds } from '../hooks/useDeductionTransactions'
 import { useTransactionReview } from '../hooks/useTransactionReview'
 import { accountLabel } from '../lib/accountName'
@@ -13,6 +14,11 @@ export function TransactionReviewSection() {
   const review = useTransactionReview(params.get('id'))
   const { accounts, loading: accountsLoading } = useAccountDirectory()
   const deducted = useDeductedTransactionIds()
+  const shown = useMemo(
+    () => (review.focused ? [...(review.transactions ?? []), review.focused] : review.transactions),
+    [review.transactions, review.focused],
+  )
+  const counts = useCountsToward(shown)
 
   const accountNames = useMemo(
     () =>
@@ -34,6 +40,8 @@ export function TransactionReviewSection() {
       accountNames={accountNames}
       {...(deducted.ids && { deductedIds: deducted.ids })}
       onReview={review.review}
+      countsToward={counts.byId}
+      onSpendChoice={counts.perform}
       onReviewMany={review.reviewMany}
       onCategoriseMany={review.categoriseMany}
     />

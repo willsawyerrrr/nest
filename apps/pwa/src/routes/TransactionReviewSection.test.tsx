@@ -7,6 +7,7 @@ const hooks = vi.hoisted(() => ({
   useTransactionReview: vi.fn(),
   useAccountDirectory: vi.fn(),
   useDeductedTransactionIds: vi.fn(),
+  useCountsToward: vi.fn(),
   screenProps: null as Record<string, unknown> | null,
 }))
 
@@ -19,6 +20,7 @@ vi.mock('../hooks/useTransactionReview', () => ({
 vi.mock('../hooks/useAccountDirectory', () => ({
   useAccountDirectory: hooks.useAccountDirectory,
 }))
+vi.mock('../hooks/useCountsToward', () => ({ useCountsToward: hooks.useCountsToward }))
 vi.mock('../hooks/useDeductionTransactions', () => ({
   useDeductedTransactionIds: hooks.useDeductedTransactionIds,
 }))
@@ -30,6 +32,7 @@ vi.mock('../components/TransactionReviewScreen', () => ({
 }))
 
 const review = vi.fn()
+const counts = { byId: new Map(), perform: vi.fn() }
 
 function renderAt(path: string) {
   return render(
@@ -53,6 +56,7 @@ beforeEach(() => {
     loading: false,
   })
   hooks.useDeductedTransactionIds.mockReturnValue({ ids: new Set(['t9']), loading: false })
+  hooks.useCountsToward.mockReturnValue(counts)
 })
 
 describe('TransactionReviewSection', () => {
@@ -73,7 +77,23 @@ describe('TransactionReviewSection', () => {
       accountNames: { a1: 'Spending' },
       deductedIds: new Set(['t9']),
       onReview: review,
+      countsToward: counts.byId,
+      onSpendChoice: counts.perform,
     })
+  })
+
+  it('reads where the listed and focused transactions count', () => {
+    const listed = { id: 't1' }
+    const focused = { id: 't2' }
+    hooks.useTransactionReview.mockReturnValue({
+      loading: false,
+      transactions: [listed],
+      focused,
+      categories: [],
+      review,
+    })
+    renderAt('/transactions/review?id=t2')
+    expect(hooks.useCountsToward).toHaveBeenCalledWith([listed, focused])
   })
 
   it('focuses nothing without an id', () => {

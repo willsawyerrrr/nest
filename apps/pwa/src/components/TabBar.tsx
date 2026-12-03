@@ -51,6 +51,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { path: '/transactions/review', label: 'To review' },
       { path: '/transactions', label: 'Transactions' },
+      { path: '/transactions/payees', label: 'Payees' },
     ],
   },
   {
@@ -120,9 +121,20 @@ export function cycleIndex(index: number, length: number) {
   return ((index % length) + length) % length
 }
 
-/** Index of the tab whose route `pathname` sits under, or `-1` if none. */
+/** Whether `pathname` is `path` or sits under it. */
+function isUnder(pathname: string, path: string) {
+  return pathname === path || pathname.startsWith(`${path}/`)
+}
+
+/** Index of the tab whose route `pathname` sits under, the deepest such tab winning, or `-1` if none. */
 function tabIndexForPath(items: NavItem[], pathname: string) {
-  return items.findIndex((item) => pathname === item.path || pathname.startsWith(`${item.path}/`))
+  return items.reduce(
+    (best, item, index) =>
+      isUnder(pathname, item.path) && (best === -1 || item.path.length > items[best]!.path.length)
+        ? index
+        : best,
+    -1,
+  )
 }
 
 /** Label of the group holding `pathname`, or `undefined` when none does. */
@@ -166,17 +178,23 @@ function WhatsNewButton() {
   )
 }
 
-/** One nav destination, highlighted while its route is the current one. */
+/**
+ * One nav destination, highlighted while its route is the current one; with
+ * `end`, only on its own path, as another destination sits under it.
+ */
 function NavItemLink({
   item,
+  end = false,
   onNavigate,
 }: {
   item: NavItem
+  end?: boolean
   onNavigate: (() => void) | undefined
 }) {
   return (
     <NavLink
       to={item.path}
+      end={end}
       onClick={onNavigate}
       className={({ isActive }) =>
         isActive ? 'drawer-nav__link drawer-nav__link--active' : 'drawer-nav__link'
@@ -251,7 +269,12 @@ function NavGroupSection({
       <Collapse expanded={opened} id={listId}>
         <Stack gap="xxs" pt="xxs" className="drawer-nav__group-items">
           {group.items.map((item) => (
-            <NavItemLink key={item.path} item={item} onNavigate={onNavigate} />
+            <NavItemLink
+              key={item.path}
+              item={item}
+              end={group.items.some((other) => other !== item && isUnder(other.path, item.path))}
+              onNavigate={onNavigate}
+            />
           ))}
         </Stack>
       </Collapse>

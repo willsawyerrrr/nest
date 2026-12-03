@@ -34,8 +34,11 @@ one the model returned in the wrong format, which on-device code could convert.
 `report.ts` also prints, per engine and extractor, impact-weighted accuracy,
 error classes (correct, missing, wrong, spurious, format), wrong-confident and
 severe errors, stability over repeats and risk-coverage under each confidence
-proxy, and a decision matrix against a baseline engine; see
-[`extraction-eval-design.md`](extraction-eval-design.md#scoring).
+proxy, and a decision matrix against a baseline engine. The matrix reports the
+share of documents each arm answers beside its accuracy, and compares it with
+the baseline only on the documents both ran, split into clean and degraded
+inputs; see
+[`extraction-eval-design.md`](extraction-eval-design.md#matched-comparison).
 
 `corpus.ts` also writes `manifest.json`: 68 noisy variants (each document as
 `born-digital`, `scan`, `photo` and `screen`) derived from the clean documents

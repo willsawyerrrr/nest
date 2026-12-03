@@ -350,6 +350,66 @@ Deno.test('the variant report slices by profile and two-up, and is empty without
   assertEquals(variantReport(corpus, [{ engine: 'stub', results }]), '')
 })
 
+Deno.test('an arm that skips hard inputs is compared with the baseline on matched documents', () => {
+  const docs = [...corpus, ...variantDocs(corpus, buildManifest(corpus))]
+    .filter((doc) => doc.kind === 'deduction')
+  const easy = (doc: CorpusDoc) =>
+    doc.companion === undefined && (doc.profile === undefined || doc.profile === 'born-digital')
+  const engine = (name: string, wrong: (doc: CorpusDoc, index: number) => boolean | null) => ({
+    engine: name,
+    results: Object.fromEntries(docs.flatMap((doc, index) => {
+      const miss = wrong(doc, index)
+      if (miss === null || doc.kind !== 'deduction') return []
+      const raw = miss ? { ...doc.label, amount: '999.00', date: '2001-01-01' } : doc.label
+      return [[resultKey(doc.id, 'deduction'), { raw, ms: 1 }]]
+    })),
+  })
+  const engines = [
+    engine('haiku-pdf', (doc) => !easy(doc)),
+    engine('fm-pdftext', (doc, index) => easy(doc) ? index % 5 === 0 : null),
+  ]
+  const options = { baseline: 'haiku-pdf', resamples: 200 }
+  const rows = evaluate(docs, engines, options).deduction
+  const base = rows.find((r) => r.engine === 'haiku-pdf')!
+  const arm = rows.find((r) => r.engine === 'fm-pdftext')!
+  const matched = arm.matched!
+  // Ahead over each arm's own documents, behind over the shared ones.
+  console.log(arm.summary.accuracy, base.summary.accuracy)
+  assertEquals(arm.summary.accuracy - base.summary.accuracy > 0.3, true)
+  assertEquals(arm.interval!.estimate < 0, true)
+  assertEquals(arm.interval!.estimate, matched.arm.accuracy - matched.baseline.accuracy)
+  assertEquals(matched.baseline.accuracy, 1)
+  assertEquals(matched.documents, docs.filter(easy).length)
+  assertEquals(arm.answered, matched.documents / docs.length)
+  assertEquals(base.answered, 1)
+  assertEquals(base.matched, null)
+  assertEquals(matched.byQuality.clean.documents, matched.documents)
+  assertEquals(matched.byQuality.degraded.documents, 0)
+  assertEquals(arm.gates.find((g) => g.name === 'accuracy')?.status, 'fail')
+  assertEquals(decisionMatrix(docs, engines, options).includes('vs 100.0% (n='), true)
+})
+
+Deno.test('a failed document is matched and scored wrong, a rate-limited one is not matched', () => {
+  const docs = corpus.filter((d) => d.kind === 'deduction').slice(0, 3)
+  const results = (runs: Array<'ok' | 'failed' | 'limited'>) =>
+    Object.fromEntries(docs.map((doc, i) => {
+      if (doc.kind !== 'deduction') throw new Error('unexpected kind')
+      const run = runs[i] === 'ok'
+        ? { raw: doc.label, ms: 1 }
+        : { ms: 1, rateLimited: runs[i] === 'limited' }
+      return [resultKey(doc.id, 'deduction'), run]
+    }))
+  const rows = evaluate(docs, [
+    { engine: 'haiku-pdf', results: results(['ok', 'ok', 'ok']) },
+    { engine: 'device', results: results(['ok', 'failed', 'limited']) },
+  ], { baseline: 'haiku-pdf', resamples: 200 }).deduction
+  const device = rows.find((r) => r.engine === 'device')!
+  assertEquals(device.matched?.documents, 2)
+  assertEquals(device.matched?.baseline.accuracy, 1)
+  assertEquals(device.matched!.arm.accuracy < 1, true)
+  assertEquals(device.answered, 1 / 3)
+})
+
 Deno.test('an unreadable file is a correct decline of a non-document and a miss on a real one', () => {
   const other = find('other-letter')
   const unreadable = { unreadable: 'encrypted', ms: 1 }

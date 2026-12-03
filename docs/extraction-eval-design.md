@@ -320,6 +320,21 @@ result's `runs` into `repeats`, so stability covers every repeat; greedy and
 default sampling are separate files and so separate engines (`…-greedy`), and a
 cold/warm latency table splits runs by their `timing`.
 
+### Matched comparison
+
+Arms skip inputs (a PDF text arm reads only variants with a text layer), so each
+arm is compared with the baseline per document and extractor, over the units
+both ran (`matchedRuns`). A failed run is part of the matched set, with every
+unit missing; a rate-limited one is not, as the model never ran it. The matched
+set feeds the bootstrap, Holm correction, the accuracy gate (difference and the
+on-device accuracy floor) and the comparisons in the decision matrix.
+
+`Answered`, reported beside accuracy, is the share of an extractor's units
+(documents of its kind and non-documents) the arm answered: skipped, failed and
+rate-limited units are unanswered, and a decline is an answer. The matched
+comparison is split into clean inputs (unaltered and born-digital) and degraded
+ones (scan, photo, screen and two-up).
+
 ### Intervals
 
 Paired, clustered bootstrap over source documents (10,000 resamples) for every
@@ -401,19 +416,23 @@ baseline) is shown with a `?` and does not pass. The score scales each
 criterion to 0 to 1 and applies the weights above: accuracy as measured,
 stability as measured, privacy as 3, 2, 1 over 3, cost 0.5 at Haiku 4.5's cost
 and 1 at a tenth of it or free (log scale, 0 at ten times), latency as one
-minus p95 over the type's limit, offline and coverage as stated. Run the report
+minus p95 over the type's limit, offline and coverage as stated. `Accuracy` is
+over every document an arm ran; the difference beside it, `Matched accuracy`,
+`Clean inputs` and `Degraded inputs` are over the [matched set](#matched-comparison),
+each shown as arm against baseline. `Coverage` is device coverage, not
+`Answered`. Run the report
 over T3 alone as well as over the whole corpus; the gates apply to each.
 
-| Arm        | Accuracy (CI) | Wrong-confident (upper) | Decline | Cannot-answer | p95 latency | $/1000 | Offline | Coverage | Gates | Score |
-| ---------- | ------------- | ----------------------- | ------- | ------------- | ----------- | ------ | ------- | -------- | ----- | ----- |
-| On-device  |               |                         |         |               |             | 0      | yes     |          |       |       |
-| PCC        |               |                         |         |               |             | 0      | no      |          |       |       |
-| Cascade    |               |                         |         |               |             |        |         |          |       |       |
-| Haiku 4.5  |               |                         |         |               |             |        | no      |          |       |       |
-| Haiku 5.5  |               |                         |         |               |             |        | no      |          |       |       |
-| Sonnet 5.5 |               |                         |         |               |             |        | no      |          |       |       |
-| Opus 5.5   |               |                         |         |               |             |        | no      |          |       |       |
-| Fable 5.2  |               |                         |         |               |             |        | no      |          |       |       |
+| Arm | Accuracy (CI) | Answered | Matched accuracy | Clean inputs | Degraded inputs | Wrong-confident (upper) | Decline | Cannot-answer | p95 latency | $/1000 | Offline | Coverage | Gates | Score |
+| ---------- | ------------- | -- | -- | -- | -- | ----------------------- | ------- | ------------- | ----------- | ------ | ------- | -------- | ----- | ----- |
+| On-device |  |  |  |  |  |  |  |  |  | 0 | yes |  |  |  |
+| PCC |  |  |  |  |  |  |  |  |  | 0 | no |  |  |  |
+| Cascade |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| Haiku 4.5 |  |  |  |  |  |  |  |  |  |  | no |  |  |  |
+| Haiku 5.5 |  |  |  |  |  |  |  |  |  |  | no |  |  |  |
+| Sonnet 5.5 |  |  |  |  |  |  |  |  |  |  | no |  |  |  |
+| Opus 5.5 |  |  |  |  |  |  |  |  |  |  | no |  |  |  |
+| Fable 5.2 |  |  |  |  |  |  |  |  |  |  | no |  |  |  |
 
 Outcome per type: chosen arm, runner-up, failing gates, and the date, corpus
 hash and commit the decision rests on.

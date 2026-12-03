@@ -600,6 +600,26 @@ function readAnswer(extractor: DocKind, raw: unknown): unknown {
   }
 }
 
+/** Whether the arm produced a response: neither failed nor rate limited. */
+export const isAnswered = (run: RunOutcome): boolean =>
+  run.status === 'answered' || run.status === 'declined'
+
+/**
+ * Both arms' runs of one extractor, restricted to the documents each of them
+ * ran, so the two are compared on the same inputs. A failed run counts, with
+ * every unit missing; a rate-limited one does not, as the model never ran it.
+ */
+export function matchedRuns(
+  a: RunOutcome[],
+  b: RunOutcome[],
+): { a: RunOutcome[]; b: RunOutcome[]; documents: number } {
+  const ran = (run: RunOutcome) => run.status !== 'rateLimited'
+  const ids = (runs: RunOutcome[]) => new Set(runs.filter(ran).map((run) => run.docId))
+  const shared = ids(a).intersection(ids(b))
+  const keep = (runs: RunOutcome[]) => runs.filter((run) => ran(run) && shared.has(run.docId))
+  return { a: keep(a), b: keep(b), documents: shared.size }
+}
+
 /** Totals over the runs of one extractor. */
 export interface Summary {
   runs: number

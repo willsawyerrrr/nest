@@ -16,7 +16,9 @@ import {
   agreementConfidence,
   declineStats,
   type EngineResults,
+  isAnswered,
   isEngineResults,
+  matchedRuns,
   outcomeOf,
   readEngine,
   resultKey,
@@ -104,6 +106,19 @@ const SLICES: Array<[string, (doc: CorpusDoc) => boolean]> = [
   ['screen', (doc) => doc.profile === 'screen'],
   ['two-up', (doc) => doc.companion !== undefined],
 ]
+
+/**
+ * Clean inputs are the unaltered and born-digital documents; degraded ones are
+ * scans, photos, screen captures and two-up pages.
+ */
+export type InputQuality = 'clean' | 'degraded'
+
+const QUALITIES: InputQuality[] = ['clean', 'degraded']
+
+const qualityOf = (doc: CorpusDoc): InputQuality =>
+  doc.companion === undefined && (doc.profile === undefined || doc.profile === 'born-digital')
+    ? 'clean'
+    : 'degraded'
 
 /**
  * Exact-match accuracy per engine, extractor and slice, so what noise costs
@@ -242,11 +257,26 @@ export interface Gate {
   status: GateStatus
 }
 
+/** An arm against the baseline over the documents both ran. */
+export interface Comparison {
+  documents: number
+  arm: Summary
+  baseline: Summary
+}
+
 export interface ArmRow {
   engine: string
   profile?: ArmProfile
+  /** Totals over every document the arm ran. */
   summary: Summary
-  /** Difference from the baseline in accuracy; null for the baseline itself or without one. */
+  /**
+   * Share of the extractor's units (documents of its kind and non-documents) the
+   * arm answered.
+   */
+  answered: number
+  /** Null for the baseline itself or without one. */
+  matched: (Comparison & { byQuality: Record<InputQuality, Comparison> }) | null
+  /** Accuracy difference from the baseline over the matched documents; null without any. */
   interval: Interval | null
   /** Holm-adjusted p-value across the three types; null without an interval. */
   adjustedP: number | null
@@ -305,6 +335,7 @@ function gatesFor(extractor: Extractor, row: Omit<ArmRow, 'gates' | 'score'>, ba
   const local = row.profile?.tier === 'local'
   const status = (ok: boolean): GateStatus => ok ? 'pass' : 'fail'
   const { summary, decline } = row
+  const accuracy = row.matched?.arm.accuracy ?? summary.accuracy
   const gates: Gate[] = []
   gates.push({
     name: 'accuracy',
@@ -313,7 +344,7 @@ function gatesFor(extractor: Extractor, row: Omit<ArmRow, 'gates' | 'score'>, ba
       : row.interval === null
       ? 'unmeasured'
       : local
-      ? status(row.interval.lo >= -NON_INFERIORITY && summary.accuracy >= MIN_LOCAL_ACCURACY)
+      ? status(row.interval.lo >= -NON_INFERIORITY && accuracy >= MIN_LOCAL_ACCURACY)
       : status(row.interval.hi > NON_INFERIORITY),
   })
   gates.push({
@@ -376,6 +407,15 @@ function scoreFor(extractor: Extractor, row: ArmRow, baseline?: ArmRow): number 
   return Object.entries(weights).reduce((acc, [name, weight]) => acc + weight * parts[name], 0)
 }
 
+const compare = (arm: RunOutcome[], baseline: RunOutcome[]): Comparison => {
+  const matched = matchedRuns(arm, baseline)
+  return {
+    documents: matched.documents,
+    arm: summarise(matched.a),
+    baseline: summarise(matched.b),
+  }
+}
+
 /** Evaluates every engine on every extractor, with Holm correction across the extractors. */
 export function evaluate(
   corpus: CorpusDoc[],
@@ -384,6 +424,7 @@ export function evaluate(
 ): Record<Extractor, ArmRow[]> {
   const { baseline, profiles = {}, printedDates, resamples, seed } = options
   const rows = {} as Record<Extractor, ArmRow[]>
+  const quality = new Map(corpus.map((doc) => [doc.id, qualityOf(doc)]))
   for (const extractor of EXTRACTORS) {
     const outcomes = new Map(
       engines.map((
@@ -391,18 +432,35 @@ export function evaluate(
       ) => [engine.engine, outcomesFor(corpus, engine, extractor, { printedDates })]),
     )
     const base = baseline === undefined ? undefined : outcomes.get(baseline)
-    const baseTotals = base && clusterTotals(base)
+    const units = new Set(
+      corpus.filter((doc) => doc.kind === extractor || doc.kind === 'other').map((doc) => doc.id),
+    )
     rows[extractor] = engines.flatMap((engine): ArmRow[] => {
       const runs = outcomes.get(engine.engine)!
       if (runs.length === 0) return []
       const summary = summarise(runs)
       const times = runs.map((run) => run.ms)
+      // Only documents of the extractor's kind carry accuracy.
+      const own = (all: RunOutcome[]) => all.filter((run) => run.kind === extractor)
+      const against = base && engine.engine !== baseline ? base : null
+      const pair = against && matchedRuns(own(runs), own(against))
+      const within = (all: RunOutcome[], q: InputQuality) =>
+        own(all).filter((run) => quality.get(run.docId) === q)
       const partial = {
         engine: engine.engine,
         profile: profiles[engine.engine] ?? inferProfile(engine.engine),
         summary,
-        interval: baseTotals && engine.engine !== baseline
-          ? bootstrapDifference(clusterTotals(runs), baseTotals, { resamples, seed })
+        answered: new Set(
+          runs.filter((run) => units.has(run.docId) && isAnswered(run)).map((run) => run.docId),
+        ).size / units.size,
+        matched: against && {
+          ...compare(own(runs), own(against)),
+          byQuality: Object.fromEntries(
+            QUALITIES.map((q) => [q, compare(within(runs, q), within(against, q))]),
+          ) as Record<InputQuality, Comparison>,
+        },
+        interval: pair
+          ? bootstrapDifference(clusterTotals(pair.a), clusterTotals(pair.b), { resamples, seed })
           : null,
         adjustedP: null,
         wrongConfidentUpper: binomialUpper(summary.wrongConfident, summary.filled),
@@ -452,10 +510,15 @@ function gateCell(gates: Gate[]): string {
     : open.map((gate) => gate.status === 'fail' ? gate.name : `${gate.name}?`).join(', ')
 }
 
+const comparisonCell = ({ documents, arm, baseline }: Comparison) =>
+  documents === 0 ? '-' : `${points(arm.accuracy)} vs ${points(baseline.accuracy)} (n=${documents})`
+
 /**
  * The decision matrix per document type: gates first, weighted scores only for
  * arms that pass every gate. A gate marked `?` could not be measured and does
- * not pass.
+ * not pass. `Accuracy` covers every document an arm ran; the difference beside
+ * it and the matched columns cover only those it and the baseline both ran,
+ * shown as arm against baseline.
  */
 export function decisionMatrix(
   corpus: CorpusDoc[],
@@ -469,8 +532,8 @@ export function decisionMatrix(
     out.push(
       `### ${TYPE_NAMES[extractor]}`,
       '',
-      '| Arm | Accuracy (CI) | Wrong-confident (upper) | Decline | Cannot-answer | p95 latency | $/1000 | Offline | Coverage | Gates | Score |',
-      '| -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |',
+      '| Arm | Accuracy (CI) | Answered | Matched accuracy | Clean inputs | Degraded inputs | Wrong-confident (upper) | Decline | Cannot-answer | p95 latency | $/1000 | Offline | Coverage | Gates | Score |',
+      '| -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |',
     )
     for (const row of rows[extractor]) {
       const { summary, decline, interval, profile } = row
@@ -486,7 +549,11 @@ export function decisionMatrix(
         }`
       const cost = profile?.costPer1000?.[extractor]
       out.push(
-        `| ${row.engine} | ${accuracy} | ${
+        `| ${row.engine} | ${accuracy} | ${points(row.answered)} | ${
+          row.matched ? comparisonCell(row.matched) : '-'
+        } | ${row.matched ? comparisonCell(row.matched.byQuality.clean) : '-'} | ${
+          row.matched ? comparisonCell(row.matched.byQuality.degraded) : '-'
+        } | ${
           summary.filled === 0
             ? '-'
             : `${points(summary.wrongConfident / summary.filled)} (${

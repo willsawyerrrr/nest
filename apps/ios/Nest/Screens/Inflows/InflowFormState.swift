@@ -181,8 +181,9 @@ struct InflowFormState: Equatable, Sendable {
 
     // MARK: Engine
 
-    /// The engine input for the figures shown back under the fields.
-    func draftInput(now: Date, dateOfBirth: String?) -> InflowDraftInput {
+    /// The engine input for the figures shown back under the fields, read at `now`
+    /// in the household's `timeZone`.
+    func draftInput(now: Date, timeZone: TimeZone, dateOfBirth: String?) -> InflowDraftInput {
         let rate = Self.cents(hourlyRate)
         let oneOff: InflowDraftInput.OneOff? =
             if isOneOff, taxable, let cents = Self.cents(amount), let paidOn {
@@ -194,7 +195,7 @@ struct InflowFormState: Equatable, Sendable {
                 nil
             }
         return InflowDraftInput(
-            now: Self.instant(now), isWage: isWage, schedule: schedule.rawValue,
+            now: Self.instant(now), timeZone: timeZone.identifier, isWage: isWage, schedule: schedule.rawValue,
             interval: intervalCount,
             amountCents: isWage || !amountEntered ? nil : (Self.cents(amount) ?? 0),
             hourlyRateCents: isWage && amountEntered ? (rate ?? 0) : nil,

@@ -618,9 +618,9 @@ that decides when to notify.
   - **goal_eta_slipped** — a dated savings goal's `projectGoal()` completion is
     past its `target_date` (or unreachable). Dedupe key: `<goal_id>:<target_date>`.
   - **temporary_item_expiring** — a `temporary_item.target_date` is within 14
-    days. Dedupe key: the item id.
-  - **fy_boundary** — within 14 days of 30 June. Dedupe key: the financial year
-    containing the household's local day.
+    days of the household's local day. Dedupe key: the item id.
+  - **fy_boundary** — the household's local day is within 14 days of 30 June.
+    Dedupe key: the financial year containing it.
   - **gift_purchase_unassigned** — a `gift_purchase` created in the last 7 days
     with neither `gift_budget_id` nor `gift_discretionary_budget_id`. Dedupe
     key: the purchase id.

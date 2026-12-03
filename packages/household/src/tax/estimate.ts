@@ -25,7 +25,6 @@ import type {
   TaxProfileRow,
   TradeRow,
 } from '../rows.ts'
-import { currentTaxConfig } from './config.ts'
 import { equitySaleGains } from './equity.ts'
 import { inflowIncomeInputs } from './income.ts'
 import { atPreservationAgeOn } from './oneOff.ts'
@@ -55,9 +54,8 @@ function toTaxProfileInput(profile: TaxProfileRow, helpDebtCents: number): TaxPr
 
 /**
  * Estimates the household's tax for a financial year from raw inflow,
- * tax-profile, and HELP-debt rows, using `config` (defaulting to the current
- * financial year, falling back to FY2027). Only taxable inflows feed the
- * estimate. Each member's HELP balance is threaded in from `helpDebts`; a
+ * tax-profile, and HELP-debt rows, using `config`. Only taxable inflows feed
+ * the estimate. Each member's HELP balance is threaded in from `helpDebts`; a
  * member with a HELP balance but no tax profile still contributes a resident,
  * cover-less profile so their repayment is assessed. Concessional super
  * contributions, when supplied, reduce each member's taxable income and
@@ -92,7 +90,7 @@ export function estimateHouseholdTaxFromRows(
   contributions: readonly SuperContributionRow[] = [],
   helpDebts: readonly HelpDebtRow[] = [],
   deductions: readonly DeductionRow[] = [],
-  config: TaxYearConfig = currentTaxConfig(),
+  config: TaxYearConfig,
   paygWithheld?: ReadonlyMap<string, number>,
   members: readonly MemberRow[] = [],
   extraIncomes: readonly IncomeInput[] = [],

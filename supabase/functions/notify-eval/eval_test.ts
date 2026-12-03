@@ -299,6 +299,16 @@ Deno.test('fy_boundary fires within 14 days of 30 June', () => {
   assertEquals(evaluateHousehold(bundle(), new Date('2027-06-10T00:00:00Z')), [])
 })
 
+Deno.test('fy_boundary stops at midnight on 1 July in the household timezone, not UTC', () => {
+  // 00:30 on 1 July in Sydney is still 30 June in UTC.
+  const sydneyNewYear = new Date('2027-06-30T14:30:00Z')
+  assertEquals(evaluateHousehold(bundle(), sydneyNewYear), [])
+  assertEquals(
+    evaluateHousehold(bundle({ timeZone: 'UTC' }), sydneyNewYear).map((f) => f.trigger),
+    ['fy_boundary'],
+  )
+})
+
 Deno.test('gift_purchase_unassigned fires for a recent purchase with no budget', () => {
   const purchase = {
     id: 'gp-1',
@@ -635,11 +645,12 @@ Deno.test('transaction_review on a joint account goes only to the matched purcha
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
-Deno.test('daysUntil and upcomingJune30 count whole UTC days', () => {
-  assertEquals(daysUntil(new Date('2027-02-15T23:00:00Z'), '2027-02-20'), 5)
-  assertEquals(daysUntil(new Date('2027-07-01T00:00:00Z'), '2027-06-30'), -1)
-  assertEquals(upcomingJune30(new Date('2027-03-01T00:00:00Z')), '2027-06-30')
-  assertEquals(upcomingJune30(new Date('2027-08-01T00:00:00Z')), '2028-06-30')
+Deno.test('daysUntil and upcomingJune30 count whole days between ISO dates', () => {
+  assertEquals(daysUntil('2027-02-15', '2027-02-20'), 5)
+  assertEquals(daysUntil('2027-07-01', '2027-06-30'), -1)
+  assertEquals(upcomingJune30('2027-03-01'), '2027-06-30')
+  assertEquals(upcomingJune30('2027-08-01'), '2028-06-30')
+  assertEquals(upcomingJune30('2027-06-30'), '2027-06-30')
 })
 
 // ── runNotifyEval: orchestration ───────────────────────────────────────────

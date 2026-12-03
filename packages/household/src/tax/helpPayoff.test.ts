@@ -53,12 +53,12 @@ const breakdownWithRepaymentIncome = (repaymentIncomeCents: number): TaxBreakdow
 })
 
 describe('helpPayoffForBreakdown', () => {
-  it('projects payoff from the financial year of `now`, holding repayment income constant', () => {
+  it('projects payoff from the given financial year, holding repayment income constant', () => {
     const projection = helpPayoffForBreakdown(
       breakdownWithRepaymentIncome(90_000_00),
       2_000_00,
       FY2027_CONFIG,
-      new Date('2026-09-15T00:00:00Z'),
+      2027,
     )
     expect(projection.paidOffFinancialYear).toBe(2027)
     expect(projection.yearsToPayOff).toBe(1)
@@ -96,8 +96,15 @@ describe('helpPayoffByMember', () => {
       amount_cents: 100_000_00,
     })
     const helpDebt: HelpDebtRow = { member_id: 'm1', balance_cents: 30_000_00 }
-    const estimate = estimateHouseholdTaxFromRows([highSalary], [profile], [], [helpDebt])
-    const byMember = helpPayoffByMember(estimate, [helpDebt], FY2027_CONFIG)
+    const estimate = estimateHouseholdTaxFromRows(
+      [highSalary],
+      [profile],
+      [],
+      [helpDebt],
+      [],
+      FY2027_CONFIG,
+    )
+    const byMember = helpPayoffByMember(estimate, [helpDebt], FY2027_CONFIG, 2027)
     expect(byMember.has('m1')).toBe(true)
     const projection = byMember.get('m1')!
     expect(projection.yearsToPayOff).toBe(8)
@@ -105,6 +112,6 @@ describe('helpPayoffByMember', () => {
     expect(projection.schedule).toHaveLength(8)
     expect(projection.schedule.at(-1)?.closingBalanceCents).toBe(0)
 
-    expect(helpPayoffByMember(estimate, [], FY2027_CONFIG).size).toBe(0)
+    expect(helpPayoffByMember(estimate, [], FY2027_CONFIG, 2027).size).toBe(0)
   })
 })

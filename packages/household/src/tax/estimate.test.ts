@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fortnightlyCents } from '@nest/plan'
-import { annualGrossCents } from '@nest/tax'
+import { annualGrossCents, FY2027_CONFIG } from '@nest/tax'
 import type {
   DeductionRow,
   EquityRows,
@@ -76,8 +76,18 @@ describe('estimateHouseholdTaxFromRows', () => {
       [salary],
       [profile],
       [contribution({ frequency: 'annual', amount_cents: 15_000_00 })],
+      [],
+      [],
+      FY2027_CONFIG,
     )
-    const withoutSuper = estimateHouseholdTaxFromRows([salary], [profile], [])
+    const withoutSuper = estimateHouseholdTaxFromRows(
+      [salary],
+      [profile],
+      [],
+      [],
+      [],
+      FY2027_CONFIG,
+    )
     expect(withSuper.members[0]!.annualConcessionalContributionsCents).toBe(15_000_00)
     expect(withSuper.members[0]!.annualTaxCents).toBeLessThan(
       withoutSuper.members[0]!.annualTaxCents,
@@ -89,6 +99,10 @@ describe('estimateHouseholdTaxFromRows', () => {
     const estimate = estimateHouseholdTaxFromRows(
       [salary],
       [{ ...profile, residency: 'foreign_resident' }],
+      [],
+      [],
+      [],
+      FY2027_CONFIG,
     )
     expect(estimate.members).toHaveLength(1)
     expect(estimate.annualGrossCents).toBe(100_000_00)
@@ -98,8 +112,22 @@ describe('estimateHouseholdTaxFromRows', () => {
 
   it('threads a member HELP balance from the help-debt rows into the estimate', () => {
     const helpDebt: HelpDebtRow = { member_id: 'm1', balance_cents: 30_000_00 }
-    const withHelp = estimateHouseholdTaxFromRows([highSalary], [profile], [], [helpDebt])
-    const withoutHelp = estimateHouseholdTaxFromRows([highSalary], [profile], [], [])
+    const withHelp = estimateHouseholdTaxFromRows(
+      [highSalary],
+      [profile],
+      [],
+      [helpDebt],
+      [],
+      FY2027_CONFIG,
+    )
+    const withoutHelp = estimateHouseholdTaxFromRows(
+      [highSalary],
+      [profile],
+      [],
+      [],
+      [],
+      FY2027_CONFIG,
+    )
     expect(withHelp.members[0]!.breakdown.helpRepaymentCents).toBeGreaterThan(0)
     expect(withoutHelp.members[0]!.breakdown.helpRepaymentCents).toBe(0)
   })
@@ -110,6 +138,8 @@ describe('estimateHouseholdTaxFromRows', () => {
       [],
       [],
       [{ member_id: 'm1', balance_cents: 30_000_00 }],
+      [],
+      FY2027_CONFIG,
     )
     expect(estimate.members[0]!.breakdown.helpRepaymentCents).toBeGreaterThan(0)
   })
@@ -120,22 +150,35 @@ describe('estimateHouseholdTaxFromRows', () => {
       [],
       [],
       [{ member_id: 'm1', balance_cents: 0 }],
+      [],
+      FY2027_CONFIG,
     )
     expect(estimate.members[0]!.breakdown.helpRepaymentCents).toBe(0)
   })
 
   it('annualises an every-N-weeks taxable inflow via the shared normalization', () => {
-    expect(estimateHouseholdTaxFromRows([inflow()], [profile]).annualGrossCents).toBe(3_900_00)
+    expect(
+      estimateHouseholdTaxFromRows([inflow()], [profile], [], [], [], FY2027_CONFIG)
+        .annualGrossCents,
+    ).toBe(3_900_00)
   })
 
   it('matches the fortnightly case when the interval is 2 weeks', () => {
     const everyTwoWeeks = estimateHouseholdTaxFromRows(
       [inflow({ schedule: 'every_n_weeks', interval_count: 2 })],
       [profile],
+      [],
+      [],
+      [],
+      FY2027_CONFIG,
     )
     const fortnightly = estimateHouseholdTaxFromRows(
       [inflow({ schedule: 'fortnightly', interval_count: null })],
       [profile],
+      [],
+      [],
+      [],
+      FY2027_CONFIG,
     )
     expect(everyTwoWeeks.annualGrossCents).toBe(fortnightly.annualGrossCents)
     expect(everyTwoWeeks.annualTaxCents).toBe(fortnightly.annualTaxCents)
@@ -152,7 +195,7 @@ describe('estimateHouseholdTaxFromRows for pay arriving in only some periods', (
   })
 
   it('counts the whole year’s projection either way', () => {
-    const estimate = estimateHouseholdTaxFromRows([onCall], [profile])
+    const estimate = estimateHouseholdTaxFromRows([onCall], [profile], [], [], [], FY2027_CONFIG)
     expect(estimate.annualGrossCents).toBe(6_600_00)
   })
 
@@ -161,7 +204,7 @@ describe('estimateHouseholdTaxFromRows for pay arriving in only some periods', (
       [inflow({ schedule: 'annual', interval_count: null, amount_cents: 90_000_00 }), onCall],
       [baseProfile],
       [],
-      undefined,
+      FY2027_CONFIG,
       [member()],
     ).get('m1')!
     expect(summary.coContributionCents).toBe(0)
@@ -190,7 +233,14 @@ describe('estimateHouseholdTaxFromRows effective dates', () => {
 
   it('prorates a mid-year pay rise across the two dated rates by calendar days', () => {
     const expected = Math.round((90_000_00 * 76) / 365) + Math.round((100_000_00 * 289) / 365)
-    const estimate = estimateHouseholdTaxFromRows([oldRate, newRate], [profile])
+    const estimate = estimateHouseholdTaxFromRows(
+      [oldRate, newRate],
+      [profile],
+      [],
+      [],
+      [],
+      FY2027_CONFIG,
+    )
     expect(estimate.annualGrossCents).toBe(expected)
     expect(estimate.annualGrossCents).toBeGreaterThan(90_000_00)
     expect(estimate.annualGrossCents).toBeLessThan(100_000_00)
@@ -198,7 +248,10 @@ describe('estimateHouseholdTaxFromRows effective dates', () => {
 
   it('leaves undated income at its full steady-rate gross', () => {
     const undated = inflow({ schedule: 'annual', interval_count: null, amount_cents: 90_000_00 })
-    expect(estimateHouseholdTaxFromRows([undated], [profile]).annualGrossCents).toBe(90_000_00)
+    expect(
+      estimateHouseholdTaxFromRows([undated], [profile], [], [], [], FY2027_CONFIG)
+        .annualGrossCents,
+    ).toBe(90_000_00)
   })
 })
 
@@ -207,8 +260,22 @@ describe('estimateHouseholdTaxFromRows deductions', () => {
   const deduction: DeductionRow = { member_id: 'm1', amount_cents: 10_000_00 }
 
   it('lowers tax when deductions are supplied', () => {
-    const withDeduction = estimateHouseholdTaxFromRows([salary], [profile], [], [], [deduction])
-    const withoutDeduction = estimateHouseholdTaxFromRows([salary], [profile], [], [], [])
+    const withDeduction = estimateHouseholdTaxFromRows(
+      [salary],
+      [profile],
+      [],
+      [],
+      [deduction],
+      FY2027_CONFIG,
+    )
+    const withoutDeduction = estimateHouseholdTaxFromRows(
+      [salary],
+      [profile],
+      [],
+      [],
+      [],
+      FY2027_CONFIG,
+    )
     expect(withDeduction.members[0]!.annualDeductionsCents).toBe(10_000_00)
     expect(withDeduction.members[0]!.annualTaxCents).toBeLessThan(
       withoutDeduction.members[0]!.annualTaxCents,
@@ -219,8 +286,22 @@ describe('estimateHouseholdTaxFromRows deductions', () => {
 describe('one-off inflows in the tax estimate', () => {
   it('counts a one-off in the annual figures and keeps it out of the fortnightly ones', () => {
     const salary = inflow({ schedule: 'annual', amount_cents: 100_000_00 })
-    const withOneOff = estimateHouseholdTaxFromRows([salary, severance], [profile])
-    const withoutOneOff = estimateHouseholdTaxFromRows([salary], [profile])
+    const withOneOff = estimateHouseholdTaxFromRows(
+      [salary, severance],
+      [profile],
+      [],
+      [],
+      [],
+      FY2027_CONFIG,
+    )
+    const withoutOneOff = estimateHouseholdTaxFromRows(
+      [salary],
+      [profile],
+      [],
+      [],
+      [],
+      FY2027_CONFIG,
+    )
     expect(withOneOff.annualGrossCents).toBe(140_000_00)
     expect(withOneOff.annualOneOffGrossCents).toBe(40_000_00)
     expect(withOneOff.fortnightlyGrossCents).toBe(withoutOneOff.fortnightlyGrossCents)
@@ -228,8 +309,14 @@ describe('one-off inflows in the tax estimate', () => {
 
   it('counts a one-off paid outside the financial year as nothing', () => {
     expect(
-      estimateHouseholdTaxFromRows([{ ...severance, paid_on: '2027-09-12' }], [profile])
-        .annualOneOffGrossCents,
+      estimateHouseholdTaxFromRows(
+        [{ ...severance, paid_on: '2027-09-12' }],
+        [profile],
+        [],
+        [],
+        [],
+        FY2027_CONFIG,
+      ).annualOneOffGrossCents,
     ).toBe(0)
   })
 
@@ -242,16 +329,31 @@ describe('one-off inflows in the tax estimate', () => {
       amount_cents: 100_000_00,
     }
     const rows = [salary, redundancy]
-    const atAge = estimateHouseholdTaxFromRows(rows, [profile], [], [], [], undefined, undefined, [
-      member({ date_of_birth: '1950-01-01' }),
-    ])
-    const below = estimateHouseholdTaxFromRows(rows, [profile], [], [], [], undefined, undefined, [
-      member({ date_of_birth: '1990-01-01' }),
-    ])
-    expect(atAge.annualOneOffAfterTaxCents).toBeGreaterThan(below.annualOneOffAfterTaxCents)
-    expect(estimateHouseholdTaxFromRows(rows, [profile]).annualOneOffAfterTaxCents).toBe(
-      below.annualOneOffAfterTaxCents,
+    const atAge = estimateHouseholdTaxFromRows(
+      rows,
+      [profile],
+      [],
+      [],
+      [],
+      FY2027_CONFIG,
+      undefined,
+      [member({ date_of_birth: '1950-01-01' })],
     )
+    const below = estimateHouseholdTaxFromRows(
+      rows,
+      [profile],
+      [],
+      [],
+      [],
+      FY2027_CONFIG,
+      undefined,
+      [member({ date_of_birth: '1990-01-01' })],
+    )
+    expect(atAge.annualOneOffAfterTaxCents).toBeGreaterThan(below.annualOneOffAfterTaxCents)
+    expect(
+      estimateHouseholdTaxFromRows(rows, [profile], [], [], [], FY2027_CONFIG)
+        .annualOneOffAfterTaxCents,
+    ).toBe(below.annualOneOffAfterTaxCents)
   })
 })
 
@@ -281,7 +383,7 @@ describe('estimateHouseholdTaxFromRows for a joint inflow', () => {
     { ...jointOther, member_split_percent: split },
   ]
   const estimateFor = (rows: InflowRow[]) =>
-    estimateHouseholdTaxFromRows(rows, profiles, [], [], [], undefined, undefined, members)
+    estimateHouseholdTaxFromRows(rows, profiles, [], [], [], FY2027_CONFIG, undefined, members)
   const memberGross = (rows: InflowRow[], memberId: string) =>
     estimateFor(rows).members.find((m) => m.memberId === memberId)!.annualGrossCents
 
@@ -334,7 +436,7 @@ describe('estimateHouseholdTaxFromRows for a joint inflow', () => {
       [],
       [],
       [],
-      undefined,
+      FY2027_CONFIG,
       undefined,
       [...members, member({ id: 'm3' })],
     )
@@ -357,7 +459,7 @@ describe('estimateHouseholdTaxFromRows for a joint inflow', () => {
         [sacrificeM2],
         [],
         [],
-        undefined,
+        FY2027_CONFIG,
         undefined,
         members,
       ).members.find((m) => m.memberId === 'm2')!.annualConcessionalContributionsCents
@@ -394,7 +496,7 @@ describe('estimateHouseholdTaxFromRows trades', () => {
       [],
       [],
       [],
-      undefined,
+      FY2027_CONFIG,
       undefined,
       [member()],
       [],
@@ -440,7 +542,7 @@ describe('estimateHouseholdTaxFromRows equity sales', () => {
       [],
       [],
       [],
-      undefined,
+      FY2027_CONFIG,
       undefined,
       [member()],
       [],

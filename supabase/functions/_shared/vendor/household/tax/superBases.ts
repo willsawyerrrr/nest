@@ -25,7 +25,6 @@ import type {
   SuperContributionRow,
   SuperProfileRow,
 } from '../rows.ts'
-import { currentTaxConfig } from './config.ts'
 import { splitByPercent, toIncomeInput } from './income.ts'
 import { engineOneOffTreatment } from './oneOff.ts'
 
@@ -290,8 +289,7 @@ export function superCapSummaryByMember(
 
 /**
  * Resolves each member's `SuperCapSummary` from raw inflow, profile, and
- * contribution rows, using `config` (defaulting to the current financial year,
- * falling back to FY2027). Annual ordinary time earnings drive percent-mode
+ * contribution rows, using `config`. Annual ordinary time earnings drive percent-mode
  * contributions; total assessable income drives the co-contribution income test.
  * `members` names the household's members so a joint inflow's amount is split
  * across the two of them in both bases.
@@ -300,7 +298,7 @@ export function superCapSummaryFromRows(
   inflows: readonly InflowRow[],
   profiles: readonly SuperProfileRow[],
   contributions: readonly SuperContributionRow[],
-  config: TaxYearConfig = currentTaxConfig(),
+  config: TaxYearConfig,
   members: readonly MemberIdRow[],
 ): Map<string, SuperCapSummary> {
   const memberIds = members.map((member) => member.id)
@@ -362,8 +360,7 @@ export function netAnnualSuperContributionByMember(
 
 /**
  * Resolves each member's net annual super contribution from raw inflow and
- * contribution rows, using the config for the current financial year (falling
- * back to FY2027). Annual ordinary time earnings drive employer SG and
+ * contribution rows, using `config`. Annual ordinary time earnings drive employer SG and
  * percent-mode contributions; total assessable income drives the co-contribution
  * income test. `members` names the household's members so a joint inflow's amount
  * is split across the two of them in both bases.
@@ -372,8 +369,8 @@ export function netAnnualSuperContributionFromRows(
   inflows: readonly InflowRow[],
   contributions: readonly SuperContributionRow[],
   members: readonly MemberIdRow[],
+  config: TaxYearConfig,
 ): Map<string, number> {
-  const config = currentTaxConfig()
   const memberIds = members.map((member) => member.id)
   return netAnnualSuperContributionByMember(
     contributions,

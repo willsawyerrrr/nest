@@ -109,7 +109,12 @@ export function EofySection() {
     config,
     members,
   )
-  const helpPayoff = helpPayoffByMember(estimate, helpDebts.helpDebts ?? [], config)
+  const helpPayoff = helpPayoffByMember(
+    estimate,
+    helpDebts.helpDebts ?? [],
+    config,
+    currentFinancialYear,
+  )
 
   // Receipts join on `deduction_id`, not `financial_year`, so the selected FY's
   // receipts are those belonging to a deduction already loaded for that FY.

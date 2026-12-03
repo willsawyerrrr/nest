@@ -9,7 +9,7 @@ import { useGoals } from '../hooks/useGoals'
 import { useHelpDebts } from '../hooks/useHelpDebts'
 import { useInflows } from '../hooks/useInflows'
 import { useMembers } from '../hooks/useMembers'
-import { useCurrentTaxConfig } from '../hooks/useNow'
+import { useCurrentFinancialYear, useCurrentTaxConfig } from '../hooks/useNow'
 import { usePayslips } from '../hooks/usePayslips'
 import { useSavers } from '../hooks/useSavers'
 import { useSuperContributions } from '../hooks/useSuperContributions'
@@ -26,6 +26,7 @@ import {
 } from '../lib/tax'
 
 export function TaxSection() {
+  const currentFinancialYear = useCurrentFinancialYear()
   const config = useCurrentTaxConfig()
   const { active: planning } = usePlanningMode()
   const { members, loading: membersLoading } = useMembers()
@@ -106,7 +107,12 @@ export function TaxSection() {
   const concessionalCapCentsByMember = new Map(
     [...capSummaries].map(([memberId, summary]) => [memberId, summary.concessionalCapCents]),
   )
-  const helpPayoff = helpPayoffByMember(estimate, helpDebts.helpDebts ?? [])
+  const helpPayoff = helpPayoffByMember(
+    estimate,
+    helpDebts.helpDebts ?? [],
+    config,
+    currentFinancialYear,
+  )
 
   // The same estimate from the real inflows, so each card can show what the
   // sandbox's inflow edits move. Everything else feeding the estimate is

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { HouseholdTaxEstimate } from '@nest/tax'
+import { FY2027_CONFIG, type HouseholdTaxEstimate } from '@nest/tax'
 import { estimateHouseholdTaxFromRows } from '../lib/tax'
 import { makeGoal, makeInflow, makePayslip } from '../test/fixtures'
 import { render, screen } from '../test/render'
@@ -168,7 +168,8 @@ describe('TaxSection', () => {
     // 4.5% of $100,000, split across the single member.
     expect(byMember.get('m1')).toBe(4_500_00)
     expect(withInterest.members[0]!.annualGrossCents).toBe(
-      estimateHouseholdTaxFromRows([makeInflow()], []).members[0]!.annualGrossCents + 4_500_00,
+      estimateHouseholdTaxFromRows([makeInflow()], [], [], [], [], FY2027_CONFIG).members[0]!
+        .annualGrossCents + 4_500_00,
     )
   })
 

@@ -62,8 +62,8 @@ final class TaxViewModel {
     /// Streams the screen's rows until the fresh fetch lands. Call from `.task`.
     func load() async {
         let selection = selectedFinancialYear
-        let instant = now()
-        let year = if let selection { selection } else { await data.financialYear(containing: instant) }
+        let current = await data.financialYear(containing: now())
+        let year = selection ?? current
         if let shown = state.value, shown.financialYear != year { state = .loading }
         let stream = RowsCombiner.stream(
             initial: TaxRows(),
@@ -76,7 +76,8 @@ final class TaxViewModel {
                 if mode == .tax { planning.select(household: snapshot.rows.members.first?.householdId) }
                 let rows = useSandbox ? snapshot.rows.sandboxed(by: sandbox) : snapshot.rows
                 let input = rows.input(
-                    financialYear: year, now: instant, real: useSandbox ? snapshot.rows : nil)
+                    financialYear: year, currentFinancialYear: current,
+                    real: useSandbox ? snapshot.rows : nil)
                 let figures = try await engine.screen(input)
                 state = .loaded(
                     TaxContent(rows: rows, figures: figures, input: input, engine: engine),

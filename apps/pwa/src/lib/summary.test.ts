@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { estimateHouseholdTaxFromRows } from '@nest/household'
 import { fortnightlyCents, FORTNIGHTS_PER_YEAR } from '@nest/plan'
+import { FY2027_CONFIG } from '@nest/tax'
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import type { Inflow } from '../hooks/useInflows'
 import type { TaxProfile } from '../hooks/useTaxProfiles'
@@ -137,7 +138,14 @@ describe("summariseHousehold — a Brisbane household's own day", () => {
 describe('summariseHousehold — active-now fortnightly basis', () => {
   it('divides an always-on salary’s after-tax evenly, fortnightly matching annual', () => {
     const summary = summariseHousehold(sources([salary()]))
-    const whole = estimateHouseholdTaxFromRows([salary()], [taxProfile()])
+    const whole = estimateHouseholdTaxFromRows(
+      [salary()],
+      [taxProfile()],
+      [],
+      [],
+      [],
+      FY2027_CONFIG,
+    )
     expect(summary.available.annualCents).toBe(whole.annualAfterTaxCents)
     expect(summary.available.fortnightlyCents).toBe(
       Math.round(whole.annualAfterTaxCents / FORTNIGHTS_PER_YEAR),
@@ -151,7 +159,8 @@ describe('summariseHousehold — active-now fortnightly basis', () => {
     expect(summary.afterSaving.fortnightlyCents).toBeLessThan(0)
     expect(summary.tax.fortnightlyCents).toBe(0)
     expect(summary.available.annualCents).toBe(
-      estimateHouseholdTaxFromRows([ended], [taxProfile()]).annualAfterTaxCents,
+      estimateHouseholdTaxFromRows([ended], [taxProfile()], [], [], [], FY2027_CONFIG)
+        .annualAfterTaxCents,
     )
     expect(summary.available.annualCents).toBeGreaterThan(0)
     expect(summary.groups.needs.portion).toBe(0)
@@ -163,7 +172,8 @@ describe('summariseHousehold — active-now fortnightly basis', () => {
     const summary = summariseHousehold(sources([future]))
     expect(summary.available.fortnightlyCents).toBe(0)
     expect(summary.available.annualCents).toBe(
-      estimateHouseholdTaxFromRows([future], [taxProfile()]).annualAfterTaxCents,
+      estimateHouseholdTaxFromRows([future], [taxProfile()], [], [], [], FY2027_CONFIG)
+        .annualAfterTaxCents,
     )
   })
 
@@ -175,11 +185,22 @@ describe('summariseHousehold — active-now fortnightly basis', () => {
     const activeNowOnly = estimateHouseholdTaxFromRows(
       [salary({ id: 'new', amount_cents: 120_000_00 })],
       [taxProfile()],
+      [],
+      [],
+      [],
+      FY2027_CONFIG,
     )
     expect(summary.available.fortnightlyCents).toBe(
       Math.round(activeNowOnly.annualAfterTaxCents / FORTNIGHTS_PER_YEAR),
     )
-    const wholeYear = estimateHouseholdTaxFromRows([oldRate, newRate], [taxProfile()])
+    const wholeYear = estimateHouseholdTaxFromRows(
+      [oldRate, newRate],
+      [taxProfile()],
+      [],
+      [],
+      [],
+      FY2027_CONFIG,
+    )
     expect(summary.available.annualCents).toBe(wholeYear.annualAfterTaxCents)
     expect(summary.available.annualCents).toBeLessThan(activeNowOnly.annualAfterTaxCents)
   })

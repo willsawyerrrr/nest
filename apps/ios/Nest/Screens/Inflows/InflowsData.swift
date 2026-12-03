@@ -86,6 +86,7 @@ struct InflowDraftInput: Codable, Sendable, Equatable {
     }
 
     var now: String
+    var timeZone: String
     var isWage: Bool
     var schedule: String
     var interval: Int?
@@ -101,6 +102,7 @@ struct InflowDraftInput: Codable, Sendable, Equatable {
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(now, forKey: .now)
+        try container.encode(timeZone, forKey: .timeZone)
         try container.encode(isWage, forKey: .isWage)
         try container.encode(schedule, forKey: .schedule)
         try container.encodeIfPresent(interval, forKey: .interval)

@@ -1,25 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { FY2027_CONFIG } from '@nest/tax'
-import { currentTaxConfig } from '../tax.ts'
+import { taxConfigFor } from '../tax.ts'
 
-describe('currentTaxConfig', () => {
-  afterEach(() => {
-    vi.useRealTimers()
+describe('taxConfigFor', () => {
+  it('selects the published config for its financial year', () => {
+    expect(taxConfigFor(2027)).toBe(FY2027_CONFIG)
   })
 
-  it('selects the versioned config for a date inside its financial year', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-09-15T00:00:00Z'))
-    const config = currentTaxConfig()
-    expect(config.financialYear).toBe(2027)
-    expect(config).toBe(FY2027_CONFIG)
-  })
-
-  it('falls back to FY2027 for a date whose financial year has no config', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2050-01-01T00:00:00Z'))
-    const config = currentTaxConfig()
-    expect(config.financialYear).toBe(2027)
-    expect(config).toBe(FY2027_CONFIG)
+  it('falls back to FY2027 for a year without a published config', () => {
+    expect(taxConfigFor(2050)).toBe(FY2027_CONFIG)
   })
 })

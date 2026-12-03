@@ -230,6 +230,7 @@
       {
         "input": {
           "now": "2026-11-09T00:00:00Z",
+          "timeZone": "Australia/Sydney",
           "isWage": false,
           "schedule": "annual",
           "amountCents": 12000000,
@@ -249,6 +250,7 @@
       {
         "input": {
           "now": "2026-11-09T00:00:00Z",
+          "timeZone": "Australia/Sydney",
           "isWage": false,
           "schedule": "annual",
           "amountCents": 10000100,
@@ -268,6 +270,7 @@
       {
         "input": {
           "now": "2026-11-09T00:00:00Z",
+          "timeZone": "Australia/Sydney",
           "isWage": false,
           "schedule": "fortnightly",
           "amountCents": 300000,
@@ -282,6 +285,7 @@
       {
         "input": {
           "now": "2026-11-09T00:00:00Z",
+          "timeZone": "Australia/Sydney",
           "isWage": true,
           "schedule": "weekly",
           "hourlyRateCents": 4550,
@@ -303,6 +307,7 @@
       {
         "input": {
           "now": "2026-11-09T00:00:00Z",
+          "timeZone": "Australia/Sydney",
           "isWage": false,
           "schedule": "every_n_months",
           "interval": 5,
@@ -318,6 +323,7 @@
       {
         "input": {
           "now": "2026-11-09T00:00:00Z",
+          "timeZone": "Australia/Sydney",
           "isWage": false,
           "schedule": "annual",
           "payCadence": null
@@ -331,6 +337,7 @@
       {
         "input": {
           "now": "2026-11-09T00:00:00Z",
+          "timeZone": "Australia/Sydney",
           "isWage": false,
           "schedule": "fortnightly",
           "amountCents": 8000000,
@@ -357,6 +364,7 @@
       {
         "input": {
           "now": "2026-11-09T00:00:00Z",
+          "timeZone": "Australia/Sydney",
           "isWage": false,
           "schedule": "fortnightly",
           "amountCents": 9000000,

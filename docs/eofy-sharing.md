@@ -140,7 +140,9 @@ the payment date (`members[].date_of_birth`), so `eofy-share`'s `members`
 query carries `date_of_birth` alongside `id`/`name` — never email or
 user_id, and never rendered — so the shared estimate cannot silently
 diverge from the household's own for a redundancy near preservation age.
-For the same reason `eofy-share` serves `savingsGoals` and a minimal
+It also serves the household's `timeZone`, from which the HELP payoff
+projection takes the household's current financial year, as
+`EofySection.tsx` does. For the same reason `eofy-share` serves `savingsGoals` and a minimal
 `accounts` set (`{ id, owner_member_id, balance_cents }`): the shared
 `estimateHouseholdTaxFromRows` call passes them through
 `projectedInterestIncomeInputs` exactly as `EofySection.tsx` does, so a

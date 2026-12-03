@@ -190,6 +190,22 @@ export async function getHousehold(ctx: NestContext) {
   }
 }
 
+export const renameHouseholdInput = z.object({ name: z.string().trim().min(1).max(100) })
+
+/** Renames the household, as every member then sees it. */
+export async function renameHousehold(
+  ctx: NestContext,
+  input: z.infer<typeof renameHouseholdInput>,
+) {
+  const { data, error } = await ctx.supabase
+    .from('households')
+    .update({ name: input.name })
+    .eq('id', ctx.householdId)
+    .select('id')
+  if (error || !data || data.length === 0) throw fixedError('save_failed')
+  return { id: ctx.householdId, name: input.name }
+}
+
 export const setPayAccountInput = z.object({ account: z.string().trim().min(1).nullable() })
 
 /** Designates (or, with null, clears) the household's pay account. */

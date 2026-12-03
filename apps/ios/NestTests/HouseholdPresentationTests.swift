@@ -16,6 +16,13 @@ import Testing
         return try! JSONDecoder().decode(Household.self, from: Data(json.utf8))
     }
 
+    @Test func aValidNameIsTrimmedNonBlankAndAtMost100Characters() {
+        #expect(HouseholdPresentation.validName("  The Burrow \n") == "The Burrow")
+        #expect(HouseholdPresentation.validName(" \t ") == nil)
+        #expect(HouseholdPresentation.validName(String(repeating: "a", count: 100)) != nil)
+        #expect(HouseholdPresentation.validName(String(repeating: "a", count: 101)) == nil)
+    }
+
     @Test func expiryRoundsDaysUpAndFloorsAtOne() {
         func label(_ seconds: Double) -> String {
             HouseholdPresentation.expiryLabel(expiresAt: now.addingTimeInterval(seconds), now: now)

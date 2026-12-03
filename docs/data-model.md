@@ -31,7 +31,9 @@ and so without the trigger.
 
 - **households** — the shared container for a household's members and data.
   - `id`, `name`, `timezone` (default `Australia/Sydney`), `created_at`,
-    `updated_at`.
+    `updated_at`. `name` is never blank and at most 100 characters
+    (`households_name_valid`); any member renames it with a direct update, which
+    the members' update policy limits to their own household.
   - `invite_code` (nullable, unique) and `invite_code_expires_at` (nullable) —
     a single-use, opt-in code a partner redeems to join. Both are null unless a
     member has generated one; it expires after 7 days and is consumed on join.

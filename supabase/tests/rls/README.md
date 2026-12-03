@@ -282,6 +282,9 @@ instance and can also be run locally.
   afterwards; the only member (and a user with no household) is refused; a
   sync never takes another household's account; and every composite foreign
   key is deferrable.
+- `household_name.sql` — the assertions that a member renames their own
+  household, a blank name or one over 100 characters is refused, and a user
+  outside the household renames nothing.
 
 ## What runs
 
@@ -294,7 +297,7 @@ instance and can also be run locally.
 `reconcile_source_accounts.sql` → `reconcile_joint_up_accounts.sql` →
 `member_vault_cleanup.sql` → `redbark_connection.sql` → `wishlist_item.sql` → `calendar_feed.sql` →
 `inflow_joint_split.sql` → `trade.sql` → `trade_unit_price.sql` →
-`equity_exercise_sale.sql` → `leave_household.sql`.
+`equity_exercise_sale.sql` → `leave_household.sql` → `household_name.sql`.
 Because the real migrations and policies are applied, the assertions test the
 actual security boundary and trigger behaviour, not a reimplementation.
 

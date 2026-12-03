@@ -924,9 +924,16 @@ injected, so tests stub all three.
 ## Household
 
 `Route.household` is native (`HouseholdScreen`), laid out as the PWA's `HouseholdScreen`:
-a card with the household name, `Signed in as <email>` and Sign out, and an
-"Invite someone" card. It reads `households` (the first row, as the PWA picks it)
+a card with the household name and a Rename button, `Signed in as <email>` and Sign out,
+and an "Invite someone" card. It reads `households` (the first row, as the PWA picks it)
 through `HouseholdViewModel`; the email comes from the native session.
+
+Rename opens an alert with a text field prefilled with the name; Save is enabled only
+for a trimmed, non-blank name of at most 100 characters (`HouseholdPresentation.validName`,
+the `households_name_valid` limits). It patches `households.name` by id through
+`NestData.update`, which invalidates `households`, so every screen reading the
+household picks up the new name, then reloads. A failed rename shows an alert with the
+`NestError`'s fixed copy.
 
 Sign out unregisters the push token and clears the native session, as the web
 view's `nestAuth` request does. The invite card shows the code, a Copy button
@@ -948,8 +955,9 @@ the `leave-household` edge function, empties the row cache, and bumps
 every screen reloads into the new household. A failed leave shows a fixed alert.
 
 There is no engine figure and no parity fixture; `HouseholdPresentationTests`
-pin the copy, the day rounding and the timestamp parsing, and
-`HouseholdViewModelTests` the leave call and the emptied cache.
+pin the copy, the day rounding, the timestamp parsing and the name limits, and
+`HouseholdViewModelTests` the rename patch, its refusals, the leave call and the
+emptied cache.
 
 ## Equity
 

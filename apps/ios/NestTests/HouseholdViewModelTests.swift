@@ -137,6 +137,36 @@ import Testing
         #expect(server.requests.last?.method == "GET")
     }
 
+    @Test func renamingPatchesTheTrimmedNameThenReloads() async throws {
+        let server = Server()
+        let model = model(makeData(server, directory: directory()))
+        await model.load()
+        try await model.renameHousehold(id: "h", to: "  The Burrow  ")
+        #expect(server.requests.contains { $0.method == "PATCH" && $0.table == "households" })
+        #expect(server.requests.last?.method == "GET")
+    }
+
+    @Test func aBlankOrOverlongNameIsRefusedWithoutARequest() async {
+        let server = Server()
+        let model = model(makeData(server, directory: directory()))
+        for name in ["   ", String(repeating: "a", count: 101)] {
+            await #expect(throws: NestError(.invalidRequest)) {
+                try await model.renameHousehold(id: "h", to: name)
+            }
+        }
+        #expect(server.requests.isEmpty)
+    }
+
+    @Test func aFailedRenameThrows() async {
+        let server = Server()
+        let model = model(makeData(server, directory: directory()))
+        await model.load()
+        server.failing = ["households"]
+        await #expect(throws: NestError.self) {
+            try await model.renameHousehold(id: "h", to: "The Burrow")
+        }
+    }
+
     @Test func aFailedCallThrows() async {
         let server = Server()
         let model = model(makeData(server, directory: directory()))

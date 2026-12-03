@@ -63,6 +63,7 @@ describe('the server', () => {
         'list_members',
         'set_member_date_of_birth',
         'get_household',
+        'rename_household',
         'set_pay_account',
         'list_categories',
         'list_transactions',

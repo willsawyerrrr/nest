@@ -855,12 +855,13 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   (an item live that day, the member's own allowance, Not budgeted, or
   Automatic). A payee no rule or member has placed before prompts there for
   where it counts, offering a "Payee is" rule from its posting day, and a payee
-  members sent to one target three times offers that rule; the native Payees
-  screen (`/transactions/payees`) lists the past three months by payee
+  members sent to one target three times offers that rule; the Payees screen
+  (`/transactions/payees`, native and PWA) lists the past three months by payee
   (`payee_spend`), largest first, sending a payee somewhere as a rule backdated
   over them (`payee_spend_choices` counts the choices, both SECURITY INVOKER).
   The PWA's Budget and Allowance screens show the same actual spend (fortnight
-  bar, group, item and allowance lines, Not budgeted).
+  bar, group, item and allowance lines, Not budgeted), and its review,
+  Transactions and Payees screens carry the same picker, prompts and rules.
   Per target, every spend transaction counts toward a budget item, a member's
   allowance, or Not budgeted: a member's choice (`transaction_allocation`,
   split-capable, written whole by `set_transaction_spend_target`) beats the

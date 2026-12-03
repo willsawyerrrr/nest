@@ -99,6 +99,9 @@ const SummarySection = lazy(() =>
 const SuperSection = lazy(() =>
   import('./routes/SuperSection').then((m) => ({ default: m.SuperSection })),
 )
+const PayeesSection = lazy(() =>
+  import('./routes/PayeesSection').then((m) => ({ default: m.PayeesSection })),
+)
 const TransactionReviewSection = lazy(() =>
   import('./routes/TransactionReviewSection').then((m) => ({
     default: m.TransactionReviewSection,
@@ -285,6 +288,7 @@ function HouseholdShell({
             <Route path="/gifts" element={<GiftsSection />} />
             <Route path="/transactions" element={<TransactionsSection />} />
             <Route path="/transactions/review" element={<TransactionReviewSection />} />
+            <Route path="/transactions/payees" element={<PayeesSection />} />
             <Route path="/breakdowns" element={<BreakdownsSection />} />
             <Route path="/breakdowns/:id" element={<BreakdownDetailSection />} />
             <Route path="/whats-new" element={<ChangelogSection />} />

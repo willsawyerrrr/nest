@@ -18,6 +18,14 @@ import { useNow } from './useNow'
 /** The cache name every read of `actual_spend_by_target` shares. */
 export const ACTUAL_SPEND_KEY = 'actual_spend_by_target'
 
+/** Every spend read a write that can move spend refetches: per target, per transaction, and per payee. */
+export const SPEND_READS = [
+  ACTUAL_SPEND_KEY,
+  'spend_resolution',
+  'payee_spend',
+  'payee_spend_choices',
+] as const
+
 /** The Budget screen's actual spend over one pay-cycle fortnight and the periods holding it. */
 export interface ActualSpend {
   /** The household's local day. */

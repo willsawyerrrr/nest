@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Stack, Text } from '@mantine/core'
 import type { BulkOutcome, ReviewInput } from '../hooks/useTransactionReview'
+import type { CountsToward } from '../lib/countsToward'
 import { GIFT_TRANSACTION_CATEGORY } from '../lib/giftCandidates'
 import {
   categoryGroups,
@@ -12,7 +13,7 @@ import {
 import { EmptyState } from './EmptyState'
 import { PageSection } from './PageSection'
 import { BulkBar, BulkFailureAlert, type BulkFailure } from './TransactionReviewBulk'
-import { GiftFiledAlert, TransactionRow } from './TransactionRow'
+import { GiftFiledAlert, TransactionRow, type OnSpendChoice } from './TransactionRow'
 
 interface TransactionReviewScreenProps {
   /** The unreviewed transactions, newest first. */
@@ -25,6 +26,9 @@ interface TransactionReviewScreenProps {
   /** The ids of the transactions that already have a deduction. */
   deductedIds?: ReadonlySet<string>
   onReview: (transactionId: string, input: ReviewInput) => Promise<void>
+  /** Where each spend transaction counts, by id. */
+  countsToward?: ReadonlyMap<string, CountsToward>
+  onSpendChoice?: OnSpendChoice
   /** Marks the transactions reviewed as they stand. */
   onReviewMany: (transactionIds: readonly string[]) => Promise<BulkOutcome>
   /** Sets one Up category on the transactions and marks them reviewed. */
@@ -54,6 +58,8 @@ export function TransactionReviewScreen({
   accountNames,
   deductedIds,
   onReview,
+  countsToward,
+  onSpendChoice,
   onReviewMany,
   onCategoriseMany,
 }: TransactionReviewScreenProps) {
@@ -138,11 +144,13 @@ export function TransactionReviewScreen({
             accountName={accountNames[transaction.account_id] ?? null}
             focused={transaction.id === focused?.id}
             deducted={deductedIds?.has(transaction.id) ?? false}
+            countsToward={countsToward?.get(transaction.id)}
             selected={
               transaction.reviewed_at === null ? selectedIds.has(transaction.id) : undefined
             }
             onSelect={(on) => select(transaction.id, on)}
             onReview={onReview}
+            {...(onSpendChoice && { onSpendChoice })}
             onGiftFiled={() => setGiftFiled(true)}
           />
         ))}

@@ -12,6 +12,7 @@ const hooks = vi.hoisted(() => ({
   useAccountDirectory: vi.fn(),
   useMembers: vi.fn(),
   useDeductedTransactionIds: vi.fn(),
+  useCountsToward: vi.fn(),
   screenProps: null as Record<string, unknown> | null,
 }))
 
@@ -27,6 +28,7 @@ vi.mock('../hooks/useAccountDirectory', () => ({
   useAccountDirectory: hooks.useAccountDirectory,
 }))
 vi.mock('../hooks/useMembers', () => ({ useMembers: hooks.useMembers }))
+vi.mock('../hooks/useCountsToward', () => ({ useCountsToward: hooks.useCountsToward }))
 vi.mock('../hooks/useDeductionTransactions', () => ({
   useDeductedTransactionIds: hooks.useDeductedTransactionIds,
 }))
@@ -38,6 +40,7 @@ vi.mock('../components/TransactionListScreen', () => ({
 }))
 
 const review = vi.fn()
+const counts = { byId: new Map(), perform: vi.fn() }
 const loadMore = vi.fn()
 
 function Search() {
@@ -70,6 +73,7 @@ beforeEach(() => {
   })
   hooks.useMembers.mockReturnValue({ members: [], loading: false })
   hooks.useDeductedTransactionIds.mockReturnValue({ ids: new Set(['t9']), loading: false })
+  hooks.useCountsToward.mockReturnValue(counts)
 })
 
 describe('TransactionsSection', () => {
@@ -99,6 +103,8 @@ describe('TransactionsSection', () => {
       loadingMore: false,
       onLoadMore: loadMore,
       onReview: review,
+      countsToward: counts.byId,
+      onSpendChoice: counts.perform,
     })
   })
 

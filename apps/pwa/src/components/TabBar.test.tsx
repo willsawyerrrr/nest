@@ -216,14 +216,26 @@ describe('TabBar', () => {
     const user = userEvent.setup()
     renderTabBar('/summary')
 
-    expect(groupHeader('Grow')).toHaveAttribute('aria-expanded', 'false')
+    expect(groupHeader('Review')).toHaveAttribute('aria-expanded', 'false')
 
-    // Ninth in flattened order: Summary, Plan's five, the Review group's two, then Net worth.
+    // Ninth in flattened order: Summary, Plan's five, then the Review group's three.
     await user.keyboard('{Control>}9{/Control}')
 
-    expect(pathname()).toBe('/net-worth')
-    expect(groupHeader('Grow')).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('link', { name: 'Net worth' })).toHaveAttribute('aria-current', 'page')
+    expect(pathname()).toBe('/transactions/payees')
+    expect(groupHeader('Review')).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: 'Payees' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('highlights only the deepest tab a route sits under, and cycles from it', async () => {
+    const user = userEvent.setup()
+    renderTabBar('/transactions/payees')
+
+    expect(screen.getByRole('link', { name: 'Payees' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Transactions' })).not.toHaveAttribute('aria-current')
+
+    await user.keyboard('{Control>}{Shift>}{ArrowLeft}{/Shift}{/Control}')
+
+    expect(pathname()).toBe('/transactions')
   })
 
   it('cycles to the next tab on mod+shift+ArrowRight', async () => {
@@ -391,6 +403,7 @@ describe('flattenNavItems', () => {
       '/splits',
       '/transactions/review',
       '/transactions',
+      '/transactions/payees',
       '/net-worth',
       '/accounts',
       '/goals',

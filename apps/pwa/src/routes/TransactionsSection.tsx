@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { TransactionListScreen } from '../components/TransactionListScreen'
 import { useAccountDirectory } from '../hooks/useAccountDirectory'
+import { useCountsToward } from '../hooks/useCountsToward'
 import { useDeductedTransactionIds } from '../hooks/useDeductionTransactions'
 import { useMembers } from '../hooks/useMembers'
 import { useTransactionList } from '../hooks/useTransactionList'
@@ -24,6 +25,7 @@ export function TransactionsSection() {
   const { accounts, loading: accountsLoading } = useAccountDirectory()
   const { members, loading: membersLoading } = useMembers()
   const deducted = useDeductedTransactionIds()
+  const counts = useCountsToward(list.transactions)
 
   const accountNames = useMemo(
     () =>
@@ -52,6 +54,8 @@ export function TransactionsSection() {
       loadingMore={list.loadingMore}
       onLoadMore={list.loadMore}
       onReview={review}
+      countsToward={counts.byId}
+      onSpendChoice={counts.perform}
     />
   )
 }

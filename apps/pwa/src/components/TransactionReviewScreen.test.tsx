@@ -2,7 +2,7 @@ import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ReviewError, type UpCategory } from '../lib/transactionReview'
-import { makeReviewTransaction } from '../test/fixtures'
+import { makeCountsToward, makeReviewTransaction } from '../test/fixtures'
 import { render, screen, setWideViewport, waitFor, within } from '../test/render'
 import { TransactionReviewScreen } from './TransactionReviewScreen'
 
@@ -373,5 +373,32 @@ describe('TransactionReviewScreen', () => {
       await userEvent.click(within(alert).getByRole('button'))
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
+  })
+
+  it('says where a spend transaction counts, flags a new payee, and picks a target', async () => {
+    const onSpendChoice = vi.fn().mockResolvedValue(null)
+    renderScreen({
+      countsToward: new Map([
+        ['t1', makeCountsToward({ prompt: { kind: 'new_payee', payee: 'Cafe Lune' } })],
+      ]),
+      onSpendChoice,
+    })
+    const row = screen.getByTestId('transaction-row')
+    expect(within(row).getByText('Counts toward Groceries')).toBeInTheDocument()
+    expect(within(row).getByText('New payee')).toBeInTheDocument()
+    await expand()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Always send Cafe Lune there' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Counts toward' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Not budgeted' }))
+    expect(onSpendChoice).toHaveBeenCalledWith('t1', {
+      kind: 'choose',
+      target: { kind: 'not_budgeted' },
+    })
+  })
+
+  it('offers no picker without a way to save a choice', async () => {
+    renderScreen({ countsToward: new Map([['t1', makeCountsToward()]]) })
+    await expand()
+    expect(screen.queryByRole('button', { name: 'Counts toward' })).not.toBeInTheDocument()
   })
 })

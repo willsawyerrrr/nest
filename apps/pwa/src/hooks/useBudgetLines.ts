@@ -5,6 +5,7 @@ import { useHouseholdTimeZone } from '../components/HouseholdProvider'
 import { liveBudgetLines } from '../lib/budgetLineLifespan'
 import type { Tables } from '../lib/database.types'
 import type { BudgetGroup, Frequency } from '../lib/domain'
+import { ACTUAL_SPEND_KEY } from './useActualSpend'
 import { useHouseholdCollection } from './useCollection'
 
 export type BudgetLine = Tables<'budget_line'>
@@ -38,6 +39,8 @@ export interface UseBudgetLinesResult {
   lines: BudgetLine[] | null
   /** The lines not yet retired, including those not yet started: what the Budget and Allowance screens list. */
   liveLines: BudgetLine[] | null
+  /** Every budget line, retired and not yet started included: the history spend is read against. */
+  allLines: BudgetLine[] | null
   /** The household's local day (`YYYY-MM-DD`) the lifespans are read on. */
   today: string
   /** The budget lines before any planning-mode overrides — the real baseline for comparison. */
@@ -54,12 +57,17 @@ export interface UseBudgetLinesResult {
  * household. Only the lines active on the household's local day (started and
  * not retired) are `lines`, so every figure built on them is today's plan;
  * `liveLines` adds those not yet started, for the screens that list them.
+ * A write also refetches actual spend: an item's details are its implicit rule.
  */
 export function useBudgetLines(): UseBudgetLinesResult {
   const { rows, baselineRows, loading, reload, create, update, remove } = useHouseholdCollection<
     'budget_line',
     BudgetLineInput
-  >({ table: 'budget_line', orderBy: 'name', alsoInvalidate: ['household_default_budget_line'] })
+  >({
+    table: 'budget_line',
+    orderBy: 'name',
+    alsoInvalidate: ['household_default_budget_line', ACTUAL_SPEND_KEY],
+  })
   const timeZone = useHouseholdTimeZone()
   const [now] = useState(() => new Date())
   const today = localIsoDate(now, timeZone)
@@ -69,5 +77,16 @@ export function useBudgetLines(): UseBudgetLinesResult {
     () => baselineRows && activeBudgetLineRows(baselineRows, today),
     [baselineRows, today],
   )
-  return { lines, liveLines, today, baselineLines, loading, reload, create, update, remove }
+  return {
+    lines,
+    liveLines,
+    allLines: rows,
+    today,
+    baselineLines,
+    loading,
+    reload,
+    create,
+    update,
+    remove,
+  }
 }

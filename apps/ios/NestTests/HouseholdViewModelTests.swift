@@ -10,6 +10,16 @@ import Testing
         "pay_account_id":null,"timezone":"Australia/Sydney",\
         "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}]
         """
+    nonisolated private static let membersJSON = """
+        [{"id":"a","household_id":"h","user_id":"u","name":"Alice","email":null,\
+        "date_of_birth":null,\
+        "up_connected_at":null,"up_sync_failed_at":null,\
+        "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"},\
+        {"id":"b","household_id":"h","user_id":"v","name":"Bob","email":null,\
+        "date_of_birth":null,\
+        "up_connected_at":null,"up_sync_failed_at":null,\
+        "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}]
+        """
 
     private final class Server: @unchecked Sendable {
         var failing: Set<String> = []
@@ -30,7 +40,13 @@ import Testing
                     let table = request.url!.path.split(separator: "/").last.map(String.init) ?? ""
                     server.record(request.httpMethod ?? "", table)
                     let failed = server.failing.contains(table)
-                    let body = table == "households" ? Self.householdJSON : "null"
+                    let body =
+                        switch table {
+                        case "households": Self.householdJSON
+                        case "members": Self.membersJSON
+                        case "leave-household": #"{"household_id":"n","unmoved_files":0}"#
+                        default: "null"
+                        }
                     return (
                         Data((failed ? "{}" : body).utf8),
                         HTTPURLResponse(
@@ -57,6 +73,30 @@ import Testing
         #expect(model.state.value?.household?.name == "Home")
         #expect(model.state.value?.household?.inviteCode == "ABC123")
         #expect(model.email == "a@b.co")
+        #expect(model.state.value?.canLeave == true)
+    }
+
+    @Test func aSoleMemberCannotLeave() {
+        #expect(!HouseholdRows(members: []).canLeave)
+    }
+
+    @Test func leavingCallsTheFunctionAndEmptiesTheCache() async throws {
+        let server = Server()
+        let data = makeData(server, directory: directory())
+        let model = model(data)
+        await model.load()
+        try await model.leaveHousehold()
+        #expect(server.requests.last.map { "\($0.method) \($0.table)" } == "POST leave-household")
+        let cached = await data.cache.read(
+            Household.self, key: QueryKey(table: Household.table), user: "u")
+        #expect(cached == nil)
+    }
+
+    @Test func aFailedLeaveThrows() async {
+        let server = Server()
+        server.failing = ["leave-household"]
+        let model = model(makeData(server, directory: directory()))
+        await #expect(throws: NestError.self) { try await model.leaveHousehold() }
     }
 
     @Test func aFailureWithNothingCachedIsFailed() async {

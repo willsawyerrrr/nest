@@ -17,6 +17,7 @@ import { resolveRoute } from '../lib/budgetLineRoute'
 import { budgetLineSearch, visibleBudgetLines, type BudgetLineSortKey } from '../lib/budgetLineSort'
 import type { BudgetGroup } from '../lib/domain'
 import type { SortPreference } from '../lib/sort'
+import type { GroupSpend, ItemSpend } from '../lib/spend'
 import { AddButton } from './AddButton'
 import { BudgetLineForm } from './BudgetLineForm'
 import { BudgetLineItem, type DerivedSource } from './BudgetLineItem'
@@ -66,6 +67,18 @@ interface BudgetLineListProps {
   onRetire?: ((id: string, retirement: BudgetLineRetirement) => Promise<void>) | undefined
   /** Changes a line from a date. Omitted in planning mode. */
   onChangeFrom?: ((id: string, day: string, input: BudgetLineInput) => Promise<void>) | undefined
+  /** Each line's and group's actual spend; omitted shows none. */
+  spend?: BudgetLineSpend | undefined
+  /** Each group's subtotal in place of today's plan, as for an earlier fortnight. */
+  subtotalFor?: ((group: BudgetGroup) => number) | undefined
+  /** Whether a line is still live and so editable; a stopped line is read-only. */
+  isLive?: ((line: BudgetLine) => boolean) | undefined
+}
+
+/** A line's and a group's actual spend, null while it loads. */
+export interface BudgetLineSpend {
+  line: (line: BudgetLine) => ItemSpend | null
+  group: (group: BudgetGroup, plannedCents: number) => GroupSpend | null
 }
 
 /** Which add form is open: the top-level item form or a per-group line form. */
@@ -108,6 +121,9 @@ export function BudgetLineList({
   onDelete,
   onRetire,
   onChangeFrom,
+  spend,
+  subtotalFor,
+  isLive = () => true,
 }: BudgetLineListProps) {
   // Account name lookup for each line's route badge and its icon.
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]))
@@ -165,6 +181,17 @@ export function BudgetLineList({
     ownAllowance != null && line.allowance_member_id === ownAllowanceMemberId
 
   const renderLine = (line: BudgetLine) => {
+    const lineSpend = spend?.line(line)
+    if (!isLive(line)) {
+      return (
+        <BudgetLineItem
+          key={line.id}
+          line={line}
+          route={resolveRoute(line, goals, accountNames, allowanceNames)}
+          spend={lineSpend}
+        />
+      )
+    }
     const breakdown = line.breakdown_id ? breakdownsById.get(line.breakdown_id) : undefined
     // A gift line is derived off `is_gift_line` (no breakdown); a generic
     // line is derived off its owning breakdown. Either edits inline: a
@@ -211,6 +238,7 @@ export function BudgetLineList({
           source={source}
           startsOn={upcomingStart(line, today)}
           onEdit={onUpdateDerivedLine ? () => startEditing(line.id) : undefined}
+          spend={lineSpend}
         />
       )
     }
@@ -263,6 +291,7 @@ export function BudgetLineList({
         line={line}
         route={resolveRoute(line, goals, accountNames, allowanceNames)}
         startsOn={upcomingStart(line, today)}
+        spend={lineSpend}
         onEdit={() => startEditing(line.id)}
         onDelete={
           hasCountedSpend
@@ -335,13 +364,18 @@ export function BudgetLineList({
         const groupLines = lines.filter(
           (line) => line.line_group === group && !isOwnAllowanceLine(line),
         )
-        const subtotal = overview.groups[group]
+        const subtotal = subtotalFor ? subtotalFor(group) : overview.groups[group]
         const visibleLines = visibleBudgetLines(groupLines, search, sortKey, sortDirection)
         if (searching && visibleLines.length === 0) {
           return null
         }
         return (
-          <GroupSection key={group} title={label} subtotalCents={subtotal}>
+          <GroupSection
+            key={group}
+            title={label}
+            subtotalCents={subtotal}
+            spend={spend?.group(group, subtotal)}
+          >
             {group === 'discretionary' && !searching && discretionaryHeader}
             {!searching && groupLines.length === 0 && addingGroup !== group && (
               <EmptyState>No {label.toLowerCase()} items yet.</EmptyState>

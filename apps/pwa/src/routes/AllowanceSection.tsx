@@ -3,6 +3,7 @@ import { AllowanceScreen } from '../components/AllowanceScreen'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { usePlanningMode } from '../components/PlanningModeProvider'
 import { useAccountDirectory } from '../hooks/useAccountDirectory'
+import { useActualSpend } from '../hooks/useActualSpend'
 import { useBudgetLineLifespans } from '../hooks/useBudgetLineLifespans'
 import { useBudgetLines } from '../hooks/useBudgetLines'
 import { useCurrentMember } from '../hooks/useCurrentMember'
@@ -22,6 +23,7 @@ export function AllowanceSection() {
   const superProfiles = useSuperProfiles()
   const memberAllowances = useMemberAllowances()
   const currentMember = useCurrentMember()
+  const actual = useActualSpend()
 
   if (
     budgetLines.loading ||
@@ -64,6 +66,8 @@ export function AllowanceSection() {
       onDelete={budgetLines.remove}
       onRetire={planning ? undefined : lifespans.retire}
       onChangeFrom={planning ? undefined : lifespans.changeFrom}
+      actual={actual}
+      allLines={budgetLines.allLines ?? []}
     />
   )
 }

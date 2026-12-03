@@ -23,6 +23,7 @@ struct ContentView: View {
                 SignInView()
             case .signedIn:
                 NavigationShell().sharedReceiptsHandoff()
+                    .id(auth.householdGeneration)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

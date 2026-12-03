@@ -239,8 +239,10 @@ quarterly ones, the financial year for annual ones — and the financial year to
 date against what should have accrued by then. Not budgeted shows as its own
 total. Each item, the member's own allowance and Not budgeted has its rules,
 edited with a preview of the recent spend they match, and a transaction's
-review form picks where it counts. The PWA's Budget tab shows the plan alone,
-with no actual spend.
+review form picks where it counts. The PWA's Budget and Allowance screens show
+the same actual spend: the fortnight bar with its steppers and Not budgeted
+total, each group's spent and left, and each item's and allowance's window and
+year-to-date lines (`lib/spend.ts`, `hooks/useActualSpend.ts`).
 
 ### Member spending allowances
 

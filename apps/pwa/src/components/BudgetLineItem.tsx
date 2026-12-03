@@ -12,7 +12,9 @@ import { useIsWide } from '../hooks/useIsWide'
 import { startsLabel } from '../lib/budgetLineLifespan'
 import type { LineRoute } from '../lib/budgetLineRoute'
 import { formatFrequency } from '../lib/frequency'
+import type { ItemSpend } from '../lib/spend'
 import { AccountIcon } from './AccountIcon'
+import { ItemSpendLine } from './ActualSpend'
 import { AppCard } from './AppCard'
 import { EditAction } from './EditAction'
 import { EditDeleteActions } from './EditDeleteActions'
@@ -290,11 +292,15 @@ function BudgetLineCard({
 
 /**
  * A single budget line, rendered as a dense table-like row from the `sm`
- * breakpoint up and as a compact bordered card below it. A line not yet
- * started carries a "Starts <date>" badge; a manual line spending has counted
- * toward offers Stop budgeting in place of delete.
+ * breakpoint up and as a compact bordered card below it, with its actual spend
+ * beneath when given. A line not yet started carries a "Starts <date>" badge; a
+ * manual line spending has counted toward offers Stop budgeting in place of
+ * delete.
  */
-export function BudgetLineItem(props: {
+export function BudgetLineItem({
+  spend,
+  ...props
+}: {
   line: DisplayedBudgetLine
   route?: LineRoute | undefined
   source?: DerivedSource | undefined
@@ -303,7 +309,15 @@ export function BudgetLineItem(props: {
   onRetire?: (() => void) | undefined
   /** The day a line not yet started starts; listed but not yet in the plan. */
   startsOn?: string | undefined
+  spend?: ItemSpend | null | undefined
 }) {
   const wide = useIsWide()
-  return wide ? <BudgetLineRow {...props} /> : <BudgetLineCard {...props} />
+  const item = wide ? <BudgetLineRow {...props} /> : <BudgetLineCard {...props} />
+  if (!spend) return item
+  return (
+    <Stack gap={2}>
+      {item}
+      <ItemSpendLine title={props.line.name} spend={spend} />
+    </Stack>
+  )
 }

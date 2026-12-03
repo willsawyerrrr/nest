@@ -14,6 +14,24 @@ enum HouseholdPresentation {
     static let createHint =
         "Generate a single-use code to let someone join your household. It expires after 7 days."
     static let actionError = "Something went wrong. Please try again."
+    static let leaveTitle = "Leave household"
+    static let leaveLabel = "Leave household"
+    static let leaveConfirmTitle = "Leave household?"
+    static let leaveConfirmLabel = "Leave"
+    static let leaveErrorTitle = "Couldn't leave the household"
+    static let leaveMoves =
+        "Your income, payslips, tax and super, HELP debt, deductions, equity, investments, your own accounts and their transactions, your Up and bank connections, and your allowance and its items move with you into a new household of your own."
+    static let leaveSplits = "Joint income is split by each person's share."
+
+    /// The hint on the Leave card.
+    static func leaveHint(_ household: String) -> String {
+        "Leave \(household) and take your own money with you into a new household."
+    }
+
+    /// The confirmation's account of what moves and what stays.
+    static func leaveMessage(_ household: String) -> String {
+        "\(leaveMoves) The budget, breakdowns, goals, gifts, wishlist, joint accounts and household settings stay with \(household). \(leaveSplits)"
+    }
 
     static func signedInAs(_ email: String) -> String { "Signed in as \(email)" }
 

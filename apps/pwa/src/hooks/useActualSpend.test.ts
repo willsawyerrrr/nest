@@ -1,0 +1,71 @@
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { makeWrapper } from '../test/queryWrapper'
+import { useActualSpend } from './useActualSpend'
+
+const mocks = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  inflows: [] as unknown[] | null,
+}))
+
+vi.mock('../lib/supabase', () => ({ supabase: { rpc: mocks.rpc } }))
+vi.mock('./useInflows', () => ({ useInflows: () => ({ baselineInflows: mocks.inflows }) }))
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-20T02:00:00Z'))
+  mocks.inflows = [{ type: 'salary', paid_on: null, pay_anchor_date: '2026-11-12' }]
+  mocks.rpc.mockResolvedValue({
+    data: [
+      {
+        target_kind: 'not_budgeted',
+        budget_line_id: null,
+        allowance_member_id: null,
+        status: 'settled',
+        spent_cents: 12_00,
+      },
+    ],
+    error: null,
+  })
+})
+
+afterEach(() => vi.useRealTimers())
+
+describe('useActualSpend', () => {
+  it('reads every period holding the fortnight stepped from the confirmed payday', async () => {
+    const { result } = renderHook(() => useActualSpend(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.byPeriod.size).toBe(5))
+    expect(result.current.today).toBe('2026-11-20')
+    expect(result.current.periods?.fortnight).toEqual({
+      periodStart: '2026-11-12',
+      periodEnd: '2026-11-25',
+    })
+    expect(mocks.rpc).toHaveBeenCalledWith('actual_spend_by_target', {
+      p_start: '2026-11-12',
+      p_end: '2026-11-25',
+    })
+    expect(result.current.isCurrent).toBe(true)
+    expect(result.current.failed).toBe(false)
+  })
+
+  it('steps back and forward, never past today’s fortnight', async () => {
+    const { result } = renderHook(() => useActualSpend(), { wrapper: makeWrapper() })
+    act(() => result.current.next())
+    expect(result.current.isCurrent).toBe(true)
+    act(() => result.current.previous())
+    expect(result.current.isCurrent).toBe(false)
+    expect(result.current.periods?.fortnight.periodStart).toBe('2026-10-29')
+    act(() => result.current.next())
+    expect(result.current.isCurrent).toBe(true)
+    await act(() => result.current.reload())
+  })
+
+  it('reports a failed read, and waits for the inflows', async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: new Error('down') })
+    const { result } = renderHook(() => useActualSpend(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.failed).toBe(true))
+    mocks.inflows = null
+    const waiting = renderHook(() => useActualSpend(), { wrapper: makeWrapper() })
+    expect(waiting.result.current.periods).toBeNull()
+  })
+})

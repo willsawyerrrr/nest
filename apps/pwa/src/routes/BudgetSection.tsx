@@ -3,6 +3,7 @@ import { BudgetScreen } from '../components/BudgetScreen'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { usePlanningMode } from '../components/PlanningModeProvider'
 import { useAccountDirectory } from '../hooks/useAccountDirectory'
+import { useActualSpend } from '../hooks/useActualSpend'
 import { useBreakdowns } from '../hooks/useBreakdowns'
 import { useBudgetLineLifespans } from '../hooks/useBudgetLineLifespans'
 import { useBudgetLines } from '../hooks/useBudgetLines'
@@ -32,6 +33,7 @@ export function BudgetSection() {
   const members = useMembers()
   const currentMember = useCurrentMember()
   const memberAllowances = useMemberAllowances()
+  const actual = useActualSpend()
   // A wishlist item promoted from the Wishlist tab, picked up once on mount.
   const [promoteDraft, setPromoteDraft] = useState(takeBudgetDraft)
 
@@ -118,6 +120,8 @@ export function BudgetSection() {
       onDeleteItem={temporaryItems.remove}
       promoteDraft={promoteDraft}
       onPromoteConsumed={() => setPromoteDraft(null)}
+      actual={actual}
+      allLines={applyBreakdownAmounts(budgetLines.allLines ?? [], context)}
     />
   )
 }

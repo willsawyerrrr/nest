@@ -31,6 +31,7 @@ vi.mock('../hooks/useBudgetLineLifespans', () => ({
 }))
 vi.mock('../components/PlanningModeProvider', () => ({ usePlanningMode: hooks.usePlanningMode }))
 vi.mock('../hooks/useGoals', () => ({ useGoals: hooks.useGoals }))
+vi.mock('../hooks/useActualSpend', () => ({ useActualSpend: () => ({ periods: null }) }))
 vi.mock('../hooks/useAccountDirectory', () => ({
   useAccountDirectory: hooks.useAccountDirectory,
 }))

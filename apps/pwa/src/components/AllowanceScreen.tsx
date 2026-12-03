@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Progress, Stack, Text } from '@mantine/core'
 import { fortnightlyCents } from '@nest/plan'
+import type { ActualSpend } from '../hooks/useActualSpend'
 import type { BudgetLine, BudgetLineInput } from '../hooks/useBudgetLines'
 import { useConfirmDelete } from '../hooks/useConfirmDelete'
 import { useInlineEditing } from '../hooks/useInlineEditing'
@@ -14,6 +15,8 @@ import {
 import { resolveRoute } from '../lib/budgetLineRoute'
 import { formatFrequency } from '../lib/frequency'
 import { formatPerFortnight } from '../lib/money'
+import { allowanceSpend, lineSpend, type BudgetSpendContext } from '../lib/spend'
+import { ItemSpendLine } from './ActualSpend'
 import { AddButton } from './AddButton'
 import { BreakdownPageLayout } from './BreakdownPageLayout'
 import { BudgetLineForm } from './BudgetLineForm'
@@ -44,14 +47,19 @@ interface AllowanceScreenProps {
   onRetire?: ((id: string, retirement: BudgetLineRetirement) => Promise<void>) | undefined
   /** Changes a line from a date. Omitted in planning mode. */
   onChangeFrom?: ((id: string, day: string, input: BudgetLineInput) => Promise<void>) | undefined
+  /** The current fortnight's actual spend; omitted shows the plan alone. */
+  actual?: ActualSpend | undefined
+  /** Every budget line, retired ones included, whose spend counts toward the allowance. */
+  allLines?: BudgetLine[] | undefined
 }
 
 /**
  * The signed-in member's spending allowance and the items drawn from it: what
- * the allowance provides, how much is drawn and left, and add/edit/delete for
- * each drawn item (Stop budgeting in place of delete once spending has counted
- * toward it, and Change from a date on an edit; neither in planning mode). An
- * item not yet started is listed with its start day but not counted as drawn.
+ * the allowance provides, how much is drawn and left, the actual spend against
+ * it and each item when given, and add/edit/delete for each drawn item (Stop
+ * budgeting in place of delete once spending has counted toward it, and Change
+ * from a date on an edit; neither in planning mode). An item not yet started
+ * is listed with its start day but not counted as drawn.
  * Reached from the allowance's card on the Budget tab.
  */
 export function AllowanceScreen({
@@ -67,7 +75,19 @@ export function AllowanceScreen({
   onDelete,
   onRetire,
   onChangeFrom,
+  actual,
+  allLines = lines,
 }: AllowanceScreenProps) {
+  const context: BudgetSpendContext | null =
+    actual?.periods != null
+      ? {
+          periods: actual.periods,
+          byPeriod: actual.byPeriod,
+          isCurrent: actual.isCurrent,
+          today: actual.today,
+        }
+      : null
+  const spend = context && allowanceSpend(context, allowance, allLines)
   const name = allowanceName(memberName)
   const planAllowance = toPlanAllowance(allowance)
   const activeLines = activeBudgetLines(lines, today)
@@ -126,6 +146,7 @@ export function AllowanceScreen({
         <Text size="xs" c="dimmed">
           Drawn {formatPerFortnight(drawn)} · Left {formatPerFortnight(Math.max(0, share - drawn))}
         </Text>
+        {spend && <ItemSpendLine title={name} spend={spend} />}
       </Stack>
 
       <GroupSection title="Items" subtotalCents={drawn}>
@@ -181,6 +202,7 @@ export function AllowanceScreen({
               line={line}
               route={resolveRoute(line, goals, new Map(), allowanceNames)}
               startsOn={upcomingStart(line, today)}
+              spend={context && lineSpend(context, line)}
               onEdit={() => startEditing(line.id)}
               onDelete={
                 hasCountedSpend

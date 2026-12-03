@@ -9,6 +9,8 @@ import { allowanceName, toPlanAllowance, toPlanDrawableLine } from '../lib/allow
 import { fundingRoute } from '../lib/budgetLineRoute'
 import { formatFrequency } from '../lib/frequency'
 import { formatPerFortnight } from '../lib/money'
+import type { ItemSpend } from '../lib/spend'
+import { ItemSpendLine } from './ActualSpend'
 import { AppCard } from './AppCard'
 import { BudgetLineItem } from './BudgetLineItem'
 import { EditAction } from './EditAction'
@@ -25,6 +27,8 @@ interface MemberAllowanceListProps {
   /** The household's accounts, offered as an allowance's funding account. */
   accounts?: { id: string; name: string }[]
   onUpdate: (id: string, input: MemberAllowanceInput) => Promise<void>
+  /** Each member's allowance spend; omitted shows none. */
+  spendOf?: ((memberId: string) => ItemSpend | null) | undefined
 }
 
 /**
@@ -36,6 +40,7 @@ function AllowanceCard({
   memberName,
   summary,
   own,
+  spend,
   onEdit,
 }: {
   allowance: MemberAllowance
@@ -43,6 +48,7 @@ function AllowanceCard({
   summary: AllowanceSummary
   /** Whether the allowance is the signed-in member's; a co-member's drawn lines are private. */
   own: boolean
+  spend: ItemSpend | null | undefined
   onEdit: () => void
 }) {
   const { drawn, remaining } = summary
@@ -101,6 +107,7 @@ function AllowanceCard({
             </Group>
           </>
         )}
+        {spend && <ItemSpendLine title={allowanceName(memberName)} spend={spend} />}
       </Stack>
     </AppCard>
   )
@@ -119,6 +126,7 @@ export function MemberAllowanceList({
   lines,
   accounts = [],
   onUpdate,
+  spendOf,
 }: MemberAllowanceListProps) {
   const { editingId, startEditing, close } = useInlineEditing<string>()
   const summaries = new Map(
@@ -172,6 +180,7 @@ export function MemberAllowanceList({
               }}
               route={account && fundingRoute(account.name)}
               onEdit={() => startEditing(allowance.id)}
+              spend={spendOf?.(member.id)}
             />
           )
         }
@@ -182,6 +191,7 @@ export function MemberAllowanceList({
             memberName={member.name}
             summary={summary}
             own={member.id === currentMemberId}
+            spend={spendOf?.(member.id)}
             onEdit={() => startEditing(allowance.id)}
           />
         )

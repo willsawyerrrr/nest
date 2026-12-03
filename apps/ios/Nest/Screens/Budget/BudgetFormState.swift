@@ -68,6 +68,10 @@ enum AllowanceCopy {
         "That is more than is left in the allowance. Lower the amount, or draw it from elsewhere."
     /// Lowering an allowance below what is drawn from it.
     static let belowDrawn = "An allowance cannot be lowered below what is already drawn from it."
+    /// The refusal of any allowance use in a household with one member.
+    static let soleMemberRefusal = "allowance_sole_member"
+    /// What a household with one member is told in place of an allowance.
+    static let soleMember = "A household with one member budgets with plain items, not an allowance."
 }
 
 /// An allowance a line can be drawn from: the signed-in member's own, with the
@@ -328,6 +332,7 @@ struct BudgetLineFormState: Codable, Equatable, Sendable {
     static func failureMessage(_ error: Error) -> String {
         switch (error as? NestError)?.refusal {
         case AllowanceCopy.refusal: AllowanceCopy.itemOverdraws
+        case AllowanceCopy.soleMemberRefusal: AllowanceCopy.soleMember
         case "budget_line_retire_before_start": BudgetLifespanCopy.changeBeforeStart
         case "budget_line_retired": BudgetLifespanCopy.alreadyRetired
         default: "Could not save this budget item. Please try again."
@@ -482,8 +487,11 @@ struct MemberAllowanceFormState: Codable, Equatable, Sendable {
     }
 
     static func failureMessage(_ error: Error) -> String {
-        (error as? NestError)?.refusal == AllowanceCopy.refusal
-            ? AllowanceCopy.belowDrawn : "Could not save this allowance. Please try again."
+        switch (error as? NestError)?.refusal {
+        case AllowanceCopy.refusal: AllowanceCopy.belowDrawn
+        case AllowanceCopy.soleMemberRefusal: AllowanceCopy.soleMember
+        default: "Could not save this allowance. Please try again."
+        }
     }
 }
 

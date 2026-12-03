@@ -69,6 +69,21 @@ describe('addBudgetLine links', () => {
     expect(state.inserts[0]?.row).toMatchObject({ allowance_member_id: 'm-self' })
   })
 
+  it('refuses an allowance in a household with one member', async () => {
+    const { ctx, state } = fakeContext({ tables: { ...tables, members: [members[0]!] } })
+    const error = await failure(
+      addBudgetLine(ctx, {
+        name: 'Games',
+        group: 'discretionary',
+        amount_cents: 1,
+        frequency: 'weekly',
+        allowance_member: 'Alex',
+      }),
+    )
+    expect(error.code).toBe('allowance_sole_member')
+    expect(state.inserts).toEqual([])
+  })
+
   it('refuses a co-member allowance and the wrong group for each link', async () => {
     const { ctx } = fakeContext({ tables })
     const line = { name: 'X', amount_cents: 1, frequency: 'weekly' } as const

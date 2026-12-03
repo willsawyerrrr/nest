@@ -3,7 +3,7 @@ import { annualCents, fortnightlyCents, type Frequency } from '@nest/plan'
 import { listMembers, resolveMember, selectAll, type NestContext } from '../context.ts'
 import { ToolError, writeError } from '../errors.ts'
 import { FREQUENCIES, intervalFor, intervalSchema } from './budgetLines.ts'
-import { requireAccount } from './shared.ts'
+import { requireAccount, requireAllowances } from './shared.ts'
 import { centsSchema } from './write.ts'
 
 export const updateMemberAllowanceInput = z.object({
@@ -22,13 +22,16 @@ interface AllowanceRow {
   destination_account_id: string | null
 }
 
-/** Each member's spending allowance: amount, cadence, and the account that funds it. */
+/**
+ * Each member's spending allowance: amount, cadence, and the account that funds
+ * it. A household with one member has none.
+ */
 export async function listMemberAllowances(ctx: NestContext) {
   const [rows, members] = await Promise.all([
     selectAll<AllowanceRow>(ctx, 'member_allowance'),
     listMembers(ctx),
   ])
-  const allowances = rows
+  const allowances = (members.length > 1 ? rows : [])
     .map((row) => {
       const interval = row.interval_count ?? undefined
       return {
@@ -49,12 +52,14 @@ export async function listMemberAllowances(ctx: NestContext) {
 /**
  * Sets a member's allowance amount, cadence, or funding account, changing only
  * the fields given (the signed-in member's when none is named). The database
- * refuses a change that leaves less than is already drawn from it.
+ * refuses a change that leaves less than is already drawn from it, and a
+ * household with one member has no allowance to set.
  */
 export async function updateMemberAllowance(
   ctx: NestContext,
   input: z.infer<typeof updateMemberAllowanceInput>,
 ) {
+  await requireAllowances(ctx)
   const member = await resolveMember(ctx, input.member)
   const [existing] = await selectAll<AllowanceRow>(ctx, 'member_allowance', {
     member_id: member.id,

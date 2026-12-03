@@ -335,10 +335,27 @@ describe('getFortnightlyBuffer', () => {
     expect(Number.isInteger(result.fortnightly_buffer_cents)).toBe(true)
   })
 
+  it('reports no allowance in a household with one member', async () => {
+    const { ctx } = fakeContext({
+      tables: {
+        ...rows,
+        member_allowance: [
+          { member_id: 'm1', amount_cents: 0, frequency: 'fortnightly', interval_count: null },
+        ],
+      },
+    })
+    const result = await getFortnightlyBuffer({ ...ctx, memberId: 'm1' })
+    expect(result.allowances).toEqual([])
+  })
+
   it('counts a member allowance once and reports it with what is drawn', async () => {
     const { ctx } = fakeContext({
       tables: {
         ...rows,
+        members: [
+          { id: 'm1', name: 'Alex', date_of_birth: null },
+          { id: 'm2', name: 'Sam', date_of_birth: null },
+        ],
         budget_line: [
           line({
             line_group: 'discretionary',
@@ -370,6 +387,10 @@ describe('getFortnightlyBuffer', () => {
     const { ctx } = fakeContext({
       tables: {
         ...rows,
+        members: [
+          { id: 'm1', name: 'Alex', date_of_birth: null },
+          { id: 'm2', name: 'Sam', date_of_birth: null },
+        ],
         member_allowance: [
           { member_id: 'm1', amount_cents: 200_00, frequency: 'fortnightly', interval_count: null },
           { member_id: 'm2', amount_cents: 100_00, frequency: 'fortnightly', interval_count: null },
@@ -396,7 +417,7 @@ describe('getFortnightlyBuffer', () => {
         remaining_fortnightly_cents: 140_00,
       },
       {
-        member: null,
+        member: 'Sam',
         member_id: 'm2',
         allowance_fortnightly_cents: 100_00,
         drawn_fortnightly_cents: null,

@@ -392,6 +392,18 @@ describe('transaction spend targets', () => {
     ])
   })
 
+  it('refuses the allowance in a household with one member', async () => {
+    const { ctx, state } = fakeContext({
+      tables: { ...tables, members: [members[0]!] },
+      rpcResults: resolution,
+    })
+    expect(
+      (await failure(setTransactionSpendTarget(ctx, { transaction_id: TX, target: 'allowance' })))
+        .code,
+    ).toBe('allowance_sole_member')
+    expect(state.rpcCalls).toEqual([])
+  })
+
   it('reports a transfer as not spend', async () => {
     const { ctx } = fakeContext({ tables, rpcError: true, failureMessage: 'transaction_not_spend' })
     expect(

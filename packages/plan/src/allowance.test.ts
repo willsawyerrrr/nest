@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   assignmentsByAccount,
+  budgetedAllowances,
   isDrawnFromAllowance,
   summarise,
   summariseAllowances,
@@ -25,6 +26,16 @@ function drawn(amountCents: number, overrides: Partial<BudgetLine> = {}): Budget
     ...overrides,
   }
 }
+
+describe('budgetedAllowances', () => {
+  it('keeps every allowance in a household of two', () => {
+    expect(budgetedAllowances([ADA, { ...ADA, memberId: 'bob' }], 2)).toHaveLength(2)
+  })
+
+  it('budgets with none in a household of one', () => {
+    expect(budgetedAllowances([{ ...ADA, amountCents: 0 }], 1)).toEqual([])
+  })
+})
 
 describe('isDrawnFromAllowance', () => {
   it('is true only for a line naming a member who has an allowance', () => {

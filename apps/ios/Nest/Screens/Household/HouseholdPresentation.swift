@@ -20,7 +20,7 @@ enum HouseholdPresentation {
     static let leaveConfirmLabel = "Leave"
     static let leaveErrorTitle = "Couldn't leave the household"
     static let leaveMoves =
-        "Your income, payslips, tax and super, HELP debt, deductions, equity, investments, your own accounts and their transactions, your Up and bank connections, and your allowance and its items move with you into a new household of your own."
+        "Your income, payslips, tax and super, HELP debt, deductions, equity, investments, your own accounts and their transactions, your Up and bank connections, and your allowance's items move with you into a new household of your own, where they become plain budget items."
     static let leaveSplits = "Joint income is split by each person's share."
 
     /// The hint on the Leave card.

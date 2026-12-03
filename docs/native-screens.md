@@ -167,6 +167,18 @@ The overdraw guard is fixed copy on Allowance
 (`BudgetPresentation.overdrawGuard`): the database refuses an item that draws
 more than is left, and an allowance lowered below what is drawn.
 
+A household with one member budgets with plain items and has no allowance
+surfaces. `MemberAllowance.budgeted` (as `@nest/plan`'s `budgetedAllowances`)
+drops every allowance when the household's `members` hold one row, and every
+screen reads allowances through it: Budget's engine input and rows
+(`BudgetRows.allowances`), so no allowances block, progress bar or "Draw from
+allowance" choice shows; Pay splits' routes; the Summary bundle, so no allowance
+row or Sankey node shows; and `SpendTargets`, so no Counts toward picker, Payees
+screen or rule offers the allowance. Allowance, reached only from Budget's
+allowance row, says such a household budgets with plain items
+(`AllowanceCopy.soleMember`). The database's `allowance_sole_member` refusal
+shows the same copy.
+
 Both screens edit as the PWA does, inline in place of the row
 (`BudgetForms.swift`, rules in `BudgetFormState.swift`):
 
@@ -940,7 +952,8 @@ It also reads `members`. While the household has another member, a "Leave househ
 card offers a red Leave household button; the household's only member has nothing to
 leave and sees no card. The button asks for confirmation in an alert naming what moves
 (their income, payslips, tax and super, HELP debt, deductions, equity, investments, own
-accounts and transactions, Up and bank connections, and allowance) and what stays with
+accounts and transactions, Up and bank connections, and their allowance's items, which
+become plain budget items) and what stays with
 the household (the budget, breakdowns, goals, gifts, wishlist, joint accounts and
 household settings), and that joint income is split by each person's share. Leave calls
 the `leave-household` edge function, empties the row cache, and bumps

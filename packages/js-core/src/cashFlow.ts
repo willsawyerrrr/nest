@@ -9,6 +9,7 @@ import {
   type TemporaryItemRow,
 } from '@nest/household'
 import {
+  budgetedAllowances,
   fortnightlyCents,
   isActiveOn,
   isDrawnFromAllowance,
@@ -110,21 +111,24 @@ export function inflowSources(inflows: CashFlowBundle['inflows'], now: Date): In
  * day at `now`, and every active temporary item, read as stored (a derived
  * line's annual amount is canonical in the row). A line drawn
  * from a member's allowance is left out and the allowance appears in its place as
- * a Discretionary line, for what it costs the household.
+ * a Discretionary line, for what it costs the household; a household with one
+ * member shows no allowance.
  */
 export function cashFlowLines(bundle: CashFlowBundle, now: Date): CashFlowLine[] {
-  const allowances = bundle.memberAllowances.flatMap((row) => {
-    const member = bundle.members.find((candidate) => candidate.id === row.member_id)
-    if (!member) return []
-    const allowance: MemberAllowance & Named = {
-      memberId: row.member_id,
-      amountCents: row.amount_cents,
-      frequency: row.frequency as Frequency,
-      ...(row.interval_count != null && { interval: row.interval_count }),
-      name: `${member.name}’s allowance`,
-    }
-    return [allowance]
-  })
+  const allowances = budgetedAllowances(bundle.memberAllowances, bundle.members.length).flatMap(
+    (row) => {
+      const member = bundle.members.find((candidate) => candidate.id === row.member_id)
+      if (!member) return []
+      const allowance: MemberAllowance & Named = {
+        memberId: row.member_id,
+        amountCents: row.amount_cents,
+        frequency: row.frequency as Frequency,
+        ...(row.interval_count != null && { interval: row.interval_count }),
+        name: `${member.name}’s allowance`,
+      }
+      return [allowance]
+    },
+  )
   const budgetLines = activeBudgetLineRows(bundle.budgetLines, localIsoDate(now, bundle.timeZone))
   const drawable = budgetLines.map((line) => ({
     amountCents: line.amount_cents,

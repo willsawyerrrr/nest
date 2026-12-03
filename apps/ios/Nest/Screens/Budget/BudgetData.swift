@@ -50,6 +50,12 @@ struct BudgetRows: Codable, Sendable, Equatable {
     /// with every budget-line write.
     static let countedSpendFunction = "budget_lines_with_counted_spend"
 
+    /// The allowances the household budgets with: none when it has one member.
+    var allowances: [MemberAllowance] { MemberAllowance.budgeted(memberAllowances, members: members) }
+
+    /// Whether the household has exactly one member, who budgets with plain items.
+    var isSoleMember: Bool { members.count == 1 }
+
     /// Whether spending has counted toward the line `id`, so it can be retired but not deleted.
     func hasCountedSpend(_ id: String) -> Bool { countedSpendLineIDs.contains(id) }
 
@@ -78,7 +84,7 @@ struct BudgetRows: Codable, Sendable, Equatable {
     func input(now: Date) -> BudgetOverviewInput {
         BudgetOverviewInput(
             lines: budgetLines.map(BudgetOverviewInput.Line.init),
-            allowances: memberAllowances.map(BudgetOverviewInput.Allowance.init),
+            allowances: allowances.map(BudgetOverviewInput.Allowance.init),
             temporaryItems: temporaryItems.map(BudgetOverviewInput.Temporary.init),
             now: SummaryRows.iso(now), today: today(at: now))
     }

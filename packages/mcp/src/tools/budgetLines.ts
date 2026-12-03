@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { Frequency } from '@nest/plan'
 import { householdToday, resolveMember, selectAll, type NestContext } from '../context.ts'
 import { fixedError, ToolError, writeError } from '../errors.ts'
-import { requireAccount } from './shared.ts'
+import { requireAccount, requireAllowances } from './shared.ts'
 import { centsSchema, isoDateSchema } from './write.ts'
 
 export const BUDGET_GROUPS = ['needs', 'wants', 'discretionary', 'savings', 'investments'] as const
@@ -136,6 +136,7 @@ async function resolveLinks(
   } else if (input.allowance_member === null) {
     allowance = null
   } else {
+    await requireAllowances(ctx)
     const member = await resolveMember(ctx, input.allowance_member)
     if (member.id !== ctx.memberId) {
       throw new ToolError('invalid_details', 'A line can be drawn only from your own allowance.')

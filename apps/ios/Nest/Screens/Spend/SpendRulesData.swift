@@ -203,6 +203,7 @@ enum SpendRuleCopy {
         case "spend_rule_order_mismatch": "The rules changed elsewhere. Reload and try again."
         case "spend_target_invalid": "Spend cannot be sent there."
         case "spend_target_inactive": "This item has stopped by that day."
+        case AllowanceCopy.soleMemberRefusal: AllowanceCopy.soleMember
         default: (error as? NestError)?.code == .notFound ? "This rule no longer exists." : fallback
         }
     }

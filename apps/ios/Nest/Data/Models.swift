@@ -683,6 +683,8 @@ struct MemberAllowance: NestRow {
     let id: String
     let intervalCount: Int?
     let memberId: String
+    /// The plain item the allowance's undrawn amount became while its household had one member.
+    var remainderBudgetLineId: String? = nil
     let updatedAt: String
 
     enum CodingKeys: String, CodingKey, CaseIterable {
@@ -694,7 +696,17 @@ struct MemberAllowance: NestRow {
         case id
         case intervalCount = "interval_count"
         case memberId = "member_id"
+        case remainderBudgetLineId = "remainder_budget_line_id"
         case updatedAt = "updated_at"
+    }
+}
+
+extension MemberAllowance {
+    /// The allowances a household budgets with, as `@nest/plan`'s
+    /// `budgetedAllowances`: none when it has exactly one member, who budgets
+    /// with plain items (their allowance is always zero with nothing drawn).
+    static func budgeted(_ allowances: [MemberAllowance], members: [Member]) -> [MemberAllowance] {
+        members.count == 1 ? [] : allowances
     }
 }
 

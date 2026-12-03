@@ -55,7 +55,7 @@ private enum Fixtures {
     private func model(_ data: NestData) -> DeductionsViewModel {
         DeductionsViewModel(
             data: data, now: { Date(timeIntervalSince1970: 1_800_000_000) },
-            options: { _ in FinancialYearOptions(current: 2027, available: [2027, 2026]) })
+            options: { FinancialYearOptions(available: [2027, 2026]) })
     }
 
     @Test func loadsEveryTableForTheCurrentYear() async throws {
@@ -185,7 +185,7 @@ private enum Fixtures {
                 date: "2026-03-01"),
             data: makeData(server, directory: directory()),
             now: { Date(timeIntervalSince1970: 1_800_000_000) },
-            options: { _ in FinancialYearOptions(current: 2027, available: [2027, 2026]) })
+            options: { FinancialYearOptions(available: [2027, 2026]) })
         await model.load()
         let content = try #require(model.state.value)
         #expect(content.financialYear == 2026)

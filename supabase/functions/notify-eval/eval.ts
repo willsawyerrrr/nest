@@ -11,7 +11,7 @@
  */
 
 import { fortnightlyCents, type Frequency, projectGoal } from '@nest/plan'
-import { financialYearForDate } from '@nest/tax'
+import { financialYearInTimeZone } from '@nest/tax'
 import {
   type BudgetLineRow as BufferBudgetLineRow,
   type BudgetSummaryBundle,
@@ -164,7 +164,8 @@ export interface NotifyEvalDeps extends DeliveryDeps {
   now: () => Date
   /** Every household with at least one member. */
   loadHouseholdIds: () => Promise<string[]>
-  loadBundle: (householdId: string, financialYear: number) => Promise<HouseholdBundle>
+  /** The household's rows, its year-scoped tables in the year containing its day at `now`. */
+  loadBundle: (householdId: string, now: Date) => Promise<HouseholdBundle>
 }
 
 /** What the run reports, so a cron log line says what it did. */
@@ -244,7 +245,7 @@ function goalSlipped(
  */
 export function evaluateHousehold(bundle: HouseholdBundle, now: Date): Firing[] {
   const firings: Firing[] = []
-  const financialYear = financialYearForDate(now)
+  const financialYear = financialYearInTimeZone(now, bundle.timeZone)
 
   const buffer = bufferFortnightlyCents(bundle, now)
   if (buffer < 0) {
@@ -421,12 +422,11 @@ function isNewGiftCandidate(
 /** Runs the evaluation across every household. */
 export async function runNotifyEval(deps: NotifyEvalDeps): Promise<NotifyEvalSummary> {
   const now = deps.now()
-  const financialYear = financialYearForDate(now)
   const summary: NotifyEvalSummary = { households: 0, firings: 0, ...emptyDeliverySummary() }
 
   for (const householdId of await deps.loadHouseholdIds()) {
     summary.households += 1
-    const bundle = await deps.loadBundle(householdId, financialYear)
+    const bundle = await deps.loadBundle(householdId, now)
     const firings = evaluateHousehold(bundle, now)
     summary.firings += firings.length
     addDeliverySummary(summary, await deliverFirings(deps, householdId, firings, now))

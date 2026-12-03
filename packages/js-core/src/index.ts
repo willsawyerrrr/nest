@@ -70,7 +70,7 @@ export type {
   TaxScreenInput,
 } from './taxScreen.ts'
 export { deductionFigures, financialYearOptions, workUseAmountCents } from './deductions.ts'
-export type { DeductionFiguresInput, FinancialYearOptionsInput } from './deductions.ts'
+export type { DeductionFiguresInput } from './deductions.ts'
 export { summariseEquity } from './equity.ts'
 export type { EquityInput } from './equity.ts'
 export { projectSuper, summariseSuper } from './super.ts'

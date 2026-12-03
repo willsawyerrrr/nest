@@ -12,7 +12,6 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { financialYearForDate } from '@nest/tax'
 import { resolveCaller } from '../_shared/caller.ts'
 import { loadBudgetSummaryBundle } from '../_shared/householdBuffer.ts'
 import { handlePreflight, json, requirePost } from '../_shared/http.ts'
@@ -48,8 +47,7 @@ Deno.serve(async (request) => {
       }
       return { householdId: data.household_id as string }
     },
-    loadBundle: (householdId) =>
-      loadBudgetSummaryBundle(admin!, householdId, financialYearForDate(new Date())),
+    loadBundle: (householdId) => loadBudgetSummaryBundle(admin!, householdId, new Date()),
   })
 
   return json(result.body, result.status)

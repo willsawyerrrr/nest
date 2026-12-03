@@ -1,13 +1,13 @@
 import { basename } from 'node:path'
 import { z } from 'zod'
+import { holdingValueCents, lastPriceByTicker, matchTrades, type TradeInput } from '@nest/tax'
 import {
-  financialYearForDate,
-  holdingValueCents,
-  lastPriceByTicker,
-  matchTrades,
-  type TradeInput,
-} from '@nest/tax'
-import { listMembers, resolveMember, selectAll, type NestContext } from '../context.ts'
+  householdFinancialYear,
+  listMembers,
+  resolveMember,
+  selectAll,
+  type NestContext,
+} from '../context.ts'
 import { fixedError, ToolError } from '../errors.ts'
 import {
   canExtract,
@@ -378,7 +378,7 @@ async function createTradesFromBytes(
     const extracted = await extractTrades(
       ctx,
       path,
-      input.financial_year ?? financialYearForDate(ctx.now()),
+      input.financial_year ?? (await householdFinancialYear(ctx)),
     )
     const trades = extracted.map((fields) => {
       const { ticker, side, traded_on, units, price_per_unit_microdollars } = fields

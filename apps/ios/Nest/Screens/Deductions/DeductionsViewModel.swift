@@ -76,7 +76,7 @@ final class DeductionsViewModel {
     private let context = DeductionsContext()
     private let data: NestData
     private let now: @Sendable () -> Date
-    private let options: @Sendable (FinancialYearOptionsInput) async throws -> FinancialYearOptions
+    private let options: @Sendable () async throws -> FinancialYearOptions
     @ObservationIgnored private var queues: [String: UploadQueue<DeductionDraft>] = [:]
     private var available: [Int] = []
     /// The transaction the add form opens prefilled from, for the signed-in member.
@@ -86,7 +86,7 @@ final class DeductionsViewModel {
     init(
         draft: TransactionDeductionDraft? = nil,
         data: NestData = .live, now: @escaping @Sendable () -> Date = { Date() },
-        options: @escaping @Sendable (FinancialYearOptionsInput) async throws -> FinancialYearOptions =
+        options: @escaping @Sendable () async throws -> FinancialYearOptions =
             ScreenEngine.financialYearOptions
     ) {
         self.draft = draft
@@ -102,8 +102,7 @@ final class DeductionsViewModel {
     func load() async {
         do {
             if available.isEmpty {
-                let resolved = try await options(
-                    FinancialYearOptionsInput(now: SummaryRows.iso(now())))
+                let resolved = try await options()
                 available = resolved.available
                 if financialYear == nil { financialYear = await data.financialYear(containing: now()) }
             }

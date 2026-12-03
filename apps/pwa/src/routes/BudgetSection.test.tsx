@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setBudgetDraft, takeBudgetDraft } from '../lib/promoteDraft'
 import { act, render, screen } from '../test/render'
@@ -54,6 +55,13 @@ vi.mock('../hooks/useDerivedLineEditor', () => ({
   useDerivedLineEditor: () => hooks.derivedEditor,
 }))
 vi.mock('../components/PlanningModeProvider', () => ({ usePlanningMode: hooks.usePlanningMode }))
+vi.mock('../components/SpendRulesModal', () => ({
+  SpendRulesModal: ({ rules, onClose }: { rules: { title: string }; onClose: () => void }) => (
+    <button type="button" onClick={onClose}>
+      {rules.title}
+    </button>
+  ),
+}))
 vi.mock('../components/BudgetScreen', () => ({
   BudgetScreen: (props: Record<string, unknown>) => {
     hooks.screenProps = props
@@ -163,6 +171,23 @@ describe('BudgetSection', () => {
     loadedHooks()
     render(<BudgetSection />)
     expect(hooks.screenProps?.onUpdateDerivedLine).toBeUndefined()
+  })
+
+  it('opens a target’s rules sheet, and offers none in planning mode', async () => {
+    loadedHooks()
+    render(<BudgetSection />)
+    act(() =>
+      (hooks.screenProps!.onOpenRules as (rules: unknown) => void)({
+        target: { kind: 'not_budgeted' },
+        title: 'Not budgeted rules',
+      }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Not budgeted rules' }))
+    expect(screen.queryByRole('button', { name: 'Not budgeted rules' })).toBeNull()
+
+    hooks.usePlanningMode.mockReturnValue({ active: true })
+    render(<BudgetSection />)
+    expect(hooks.screenProps?.onOpenRules).toBeUndefined()
   })
 
   it('offers Stop budgeting and Change from a date outside planning mode only', () => {

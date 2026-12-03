@@ -22,6 +22,7 @@ import { BudgetLineList, type BudgetLineSpend } from './BudgetLineList'
 import type { DerivedLineValues } from './DerivedBudgetLineForm'
 import { MemberAllowanceList } from './MemberAllowanceList'
 import { PageSection } from './PageSection'
+import type { SpendRulesTarget } from './SpendRulesModal'
 import { TemporaryItemList } from './TemporaryItemList'
 
 interface BudgetScreenProps {
@@ -73,6 +74,8 @@ interface BudgetScreenProps {
    * them all.
    */
   allLines?: BudgetLine[] | undefined
+  /** Opens a target's spend rules; omitted, as in planning mode, shows no rules controls. */
+  onOpenRules?: ((rules: SpendRulesTarget) => void) | undefined
 }
 
 /** Presentational budget-line + temporary-item management. Persistence lives in the caller. */
@@ -102,6 +105,7 @@ export function BudgetScreen({
   onPromoteConsumed,
   actual,
   allLines = lines,
+  onOpenRules,
 }: BudgetScreenProps) {
   const context: BudgetSpendContext | null =
     actual?.periods != null
@@ -167,6 +171,10 @@ export function BudgetScreen({
           failed={actual.failed}
           onPrevious={actual.previous}
           onNext={actual.next}
+          onNotBudgetedRules={
+            onOpenRules &&
+            (() => onOpenRules({ target: { kind: 'not_budgeted' }, title: 'Not budgeted rules' }))
+          }
         />
       )}
       <BudgetLineList
@@ -179,6 +187,14 @@ export function BudgetScreen({
           viewing ? (group) => viewedSubtotal(group, viewing, listed, allowances) : undefined
         }
         isLive={(line) => line.retired_on === null || (context?.today ?? '') < line.retired_on}
+        onRules={
+          onOpenRules &&
+          ((line) =>
+            onOpenRules({
+              target: { kind: 'budget_line', id: line.id },
+              title: `Rules for ${line.name}`,
+            }))
+        }
         goals={goals}
         accounts={accounts}
         allowances={drawable}
@@ -191,6 +207,14 @@ export function BudgetScreen({
             lines={activeLines}
             accounts={accounts}
             onUpdate={onUpdateAllowance}
+            onRules={
+              onOpenRules &&
+              ((memberId, name) =>
+                onOpenRules({
+                  target: { kind: 'allowance', id: memberId },
+                  title: `Rules for ${name}`,
+                }))
+            }
             spendOf={
               context
                 ? (memberId) => {

@@ -93,6 +93,9 @@ const PlanningModeSection = lazy(() =>
 const SplitsSection = lazy(() =>
   import('./routes/SplitsSection').then((m) => ({ default: m.SplitsSection })),
 )
+const RuleOrderSection = lazy(() =>
+  import('./routes/RuleOrderSection').then((m) => ({ default: m.RuleOrderSection })),
+)
 const SummarySection = lazy(() =>
   import('./routes/SummarySection').then((m) => ({ default: m.SummarySection })),
 )
@@ -273,6 +276,7 @@ function HouseholdShell({
             <Route path="/accounts" element={<AccountsSection />} />
             <Route path="/inflows" element={<InflowsSection />} />
             <Route path="/budget" element={<BudgetSection />} />
+            <Route path="/budget/rules/order" element={<RuleOrderSection />} />
             <Route path="/allowance" element={<AllowanceSection />} />
             <Route path="/splits" element={<SplitsSection />} />
             <Route path="/goals" element={<GoalsSection />} />

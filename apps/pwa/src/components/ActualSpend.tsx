@@ -1,4 +1,4 @@
-import { ActionIcon, Group, Stack, Text } from '@mantine/core'
+import { ActionIcon, Anchor, Group, Stack, Text } from '@mantine/core'
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react'
 import type { PayPeriod } from '@nest/plan'
 import { moneyColor } from '../lib/money'
@@ -9,7 +9,7 @@ import { FormError } from './FormError'
 /**
  * The Budget screen's actual-spend controls: the reconciled fortnight with
  * steppers back and forward (never past the current one), the spend counting
- * toward Not budgeted.
+ * toward Not budgeted, and the way into Not budgeted's rules.
  */
 export function ActualSpendBar({
   period,
@@ -18,6 +18,7 @@ export function ActualSpendBar({
   failed,
   onPrevious,
   onNext,
+  onNotBudgetedRules,
 }: {
   period: PayPeriod | null
   isCurrent: boolean
@@ -26,6 +27,8 @@ export function ActualSpendBar({
   failed: boolean
   onPrevious: () => void
   onNext: () => void
+  /** Opens Not budgeted's rules; omitted, as in planning mode, shows no link. */
+  onNotBudgetedRules?: (() => void) | undefined
 }) {
   return (
     <AppCard density="compact">
@@ -51,9 +54,22 @@ export function ActualSpendBar({
             <IconChevronRight size={14} />
           </ActionIcon>
         </Group>
-        <Text size="xs" c="dimmed">
-          {notBudgeted ?? ' '}
-        </Text>
+        <Group justify="space-between" wrap="nowrap" gap="xs">
+          <Text size="xs" c="dimmed">
+            {notBudgeted ?? ' '}
+          </Text>
+          {onNotBudgetedRules && (
+            <Anchor
+              component="button"
+              type="button"
+              size="xs"
+              fw={600}
+              onClick={onNotBudgetedRules}
+            >
+              Not budgeted rules
+            </Anchor>
+          )}
+        </Group>
         {failed && <FormError>Could not load spending. Please try again.</FormError>}
       </Stack>
     </AppCard>

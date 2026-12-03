@@ -860,7 +860,8 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   (`payee_spend`), largest first, sending a payee somewhere as a rule backdated
   over them (`payee_spend_choices` counts the choices, both SECURITY INVOKER).
   The PWA's Budget and Allowance screens show the same actual spend (fortnight
-  bar, group, item and allowance lines, Not budgeted), and its review,
+  bar, group, item and allowance lines, Not budgeted) and the same rules sheets,
+  with Rule order as its own page (`/budget/rules/order`), and its review,
   Transactions and Payees screens carry the same picker, prompts and rules.
   Per target, every spend transaction counts toward a budget item, a member's
   allowance, or Not budgeted: a member's choice (`transaction_allocation`,

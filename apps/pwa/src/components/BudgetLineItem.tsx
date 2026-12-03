@@ -21,6 +21,7 @@ import { EditDeleteActions } from './EditDeleteActions'
 import { FortnightlyAmount } from './FortnightlyAmount'
 import { ListRow } from './ListRow'
 import { MoneyText } from './MoneyText'
+import { RulesAction } from './RulesAction'
 
 /** What a derived line links through to: a gift line to the Gifts tab, a generic line to its breakdown. */
 export type DerivedSource = { isGift: true } | { isGift: false; breakdownId: string }
@@ -152,7 +153,8 @@ function RouteBadge({ route }: { route: LineRoute }) {
  * to fill, with the amount, frequency, and fortnightly figure right-aligned in
  * fixed columns and the controls at the end, separated by a light rule rather
  * than a bordered card so many lines fit and scan as a table. A derived line
- * shows an edit pencil and its breakdown chevron in place of the edit/delete controls.
+ * shows an edit pencil and its breakdown chevron in place of the edit/delete controls,
+ * and any line its spend rules control before them.
  */
 function BudgetLineRow({
   line,
@@ -162,6 +164,7 @@ function BudgetLineRow({
   onDelete,
   onRetire,
   startsOn,
+  onRules,
 }: {
   line: DisplayedBudgetLine
   route?: LineRoute | undefined
@@ -171,6 +174,7 @@ function BudgetLineRow({
   onRetire?: (() => void) | undefined
   /** The day a line not yet started starts; listed but not yet in the plan. */
   startsOn?: string | undefined
+  onRules?: (() => void) | undefined
 }) {
   const fortnightly = fortnightlyCents(
     line.amount_cents,
@@ -204,7 +208,8 @@ function BudgetLineRow({
         justify="flex-end"
         style={{ width: '7rem', flexShrink: 0 }}
       />
-      <Group gap="xxs" wrap="nowrap" justify="flex-end" style={{ width: '3.75rem', flexShrink: 0 }}>
+      <Group gap="xxs" wrap="nowrap" justify="flex-end" style={{ width: '5.5rem', flexShrink: 0 }}>
+        {onRules && <RulesAction name={line.name} onClick={onRules} />}
         {source ? (
           <DerivedLineControls source={source} onEdit={onEdit} />
         ) : (
@@ -236,6 +241,7 @@ function BudgetLineCard({
   onDelete,
   onRetire,
   startsOn,
+  onRules,
 }: {
   line: DisplayedBudgetLine
   route?: LineRoute | undefined
@@ -245,6 +251,7 @@ function BudgetLineCard({
   onRetire?: (() => void) | undefined
   /** The day a line not yet started starts; listed but not yet in the plan. */
   startsOn?: string | undefined
+  onRules?: (() => void) | undefined
 }) {
   const fortnightly = fortnightlyCents(
     line.amount_cents,
@@ -272,6 +279,7 @@ function BudgetLineCard({
         </Stack>
         <Group gap="xxs" wrap="nowrap" style={{ flexShrink: 0 }}>
           <FortnightlyAmount cents={fortnightly} />
+          {onRules && <RulesAction name={line.name} onClick={onRules} />}
           {source ? (
             <DerivedLineControls source={source} onEdit={onEdit} />
           ) : (
@@ -309,6 +317,8 @@ export function BudgetLineItem({
   onRetire?: (() => void) | undefined
   /** The day a line not yet started starts; listed but not yet in the plan. */
   startsOn?: string | undefined
+  /** Opens the line's spend rules; omitted shows no rules control. */
+  onRules?: (() => void) | undefined
   spend?: ItemSpend | null | undefined
 }) {
   const wide = useIsWide()

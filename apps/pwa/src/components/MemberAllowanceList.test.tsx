@@ -47,6 +47,17 @@ describe('MemberAllowanceList', () => {
     expect(links[0]).toHaveAttribute('href', '/allowance')
   })
 
+  it('offers rules for the signed-in member’s allowance only', async () => {
+    const onRules = vi.fn()
+    renderList({
+      allowances: [makeMemberAllowance(), makeMemberAllowance({ id: 'al2', member_id: 'm2' })],
+      onRules,
+    })
+    expect(screen.queryByRole('button', { name: 'Rules for Bob’s allowance' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Rules for Ada’s allowance' }))
+    expect(onRules).toHaveBeenCalledWith('m1', 'Ada’s allowance')
+  })
+
   it('shows nothing for a member whose allowance has not loaded', () => {
     renderList({ allowances: [] })
     expect(screen.queryByText(/allowance$/i)).toBeNull()

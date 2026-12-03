@@ -747,7 +747,13 @@ the buffer moves with spend.
   by its range; `lib/spend.ts` mirrors `SpendWindow`, `BudgetSpendPeriods` and
   `BudgetSpendPresentation`. Stepping back lists the lines in the plan during
   that fortnight, prorated, stopped ones read-only. A budget-line write
-  refetches the spend.
+  refetches the spend. Outside planning mode each item, the member's own
+  allowance and Not budgeted (from the fortnight bar) open `SpendRulesModal`,
+  read and written by `useSpendRules` over the same views and RPCs as the
+  native sheet, with `lib/spendRulePreview.ts` mirroring its 90-day preview
+  over `spend_resolution`; the Rule order page (`/budget/rules/order`,
+  `routes/RuleOrderSection.tsx`) reorders every visible rule through
+  `reorder_spend_rules`. A rule write refetches the rules and the spend.
 - The PWA's review screen and Transactions list read `spend_resolution` for the
   shown transactions (`hooks/useCountsToward.ts`, `lib/countsToward.ts`), each
   row saying "Counts toward <target>" and its form carrying the picker, which

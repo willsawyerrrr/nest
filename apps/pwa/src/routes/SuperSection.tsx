@@ -3,16 +3,14 @@ import { SuperScreen } from '../components/SuperScreen'
 import { useAccounts } from '../hooks/useAccounts'
 import { useInflows } from '../hooks/useInflows'
 import { useMembers } from '../hooks/useMembers'
+import { useCurrentTaxConfig } from '../hooks/useNow'
 import { useSaveSuperProfile } from '../hooks/useSaveSuperProfile'
 import { useSuperContributions } from '../hooks/useSuperContributions'
 import { useSuperProfiles } from '../hooks/useSuperProfiles'
-import {
-  currentTaxConfig,
-  netAnnualSuperContributionFromRows,
-  superCapSummaryFromRows,
-} from '../lib/tax'
+import { netAnnualSuperContributionFromRows, superCapSummaryFromRows } from '../lib/tax'
 
 export function SuperSection() {
+  const config = useCurrentTaxConfig()
   const { members, loading: membersLoading } = useMembers()
   const superProfiles = useSuperProfiles()
   const accounts = useAccounts()
@@ -44,7 +42,7 @@ export function SuperSection() {
     inflows.inflows ?? [],
     profileRows ?? [],
     contributions.contributions ?? [],
-    currentTaxConfig(),
+    config,
     members,
   )
   const netContributionByMember = netAnnualSuperContributionFromRows(
@@ -61,7 +59,7 @@ export function SuperSection() {
       contributions={contributions.contributions ?? []}
       capSummaries={capSummaries}
       netContributionByMember={netContributionByMember}
-      preservationAge={currentTaxConfig().super.preservationAge}
+      preservationAge={config.super.preservationAge}
       financialYear={superProfiles.financialYear}
       onSave={onSave}
       onCreateContribution={contributions.create}

@@ -9,6 +9,7 @@ import { useGoals } from '../hooks/useGoals'
 import { useHelpDebts } from '../hooks/useHelpDebts'
 import { useInflows } from '../hooks/useInflows'
 import { useMembers } from '../hooks/useMembers'
+import { useCurrentTaxConfig } from '../hooks/useNow'
 import { usePayslips } from '../hooks/usePayslips'
 import { useSavers } from '../hooks/useSavers'
 import { useSuperContributions } from '../hooks/useSuperContributions'
@@ -18,7 +19,6 @@ import { useTrades } from '../hooks/useTrades'
 import { memberName } from '../lib/members'
 import { paygWithheldFromRows } from '../lib/payslips'
 import {
-  currentTaxConfig,
   estimateHouseholdTaxFromRows,
   helpPayoffByMember,
   projectedInterestIncomeInputs,
@@ -26,6 +26,7 @@ import {
 } from '../lib/tax'
 
 export function TaxSection() {
+  const config = useCurrentTaxConfig()
   const { active: planning } = usePlanningMode()
   const { members, loading: membersLoading } = useMembers()
   const inflows = useInflows()
@@ -62,7 +63,6 @@ export function TaxSection() {
     return <LoadingScreen />
   }
 
-  const config = currentTaxConfig()
   const saverRows = savers.savers ?? []
   const equity = {
     grants: equityGrants.grants ?? [],

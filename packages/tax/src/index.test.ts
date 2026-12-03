@@ -8,6 +8,7 @@ import {
   familyMedicareLevySurcharge,
   financialYearBounds,
   financialYearForDate,
+  financialYearInTimeZone,
   FY2026_CONFIG,
   FY2027_CONFIG,
   helpRepayment,
@@ -134,6 +135,15 @@ function inputForSalary(salaryCents: number, overrides: Partial<TaxInput> = {}):
     ...overrides,
   }
 }
+
+describe('financialYearInTimeZone', () => {
+  it("turns over at the zone's midnight on 1 July, not UTC's", () => {
+    const sydneyMidnight = new Date('2026-06-30T14:00:00Z')
+    expect(financialYearInTimeZone(sydneyMidnight, 'Australia/Sydney')).toBe(2027)
+    expect(financialYearInTimeZone(sydneyMidnight, 'UTC')).toBe(2026)
+    expect(financialYearInTimeZone(new Date('2026-06-30T13:59:59Z'), 'Australia/Sydney')).toBe(2026)
+  })
+})
 
 describe('financialYearForDate', () => {
   it('labels 1 July as the start of the new financial year', () => {

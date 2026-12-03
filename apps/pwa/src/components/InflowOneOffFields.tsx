@@ -2,10 +2,10 @@ import { NumberInput, Stack, Text } from '@mantine/core'
 import { DateInput } from '@mantine/dates'
 import type { OneOffPaymentSplit } from '@nest/tax'
 import type { Member } from '../hooks/useMembers'
+import { useCurrentTaxConfig } from '../hooks/useNow'
 import { ONE_OFF_TAX_TREATMENT_OPTIONS } from '../lib/inflowTypes'
 import { formatCents, formatRatePercent } from '../lib/money'
 import { previewOneOffSplit, type OneOffDraft } from '../lib/oneOffInflow'
-import { currentTaxConfig } from '../lib/tax'
 import { EnumSelect } from './EnumSelect'
 
 interface InflowOneOffFieldsProps {
@@ -72,12 +72,13 @@ export function InflowOneOffFields({
   draft,
   onChange,
 }: InflowOneOffFieldsProps) {
+  const config = useCurrentTaxConfig()
   const split = previewOneOffSplit(
     draft,
     taxable,
     amountCents,
     member?.date_of_birth ?? null,
-    currentTaxConfig(),
+    config,
   )
 
   return (

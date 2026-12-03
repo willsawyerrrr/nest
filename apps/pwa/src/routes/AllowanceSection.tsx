@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { AllowanceScreen } from '../components/AllowanceScreen'
 import { LoadingScreen } from '../components/LoadingScreen'
+import { usePlanningMode } from '../components/PlanningModeProvider'
+import { SpendRulesModal, type SpendRulesTarget } from '../components/SpendRulesModal'
 import { useAccountDirectory } from '../hooks/useAccountDirectory'
 import { useActualSpend } from '../hooks/useActualSpend'
 import { useBudgetLines } from '../hooks/useBudgetLines'
@@ -18,6 +21,8 @@ export function AllowanceSection() {
   const memberAllowances = useMemberAllowances()
   const currentMember = useCurrentMember()
   const actual = useActualSpend()
+  const { active: planning } = usePlanningMode()
+  const [rules, setRules] = useState<SpendRulesTarget | null>(null)
 
   if (
     budgetLines.loading ||
@@ -40,23 +45,27 @@ export function AllowanceSection() {
 
   const superIds = superAccountIds(superProfiles.profiles ?? [])
   return (
-    <AllowanceScreen
-      memberName={member.name}
-      allowance={allowance}
-      lines={budgetLines.lines ?? []}
-      goals={(goals.goals ?? []).map((g) => ({
-        id: g.id,
-        name: g.name,
-        linkedAccountId: g.linked_account_id,
-      }))}
-      accounts={(accounts.accounts ?? [])
-        .filter((account) => !superIds.has(account.id))
-        .map((account) => ({ id: account.id, name: account.name }))}
-      onCreate={budgetLines.create}
-      onUpdate={budgetLines.update}
-      onDelete={budgetLines.remove}
-      actual={actual}
-      allLines={budgetLines.allLines ?? []}
-    />
+    <>
+      <AllowanceScreen
+        memberName={member.name}
+        allowance={allowance}
+        lines={budgetLines.lines ?? []}
+        goals={(goals.goals ?? []).map((g) => ({
+          id: g.id,
+          name: g.name,
+          linkedAccountId: g.linked_account_id,
+        }))}
+        accounts={(accounts.accounts ?? [])
+          .filter((account) => !superIds.has(account.id))
+          .map((account) => ({ id: account.id, name: account.name }))}
+        onCreate={budgetLines.create}
+        onUpdate={budgetLines.update}
+        onDelete={budgetLines.remove}
+        actual={actual}
+        allLines={budgetLines.allLines ?? []}
+        onOpenRules={planning ? undefined : setRules}
+      />
+      {rules && <SpendRulesModal rules={rules} onClose={() => setRules(null)} />}
+    </>
   )
 }

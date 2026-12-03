@@ -63,6 +63,28 @@ describe('BudgetScreen', () => {
     expect(screen.getByText('Could not load spending. Please try again.')).toBeInTheDocument()
   })
 
+  it('opens an item’s and Not budgeted’s rules', async () => {
+    const user = userEvent.setup()
+    const onOpenRules = vi.fn()
+    renderScreen({ actual: makeActualSpend(), onOpenRules })
+    await user.click(screen.getByRole('button', { name: 'Rules for Rent' }))
+    expect(onOpenRules).toHaveBeenCalledWith({
+      target: { kind: 'budget_line', id: 'l1' },
+      title: 'Rules for Rent',
+    })
+    await user.click(screen.getByRole('button', { name: 'Not budgeted rules' }))
+    expect(onOpenRules).toHaveBeenLastCalledWith({
+      target: { kind: 'not_budgeted' },
+      title: 'Not budgeted rules',
+    })
+  })
+
+  it('offers no rules without a way to open them, as in planning mode', () => {
+    renderScreen({ actual: makeActualSpend() })
+    expect(screen.queryByRole('button', { name: 'Rules for Rent' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Not budgeted rules' })).toBeNull()
+  })
+
   it('shows each allowance’s spend', () => {
     renderScreen({
       members: [

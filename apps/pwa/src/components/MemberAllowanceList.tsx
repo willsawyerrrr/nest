@@ -16,6 +16,7 @@ import { BudgetLineItem } from './BudgetLineItem'
 import { EditAction } from './EditAction'
 import { MemberAllowanceForm } from './MemberAllowanceForm'
 import { MoneyText } from './MoneyText'
+import { RulesAction } from './RulesAction'
 
 interface MemberAllowanceListProps {
   members: { id: string; name: string }[]
@@ -29,6 +30,8 @@ interface MemberAllowanceListProps {
   onUpdate: (id: string, input: MemberAllowanceInput) => Promise<void>
   /** Each member's allowance spend; omitted shows none. */
   spendOf?: ((memberId: string) => ItemSpend | null) | undefined
+  /** Opens the signed-in member's allowance rules; omitted, as in planning mode, shows none. */
+  onRules?: ((memberId: string, name: string) => void) | undefined
 }
 
 /**
@@ -42,6 +45,7 @@ function AllowanceCard({
   own,
   spend,
   onEdit,
+  onRules,
 }: {
   allowance: MemberAllowance
   memberName: string
@@ -50,6 +54,7 @@ function AllowanceCard({
   own: boolean
   spend: ItemSpend | null | undefined
   onEdit: () => void
+  onRules?: (() => void) | undefined
 }) {
   const { drawn, remaining } = summary
   const share = summary.allowance.fortnightlyCents
@@ -73,6 +78,7 @@ function AllowanceCard({
             </Group>
           </Stack>
           <Group gap="xxs" wrap="nowrap" style={{ flexShrink: 0 }}>
+            {onRules && <RulesAction name={allowanceName(memberName)} onClick={onRules} />}
             <EditAction onClick={onEdit} />
             {own && (
               <ActionIcon
@@ -127,6 +133,7 @@ export function MemberAllowanceList({
   accounts = [],
   onUpdate,
   spendOf,
+  onRules,
 }: MemberAllowanceListProps) {
   const { editingId, startEditing, close } = useInlineEditing<string>()
   const summaries = new Map(
@@ -193,6 +200,11 @@ export function MemberAllowanceList({
             own={member.id === currentMemberId}
             spend={spendOf?.(member.id)}
             onEdit={() => startEditing(allowance.id)}
+            onRules={
+              member.id === currentMemberId && onRules
+                ? () => onRules(member.id, allowanceName(member.name))
+                : undefined
+            }
           />
         )
       })}

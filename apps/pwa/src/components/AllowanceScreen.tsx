@@ -1,4 +1,4 @@
-import { Progress, Stack, Text } from '@mantine/core'
+import { Group, Progress, Stack, Text } from '@mantine/core'
 import { fortnightlyCents } from '@nest/plan'
 import type { ActualSpend } from '../hooks/useActualSpend'
 import type { BudgetLine, BudgetLineInput } from '../hooks/useBudgetLines'
@@ -18,6 +18,8 @@ import { BudgetLineItem } from './BudgetLineItem'
 import { EmptyState } from './EmptyState'
 import { GroupSection } from './GroupSection'
 import { MoneyText } from './MoneyText'
+import { RulesAction } from './RulesAction'
+import type { SpendRulesTarget } from './SpendRulesModal'
 
 interface AllowanceScreenProps {
   memberName: string
@@ -33,6 +35,8 @@ interface AllowanceScreenProps {
   actual?: ActualSpend | undefined
   /** Every budget line, retired ones included, whose spend counts toward the allowance. */
   allLines?: BudgetLine[] | undefined
+  /** Opens the allowance's or a drawn item's spend rules; omitted, as in planning mode, shows none. */
+  onOpenRules?: ((rules: SpendRulesTarget) => void) | undefined
 }
 
 /**
@@ -51,6 +55,7 @@ export function AllowanceScreen({
   onDelete,
   actual,
   allLines = lines,
+  onOpenRules,
 }: AllowanceScreenProps) {
   const context: BudgetSpendContext | null =
     actual?.periods != null
@@ -94,9 +99,23 @@ export function AllowanceScreen({
           size="sm"
           aria-label={`${name} drawn`}
         />
-        <Text size="xs" c="dimmed">
-          Drawn {formatPerFortnight(drawn)} · Left {formatPerFortnight(Math.max(0, share - drawn))}
-        </Text>
+        <Group justify="space-between" wrap="nowrap" gap="xs">
+          <Text size="xs" c="dimmed">
+            Drawn {formatPerFortnight(drawn)} · Left{' '}
+            {formatPerFortnight(Math.max(0, share - drawn))}
+          </Text>
+          {onOpenRules && (
+            <RulesAction
+              name={name}
+              onClick={() =>
+                onOpenRules({
+                  target: { kind: 'allowance', id: allowance.member_id },
+                  title: `Rules for ${name}`,
+                })
+              }
+            />
+          )}
+        </Group>
         {spend && <ItemSpendLine title={name} spend={spend} />}
       </Stack>
 
@@ -124,6 +143,14 @@ export function AllowanceScreen({
               line={line}
               route={resolveRoute(line, goals, new Map(), allowanceNames)}
               spend={context && lineSpend(context, line)}
+              onRules={
+                onOpenRules &&
+                (() =>
+                  onOpenRules({
+                    target: { kind: 'budget_line', id: line.id },
+                    title: `Rules for ${line.name}`,
+                  }))
+              }
               onEdit={() => startEditing(line.id)}
               onDelete={() =>
                 confirm({

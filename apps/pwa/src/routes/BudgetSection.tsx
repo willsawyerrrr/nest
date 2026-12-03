@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { BudgetScreen } from '../components/BudgetScreen'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { usePlanningMode } from '../components/PlanningModeProvider'
+import { SpendRulesModal, type SpendRulesTarget } from '../components/SpendRulesModal'
 import { useAccountDirectory } from '../hooks/useAccountDirectory'
 import { useActualSpend } from '../hooks/useActualSpend'
 import { useBreakdowns } from '../hooks/useBreakdowns'
@@ -33,6 +34,7 @@ export function BudgetSection() {
   const actual = useActualSpend()
   // A wishlist item promoted from the Wishlist tab, picked up once on mount.
   const [promoteDraft, setPromoteDraft] = useState(takeBudgetDraft)
+  const [rules, setRules] = useState<SpendRulesTarget | null>(null)
 
   const giftBudgets = useMemo(() => gifts.budgets ?? [], [gifts.budgets])
   const giftRecipients = useMemo(() => gifts.recipients ?? [], [gifts.recipients])
@@ -80,37 +82,42 @@ export function BudgetSection() {
   // Super-fund balance accounts are not spendable, so they cannot fund a line.
   const superIds = superAccountIds(superProfiles.profiles ?? [])
   return (
-    <BudgetScreen
-      lines={applyBreakdownAmounts(budgetLines.lines ?? [], context)}
-      goals={(goals.goals ?? []).map((g) => ({
-        id: g.id,
-        name: g.name,
-        linkedAccountId: g.linked_account_id,
-      }))}
-      accounts={(accounts.accounts ?? [])
-        .filter((account) => !superIds.has(account.id))
-        .map((account) => ({ id: account.id, name: account.name }))}
-      breakdowns={breakdownRows.map((breakdown) => ({
-        id: breakdown.id,
-        name: breakdown.name,
-        line_group: breakdown.line_group,
-      }))}
-      temporaryItems={temporaryItems.items ?? []}
-      members={members.members ?? []}
-      allowances={memberAllowances.allowances ?? []}
-      currentMemberId={currentMember.member?.id ?? null}
-      onUpdateAllowance={memberAllowances.update}
-      onCreateLine={budgetLines.create}
-      onUpdateLine={budgetLines.update}
-      onUpdateDerivedLine={planning ? undefined : handleUpdateDerivedLine}
-      onDeleteLine={budgetLines.remove}
-      onCreateItem={temporaryItems.create}
-      onUpdateItem={temporaryItems.update}
-      onDeleteItem={temporaryItems.remove}
-      promoteDraft={promoteDraft}
-      onPromoteConsumed={() => setPromoteDraft(null)}
-      actual={actual}
-      allLines={applyBreakdownAmounts(budgetLines.allLines ?? [], context)}
-    />
+    <>
+      <BudgetScreen
+        lines={applyBreakdownAmounts(budgetLines.lines ?? [], context)}
+        goals={(goals.goals ?? []).map((g) => ({
+          id: g.id,
+          name: g.name,
+          linkedAccountId: g.linked_account_id,
+        }))}
+        accounts={(accounts.accounts ?? [])
+          .filter((account) => !superIds.has(account.id))
+          .map((account) => ({ id: account.id, name: account.name }))}
+        breakdowns={breakdownRows.map((breakdown) => ({
+          id: breakdown.id,
+          name: breakdown.name,
+          line_group: breakdown.line_group,
+        }))}
+        temporaryItems={temporaryItems.items ?? []}
+        members={members.members ?? []}
+        allowances={memberAllowances.allowances ?? []}
+        currentMemberId={currentMember.member?.id ?? null}
+        onUpdateAllowance={memberAllowances.update}
+        onCreateLine={budgetLines.create}
+        onUpdateLine={budgetLines.update}
+        onUpdateDerivedLine={planning ? undefined : handleUpdateDerivedLine}
+        onDeleteLine={budgetLines.remove}
+        onCreateItem={temporaryItems.create}
+        onUpdateItem={temporaryItems.update}
+        onDeleteItem={temporaryItems.remove}
+        promoteDraft={promoteDraft}
+        onPromoteConsumed={() => setPromoteDraft(null)}
+        actual={actual}
+        allLines={applyBreakdownAmounts(budgetLines.allLines ?? [], context)}
+        // A sandboxed line may not exist yet, so planning mode offers no rules.
+        onOpenRules={planning ? undefined : setRules}
+      />
+      {rules && <SpendRulesModal rules={rules} onClose={() => setRules(null)} />}
+    </>
   )
 }

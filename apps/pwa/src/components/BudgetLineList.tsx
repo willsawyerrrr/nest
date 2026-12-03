@@ -55,6 +55,8 @@ interface BudgetLineListProps {
   subtotalFor?: ((group: BudgetGroup) => number) | undefined
   /** Whether a line is still live and so editable; a stopped line is read-only. */
   isLive?: ((line: BudgetLine) => boolean) | undefined
+  /** Opens a line's spend rules; omitted, as in planning mode, shows no rules control. */
+  onRules?: ((line: BudgetLine) => void) | undefined
 }
 
 /** A line's and a group's actual spend, null while it loads. */
@@ -99,6 +101,7 @@ export function BudgetLineList({
   spend,
   subtotalFor,
   isLive = () => true,
+  onRules,
 }: BudgetLineListProps) {
   // Account name lookup for each line's route badge and its icon.
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]))
@@ -140,6 +143,7 @@ export function BudgetLineList({
 
   const renderLine = (line: BudgetLine) => {
     const lineSpend = spend?.line(line)
+    const rules = onRules && (() => onRules(line))
     if (!isLive(line)) {
       return (
         <BudgetLineItem
@@ -147,6 +151,7 @@ export function BudgetLineList({
           line={line}
           route={resolveRoute(line, goals, accountNames, allowanceNames)}
           spend={lineSpend}
+          onRules={rules}
         />
       )
     }
@@ -196,6 +201,7 @@ export function BudgetLineList({
           source={source}
           onEdit={onUpdateDerivedLine ? () => startEditing(line.id) : undefined}
           spend={lineSpend}
+          onRules={rules}
         />
       )
     }
@@ -218,6 +224,7 @@ export function BudgetLineList({
         line={line}
         route={resolveRoute(line, goals, accountNames, allowanceNames)}
         spend={lineSpend}
+        onRules={rules}
         onEdit={() => startEditing(line.id)}
         onDelete={() =>
           confirm({

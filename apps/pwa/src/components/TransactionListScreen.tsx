@@ -3,6 +3,7 @@ import { Button, Group, Select, SimpleGrid, Stack } from '@mantine/core'
 import { DateInput } from '@mantine/dates'
 import type { Member } from '../hooks/useMembers'
 import type { ReviewInput } from '../hooks/useTransactionReview'
+import type { CountsToward } from '../lib/countsToward'
 import {
   categoryFilterOptions,
   hasTransactionFilters,
@@ -12,7 +13,7 @@ import {
 import { categoryGroups, type ReviewTransaction, type UpCategory } from '../lib/transactionReview'
 import { EmptyState } from './EmptyState'
 import { PageSection } from './PageSection'
-import { GiftFiledAlert, TransactionRow } from './TransactionRow'
+import { GiftFiledAlert, TransactionRow, type OnSpendChoice } from './TransactionRow'
 
 interface TransactionListScreenProps {
   /** The loaded transactions matching `filters`, newest first. */
@@ -29,6 +30,9 @@ interface TransactionListScreenProps {
   loadingMore: boolean
   onLoadMore: () => void
   onReview: (transactionId: string, input: ReviewInput) => Promise<void>
+  /** Where each spend transaction counts, by id. */
+  countsToward?: ReadonlyMap<string, CountsToward>
+  onSpendChoice?: OnSpendChoice
 }
 
 const NO_FILTERS: TransactionFilters = {
@@ -69,6 +73,8 @@ export function TransactionListScreen({
   loadingMore,
   onLoadMore,
   onReview,
+  countsToward,
+  onSpendChoice,
 }: TransactionListScreenProps) {
   const [giftFiled, setGiftFiled] = useState(false)
   const groups = categoryGroups(categories)
@@ -161,7 +167,9 @@ export function TransactionListScreen({
               accountName={accountNames[transaction.account_id] ?? null}
               attribution={transactionAttribution(members, transaction)}
               deducted={deductedIds?.has(transaction.id) ?? false}
+              countsToward={countsToward?.get(transaction.id)}
               onReview={onReview}
+              {...(onSpendChoice && { onSpendChoice })}
               onGiftFiled={() => setGiftFiled(true)}
             />
           ))}

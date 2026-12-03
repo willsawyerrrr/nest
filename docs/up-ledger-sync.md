@@ -285,7 +285,7 @@ value is ignored. **Clear filters** resets them all.
 Rows are the review screen's rows, plus a tag naming whose transaction it is:
 the account owner's name (`member_id`), or `Joint` for a joint account, naming
 Up's `performing_customer_name` where present (`Joint · $alex`). Expanding a row
-opens the same review form — category, Nest note, **Looks right**, **Save**,
+opens the same review form — category, Counts toward (spend only), Nest note, **Looks right**, **Save**,
 **It's a gift**, **Create deduction** — for any transaction: `review_transaction`
 takes any visible row, and the category picker is disabled where the row is not
 categorisable (a transfer, a non-Up row). A review refreshes the list. Wide
@@ -716,7 +716,7 @@ the buffer moves with spend.
   per payee (the description, trimmed, ignoring case) and per target and
   reason; `payee_spend_choices(p_payees)` — member choices per payee and target.
 - **Setting up by payee.** Most spending is placed by who was paid, so the
-  native Payees screen lists the past three months by payee, largest first, and
+  Payees screen (native and PWA) lists the past three months by payee, largest first, and
   sending a payee somewhere makes a "Payee is" rule backdated over those months.
   Review prompts on a payee no rule, item's details or member has placed before, offering the
   same rule from its posting day, and once members have sent a payee to one
@@ -754,6 +754,16 @@ the buffer moves with spend.
   over `spend_resolution`; the Rule order page (`/budget/rules/order`,
   `routes/RuleOrderSection.tsx`) reorders every visible rule through
   `reorder_spend_rules`. A rule write refetches the rules and the spend.
+- The PWA's review screen and Transactions list read `spend_resolution` for the
+  shown transactions (`hooks/useCountsToward.ts`, `lib/countsToward.ts`), each
+  row saying "Counts toward <target>" and its form carrying the picker, which
+  writes through `set_transaction_spend_target` /
+  `clear_transaction_spend_target`. Payee prompts read `payee_spend_choices` and
+  `current_spend_rules`, matching a rule's conditions client-side; a suggestion
+  set aside with Not now is remembered in that browser. The Payees screen
+  (`/transactions/payees`, `hooks/usePayeeSetup.ts`, `lib/payees.ts`) reads
+  `payee_spend` and makes rules through `create_spend_rule`, linking to the Rule
+  order screen. Every choice or rule refetches each spend read.
 
 ## 4. Actual PAYG tax paid vs estimate
 

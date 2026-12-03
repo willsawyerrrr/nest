@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TransactionFilters } from '../lib/transactionList'
 import type { UpCategory } from '../lib/transactionReview'
-import { makeMember, makeReviewTransaction } from '../test/fixtures'
+import { makeCountsToward, makeMember, makeReviewTransaction } from '../test/fixtures'
 import { render, screen, waitFor, within } from '../test/render'
 import { TransactionListScreen } from './TransactionListScreen'
 
@@ -159,5 +159,18 @@ describe('TransactionListScreen', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: 'Load more' }))
     expect(onLoadMore).toHaveBeenCalled()
+  })
+
+  it('says where a spend transaction counts and saves a pick', async () => {
+    const onSpendChoice = vi.fn().mockResolvedValue(null)
+    renderScreen({ countsToward: new Map([['t1', makeCountsToward()]]), onSpendChoice })
+    expect(screen.getByText('Counts toward Groceries')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Cafe Lune/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Counts toward' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Your allowance' }))
+    expect(onSpendChoice).toHaveBeenCalledWith('t1', {
+      kind: 'choose',
+      target: { kind: 'allowance', id: 'm1' },
+    })
   })
 })

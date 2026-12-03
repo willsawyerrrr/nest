@@ -400,6 +400,17 @@ export function financialYearForDate(date: Date): FinancialYear {
 }
 
 /**
+ * The AU financial year containing `date`'s local day in `timeZone` (an IANA
+ * zone, e.g. `households.timezone`), so it turns over at that zone's midnight
+ * on 1 July.
+ */
+export function financialYearInTimeZone(date: Date, timeZone: string): FinancialYear {
+  return financialYearForDate(
+    new Date(`${date.toLocaleDateString('en-CA', { timeZone })}T00:00:00Z`),
+  )
+}
+
+/**
  * The inclusive UTC bounds of a financial year: `start` is 1 July of the year
  * before the label, `end` is 30 June of the label year (e.g. FY2027 →
  * 1 Jul 2026 – 30 Jun 2027). UTC to match `financialYearForDate`.

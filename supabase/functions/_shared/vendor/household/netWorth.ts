@@ -25,7 +25,7 @@ import {
 } from '@nest/plan'
 import {
   configsByYear,
-  financialYearForDate,
+  financialYearInTimeZone,
   FY2027_CONFIG,
   type HelpPayoffProjection,
 } from '@nest/tax'
@@ -429,7 +429,7 @@ export function computeNetWorth<A extends NetWorthAccountRow>({
   const breakdown = netWorthBreakdown(effectiveAccounts, superIds)
   const totalCents = netWorthBreakdown(effectiveAccounts, superIds, liabilities, equity).totalCents
 
-  const config = configsByYear[financialYearForDate(now)] ?? FY2027_CONFIG
+  const config = configsByYear[financialYearInTimeZone(now, timeZone)] ?? FY2027_CONFIG
   const estimate = estimateHouseholdTaxFromRows(
     inflows,
     taxProfiles,

@@ -31,9 +31,11 @@ and so without the trigger.
 
 - **households** — the shared container for a household's members and data.
   - `id`, `name`, `timezone` (default `Australia/Sydney`), `created_at`,
-    `updated_at`. The native screens pick the current financial year by the
-    household's local day (`FinancialYear.containing(_:in:)`), so it turns over
-    at the household's midnight on 1 July.
+    `updated_at`. The native screens (`FinancialYear.containing(_:in:)`), the
+    web app (`useCurrentFinancialYear`) and the summary and net-worth engines
+    (`financialYearInTimeZone`) pick the current financial year by the
+    household's local day, so it turns over at the household's midnight on
+    1 July.
   - `invite_code` (nullable, unique) and `invite_code_expires_at` (nullable) —
     a single-use, opt-in code a partner redeems to join. Both are null unless a
     member has generated one; it expires after 7 days and is consumed on join.

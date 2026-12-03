@@ -37,7 +37,7 @@ import {
 } from '@nest/plan'
 import {
   configsByYear,
-  financialYearForDate,
+  financialYearInTimeZone,
   FY2027_CONFIG,
   isDateInFinancialYear,
   type HouseholdTaxEstimate,
@@ -195,10 +195,9 @@ function reportedSummary(wholeYear: BudgetSummary, activeNow: BudgetSummary): Bu
 
 /**
  * The whole Summary reconciliation from the household's rows, at `now`. Pure —
- * the same rows in always give the same buffer out. The financial year and tax
- * config are read from `now`, the budget lines' lifespans from its local day in
- * `bundle.timeZone`, matching the PWA's `financialYearForDate(new
- * Date())` / `currentTaxConfig()`.
+ * the same rows in always give the same buffer out. The financial year, its tax
+ * config and the budget lines' lifespans are read from `now`'s local day in
+ * `bundle.timeZone`.
  *
  * One-off money is reported beside the plan, never inside it, so the take-home
  * the ledger divides is net of it in both estimates, as are the tax and
@@ -206,7 +205,7 @@ function reportedSummary(wholeYear: BudgetSummary, activeNow: BudgetSummary): Bu
  * one member budgets with no allowance.
  */
 export function summariseHouseholdFromRows(bundle: BudgetSummaryBundle, now: Date): BudgetSummary {
-  const financialYear = financialYearForDate(now)
+  const financialYear = financialYearInTimeZone(now, bundle.timeZone)
   const config = configsByYear[financialYear] ?? FY2027_CONFIG
   const today = localIsoDate(now, bundle.timeZone)
 

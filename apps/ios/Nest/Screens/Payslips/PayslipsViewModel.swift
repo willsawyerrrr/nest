@@ -37,13 +37,10 @@ final class PayslipsViewModel {
         self.now = now
     }
 
-    /// The financial year the screen shows: the current one.
-    var financialYear: Int { FinancialYear.containing(now()) }
-
     /// Streams the screen's rows until the fresh fetch lands. Call from `.task`.
     func load() async {
-        let year = financialYear
         let calendar = await data.householdCalendar(.current)
+        let year = FinancialYear.containing(now(), in: calendar.timeZone)
         let stream = RowsCombiner.stream(
             initial: PayslipsRows(), sources: PayslipsRows.sources(financialYear: year, calendar: calendar),
             data: data)

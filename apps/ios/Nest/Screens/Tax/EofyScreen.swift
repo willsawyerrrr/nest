@@ -15,7 +15,7 @@ struct EofyScreen: View {
         ScreenStateView(state: model.state, retry: { Task { await model.retry() } }) { content in
             EofyContentView(content: content, model: model)
         }
-        .task(id: model.financialYear) { await model.load() }
+        .task(id: model.selectedFinancialYear) { await model.load() }
     }
 }
 
@@ -65,9 +65,9 @@ struct EofyContentView: View {
 
     private var select: some View {
         FinancialYearSelect(
-            financialYear: model.financialYear,
+            financialYear: content.financialYear,
             availableFinancialYears: content.figures.availableFinancialYears
-        ) { model.financialYear = $0 }
+        ) { model.selectedFinancialYear = $0 }
     }
 
     private var links: some View {

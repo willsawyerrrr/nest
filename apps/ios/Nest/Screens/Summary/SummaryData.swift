@@ -1,11 +1,12 @@
 import Foundation
 
-/// The AU financial year (ending-year label) containing `date`, in UTC like the
-/// engines: FY2027 is 1 July 2026 to 30 June 2027.
+/// The AU financial year (ending-year label): FY2027 is 1 July 2026 to 30 June 2027.
 enum FinancialYear {
-    static func containing(_ date: Date) -> Int {
+    /// The financial year containing `date`'s day in `timeZone`, the household's, so
+    /// the year turns over at the household's midnight on 1 July.
+    static func containing(_ date: Date, in timeZone: TimeZone) -> Int {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
+        calendar.timeZone = timeZone
         let parts = calendar.dateComponents([.year, .month], from: date)
         return parts.year! + (parts.month! >= 7 ? 1 : 0)
     }

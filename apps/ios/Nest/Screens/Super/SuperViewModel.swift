@@ -60,7 +60,7 @@ final class SuperViewModel {
     /// Streams the screen's rows until the fresh fetch lands. Call from `.task`.
     func load() async {
         let instant = now()
-        let year = FinancialYear.containing(instant)
+        let year = await data.financialYear(containing: instant)
         let stream = RowsCombiner.stream(
             initial: SuperRows(), sources: SuperRows.sources(financialYear: year), data: data)
         do {

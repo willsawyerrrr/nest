@@ -65,7 +65,8 @@ final class DeductionsContext: @unchecked Sendable {
 @MainActor @Observable
 final class DeductionsViewModel {
     private(set) var state: ScreenState<DeductionsContent> = .loading
-    /// The year shown; nil until the options are known.
+    /// The year shown: the household's current one until another is selected; nil
+    /// until the first load picks it.
     private(set) var financialYear: Int?
     /// A write failure the screen shows beneath the list it came from.
     var moveError: String?
@@ -104,7 +105,7 @@ final class DeductionsViewModel {
                 let resolved = try await options(
                     FinancialYearOptionsInput(now: SummaryRows.iso(now())))
                 available = resolved.available
-                if financialYear == nil { financialYear = resolved.current }
+                if financialYear == nil { financialYear = await data.financialYear(containing: now()) }
             }
         } catch {
             state = .failed(NestError(.unknown))

@@ -73,13 +73,13 @@ private enum TaxFixtures {
         let model = model(makeData(server, directory: directory()))
         await model.load()
         #expect(model.state.value?.figures == TaxFixtures.figures)
-        #expect(model.financialYear == 2027)
+        #expect(model.state.value?.financialYear == 2027)
         #expect(
             Set(server.paths)
                 == [
                     "members", "inflows", "tax_profile", "super_contribution", "super_profile",
                     "help_debt", "deduction", "payslip", "savings_goal", "accounts_with_balance",
-                    "trade", "equity_grant", "equity_exercise", "equity_sale",
+                    "trade", "equity_grant", "equity_exercise", "equity_sale", "households",
                 ])
     }
 

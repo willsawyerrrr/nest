@@ -30,6 +30,11 @@ extension NestData {
         } catch {}
         return calendar
     }
+
+    /// The financial year containing `date`'s day in the household's timezone.
+    func financialYear(containing date: Date) async -> Int {
+        FinancialYear.containing(date, in: await householdCalendar(.current).timeZone)
+    }
 }
 
 extension EnvironmentValues {

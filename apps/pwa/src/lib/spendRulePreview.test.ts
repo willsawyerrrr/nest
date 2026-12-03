@@ -123,6 +123,62 @@ describe('ruleMatches', () => {
   })
 })
 
+describe('ruleMatches edge cases', () => {
+  const allowance = { kind: 'allowance', id: 'm1' } as const
+
+  it('skips a transaction with no resolution, and names a card purchase with no payee', () => {
+    const transactions = [
+      transaction({ id: 'unresolved' }),
+      transaction({ description: '', up_message: 'woolworths' }),
+    ]
+    expect(
+      ruleMatches(window({ transactions }), allowance, { ...NO_CONDITIONS, text_pattern: 'wool' }),
+    ).toMatchObject([{ id: 't1', title: 'Card purchase' }])
+  })
+
+  it('leaves a confirmed suggestion and any part of a split a member placed', () => {
+    const confirmed = [resolution({ reason: 'confirmed_suggestion' })]
+    expect(ruleMatches(window({ resolutions: confirmed }), allowance, woolworths)).toEqual([])
+    const split = [resolution(), resolution({ reason: 'member_choice' })]
+    expect(ruleMatches(window({ resolutions: split }), allowance, woolworths)).toEqual([])
+  })
+
+  it('passes over a rule ahead whose item is outside its lifespan', () => {
+    const retired = makeBudgetLine({ id: 'old', starts_on: '2026-01-01', retired_on: '2026-02-01' })
+    const data = window({
+      rules: [rule({ id: 'old-rule', budget_line_id: 'old' })],
+      lines: [...lines, retired],
+    })
+    expect(ruleMatches(data, dining, woolworths)).toHaveLength(1)
+  })
+
+  it('passes over a rule ahead that does not match', () => {
+    const data = window({ rules: [rule({ description_pattern: 'coles' })] })
+    expect(ruleMatches(data, dining, woolworths)).toHaveLength(1)
+  })
+
+  it('counts a rule ahead with no item, such as an allowance rule', () => {
+    const ahead = rule({
+      target_kind: 'allowance',
+      budget_line_id: null,
+      allowance_member_id: 'm1',
+    })
+    expect(rulesAhead(window({ rules: [ahead] }), dining, woolworths).count).toBe(1)
+  })
+
+  it('leaves a co-member’s private rule ahead of an edited rule only where it beat it', () => {
+    const resolutions = [resolution({ reason: 'rule', target_kind: 'allowance' })]
+    const edited = rule({ id: 'edited', budget_line_id: 'dining' })
+    const data = window({ rules: [edited], resolutions })
+    expect(ruleMatches(data, dining, woolworths, 'edited')).toEqual([])
+    const unmatched = window({
+      rules: [{ ...edited, description_pattern: 'coles' }],
+      resolutions,
+    })
+    expect(ruleMatches(unmatched, dining, woolworths, 'edited')).toHaveLength(1)
+  })
+})
+
 describe('headings', () => {
   it('counts matches and rules ahead', () => {
     expect(matchesHeading(1)).toBe('Would count 1 transaction from the last 90 days here')

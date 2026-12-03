@@ -64,6 +64,9 @@ vi.mock('./routes/AccountsSection', () => ({ AccountsSection: () => <div>Account
 vi.mock('./routes/NetWorthSection', () => ({ NetWorthSection: () => <div>NetWorthSection</div> }))
 vi.mock('./routes/InflowsSection', () => ({ InflowsSection: () => <div>InflowsSection</div> }))
 vi.mock('./routes/BudgetSection', () => ({ BudgetSection: () => <div>BudgetSection</div> }))
+vi.mock('./routes/RuleOrderSection', () => ({
+  RuleOrderSection: () => <div>RuleOrderSection</div>,
+}))
 vi.mock('./routes/SplitsSection', () => ({ SplitsSection: () => <div>SplitsSection</div> }))
 vi.mock('./routes/PayslipsSection', () => ({
   PayslipsSection: () => <div>PayslipsSection</div>,
@@ -240,6 +243,7 @@ describe('App', () => {
     ['/accounts', 'AccountsSection'],
     ['/inflows', 'InflowsSection'],
     ['/budget', 'BudgetSection'],
+    ['/budget/rules/order', 'RuleOrderSection'],
     ['/splits', 'SplitsSection'],
     ['/goals', 'GoalsSection'],
     ['/wishlist', 'WishlistSection'],

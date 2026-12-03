@@ -48,6 +48,25 @@ describe('AllowanceScreen', () => {
     expect(screen.getByText('This fortnight · $120.00 of $500.00')).toBeInTheDocument()
   })
 
+  it('opens the allowance’s and a drawn item’s rules', async () => {
+    const user = userEvent.setup()
+    const onOpenRules = vi.fn()
+    renderScreen({
+      lines: [makeBudgetLine({ id: 'l1', name: 'Gym', allowance_member_id: 'm1' })],
+      onOpenRules,
+    })
+    await user.click(screen.getByRole('button', { name: 'Rules for Ada’s allowance' }))
+    expect(onOpenRules).toHaveBeenCalledWith({
+      target: { kind: 'allowance', id: 'm1' },
+      title: 'Rules for Ada’s allowance',
+    })
+    await user.click(screen.getByRole('button', { name: 'Rules for Gym' }))
+    expect(onOpenRules).toHaveBeenLastCalledWith({
+      target: { kind: 'budget_line', id: 'l1' },
+      title: 'Rules for Gym',
+    })
+  })
+
   it('says when nothing is drawn yet', () => {
     renderScreen()
     expect(screen.getByText('Nothing drawn from your allowance yet.')).toBeInTheDocument()

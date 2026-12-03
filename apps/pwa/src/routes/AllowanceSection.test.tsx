@@ -1,7 +1,8 @@
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { makeMemberAllowance } from '../test/fixtures'
-import { render, screen } from '../test/render'
+import { act, render, screen } from '../test/render'
 import { AllowanceSection } from './AllowanceSection'
 
 const hooks = vi.hoisted(() => ({
@@ -28,6 +29,16 @@ vi.mock('../hooks/useMemberAllowances', () => ({
   useMemberAllowances: hooks.useMemberAllowances,
 }))
 vi.mock('../hooks/useCurrentMember', () => ({ useCurrentMember: hooks.useCurrentMember }))
+vi.mock('../components/PlanningModeProvider', () => ({
+  usePlanningMode: () => ({ active: false }),
+}))
+vi.mock('../components/SpendRulesModal', () => ({
+  SpendRulesModal: ({ rules, onClose }: { rules: { title: string }; onClose: () => void }) => (
+    <button type="button" onClick={onClose}>
+      {rules.title}
+    </button>
+  ),
+}))
 vi.mock('../components/AllowanceScreen', () => ({
   AllowanceScreen: (props: Record<string, unknown>) => {
     hooks.screenProps = props
@@ -104,5 +115,17 @@ describe('AllowanceSection', () => {
       goals: [{ id: 'g1', name: 'Trip', linkedAccountId: 'a1' }],
       accounts: [{ id: 'a1', name: 'Spending' }],
     })
+  })
+
+  it('opens the allowance’s rules sheet', async () => {
+    setup()
+    act(() =>
+      (hooks.screenProps!.onOpenRules as (rules: unknown) => void)({
+        target: { kind: 'allowance', id: 'm1' },
+        title: 'Rules for Ada’s allowance',
+      }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Rules for Ada’s allowance' }))
+    expect(screen.queryByRole('button', { name: 'Rules for Ada’s allowance' })).toBeNull()
   })
 })

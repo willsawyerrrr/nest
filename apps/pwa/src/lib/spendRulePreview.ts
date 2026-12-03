@@ -83,15 +83,13 @@ function claims(
   const edited = current < 0 ? null : window.rules[current]!
   const takes = (rule: CurrentSpendRule, transaction: RuleTransaction, day: string) => {
     if (!conditionsMatch(rule, transaction)) return false
-    const ruleLine = rule.budget_line_id
-      ? window.lines.find((row) => row.id === rule.budget_line_id)
-      : undefined
-    return ruleLine ? isActiveOn(ruleLine, day) : true
+    const ruleLine = window.lines.find((row) => row.id === rule.budget_line_id)
+    return !ruleLine || isActiveOn(ruleLine, day)
   }
   return window.transactions.flatMap((transaction): Claim[] => {
-    const resolution = resolved.get(transaction.id)
-    const now = resolution?.[0]
-    if (!resolution || !now || !conditionsMatch(conditions, transaction)) return []
+    const resolution = resolved.get(transaction.id) ?? []
+    const now = resolution[0]
+    if (!now || !conditionsMatch(conditions, transaction)) return []
     const day = window.localDay(transaction.posted_at)
     if (line && !isActiveOn(line, day)) return []
     if (

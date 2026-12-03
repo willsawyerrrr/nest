@@ -62,6 +62,14 @@ describe('draftOf', () => {
     const draft = draftOf(conditions)
     expect(draft).toMatchObject({ payee: 'Spotify', amountMode: 'range', minimum: 10, maximum: 15 })
     expect(draftConditions(draft)).toEqual(conditions)
+    expect(
+      draftOf({ ...NO_CONDITIONS, up_category_ids: ['a'], account_ids: ['b'], text_pattern: 't' }),
+    ).toMatchObject({ amountMode: 'any', categoryIds: ['a'], accountIds: ['b'], text: 't' })
+    expect(draftOf({ ...NO_CONDITIONS, amount_max_cents: 9_00 })).toMatchObject({
+      amountMode: 'range',
+      minimum: '',
+      maximum: 9,
+    })
     expect(draftOf({ ...NO_CONDITIONS, amount_cents: 5_00 })).toMatchObject({
       amountMode: 'equals',
       amount: 5,

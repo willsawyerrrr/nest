@@ -4,6 +4,7 @@ import { Anchor, Group, Loader, Stack, Text, Title } from '@mantine/core'
 import { suggestionText, type SpendChoiceSection } from '../lib/countsToward'
 import type { PayeeSetupPresentation, PayeeSetupRow } from '../lib/payees'
 import type { SpendTarget } from '../lib/spend'
+import { RULE_ORDER_PATH } from '../lib/spendRules'
 import { AppCard } from './AppCard'
 import { RuleSuggestion, SpendTargetMenu } from './CountsTowardPicker'
 import { EmptyState } from './EmptyState'
@@ -127,7 +128,12 @@ export function PayeesScreen({
           </Stack>
         </AppCard>
       )}
-      <Anchor component={Link} to="/budget/rules/order" size="sm">
+      <Anchor
+        component={Link}
+        to={RULE_ORDER_PATH}
+        state={{ from: '/transactions/payees' }}
+        size="sm"
+      >
         Rule order
       </Anchor>
     </PageSection>

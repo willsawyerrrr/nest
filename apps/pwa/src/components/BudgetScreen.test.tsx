@@ -79,6 +79,21 @@ describe('BudgetScreen', () => {
     })
   })
 
+  it('opens the signed-in member’s allowance rules', async () => {
+    const user = userEvent.setup()
+    const onOpenRules = vi.fn()
+    renderScreen({
+      members: [{ id: 'm1', name: 'Ada' }],
+      allowances: [makeMemberAllowance()],
+      onOpenRules,
+    })
+    await user.click(screen.getByRole('button', { name: 'Rules for Ada’s allowance' }))
+    expect(onOpenRules).toHaveBeenCalledWith({
+      target: { kind: 'allowance', id: 'm1' },
+      title: 'Rules for Ada’s allowance',
+    })
+  })
+
   it('offers no rules without a way to open them, as in planning mode', () => {
     renderScreen({ actual: makeActualSpend() })
     expect(screen.queryByRole('button', { name: 'Rules for Rent' })).toBeNull()

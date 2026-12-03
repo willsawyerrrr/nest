@@ -64,7 +64,10 @@ describe('RuleOrderScreen', () => {
     expect(second).toBeDisabled()
     await userEvent.click(first!)
     expect(onMove).toHaveBeenCalledWith(['uber', 'woolworths'])
-    expect(screen.getAllByRole('button', { name: 'Move rule up' })[0]).toBeDisabled()
+    const [top, bottom] = screen.getAllByRole('button', { name: 'Move rule up' })
+    expect(top).toBeDisabled()
+    await userEvent.click(bottom!)
+    expect(onMove).toHaveBeenLastCalledWith(['uber', 'woolworths'])
   })
 
   it('says when there are no rules, and why a move failed', () => {

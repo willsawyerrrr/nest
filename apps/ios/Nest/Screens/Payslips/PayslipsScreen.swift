@@ -54,6 +54,9 @@ private struct MemberPayslipsSection: View {
     @State private var deleting: Payslip?
     @State private var deleteFailed = false
     @Environment(\.openURL) private var openURL
+    @Environment(\.householdTimeZone) private var timeZone
+
+    private var today: String { PayslipDraft.iso(.now, timeZone: timeZone) }
 
     init(section: MemberPayslipsModel, content: PayslipsContent, model: PayslipsViewModel) {
         self.section = section
@@ -95,7 +98,7 @@ private struct MemberPayslipsSection: View {
                     member: section.member, inflows: content.rows.inflows,
                     mode: .draft(id: item.id, path: item.path ?? "", extraction: item.value?.extraction),
                     household: content.householdID ?? "", financialYear: content.financialYear,
-                    service: model.service, cancelLabel: "Discard", controls: controls,
+                    service: model.service, today: today, cancelLabel: "Discard", controls: controls,
                     onSubmit: { submission in try await controls.save { try await model.save(submission) } },
                     onCancel: controls.discard)
             }
@@ -154,7 +157,7 @@ private struct MemberPayslipsSection: View {
         PayslipFormView(
             member: section.member, inflows: content.rows.inflows, mode: mode,
             household: content.householdID ?? "", financialYear: content.financialYear,
-            service: model.service,
+            service: model.service, today: today,
             onAddFiles: { files in queue.add(files) },
             onSubmit: { submission in
                 try await model.save(submission)

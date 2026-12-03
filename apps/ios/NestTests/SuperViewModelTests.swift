@@ -41,16 +41,23 @@ private enum SuperStub {
 @Suite struct SuperViewModelTests {
     private final class Server: @unchecked Sendable {
         var failing: Set<String> = []
+        var responses: [String: String] = SuperStub.bodies
         private let lock = NSLock()
         private var recorded: [String] = []
         private var recordedWrites: [String] = []
+        private var recordedBodies: [String: Data] = [:]
         var paths: [String] { lock.withLock { recorded } }
         /// Each non-`GET` request as `METHOD table`, in order.
         var writes: [String] { lock.withLock { recordedWrites } }
-        func record(_ path: String, method: String) {
+        /// The last body written to each table.
+        var bodies: [String: Data] { lock.withLock { recordedBodies } }
+        func record(_ path: String, method: String, body: Data?) {
             lock.withLock {
                 recorded.append(path)
-                if method != "GET" { recordedWrites.append("\(method) \(path)") }
+                if method != "GET" {
+                    recordedWrites.append("\(method) \(path)")
+                    recordedBodies[path] = body
+                }
             }
         }
     }
@@ -62,10 +69,10 @@ private enum SuperStub {
                 accessToken: { "t" },
                 send: { request in
                     let table = request.url!.path.split(separator: "/").last.map(String.init) ?? ""
-                    server.record(table, method: request.httpMethod ?? "GET")
+                    server.record(table, method: request.httpMethod ?? "GET", body: request.httpBody)
                     let failed = server.failing.contains(table)
                     return (
-                        Data((failed ? "{}" : SuperStub.bodies[table] ?? "[]").utf8),
+                        Data((failed ? "{}" : server.responses[table] ?? "[]").utf8),
                         HTTPURLResponse(
                             url: request.url!, statusCode: failed ? 500 : 200, httpVersion: nil,
                             headerFields: nil)!)
@@ -82,11 +89,13 @@ private enum SuperStub {
         UserDefaults(suiteName: "SuperViewModelTests-\(UUID().uuidString)")!
     }
 
-    private func model(_ data: NestData, defaults: UserDefaults) -> SuperViewModel {
+    private func model(
+        _ data: NestData, defaults: UserDefaults, now: @escaping @Sendable () -> Date = Date.init
+    ) -> SuperViewModel {
         SuperViewModel(
             data: data, summarise: { _ in SuperStub.summary }, project: { input in
                 input.entries.map { $0.age == nil ? nil : SuperStub.projection }
-            }, defaults: defaults)
+            }, now: now, defaults: defaults)
     }
 
     @Test func loadsEveryTableThenShowsTheSummary() async {
@@ -140,6 +149,24 @@ private enum SuperStub {
         let member = try #require(model.state.value?.rows.members.first)
         try await model.saveProfile(.init(fundName: "", balanceCents: 1_000_00), for: member)
         #expect(server.writes == ["POST accounts", "POST account_balance", "POST super_profile"])
+    }
+
+    @Test func aSavedBalanceIsDatedTodayInTheHouseholdsTimezone() async throws {
+        let server = Server()
+        server.responses["households"] = """
+            [{"id":"h","name":"Home","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z",\
+            "invite_code":null,"invite_code_expires_at":null,"pay_account_id":null,"timezone":"Pacific/Honolulu"}]
+            """
+        // 1 July in UTC and Australia, still 30 June in Honolulu.
+        let now = ISO8601DateFormatter().date(from: "2026-07-01T05:00:00Z")!
+        let model = model(
+            makeData(server, directory: directory()), defaults: defaults(), now: { now })
+        await model.load()
+        let member = try #require(model.state.value?.rows.members.first)
+        try await model.saveProfile(.init(fundName: "", balanceCents: 1_000_00), for: member)
+        let body = try #require(server.bodies["super_profile"])
+        let profile = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(profile["balance_as_of"] as? String == "2026-06-30")
     }
 
     @Test func contributionsAreAddedChangedAndDeleted() async throws {

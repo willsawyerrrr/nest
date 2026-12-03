@@ -296,6 +296,7 @@ private struct MemberSection: View {
             DeductionItemView(
                 deduction: deduction, hasReceipt: receipt != nil,
                 source: deduction.transactionId.flatMap { content.sourceTransactions[$0] },
+                calendar: content.calendar,
                 // A donation sits in its donations group and nowhere else, so it has no grip.
                 drag: deduction.category == .donation ? nil : drag,
                 onViewReceipt: {

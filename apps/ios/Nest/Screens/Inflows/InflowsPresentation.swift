@@ -37,7 +37,7 @@ struct InflowsPresentation: Sendable {
         let built = rows.inflows.map { inflow in
             Self.row(
                 inflow, memberName: memberName(inflow.memberId), fortnightlyCents: fortnightly[inflow.id] ?? nil,
-                now: now)
+                now: now, timeZone: rows.timeZone)
         }
         return built.filter { !$0.isEnded } + built.filter(\.isEnded)
     }
@@ -49,7 +49,7 @@ struct InflowsPresentation: Sendable {
     }
 
     static func row(
-        _ inflow: Inflow, memberName: String?, fortnightlyCents: Int64?, now: Date
+        _ inflow: Inflow, memberName: String?, fortnightlyCents: Int64?, now: Date, timeZone: TimeZone
     ) -> InflowListRow {
         InflowListRow(
             id: inflow.id, name: inflow.name,
@@ -57,7 +57,7 @@ struct InflowsPresentation: Sendable {
             typeLabel: typeLabel(inflow.type), memberName: memberName,
             isTaxable: inflow.taxable, amount: describeAmount(inflow),
             cadence: cadenceLabel(inflow), fortnightlyCents: fortnightlyCents,
-            caption: caption(inflow), isEnded: isEnded(inflow, now: now))
+            caption: caption(inflow), isEnded: isEnded(inflow, now: now, in: timeZone))
     }
 
     // MARK: Labels
@@ -162,11 +162,11 @@ struct InflowsPresentation: Sendable {
     }
 
     /// Whether the inflow's money is all behind it: a recurring one whose window has
-    /// closed, or a one-off already paid. Compared by local date, so an inflow
-    /// ending today is still live.
-    static func isEnded(_ inflow: Inflow, now: Date) -> Bool {
+    /// closed, or a one-off already paid. Compared by the local date in
+    /// `timeZone`, so an inflow ending today is still live.
+    static func isEnded(_ inflow: Inflow, now: Date, in timeZone: TimeZone) -> Bool {
         guard let last = inflow.paidOn ?? inflow.endsOn else { return false }
-        return last < isoDate(now)
+        return last < isoDate(now, in: timeZone)
     }
 
     // MARK: Dates

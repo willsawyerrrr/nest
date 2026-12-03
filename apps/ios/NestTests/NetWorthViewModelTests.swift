@@ -77,7 +77,7 @@ import Testing
             Set(server.paths) == [
                 "accounts_with_balance", "members", "super_profile", "super_contribution",
                 "tax_profile", "help_debt", "deduction", "inflows", "savings_goal", "budget_line",
-                "equity_grant", "equity_exercise", "equity_sale", "trade",
+                "equity_grant", "equity_exercise", "equity_sale", "trade", "households",
             ])
     }
 

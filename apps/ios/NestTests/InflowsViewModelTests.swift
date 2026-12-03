@@ -230,10 +230,18 @@ private enum InflowStubs {
 
     @Test func endedInflowsSinkAndAOneOffPaidTodayIsStillLive() {
         let today = InflowsPresentation.parseIsoDate("2026-11-09")!
-        #expect(InflowsPresentation.isEnded(inflow(["ends_on": "2026-11-08"]), now: today))
-        #expect(!InflowsPresentation.isEnded(inflow(["ends_on": "2026-11-09"]), now: today))
-        #expect(InflowsPresentation.isEnded(inflow(["paid_on": "2026-10-01"]), now: today))
-        #expect(!InflowsPresentation.isEnded(inflow([:]), now: today))
+        #expect(InflowsPresentation.isEnded(inflow(["ends_on": "2026-11-08"]), now: today, in: .current))
+        #expect(!InflowsPresentation.isEnded(inflow(["ends_on": "2026-11-09"]), now: today, in: .current))
+        #expect(InflowsPresentation.isEnded(inflow(["paid_on": "2026-10-01"]), now: today, in: .current))
+        #expect(!InflowsPresentation.isEnded(inflow([:]), now: today, in: .current))
+    }
+
+    @Test func anInflowEndsOnTheHouseholdsLocalDay() {
+        // 01:00 on 9 Nov in Sydney, still 8 Nov in Perth.
+        let instant = ISO8601DateFormatter().date(from: "2026-11-08T14:00:00Z")!
+        let ending = inflow(["ends_on": "2026-11-08"])
+        #expect(InflowsPresentation.isEnded(ending, now: instant, in: TimeZone(identifier: "Australia/Sydney")!))
+        #expect(!InflowsPresentation.isEnded(ending, now: instant, in: TimeZone(identifier: "Australia/Perth")!))
     }
 }
 

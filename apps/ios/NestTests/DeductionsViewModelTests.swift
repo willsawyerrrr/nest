@@ -277,8 +277,8 @@ private enum Fixtures {
         return try JSONDecoder().decode(LedgerTransaction.self, from: Data(json.utf8))
     }
 
-    @Test func takesTheOutflowsWordsPositiveAmountAndLocalDate() throws {
-        let draft = TransactionDeductionDraft(transaction: try transaction("Bunnings"), calendar: utc)
+    @Test func takesTheOutflowsWordsPositiveAmountAndDate() throws {
+        let draft = TransactionDeductionDraft(transaction: try transaction("Bunnings"), date: "2026-11-20")
         #expect(draft.transactionID == "t1")
         #expect(draft.description == "Bunnings")
         #expect(draft.amountCents == 4_250)
@@ -288,7 +288,7 @@ private enum Fixtures {
 
     @Test func anUnnamedTransactionIsACardPurchase() throws {
         #expect(
-            TransactionDeductionDraft(transaction: try transaction(""), calendar: utc).description
+            TransactionDeductionDraft(transaction: try transaction(""), date: "2026-11-20").description
                 == "Card purchase")
     }
 

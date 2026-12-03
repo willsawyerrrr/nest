@@ -96,6 +96,7 @@ import Testing
         #expect(
             Set(server.requests) == [
                 "GET savings_goal", "GET budget_line", "GET accounts_with_balance", "GET members",
+                "GET households",
             ])
     }
 

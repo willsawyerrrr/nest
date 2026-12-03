@@ -19,7 +19,8 @@ final class TransactionListViewModel {
     private(set) var loadMoreError: NestError?
 
     private let data: NestData
-    private let calendar: Calendar
+    /// Local days are read in the household's timezone once its row is read.
+    private var calendar: Calendar
     private let dismissals: RuleSuggestionDismissals
     private let now: @Sendable () -> Date
     private var pages = 1
@@ -43,6 +44,7 @@ final class TransactionListViewModel {
         if case .loaded(let content, _, _) = state {
             state = .loaded(content, isRefreshing: true, refreshError: nil)
         }
+        calendar = await data.householdCalendar(calendar)
         let limit = pages * TransactionListRows.pageSize
         let stream = RowsCombiner.stream(
             initial: TransactionListRows(),

@@ -24,6 +24,9 @@ struct SummaryRows: Codable, Sendable, Equatable {
     var temporaryItems: [TemporaryItem] = []
     var savingsGoals: [SavingsGoal] = []
     var savers: [AccountWithBalance] = []
+    /// The household row, whose timezone decides which budget lines apply today;
+    /// absent from rows cached or captured before it was read.
+    var households: [Household]?
 
     /// The tables, scoped to `financialYear` where the PWA scopes them. Breakdown-
     /// and gift-derived budget lines are read as stored: the database keeps their
@@ -45,8 +48,12 @@ struct SummaryRows: Codable, Sendable, Equatable {
                 AccountWithBalance.self,
                 filters: [.neq("source", "manual"), .eq("type", "savings")]
             ) { $0.savers = $1 },
+            .table(Household.self) { $0.households = $1 },
         ]
     }
+
+    /// The household's timezone (`households.timezone`); the device's until it loads.
+    var timeZone: TimeZone { Household.timeZone(of: households) }
 
     /// The engine input at `now`: the household's rows in the shape
     /// `summariseHousehold` reads.
@@ -58,7 +65,7 @@ struct SummaryRows: Codable, Sendable, Equatable {
                 budgetLines: budgetLines, memberAllowances: memberAllowances,
                 temporaryItems: temporaryItems, savingsGoals: savingsGoals,
                 savers: savers.compactMap(SaverInput.init),
-                timeZone: TimeZone.current.identifier),
+                timeZone: timeZone.identifier),
             now: Self.iso(now))
     }
 

@@ -18,6 +18,8 @@ struct BudgetRows: Codable, Sendable, Equatable {
     var defaultLines: [HouseholdDefaultBudgetLine] = []
     /// The lines spending has ever counted toward: retired, never deleted.
     var countedSpendLineIDs: [String] = []
+    /// The household row, whose timezone decides which budget lines apply today.
+    var households: [Household] = []
 
     /// The tables, with super profiles scoped to `financialYear` as the PWA reads them.
     static func sources(financialYear: Int) -> [TableSource<BudgetRows>] {
@@ -34,8 +36,15 @@ struct BudgetRows: Codable, Sendable, Equatable {
             },
             .table(HouseholdDefaultBudgetLine.self) { $0.defaultLines = $1 },
             .rpc(Self.countedSpendFunction, as: String.self) { $0.countedSpendLineIDs = $1 },
+            .table(Household.self) { $0.households = $1 },
         ]
     }
+
+    /// The household's timezone (`households.timezone`); the device's until it loads.
+    var timeZone: TimeZone { Household.timeZone(of: households) }
+
+    /// The household's local day (`YYYY-MM-DD`) at `now`.
+    func today(at now: Date) -> String { InflowsPresentation.isoDate(now, in: timeZone) }
 
     /// The function listing the lines spending has counted toward, invalidated
     /// with every budget-line write.
@@ -65,23 +74,23 @@ struct BudgetRows: Codable, Sendable, Equatable {
     }
 
     /// The engine input at `now`: the lines and allowances in the shape
-    /// `budgetOverview` reads, totalled over the lines active on its local day.
+    /// `budgetOverview` reads, totalled over the lines active on the household's local day.
     func input(now: Date) -> BudgetOverviewInput {
         BudgetOverviewInput(
             lines: budgetLines.map(BudgetOverviewInput.Line.init),
             allowances: memberAllowances.map(BudgetOverviewInput.Allowance.init),
             temporaryItems: temporaryItems.map(BudgetOverviewInput.Temporary.init),
-            now: SummaryRows.iso(now), today: InflowsPresentation.isoDate(now))
+            now: SummaryRows.iso(now), today: today(at: now))
     }
 }
 
 extension BudgetRows {
     private enum CodingKeys: String, CodingKey {
         case budgetLines, memberAllowances, members, accounts, savingsGoals, temporaryItems
-        case breakdowns, superProfiles, defaultLines, countedSpendLineIDs
+        case breakdowns, superProfiles, defaultLines, countedSpendLineIDs, households
     }
 
-    /// Decodes the rows, reading an absent lifespan list as empty.
+    /// Decodes the rows, reading an absent lifespan, counted-spend or household list as empty.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
@@ -96,7 +105,8 @@ extension BudgetRows {
             defaultLines: try c.decodeIfPresent(
                 [HouseholdDefaultBudgetLine].self, forKey: .defaultLines) ?? [],
             countedSpendLineIDs: try c.decodeIfPresent([String].self, forKey: .countedSpendLineIDs)
-                ?? [])
+                ?? [],
+            households: try c.decodeIfPresent([Household].self, forKey: .households) ?? [])
     }
 }
 

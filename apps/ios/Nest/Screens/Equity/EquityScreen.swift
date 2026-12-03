@@ -98,7 +98,9 @@ private struct MemberSection: View {
     let model: EquityViewModel
     @Binding var editing: EquityEditing
     let onDelete: (EquityDeletion) -> Void
+    @Environment(\.householdTimeZone) private var timeZone
 
+    private var today: String { PayslipDraft.iso(.now, timeZone: timeZone) }
     private var grants: [EquityGrant] { rows.grants.filter { $0.memberId == member.id } }
     private var optionGrants: [EquityGrant] {
         grants.filter { $0.instrumentType == EquityPresentation.option }
@@ -122,7 +124,7 @@ private struct MemberSection: View {
                     let row = rows.grants.first(where: { $0.id == grant.id })
                 {
                     EquityGrantFormView(
-                        memberID: member.id, editing: row,
+                        memberID: member.id, editing: row, today: today,
                         onSubmit: { try await model.saveGrant($0, id: grant.id); done() },
                         onCancel: done)
                 } else {
@@ -135,7 +137,7 @@ private struct MemberSection: View {
             }
             if isAdding(.grant) {
                 EquityGrantFormView(
-                    memberID: member.id, editing: nil,
+                    memberID: member.id, editing: nil, today: today,
                     onSubmit: { try await model.saveGrant($0); done() }, onCancel: done)
             } else {
                 AddButton(label: "Add grant") { editing = .adding(.grant, memberID: member.id) }
@@ -148,7 +150,7 @@ private struct MemberSection: View {
                 ) { id in
                     EquityExerciseFormView(
                         memberID: member.id, grants: optionGrants, rows: rows,
-                        editing: id.flatMap { id in rows.exercises.first { $0.id == id } },
+                        editing: id.flatMap { id in rows.exercises.first { $0.id == id } }, today: today,
                         onSubmit: { try await model.saveExercise($0, id: id); done() },
                         onCancel: done)
                 }
@@ -161,7 +163,7 @@ private struct MemberSection: View {
                 ) { id in
                     EquitySaleFormView(
                         memberID: member.id, grants: grants, rows: rows,
-                        editing: id.flatMap { id in rows.sales.first { $0.id == id } },
+                        editing: id.flatMap { id in rows.sales.first { $0.id == id } }, today: today,
                         onSubmit: { try await model.saveSale($0, id: id); done() },
                         onCancel: done)
                 }

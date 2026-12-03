@@ -14,6 +14,9 @@ struct TradeAddCard: View {
     let presentation: InvestmentsPresentation
     let model: InvestmentsViewModel
     let onClose: () -> Void
+    @Environment(\.householdTimeZone) private var timeZone
+
+    private var today: String { PayslipDraft.iso(.now, timeZone: timeZone) }
 
     @State private var queue: UploadQueue<[ExtractedTrade]>
     /// Minted once, so a retried save of the card's trade does not duplicate it.
@@ -66,7 +69,8 @@ struct TradeAddCard: View {
     private var single: some View {
         let trade = read.first
         return TradeForm(
-            memberID: memberID, editing: nil, initial: trade?.values, presentation: presentation,
+            memberID: memberID, editing: nil, initial: trade?.values, today: today,
+            presentation: presentation,
             figures: { await model.figures(for: $0) },
             attachment: AnyView(attachment(trade)), busy: busy, showFields: revealed,
             check: trade?.check ?? [],
@@ -182,6 +186,9 @@ struct TradeDocumentDrafts: View {
     let memberID: String
     let presentation: InvestmentsPresentation
     let model: InvestmentsViewModel
+    @Environment(\.householdTimeZone) private var timeZone
+
+    private var today: String { PayslipDraft.iso(.now, timeZone: timeZone) }
 
     private struct Draft: Identifiable {
         /// Minted per draft, so a retried save of it does not duplicate the trade.
@@ -213,7 +220,7 @@ struct TradeDocumentDrafts: View {
             }
             ForEach(drafts) { draft in
                 TradeForm(
-                    memberID: memberID, editing: nil, initial: draft.trade.values,
+                    memberID: memberID, editing: nil, initial: draft.trade.values, today: today,
                     presentation: presentation, figures: { await model.figures(for: $0) },
                     check: draft.trade.check, submitLabel: "Save trade", cancelLabel: "Discard",
                     register: { registry.savers[draft.id] = $0 },

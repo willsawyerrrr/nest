@@ -12,6 +12,8 @@ struct DeductionsContent: Equatable, Sendable {
     /// The ledger transactions the shown deductions were created from, by id; a
     /// transaction the member cannot see is absent.
     var sourceTransactions: [String: LedgerTransaction] = [:]
+    /// In the household's timezone, whose local day dates each source transaction.
+    var calendar: Calendar = .current
 }
 
 /// Mints queue ids and remembers the category each file was added as, so a read is
@@ -110,6 +112,7 @@ final class DeductionsViewModel {
         }
         guard let year = financialYear else { return }
         let userID = try? await data.userID()
+        let calendar = await data.householdCalendar(.current)
         let stream = RowsCombiner.stream(
             initial: DeductionsRows(), sources: DeductionsRows.sources(financialYear: year),
             data: data)
@@ -122,7 +125,8 @@ final class DeductionsViewModel {
                     DeductionsContent(
                         rows: snapshot.rows, financialYear: year, availableYears: available,
                         currentMemberID: snapshot.rows.members.first { $0.userId == userID }?.id,
-                        householdID: household, sourceTransactions: sourceRows),
+                        householdID: household, sourceTransactions: sourceRows,
+                        calendar: calendar),
                     isRefreshing: snapshot.isCached, refreshError: nil)
             }
         } catch is CancellationError {

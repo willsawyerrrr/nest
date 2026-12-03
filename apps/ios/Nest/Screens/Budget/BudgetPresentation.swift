@@ -162,7 +162,7 @@ struct BudgetPresentation: Sendable {
     private var rows: BudgetRows { content.rows }
 
     /// The household's local day the screen reads lifespans on.
-    var today: String { InflowsPresentation.isoDate(content.now) }
+    var today: String { rows.today(at: content.now) }
 
     private var allowanceNames: [String: String] {
         Dictionary(

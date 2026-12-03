@@ -203,8 +203,8 @@ final class BudgetViewModel {
         await load()
     }
 
-    /// Today as an ISO date, a new temporary item's default target.
-    var today: String { InflowsPresentation.isoDate(now()) }
+    /// The household's local day as an ISO date, a new temporary item's default target.
+    var today: String { (state.value?.rows ?? BudgetRows()).today(at: now()) }
 
     /// A whole budget line row for the sandbox: the input's columns plus the ones
     /// the database would set.

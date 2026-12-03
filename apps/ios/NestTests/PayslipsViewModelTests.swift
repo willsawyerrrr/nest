@@ -107,7 +107,7 @@ private final class StubService: PayslipsServicing, @unchecked Sendable {
         }
         #expect(!isRefreshing && error == nil)
         let requests = server.requests
-        #expect(Set(requests.map(\.table)) == Set(Household.bodies.keys))
+        #expect(Set(requests.map(\.table)) == Set(Household.bodies.keys).union(["households"]))
         for table in ["payslip", "tax_profile", "super_contribution", "deduction"] {
             #expect(requests.first { $0.table == table }?.query.contains("financial_year=eq.2027") == true)
         }

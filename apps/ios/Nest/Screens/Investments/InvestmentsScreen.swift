@@ -84,6 +84,9 @@ private struct InvestmentsMemberSection: View {
     let model: InvestmentsViewModel
     let onDelete: (InvestmentsPresentation.TradeItem) -> Void
     let onDocument: (String) -> Void
+    @Environment(\.householdTimeZone) private var timeZone
+
+    private var today: String { PayslipDraft.iso(.now, timeZone: timeZone) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: NestSpacing.xs) {
@@ -114,7 +117,7 @@ private struct InvestmentsMemberSection: View {
             ForEach(section.trades) { trade in
                 if editing == .editing(trade.id), let row = model.state.value?.rows.trades.first(where: { $0.id == trade.id }) {
                     TradeForm(
-                        memberID: section.memberID, editing: row, presentation: presentation,
+                        memberID: section.memberID, editing: row, today: today, presentation: presentation,
                         figures: { await model.figures(for: $0) },
                         onSubmit: { input in
                             try await model.save(input, id: trade.id)

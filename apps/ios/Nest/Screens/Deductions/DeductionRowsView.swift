@@ -76,6 +76,8 @@ struct DeductionItemView: View {
     let hasReceipt: Bool
     /// The transaction the deduction was created from, shown as a link to it in review.
     var source: LedgerTransaction?
+    /// In the household's timezone, whose local day dates `source`.
+    var calendar: Calendar = .current
     var drag: DeductionDrag?
     let onViewReceipt: () -> Void
     let onEdit: () -> Void
@@ -108,7 +110,7 @@ struct DeductionItemView: View {
             NavigationLink {
                 RouteScreen(route: .transactionReview, id: source.id)
             } label: {
-                Text(DeductionsPresentation.sourceLabel(source))
+                Text(DeductionsPresentation.sourceLabel(source, calendar: calendar))
                     .font(.system(size: 12)).foregroundStyle(NestColor.brand).lineLimit(1)
             }
             .buttonStyle(.plain)

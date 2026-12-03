@@ -10,6 +10,9 @@ struct GiftsRows: Codable, Sendable, Equatable {
     var transactions: [LedgerTransaction] = []
     var dismissals: [GiftTransactionDismissal] = []
     var members: [Member] = []
+    /// The household row, whose timezone dates each transaction; absent from rows
+    /// captured before it was read.
+    var households: [Household]?
 
     /// The Up category the gift inbox is built from.
     static let transactionCategory = "gifts-and-charity"
@@ -37,7 +40,15 @@ struct GiftsRows: Codable, Sendable, Equatable {
             ) { $0.transactions = $1 },
             .table(GiftTransactionDismissal.self) { $0.dismissals = $1 },
             .table(Member.self) { $0.members = $1 },
+            .table(Household.self) { $0.households = $1 },
         ]
+    }
+
+    /// In the household's timezone (`households.timezone`); the device's until it loads.
+    var calendar: Calendar {
+        var calendar = Calendar.current
+        calendar.timeZone = Household.timeZone(of: households)
+        return calendar
     }
 
     /// The household's single ad hoc buffer row, or nil before its first edit.

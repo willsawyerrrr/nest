@@ -123,6 +123,7 @@ private enum GiftFixtures {
             Set(server.paths) == [
                 "gift_recipient", "gift_occasion", "gift_budget", "gift_purchase",
                 "gift_discretionary_budget", "transactions", "gift_transaction_dismissal", "members",
+                "households",
             ])
     }
 

@@ -22,7 +22,7 @@ struct ContentView: View {
             case .signedOut:
                 SignInView()
             case .signedIn:
-                NavigationShell().sharedReceiptsHandoff()
+                NavigationShell().sharedReceiptsHandoff().householdTimeZone()
                     .id(auth.householdGeneration)
             }
         }

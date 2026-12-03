@@ -87,6 +87,7 @@ struct IsoDateField: View {
     var error: String?
     var clearable = true
     @Binding var iso: String?
+    @Environment(\.householdTimeZone) private var timeZone
 
     private static var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -118,7 +119,7 @@ struct IsoDateField: View {
                     }
                 } else {
                     Button {
-                        iso = PayslipDraft.todayIso()
+                        iso = PayslipDraft.iso(.now, timeZone: timeZone)
                     } label: {
                         Text(placeholder.isEmpty ? "Pick a date" : placeholder)
                             .foregroundStyle(NestColor.dimmedText)

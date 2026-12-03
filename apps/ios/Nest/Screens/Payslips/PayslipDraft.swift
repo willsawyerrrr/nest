@@ -264,9 +264,6 @@ final class PayslipDraft {
         return Int((dollars * 100 + 0.5).rounded(.down))
     }
 
-    /// Today's local date as `YYYY-MM-DD`.
-    static func todayIso(_ date: Date = Date()) -> String { iso(date, timeZone: .current) }
-
     /// The ISO date `days` before `iso`.
     static func isoDaysBefore(_ iso: String, _ days: Int) -> String {
         var calendar = Calendar(identifier: .gregorian)

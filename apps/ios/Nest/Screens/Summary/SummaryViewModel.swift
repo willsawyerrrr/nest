@@ -63,9 +63,10 @@ final class SummaryViewModel {
 
     private func loadSummary() async {
         let instant = now()
+        let year = await data.financialYear(containing: instant)
         let stream = RowsCombiner.stream(
             initial: SummaryRows(),
-            sources: SummaryRows.sources(financialYear: FinancialYear.containing(instant)),
+            sources: SummaryRows.sources(financialYear: year),
             data: data)
         do {
             for try await snapshot in stream {

@@ -11,9 +11,11 @@ struct MembersScreen: View {
 
     var body: some View {
         ScreenStateView(state: model.state, retry: { Task { await model.retry() } }) { rows in
-            MembersContentView(
-                presentation: MembersPresentation(rows: rows, financialYear: model.financialYear),
-                save: { try await model.save($0) })
+            if let year = model.financialYear {
+                MembersContentView(
+                    presentation: MembersPresentation(rows: rows, financialYear: year),
+                    save: { try await model.save($0) })
+            }
         }
         .task { await model.load() }
     }

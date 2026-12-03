@@ -5,18 +5,22 @@ import Observation
 @MainActor @Observable
 final class MembersViewModel {
     private(set) var state: ScreenState<MembersRows> = .loading
-    /// The financial year the profiles are scoped to.
-    let financialYear: Int
+    /// The financial year the profiles are scoped to: the household's current one,
+    /// picked by the first load.
+    private(set) var financialYear: Int?
 
     private let data: NestData
+    private let now: Date
 
     init(data: NestData = .live, now: Date = Date()) {
         self.data = data
-        financialYear = FinancialYear.containing(now)
+        self.now = now
     }
 
     /// Streams the screen's rows until the fresh fetch lands. Call from `.task`.
     func load() async {
+        let financialYear = if let financialYear { financialYear } else { await data.financialYear(containing: now) }
+        self.financialYear = financialYear
         let stream = RowsCombiner.stream(
             initial: MembersRows(), sources: MembersRows.sources(financialYear: financialYear),
             data: data)
@@ -46,6 +50,7 @@ final class MembersViewModel {
     /// year, else inserting one), then records their date of birth, then reloads.
     func save(_ submission: TaxProfileSubmission) async throws {
         let profile = submission.profile
+        guard let financialYear else { throw NestError(.invalidRequest) }
         let updated = try await data.update(
             TaxProfile.self, values: profile,
             filters: [

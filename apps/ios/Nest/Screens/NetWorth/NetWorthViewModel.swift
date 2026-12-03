@@ -50,9 +50,10 @@ final class NetWorthViewModel {
 
     /// Streams the screen's rows until the fresh fetch lands. Call from `.task`.
     func load() async {
+        let year = await data.financialYear(containing: now())
         let stream = RowsCombiner.stream(
             initial: NetWorthRows(),
-            sources: NetWorthRows.sources(financialYear: FinancialYear.containing(now())),
+            sources: NetWorthRows.sources(financialYear: year),
             data: data)
         do {
             for try await rows in stream {

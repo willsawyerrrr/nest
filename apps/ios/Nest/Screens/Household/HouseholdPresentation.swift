@@ -22,6 +22,20 @@ enum HouseholdPresentation {
     static let leaveMoves =
         "Your income, payslips, tax and super, HELP debt, deductions, equity, investments, your own accounts and their transactions, your Up and bank connections, and your allowance's items move with you into a new household of your own, where they become plain budget items."
     static let leaveSplits = "Joint income is split by each person's share."
+    static let renameLabel = "Rename"
+    static let renameTitle = "Rename household"
+    static let renameMessage = "Every member sees the new name. Up to 100 characters."
+    static let renamePlaceholder = "Household name"
+    static let renameSaveLabel = "Save"
+    static let renameErrorTitle = "Couldn't rename the household"
+    /// The longest name a household takes, as `households_name_valid` holds it.
+    static let nameLimit = 100
+
+    /// `name` trimmed, or `nil` when it is blank or longer than `nameLimit`.
+    static func validName(_ name: String) -> String? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty || trimmed.count > nameLimit ? nil : trimmed
+    }
 
     /// The hint on the Leave card.
     static func leaveHint(_ household: String) -> String {

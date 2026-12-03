@@ -80,7 +80,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   `get_household`, `list_categories`, `list_transactions` (what RLS exposes, with Up's detail, the household's notes, review state and wrong-category flag, and unreviewed and note-text filters, where each transaction's spend counts and why, and the saver Up covered it from), `get_actual_spend` (per budget item, allowance, and Not budgeted, pending apart), `list_spend_rules` (each item's implicit rule from its details first, then the household's rules, which win where both match), `preview_spend_rule`, `list_trades`, `list_holdings` (FIFO, valued at the last traded price), `list_payslips`, and the gift tracker's `list_gifts` and
   `list_gift_candidates` (a budget for the member's own gift reports no spend, as
   RLS hides its purchases), and `list_up_categories` (Up's taxonomy). Write
-  tools: `set_account_net_worth_exclusion`, `set_member_date_of_birth`, `set_pay_account`, `set_transaction_note` (also marks the transaction reviewed, via `review_transaction`), `add_budget_line` and `update_budget_line` (manual lines only; derived
+  tools: `set_account_net_worth_exclusion`, `set_member_date_of_birth`, `rename_household`, `set_pay_account`, `set_transaction_note` (also marks the transaction reviewed, via `review_transaction`), `add_budget_line` and `update_budget_line` (manual lines only; derived
   lines are refused; they also set a line's goal, funding account, own-allowance draw, and start date, and `update_budget_line`'s `change_from` changes a line from a date through `change_budget_line_from`), `delete_budget_line` (only a line no spending has counted toward; `has_counted_spend` otherwise), `retire_budget_line`,
   `add_spend_rule` / `update_spend_rule` / `delete_spend_rule` / `reorder_spend_rules` (from now or a backdated day), `set_transaction_spend_target` / `clear_transaction_spend_target` (a budget item, the member's own allowance, or Not budgeted; a co-member's allowance rules and choices stay private to them), `set_default_budget_line`,
   breakdown and breakdown-item CRUD (generic only), `update_member_allowance`
@@ -156,7 +156,10 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   (Security) and data-model.md (the ledger tables, `account_directory`, and
   `accounts_with_balance`). A partner joins via a temporary, opt-in, single-use
   invite code (`create_invite_code` mints one, `join_household` redeems and
-  consumes it, `revoke_invite_code` clears it); no email infrastructure. A member
+  consumes it, `revoke_invite_code` clears it); no email infrastructure. Any
+  member renames the household from the native Household screen (a direct
+  `households` update under the members' update policy; `households_name_valid`
+  holds the name non-blank and at most 100 characters). A member
   of a household with someone else in it can leave it from the native Household
   screen (`leave-household`, then `leave_household`): they keep their member id
   and take everything they own into a new household of their own (copying the

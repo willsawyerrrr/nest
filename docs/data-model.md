@@ -31,8 +31,11 @@ and so without the trigger.
 
 - **households** — the shared container for a household's members and data.
   - `id`, `name`, `timezone` (default `Australia/Sydney`), `created_at`,
-    `updated_at`. The native screens (`FinancialYear.containing(_:in:)`), the
-    web app (`useCurrentFinancialYear`), the summary and net-worth engines
+    `updated_at`. `name` is never blank and at most 100 characters
+    (`households_name_valid`); any member renames it with a direct update, which
+    the members' update policy limits to their own household. The native
+    screens (`FinancialYear.containing(_:in:)`), the web app
+    (`useCurrentFinancialYear`), the summary and net-worth engines
     (`financialYearInTimeZone`), the assistant's tools when no year is given
     (`householdFinancialYear`) and the `notify-eval` and `intent-summary` edge
     functions (`loadBudgetSummaryBundle`) pick the current financial year by
@@ -1497,9 +1500,10 @@ not-yet-member can act past RLS in the narrow ways allowed:
 - `join_household(code, member_name)` — enrol the caller via an active,
   unexpired invite code, then consume the code.
 - `leave_household()` → `jsonb` — move the caller's member, keeping its id, and
-  everything they own into a new household named `<name>'s household` with the
-  old one's timezone, returning `{ household_id, files }`. Refused for the
-  household's only member (`household_sole_member`) and for a caller with no
+  everything they own into a new household named `<name>'s household` (the
+  trimmed name cut to 88 characters so it fits `households_name_valid`, or
+  `Household` for a blank name) with the old one's timezone, returning
+  `{ household_id, files }`. Refused for the household's only member (`household_sole_member`) and for a caller with no
   household (`not_a_member`); called by the `leave-household` edge function,
   which then moves each listed file (`{ bucket, from, to }`) in Storage with the
   service role, the path columns already naming the new prefix. Per table:

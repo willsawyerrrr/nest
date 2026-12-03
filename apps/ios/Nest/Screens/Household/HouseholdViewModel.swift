@@ -1,8 +1,8 @@
 import Foundation
 import Observation
 
-/// Loads the household and the signed-in email, creates, regenerates and revokes its invite code,
-/// and leaves it.
+/// Loads the household and the signed-in email, renames it, creates, regenerates and revokes its
+/// invite code, and leaves it.
 @MainActor @Observable
 final class HouseholdViewModel {
     private(set) var state: ScreenState<HouseholdRows> = .loading
@@ -51,6 +51,19 @@ final class HouseholdViewModel {
     /// Discards the shown state and loads again.
     func retry() async {
         if state.value == nil { state = .loading }
+        await load()
+    }
+
+    /// Renames household `id` to `name`, trimmed, then reloads. A blank or overlong name is refused
+    /// with `invalidRequest` before any request, and a household the member cannot see with
+    /// `notFound`.
+    func renameHousehold(id: String, to name: String) async throws {
+        guard let name = HouseholdPresentation.validName(name) else {
+            throw NestError(.invalidRequest)
+        }
+        let updated = try await data.update(
+            Household.self, values: ["name": name], filters: [.eq("id", id)])
+        if updated.isEmpty { throw NestError(.notFound) }
         await load()
     }
 

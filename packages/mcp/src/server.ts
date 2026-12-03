@@ -56,6 +56,8 @@ import {
   listMembers,
   listTransactions,
   listTransactionsInput,
+  renameHousehold,
+  renameHouseholdInput,
   setAccountNetWorthExclusion,
   setMemberDateOfBirth,
   setMemberDateOfBirthInput,
@@ -408,6 +410,16 @@ export function createServer(ctx: NestContext, transport: 'stdio' | 'http' = 'st
       annotations: { readOnlyHint: true },
     },
     () => respond(() => getHousehold(ctx)),
+  )
+
+  server.registerTool(
+    'rename_household',
+    {
+      description:
+        'Rename the household (1 to 100 characters, trimmed). Every member sees the new name.',
+      inputSchema: renameHouseholdInput.shape,
+    },
+    (input) => respond(() => renameHousehold(ctx, input)),
   )
 
   server.registerTool(

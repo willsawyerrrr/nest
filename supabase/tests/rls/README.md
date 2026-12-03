@@ -280,9 +280,14 @@ instance and can also be run locally.
   becoming an external one so the "Gifts for" line folds away; spend placed
   across the boundary is discarded; each household sees only its own rows
   afterwards; the only member (and a user with no household) is refused; a
-  sync never takes another household's account; every composite foreign
-  key is deferrable; and both households, each left with one member, turn
-  their allowances into plain items.
+  sync never takes another household's account; the new household's name
+  fits `households_name_valid` (a long member name is cut, a blank one names
+  it "Household"); every composite foreign key is deferrable; and both
+  households, each left with one member, turn their allowances into plain
+  items.
+- `household_name.sql` — the assertions that a member renames their own
+  household, a blank name or one over 100 characters is refused, and a user
+  outside the household renames nothing.
 - `sole_member_allowance.sql` — the assertions that a household with one
   member budgets with plain items: `convert_sole_member_allowance` (not
   callable by clients) makes drawn items ordinary (live ones funded from the
@@ -305,7 +310,7 @@ instance and can also be run locally.
 `reconcile_source_accounts.sql` → `reconcile_joint_up_accounts.sql` →
 `member_vault_cleanup.sql` → `redbark_connection.sql` → `wishlist_item.sql` → `calendar_feed.sql` →
 `inflow_joint_split.sql` → `trade.sql` → `trade_unit_price.sql` →
-`equity_exercise_sale.sql` → `leave_household.sql` →
+`equity_exercise_sale.sql` → `leave_household.sql` → `household_name.sql` →
 `sole_member_allowance.sql`.
 Because the real migrations and policies are applied, the assertions test the
 actual security boundary and trigger behaviour, not a reimplementation.

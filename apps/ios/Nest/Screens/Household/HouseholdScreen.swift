@@ -6,8 +6,8 @@ import SwiftUI
     import UIKit
 #endif
 
-/// The native Household route: the household's name, the signed-in email with sign out, the
-/// single-use invite code, and leaving the household.
+/// The native Household route: the household's name with rename, the signed-in email with sign out,
+/// the single-use invite code, and leaving the household.
 struct HouseholdScreen: View {
     @Environment(AuthModel.self) private var auth
     @State private var model: HouseholdViewModel
@@ -22,6 +22,11 @@ struct HouseholdScreen: View {
                 name: rows.household?.name ?? "", email: model.email,
                 household: rows.household,
                 signOut: { await model.signOut() },
+                rename: { name in
+                    if let id = rows.household?.id {
+                        try await model.renameHousehold(id: id, to: name)
+                    }
+                },
                 create: { try await model.createInviteCode() },
                 revoke: { try await model.revokeInviteCode() },
                 canLeave: rows.canLeave,
@@ -39,6 +44,7 @@ struct HouseholdContentView: View {
     let email: String
     let household: Household?
     let signOut: () async -> Void
+    let rename: (String) async throws -> Void
     let create: () async throws -> Void
     let revoke: () async throws -> Void
     let canLeave: Bool
@@ -49,6 +55,9 @@ struct HouseholdContentView: View {
     @State private var confirmingLeave = false
     @State private var leaving = false
     @State private var leaveFailed = false
+    @State private var renaming = false
+    @State private var draftName = ""
+    @State private var renameError: NestError?
 
     var body: some View {
         ScrollView {
@@ -79,6 +88,36 @@ struct HouseholdContentView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(HouseholdPresentation.actionError)
+        }
+        .alert(HouseholdPresentation.renameTitle, isPresented: $renaming) {
+            TextField(HouseholdPresentation.renamePlaceholder, text: $draftName)
+                #if os(iOS)
+                    .textInputAutocapitalization(.words)
+                #endif
+            Button(HouseholdPresentation.renameSaveLabel) { runRename() }
+                .disabled(HouseholdPresentation.validName(draftName) == nil)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(HouseholdPresentation.renameMessage)
+        }
+        .alert(
+            HouseholdPresentation.renameErrorTitle,
+            isPresented: Binding(
+                get: { renameError != nil }, set: { if !$0 { renameError = nil } }),
+            presenting: renameError
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { error in
+            Text(error.userMessage)
+        }
+    }
+
+    private func runRename() {
+        let name = draftName
+        Task {
+            do { try await rename(name) } catch {
+                renameError = (NestError.from(error) as? NestError) ?? NestError(.unknown)
+            }
         }
     }
 
@@ -113,6 +152,12 @@ struct HouseholdContentView: View {
                     .font(NestFont.display).tracking(-0.68)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(NestColor.text)
+                Button(HouseholdPresentation.renameLabel) {
+                    draftName = name
+                    renaming = true
+                }
+                .buttonStyle(HouseholdButtonStyle(kind: .light, small: true))
+                .accessibilityLabel(HouseholdPresentation.renameTitle)
                 Text(HouseholdPresentation.signedInAs(email))
                     .font(.system(size: 16)).foregroundStyle(NestColor.dimmedText)
                 Button(HouseholdPresentation.signOutLabel) { Task { await signOut() } }

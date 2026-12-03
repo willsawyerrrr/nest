@@ -7,6 +7,8 @@ import {
   listCategories,
   listMembers,
   listTransactions,
+  renameHousehold,
+  renameHouseholdInput,
   setAccountNetWorthExclusion,
   setMemberDateOfBirth,
   setPayAccount,
@@ -192,6 +194,25 @@ describe('household and pay account', () => {
     expect(
       (await failure(getHousehold(fakeContext({ tables: { households: [] } }).ctx))).code,
     ).toBe('not_found')
+  })
+
+  it('renames the household to the trimmed name', async () => {
+    const { ctx, state } = fakeContext({ tables: { ...tables, households } })
+    const input = renameHouseholdInput.parse({ name: '  The Burrow  ' })
+    expect(await renameHousehold(ctx, input)).toEqual({ id: 'h-1', name: 'The Burrow' })
+    expect(state.updates).toEqual([
+      { table: 'households', row: { name: 'The Burrow' }, filters: [['id', 'h-1']] },
+    ])
+  })
+
+  it('refuses a blank or overlong name and reports a failed rename with fixed copy', async () => {
+    expect(renameHouseholdInput.safeParse({ name: '   ' }).success).toBe(false)
+    expect(renameHouseholdInput.safeParse({ name: 'a'.repeat(101) }).success).toBe(false)
+    const failing = fakeContext({ tables: { ...tables, households }, updateError: true })
+    expect(await failure(renameHousehold(failing.ctx, { name: 'Home' }))).toMatchObject({
+      code: 'save_failed',
+      message: 'The record could not be saved.',
+    })
   })
 
   it('sets and clears the pay account through the RPC', async () => {

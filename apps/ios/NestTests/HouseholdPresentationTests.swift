@@ -53,4 +53,11 @@ import Testing
         #expect(HouseholdPresentation.date(from: "2026-01-01T00:00:00.123456+00:00") != nil)
         #expect(HouseholdPresentation.date(from: "nonsense") == nil)
     }
+
+    @Test func leavingNamesWhatMovesAndWhatStays() {
+        let message = HouseholdPresentation.leaveMessage("Home")
+        #expect(message.hasPrefix(HouseholdPresentation.leaveMoves))
+        #expect(message.contains("joint accounts and household settings stay with Home."))
+        #expect(message.hasSuffix(HouseholdPresentation.leaveSplits))
+    }
 }

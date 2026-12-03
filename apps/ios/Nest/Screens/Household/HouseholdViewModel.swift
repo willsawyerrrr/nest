@@ -1,7 +1,8 @@
 import Foundation
 import Observation
 
-/// Loads the household and the signed-in email, and creates, regenerates and revokes its invite code.
+/// Loads the household and the signed-in email, creates, regenerates and revokes its invite code,
+/// and leaves it.
 @MainActor @Observable
 final class HouseholdViewModel {
     private(set) var state: ScreenState<HouseholdRows> = .loading
@@ -63,6 +64,13 @@ final class HouseholdViewModel {
     func revokeInviteCode() async throws {
         try await data.call("revoke_invite_code", invalidating: [Household.table])
         await load()
+    }
+
+    /// Leaves the household through `leave-household`, moving the member's own data into a new
+    /// household of their own, then empties the row cache so nothing of the old one is shown.
+    func leaveHousehold() async throws {
+        let _: SupabaseAPI.Ignored = try await data.api.invoke("leave-household")
+        await data.clearCache()
     }
 
     func signOut() async { await signOutAction() }

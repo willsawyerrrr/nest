@@ -80,8 +80,9 @@ Clients talk to the database in the way that fits each job:
   path. See [`native-screens.md`](native-screens.md#uploads) and
   [`on-device-extraction.md`](on-device-extraction.md).
 - **SQL views / RPC** — derived reporting (spend-vs-budget, savings progress) and
-  household management (`create_household`, `join_household`, and the temporary
-  invite-code RPCs `create_invite_code` / `revoke_invite_code`), callable through
+  household management (`create_household`, `join_household`, `leave_household`,
+  and the temporary invite-code RPCs `create_invite_code` / `revoke_invite_code`),
+  callable through
   the auto-generated API. The Vault, Up-sync, and RLS-helper functions are covered
   where they are used, below; the full index is in
   [`data-model.md`](data-model.md#rpcs).

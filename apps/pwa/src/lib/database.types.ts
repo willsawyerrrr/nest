@@ -3369,6 +3369,7 @@ export type Database = {
         Returns: boolean
       }
       join_household: { Args: { p_code: string; p_member_name: string }; Returns: string }
+      leave_household: { Args: Record<PropertyKey, never>; Returns: Json }
       payee_spend: {
         Args: { p_end?: string; p_start: string }
         Returns: {

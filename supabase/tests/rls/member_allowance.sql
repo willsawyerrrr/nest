@@ -34,6 +34,13 @@ do $$ begin
   assert (select amount_cents from public.member_allowance) = 0, 'a new allowance starts at zero';
 end $$;
 
+-- Carol joins, so the household budgets with allowances.
+select invite_code as code from public.create_invite_code() \gset
+select set_config('allow.code', :'code', false);
+select set_config('request.jwt.claims', '{"sub":"32000000-0000-0000-0000-000000000003","email":"allow-carol@example.com"}', true);
+select public.join_household(current_setting('allow.code'), 'Carol');
+select set_config('request.jwt.claims', '{"sub":"32000000-0000-0000-0000-000000000001","email":"allow-alice@example.com"}', true);
+
 -- It cannot be created by hand, even for the member who has none.
 do $$ begin
   insert into public.member_allowance (household_id, member_id, amount_cents, frequency)
@@ -44,10 +51,10 @@ exception when insufficient_privilege then
 end $$;
 
 -- Amount, cadence, and funding account are editable.
-update public.member_allowance set amount_cents = 200_00, frequency = 'fortnightly';
+update public.member_allowance set amount_cents = 200_00, frequency = 'fortnightly' where member_id = current_setting('allow.mid')::uuid;
 
 do $$ begin
-  assert (select interval_count from public.member_allowance) is null,
+  assert (select interval_count from public.member_allowance where member_id = current_setting('allow.mid')::uuid) is null,
     'a fixed frequency carries no interval count';
 end $$;
 
@@ -64,30 +71,30 @@ set local role authenticated;
 
 -- The amount cannot be negative, but zero is an unset allowance.
 do $$ begin
-  update public.member_allowance set amount_cents = -1;
+  update public.member_allowance set amount_cents = -1 where member_id = current_setting('allow.mid')::uuid;
   raise exception 'FAIL: a negative allowance was accepted';
 exception when check_violation then
   raise notice 'PASS: an allowance amount cannot be negative';
 end $$;
-update public.member_allowance set amount_cents = 0;
-update public.member_allowance set amount_cents = 200_00;
+update public.member_allowance set amount_cents = 0 where member_id = current_setting('allow.mid')::uuid;
+update public.member_allowance set amount_cents = 200_00 where member_id = current_setting('allow.mid')::uuid;
 
 -- Its member and household are fixed.
 do $$ begin
-  update public.member_allowance set member_id = gen_random_uuid();
+  update public.member_allowance set member_id = gen_random_uuid() where member_id = current_setting('allow.mid')::uuid;
   raise exception 'FAIL: an allowance was reassigned to another member';
 exception when insufficient_privilege then
   raise notice 'PASS: an allowance''s member cannot be updated';
 end $$;
 do $$ begin
-  update public.member_allowance set household_id = gen_random_uuid();
+  update public.member_allowance set household_id = gen_random_uuid() where member_id = current_setting('allow.mid')::uuid;
   raise exception 'FAIL: an allowance was moved to another household';
 exception when insufficient_privilege then
   raise notice 'PASS: an allowance''s household cannot be updated';
 end $$;
 reset role;
 do $$ begin
-  update public.member_allowance set member_id = gen_random_uuid();
+  update public.member_allowance set member_id = gen_random_uuid() where member_id = current_setting('allow.mid')::uuid;
   raise exception 'FAIL: the owner reassigned an allowance';
 exception when check_violation then
   raise notice 'PASS: even the owner cannot reassign an allowance';
@@ -114,19 +121,19 @@ select set_config('request.jwt.claims', '{"sub":"32000000-0000-0000-0000-0000000
 
 -- The interval count follows the frequency, as on a budget line.
 do $$ begin
-  update public.member_allowance set frequency = 'every_n_weeks';
+  update public.member_allowance set frequency = 'every_n_weeks' where member_id = current_setting('allow.mid')::uuid;
   raise exception 'FAIL: an every-N-weeks allowance without an interval was accepted';
 exception when check_violation then
   raise notice 'PASS: every-N cadence requires an interval count';
 end $$;
 do $$ begin
-  update public.member_allowance set interval_count = 3;
+  update public.member_allowance set interval_count = 3 where member_id = current_setting('allow.mid')::uuid;
   raise exception 'FAIL: an interval count on a fixed frequency was accepted';
 exception when check_violation then
   raise notice 'PASS: a fixed frequency forbids an interval count';
 end $$;
-update public.member_allowance set frequency = 'every_n_weeks', interval_count = 3;
-update public.member_allowance set frequency = 'fortnightly', interval_count = null;
+update public.member_allowance set frequency = 'every_n_weeks', interval_count = 3 where member_id = current_setting('allow.mid')::uuid;
+update public.member_allowance set frequency = 'fortnightly', interval_count = null where member_id = current_setting('allow.mid')::uuid;
 
 -- ── Drawing budget lines from the allowance ──────────────────────────────────
 
@@ -244,14 +251,9 @@ end $$;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"32000000-0000-0000-0000-000000000002","email":"allow-bob@example.com"}', true);
 
--- ── Carol joins Alice's household and manages the shared allowance ───────────
-
-select set_config('request.jwt.claims', '{"sub":"32000000-0000-0000-0000-000000000001","email":"allow-alice@example.com"}', true);
-select invite_code as code from public.create_invite_code() \gset
-select set_config('allow.code', :'code', false);
+-- ── Carol manages the shared allowance ───────────────────────────────────────
 
 select set_config('request.jwt.claims', '{"sub":"32000000-0000-0000-0000-000000000003","email":"allow-carol@example.com"}', true);
-select public.join_household(current_setting('allow.code'), 'Carol');
 
 do $$ begin
   assert exists (select 1 from public.member_allowance where member_id = current_setting('allow.mid')::uuid),

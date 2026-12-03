@@ -282,10 +282,22 @@ instance and can also be run locally.
   afterwards; the only member (and a user with no household) is refused; a
   sync never takes another household's account; the new household's name
   fits `households_name_valid` (a long member name is cut, a blank one names
-  it "Household"); and every composite foreign key is deferrable.
+  it "Household"); every composite foreign key is deferrable; and both
+  households, each left with one member, turn their allowances into plain
+  items.
 - `household_name.sql` — the assertions that a member renames their own
   household, a blank name or one over 100 characters is refused, and a user
   outside the household renames nothing.
+- `sole_member_allowance.sql` — the assertions that a household with one
+  member budgets with plain items: `convert_sole_member_allowance` (not
+  callable by clients) makes drawn items ordinary (live ones funded from the
+  allowance's account), turns the undrawn remainder into an item named after
+  the allowance on its cadence from the household's first day of spend, aims
+  rules and choices at it (Not budgeted when nothing was left undrawn), zeroes
+  the allowance, and changes nothing on a second run; uncaught spend on the
+  member's own account counts toward the item; every use of an allowance is
+  refused as `allowance_sole_member`; and when a second member joins nothing
+  converts back, spend from before the join staying on the item.
 
 ## What runs
 
@@ -298,7 +310,8 @@ instance and can also be run locally.
 `reconcile_source_accounts.sql` → `reconcile_joint_up_accounts.sql` →
 `member_vault_cleanup.sql` → `redbark_connection.sql` → `wishlist_item.sql` → `calendar_feed.sql` →
 `inflow_joint_split.sql` → `trade.sql` → `trade_unit_price.sql` →
-`equity_exercise_sale.sql` → `leave_household.sql` → `household_name.sql`.
+`equity_exercise_sale.sql` → `leave_household.sql` → `household_name.sql` →
+`sole_member_allowance.sql`.
 Because the real migrations and policies are applied, the assertions test the
 actual security boundary and trigger behaviour, not a reimplementation.
 

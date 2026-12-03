@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { localIsoDate } from '@nest/plan'
+import { financialYearInTimeZone } from '@nest/tax'
 import { fixedError, ToolError } from './errors.ts'
 
 /** What every tool runs with: the member's own client and who they are. */
@@ -49,6 +50,11 @@ export async function householdTimeZone(ctx: NestContext): Promise<string> {
 /** The household's local day (ISO `YYYY-MM-DD`) at `ctx.now()`, in its own timezone. */
 export async function householdToday(ctx: NestContext): Promise<string> {
   return localIsoDate(ctx.now(), await householdTimeZone(ctx))
+}
+
+/** The financial year containing the household's local day at `ctx.now()`. */
+export async function householdFinancialYear(ctx: NestContext): Promise<number> {
+  return financialYearInTimeZone(ctx.now(), await householdTimeZone(ctx))
 }
 
 /** The household's members. */

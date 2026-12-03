@@ -342,7 +342,13 @@ describe('SummarySection', () => {
     hooks.useBreakdowns.mockReturnValue({ loading: false, breakdowns: [], items: [] })
     hooks.useHelpDebts.mockReturnValue({ loading: false, helpDebts: [] })
     hooks.useDeductions.mockReturnValue({ loading: false, deductions: [] })
-    hooks.useMembers.mockReturnValue({ loading: false, members: [{ id: 'm1', name: 'Ada' }] })
+    hooks.useMembers.mockReturnValue({
+      loading: false,
+      members: [
+        { id: 'm1', name: 'Ada' },
+        { id: 'm2', name: 'Grace' },
+      ],
+    })
     render(<SummarySection />)
 
     const summary = hooks.screenProps?.summary as {

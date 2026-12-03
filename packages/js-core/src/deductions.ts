@@ -1,10 +1,5 @@
-import { availableFinancialYears, currentTaxConfig } from '@nest/household'
-import {
-  carExpenseDeductionCents,
-  configsByYear,
-  financialYearForDate,
-  workFromHomeDeductionCents,
-} from '@nest/tax'
+import { availableFinancialYears, taxConfigFor } from '@nest/household'
+import { carExpenseDeductionCents, workFromHomeDeductionCents } from '@nest/tax'
 
 /** The input of {@link deductionFigures}. A figure whose input is absent is zero. */
 export interface DeductionFiguresInput {
@@ -32,11 +27,11 @@ export function workUseAmountCents(fullAmountCents: number, workUsePercent: numb
 /**
  * The Deductions form's derived figures for a financial year: the ATO's rates
  * and the car-expense cap, the dollar deduction for a distance and for hours
- * worked from home, and the apportioned claim. The year's config falls back to
- * the current year's, as the form does.
+ * worked from home, and the apportioned claim. A year without a published
+ * config uses FY2027's.
  */
 export function deductionFigures(input: DeductionFiguresInput) {
-  const config = configsByYear[input.financialYear] ?? currentTaxConfig()
+  const config = taxConfigFor(input.financialYear)
   return {
     centsPerKm: config.carExpense.centsPerKm,
     maxClaimableKm: config.carExpense.maxClaimableKm,
@@ -47,16 +42,7 @@ export function deductionFigures(input: DeductionFiguresInput) {
   }
 }
 
-/** The input of {@link financialYearOptions}. */
-export interface FinancialYearOptionsInput {
-  /** ISO 8601 instant that picks the current financial year. */
-  now: string
-}
-
-/** The current financial year at `now`, and every year with a published tax config, most recent first. */
-export function financialYearOptions(input: FinancialYearOptionsInput) {
-  return {
-    current: financialYearForDate(new Date(input.now)),
-    available: [...availableFinancialYears],
-  }
+/** Every financial year with a published tax config, most recent first. */
+export function financialYearOptions() {
+  return { available: [...availableFinancialYears] }
 }

@@ -1,6 +1,5 @@
 import { z } from 'zod'
-import { financialYearForDate } from '@nest/tax'
-import { resolveMember, selectAll, type NestContext } from '../context.ts'
+import { householdFinancialYear, resolveMember, selectAll, type NestContext } from '../context.ts'
 import { fixedError, ToolError } from '../errors.ts'
 import type { DeductionRow } from './deductions.ts'
 
@@ -42,7 +41,7 @@ export async function listDeductionGroups(
   ctx: NestContext,
   input: z.infer<typeof listDeductionGroupsInput>,
 ) {
-  const financialYear = input.financial_year ?? financialYearForDate(ctx.now())
+  const financialYear = input.financial_year ?? (await householdFinancialYear(ctx))
   const member = input.member === undefined ? null : await resolveMember(ctx, input.member)
   const [groups, deductions, members] = await Promise.all([
     selectAll<GroupRow>(ctx, 'deduction_group', { financial_year: financialYear }),
@@ -78,7 +77,7 @@ export async function createDeductionGroup(
   input: z.infer<typeof createDeductionGroupInput>,
 ) {
   const member = await resolveMember(ctx, input.member)
-  const financialYear = input.financial_year ?? financialYearForDate(ctx.now())
+  const financialYear = input.financial_year ?? (await householdFinancialYear(ctx))
   const { data, error } = await ctx.supabase
     .from('deduction_group')
     .insert({

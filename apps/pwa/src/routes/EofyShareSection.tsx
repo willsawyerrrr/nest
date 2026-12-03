@@ -1,16 +1,16 @@
 import { useCallback } from 'react'
 import { useParams } from 'react-router-dom'
 import { Center, Stack, Title } from '@mantine/core'
-import { configsByYear } from '@nest/tax'
+import { configsByYear, financialYearInTimeZone, FY2027_CONFIG } from '@nest/tax'
 import { EmptyState } from '../components/EmptyState'
 import { EofyScreen, type EofyPayslipDocument } from '../components/EofyScreen'
 import { HouseholdYearSummary } from '../components/HouseholdYearSummary'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { useEofyShareData } from '../hooks/useEofyShareData'
+import { useNow } from '../hooks/useNow'
 import { paygWithheldFromRows, payslipCountByMember } from '../lib/payslips'
 import { supabase } from '../lib/supabase'
 import {
-  currentTaxConfig,
   estimateHouseholdTaxFromRows,
   helpPayoffByMember,
   projectedInterestIncomeInputs,
@@ -69,6 +69,7 @@ function EofyShareMessage({ children }: { children: string }) {
 export function EofyShareSection() {
   const { token = '' } = useParams<{ token: string }>()
   const outcome = useEofyShareData(token)
+  const now = useNow()
 
   const signedUrl = useCallback(
     (path: string) => eofyShareFileUrl(token, 'receipts', path),
@@ -88,7 +89,7 @@ export function EofyShareSection() {
   }
 
   const { data } = outcome
-  const config = configsByYear[data.financialYear] ?? currentTaxConfig()
+  const config = configsByYear[data.financialYear] ?? FY2027_CONFIG
   const estimate = estimateHouseholdTaxFromRows(
     data.inflows,
     data.taxProfiles,
@@ -113,7 +114,12 @@ export function EofyShareSection() {
     config,
     data.members,
   )
-  const helpPayoff = helpPayoffByMember(estimate, data.helpDebts, config)
+  const helpPayoff = helpPayoffByMember(
+    estimate,
+    data.helpDebts,
+    config,
+    financialYearInTimeZone(now, data.timeZone),
+  )
 
   const payslipDocuments: EofyPayslipDocument[] = data.payslips.flatMap((payslip) =>
     payslip.file_path

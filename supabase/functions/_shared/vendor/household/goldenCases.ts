@@ -940,6 +940,10 @@ export const summaryParityCases: SummaryParityCase[] = [
         { ...discretionaryLine, amount_cents: 60_00, allowance_member_id: 'm1' },
         { ...discretionaryLine, amount_cents: 100_00, allowance_member_id: 'm1' },
       ],
+      members: [
+        { id: 'm1', date_of_birth: null },
+        { id: 'm2', date_of_birth: null },
+      ],
       memberAllowances: [
         { member_id: 'm1', amount_cents: 200_00, frequency: 'fortnightly', interval_count: null },
       ],

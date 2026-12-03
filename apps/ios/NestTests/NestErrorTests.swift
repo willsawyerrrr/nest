@@ -46,6 +46,8 @@ import Testing
             refusal(#"{"code":"23514","message":"equity_sale_exceeds_holding"}"#)
                 == "equity_sale_exceeds_holding")
         #expect(refusal(#"{"code":"P0001","message":"allowance_overdrawn"}"#) == "allowance_overdrawn")
+        #expect(
+            refusal(#"{"code":"23514","message":"allowance_sole_member"}"#) == "allowance_sole_member")
         #expect(refusal(#"{"code":"23514","message":"new row violates check \"x\""}"#) == nil)
         #expect(refusal(#"{"code":"23505","message":"duplicate_key"}"#) == nil)
     }

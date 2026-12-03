@@ -26,7 +26,7 @@ import {
 } from './spendTargets.ts'
 
 const TARGET_NOTE =
-  "target is budget_line (with budget_line_id, from list_budget_lines; not one drawn from a co-member's allowance), allowance (the member's own), or not_budgeted."
+  "target is budget_line (with budget_line_id, from list_budget_lines; not one drawn from a co-member's allowance), allowance (the member's own; refused with allowance_sole_member in a household with one member), or not_budgeted."
 
 const CONDITION_NOTE =
   'Conditions, ANDed, at least one: payee (the description Up shows; payee_match contains, the default, or equals; case-insensitive), up_category_ids (Up child categories, from list_up_categories), account_ids, amount_cents (the exact spend) or amount_min_cents / amount_max_cents (a range), and note_contains (in the Up message, Up note or household note). Amounts are positive spend cents; a refund matches the rule its purchase did.'

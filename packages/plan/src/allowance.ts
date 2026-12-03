@@ -37,6 +37,15 @@ export interface AllowanceSummary {
 type DrawableLine = Pick<BudgetLine, 'amountCents' | 'frequency' | 'interval' | 'allowanceMemberId'>
 
 /**
+ * The allowances a household of `memberCount` members budgets with. A household
+ * with one member has no use for an allowance (its own is always zero with
+ * nothing drawn), so it budgets with none.
+ */
+export function budgetedAllowances<T>(allowances: readonly T[], memberCount: number): readonly T[] {
+  return memberCount > 1 ? allowances : []
+}
+
+/**
  * Whether `line` is drawn from one of `allowances`. A line naming a member with
  * no allowance is an ordinary line: there is no envelope to count it against.
  */

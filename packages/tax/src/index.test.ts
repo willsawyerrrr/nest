@@ -8,6 +8,7 @@ import {
   familyMedicareLevySurcharge,
   financialYearBounds,
   financialYearForDate,
+  financialYearInTimeZone,
   FY2026_CONFIG,
   FY2027_CONFIG,
   helpRepayment,
@@ -134,6 +135,15 @@ function inputForSalary(salaryCents: number, overrides: Partial<TaxInput> = {}):
     ...overrides,
   }
 }
+
+describe('financialYearInTimeZone', () => {
+  it("turns over at the zone's midnight on 1 July, not UTC's", () => {
+    const sydneyMidnight = new Date('2026-06-30T14:00:00Z')
+    expect(financialYearInTimeZone(sydneyMidnight, 'Australia/Sydney')).toBe(2027)
+    expect(financialYearInTimeZone(sydneyMidnight, 'UTC')).toBe(2026)
+    expect(financialYearInTimeZone(new Date('2026-06-30T13:59:59Z'), 'Australia/Sydney')).toBe(2026)
+  })
+})
 
 describe('financialYearForDate', () => {
   it('labels 1 July as the start of the new financial year', () => {
@@ -938,7 +948,7 @@ describe('FY2027_CONFIG', () => {
 describe('configsByYear', () => {
   it('has a published config for the current financial year', () => {
     // A release tripwire, not a fixed-date check: once real time passes the last
-    // configured year, `currentTaxConfig()` starts silently serving a stale
+    // configured year, `taxConfigFor` starts silently serving a stale
     // config. This fails first, as a reminder to add the next FY to configs.ts.
     const currentFy = financialYearForDate(new Date())
     expect(

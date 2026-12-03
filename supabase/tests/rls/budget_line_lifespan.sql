@@ -19,7 +19,8 @@ begin;
 
 insert into auth.users (instance_id, id, aud, role, email) values
   ('00000000-0000-0000-0000-000000000000', '87600000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'life-alice@example.com'),
-  ('00000000-0000-0000-0000-000000000000', '87600000-0000-0000-0000-000000000002', 'authenticated', 'authenticated', 'life-carol@example.com');
+  ('00000000-0000-0000-0000-000000000000', '87600000-0000-0000-0000-000000000002', 'authenticated', 'authenticated', 'life-carol@example.com'),
+  ('00000000-0000-0000-0000-000000000000', '87600000-0000-0000-0000-000000000003', 'authenticated', 'authenticated', 'life-bob@example.com');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"87600000-0000-0000-0000-000000000001","email":"life-alice@example.com"}', true);
@@ -27,6 +28,10 @@ select public.create_household('Lifespan Household', 'Alice') as hid \gset
 select set_config('bl.hid', :'hid', false);
 select id as amid from public.members where household_id = :'hid'::uuid \gset
 select set_config('bl.amid', :'amid', false);
+-- Bob joins, so the household budgets with allowances.
+select invite_code as code from public.create_invite_code() \gset
+select set_config('request.jwt.claims', '{"sub":"87600000-0000-0000-0000-000000000003","email":"life-bob@example.com"}', true);
+select public.join_household(:'code', 'Bob');
 select set_config('request.jwt.claims', '{"sub":"87600000-0000-0000-0000-000000000002","email":"life-carol@example.com"}', true);
 select public.create_household('Carol Household', 'Carol') as chid \gset
 select set_config('bl.chid', :'chid', false);

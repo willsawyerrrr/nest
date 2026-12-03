@@ -174,8 +174,9 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   the member's own gift recipient becomes an external recipient of the same name
   so the household keeps its gift plans for them; shared rows stop naming them;
   and spend placed across the boundary (their card toward a shared item, or a
-  shared card toward their allowance) is discarded. The household's only member
-  cannot leave (`household_sole_member`). See
+  shared card toward their allowance) is discarded. Each household left with one
+  member turns its allowance into plain items (see Budgeting). The household's
+  only member cannot leave (`household_sole_member`). See
   [`docs/data-model.md`](docs/data-model.md#rpcs).
 - Inflows: the household owns many projection-based inflows, split by taxability
   — taxable income (salary, wage, or other regular income on a schedule — weekly
@@ -879,7 +880,8 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   stored; the longest name, then the closest amount, then the lowest id wins;
   reason `item_details`, "Matches the item’s details", listed read-only atop
   the item's rules sheet), then an unconfirmed suggestion, then the default (a member's own
-  account → their allowance, else the default item in force on the posting day,
+  account → their allowance, or in a household with one member the item it
+  became, for spend posted before anyone else joined; else the default item in force on the posting day,
   `household_default_budget_line`, else Not budgeted). `spend_resolution` computes this live (pure over the transaction
   and the rule versions, so a settled or re-noted transaction re-resolves for
   free), `actual_spend_by_target` sums it per target with pending apart, and
@@ -1054,6 +1056,24 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   never touches a co-member's hidden ones. The household-buffer loader reads `member_allowance`
   (`service_role` `select`), as do the MCP buffer and the `@nest/household`
   bundle (`memberAllowances`).
+  **A household with one member has no allowance**; it budgets with plain items.
+  `convert_sole_member_allowance` (SECURITY DEFINER, no client grant; run for
+  every such household by its migration and by `leave_household` for both
+  households) makes the lines drawn from it ordinary (live ones funded from the
+  allowance's account), turns the undrawn annual remainder into a manual
+  Discretionary item named `<name>’s allowance` on its cadence and funding
+  account from the household's first day of spend (none when nothing is left),
+  moves rules and choices aimed at the allowance to that item (else Not
+  budgeted), zeroes the allowance, and records the item
+  (`member_allowance.remainder_budget_line_id`), which then catches uncaught
+  spend on the member's own accounts posted before anyone else joined. While the
+  household has one member, the database refuses drawing a line from, setting
+  above zero, or aiming a rule or choice at an allowance (`allowance_sole_member`
+  triggers and `assert_spend_target`), `@nest/plan`'s `budgetedAllowances`
+  leaves the allowance out of the Summary, pay splits and cash flow, the native
+  app hides every allowance surface, and the MCP allowance tools refuse with the
+  same code. A second member joining converts nothing back: both allowances are
+  zero and the converted items stay plain shared items.
   A line can carry an optional `management_url` — the page for managing or
   cancelling the subscription it pays for. The budget line form accepts a bare
   domain (stored as `https://…`) and rejects other schemes, a CHECK holds the

@@ -10,8 +10,8 @@
  * not already been told, logging each send as its dedupe.
  */
 
-import { fortnightlyCents, type Frequency, projectGoal } from '@nest/plan'
-import { financialYearForDate } from '@nest/tax'
+import { fortnightlyCents, type Frequency, localIsoDate, projectGoal } from '@nest/plan'
+import { financialYearInTimeZone } from '@nest/tax'
 import {
   type BudgetLineRow as BufferBudgetLineRow,
   type BudgetSummaryBundle,
@@ -164,7 +164,8 @@ export interface NotifyEvalDeps extends DeliveryDeps {
   now: () => Date
   /** Every household with at least one member. */
   loadHouseholdIds: () => Promise<string[]>
-  loadBundle: (householdId: string, financialYear: number) => Promise<HouseholdBundle>
+  /** The household's rows, its year-scoped tables in the year containing its day at `now`. */
+  loadBundle: (householdId: string, now: Date) => Promise<HouseholdBundle>
 }
 
 /** What the run reports, so a cron log line says what it did. */
@@ -174,18 +175,18 @@ export interface NotifyEvalSummary extends DeliverySummary {
   firings: number
 }
 
-/** Whole days from `now`'s calendar date to the ISO date `iso`, both at UTC midnight. */
-export function daysUntil(now: Date, iso: string): number {
-  const target = Date.parse(`${iso}T00:00:00Z`)
-  const today = Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00Z`)
-  return Math.round((target - today) / 86_400_000)
+/** Whole days from the ISO date `today` to the ISO date `iso`. */
+export function daysUntil(today: string, iso: string): number {
+  return Math.round(
+    (Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000,
+  )
 }
 
-/** The next 30 June on or after `now` (ISO). */
-export function upcomingJune30(now: Date): string {
-  const year = now.getUTCFullYear()
+/** The next 30 June on or after the ISO date `today` (ISO). */
+export function upcomingJune30(today: string): string {
+  const year = Number(today.slice(0, 4))
   const thisYear = `${year}-06-30`
-  return daysUntil(now, thisYear) >= 0 ? thisYear : `${year + 1}-06-30`
+  return daysUntil(today, thisYear) >= 0 ? thisYear : `${year + 1}-06-30`
 }
 
 /**
@@ -244,7 +245,8 @@ function goalSlipped(
  */
 export function evaluateHousehold(bundle: HouseholdBundle, now: Date): Firing[] {
   const firings: Firing[] = []
-  const financialYear = financialYearForDate(now)
+  const financialYear = financialYearInTimeZone(now, bundle.timeZone)
+  const today = localIsoDate(now, bundle.timeZone)
 
   const buffer = bufferFortnightlyCents(bundle, now)
   if (buffer < 0) {
@@ -275,7 +277,7 @@ export function evaluateHousehold(bundle: HouseholdBundle, now: Date): Firing[] 
   }
 
   for (const item of bundle.temporaryItems) {
-    const days = daysUntil(now, item.target_date)
+    const days = daysUntil(today, item.target_date)
     if (days >= 0 && days <= EXPIRY_WINDOW_DAYS) {
       firings.push({
         trigger: 'temporary_item_expiring',
@@ -289,7 +291,7 @@ export function evaluateHousehold(bundle: HouseholdBundle, now: Date): Firing[] 
     }
   }
 
-  const daysToJune30 = daysUntil(now, upcomingJune30(now))
+  const daysToJune30 = daysUntil(today, upcomingJune30(today))
   if (daysToJune30 >= 0 && daysToJune30 <= EXPIRY_WINDOW_DAYS) {
     firings.push({
       trigger: 'fy_boundary',
@@ -421,12 +423,11 @@ function isNewGiftCandidate(
 /** Runs the evaluation across every household. */
 export async function runNotifyEval(deps: NotifyEvalDeps): Promise<NotifyEvalSummary> {
   const now = deps.now()
-  const financialYear = financialYearForDate(now)
   const summary: NotifyEvalSummary = { households: 0, firings: 0, ...emptyDeliverySummary() }
 
   for (const householdId of await deps.loadHouseholdIds()) {
     summary.households += 1
-    const bundle = await deps.loadBundle(householdId, financialYear)
+    const bundle = await deps.loadBundle(householdId, now)
     const firings = evaluateHousehold(bundle, now)
     summary.firings += firings.length
     addDeliverySummary(summary, await deliverFirings(deps, householdId, firings, now))

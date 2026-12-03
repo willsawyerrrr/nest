@@ -15,7 +15,7 @@ import { useGoals } from '../hooks/useGoals'
 import { useHelpDebts } from '../hooks/useHelpDebts'
 import { useInflows } from '../hooks/useInflows'
 import { useMembers } from '../hooks/useMembers'
-import { useCurrentFinancialYear } from '../hooks/useNow'
+import { useCurrentFinancialYear, useCurrentTaxConfig } from '../hooks/useNow'
 import { usePayslips } from '../hooks/usePayslips'
 import { useSavers } from '../hooks/useSavers'
 import { useShareGrant } from '../hooks/useShareGrant'
@@ -26,7 +26,6 @@ import { useTrades } from '../hooks/useTrades'
 import { paygWithheldFromRows, payslipCountByMember } from '../lib/payslips'
 import {
   availableFinancialYears,
-  currentTaxConfig,
   estimateHouseholdTaxFromRows,
   helpPayoffByMember,
   projectedInterestIncomeInputs,
@@ -35,6 +34,7 @@ import {
 
 export function EofySection() {
   const currentFinancialYear = useCurrentFinancialYear()
+  const currentConfig = useCurrentTaxConfig()
   const [financialYear, setFinancialYear] = useState(currentFinancialYear)
 
   const { members, loading: membersLoading } = useMembers()
@@ -79,7 +79,7 @@ export function EofySection() {
 
   // The selector is built from `configsByYear`, so a config should always be
   // resolvable; falling back to the current year's config is defensive only.
-  const config = configsByYear[financialYear] ?? currentTaxConfig()
+  const config = configsByYear[financialYear] ?? currentConfig
   const deductionRows = deductions.deductions ?? []
   // The selected year's payslips carry the tax actually withheld, which nets
   // against each member's liability so the balance this filing-prep view reports
@@ -109,7 +109,12 @@ export function EofySection() {
     config,
     members,
   )
-  const helpPayoff = helpPayoffByMember(estimate, helpDebts.helpDebts ?? [], config)
+  const helpPayoff = helpPayoffByMember(
+    estimate,
+    helpDebts.helpDebts ?? [],
+    config,
+    currentFinancialYear,
+  )
 
   // Receipts join on `deduction_id`, not `financial_year`, so the selected FY's
   // receipts are those belonging to a deduction already loaded for that FY.

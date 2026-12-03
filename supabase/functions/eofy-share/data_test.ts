@@ -3,6 +3,7 @@ import { type EofyShareDeps, type EofyShareRows, normaliseToken, runEofyShare } 
 
 function emptyRows(): EofyShareRows {
   return {
+    timeZone: 'Australia/Sydney',
     members: [],
     inflows: [],
     taxProfiles: [],

@@ -269,7 +269,7 @@ describe('superCapSummaryFromRows', () => {
           amount_cents: 1_000_00,
         }),
       ],
-      undefined,
+      FY2027_CONFIG,
       MEMBERS_ONE,
     ).get('m1')!
     expect(summary.nonConcessionalCents).toBe(1_000_00)
@@ -364,7 +364,12 @@ describe('netAnnualSuperContributionFromRows', () => {
       interval_count: null,
       amount_cents: 5_000_00,
     })
-    const result = netAnnualSuperContributionFromRows([salary, nonTaxable], [], MEMBERS_ONE)
+    const result = netAnnualSuperContributionFromRows(
+      [salary, nonTaxable],
+      [],
+      MEMBERS_ONE,
+      FY2027_CONFIG,
+    )
     expect(result.get('m1')).toBe(
       netAnnualSuperContributionByMember(
         [],
@@ -383,9 +388,11 @@ describe('netAnnualSuperContributionFromRows', () => {
       interval_count: null,
       amount_cents: 500_00,
     })
-    expect(netAnnualSuperContributionFromRows([salary, onCall], [], MEMBERS_ONE).get('m1')).toBe(
-      Math.round(0.12 * 100_000_00 * 0.85),
-    )
+    expect(
+      netAnnualSuperContributionFromRows([salary, onCall], [], MEMBERS_ONE, FY2027_CONFIG).get(
+        'm1',
+      ),
+    ).toBe(Math.round(0.12 * 100_000_00 * 0.85))
   })
 
   it('counts an allowance that earns no super toward the co-contribution income test', () => {
@@ -408,6 +415,7 @@ describe('netAnnualSuperContributionFromRows', () => {
           }),
         ],
         MEMBERS_ONE,
+        FY2027_CONFIG,
       ).get('m1'),
     ).toBe(Math.round(0.12 * 45_000_00 * 0.85) + 1_000_00 + 243_10)
   })
@@ -492,7 +500,7 @@ describe('a joint inflow in the super bases', () => {
       amount_cents: 80_000_00,
     })
     const net = (rows: InflowRow[]) =>
-      netAnnualSuperContributionFromRows(rows, [], MEMBERS_TWO).get('m2')
+      netAnnualSuperContributionFromRows(rows, [], MEMBERS_TWO, FY2027_CONFIG).get('m2')
     // m2's SG base becomes $83,000; the guarantee is taxed 15% in the fund.
     expect(net([salaryM2, jointFor(70)])).toBe(Math.round(0.12 * 83_000_00 * 0.85))
     expect(net([salaryM2, { ...jointFor(70), is_joint: false, member_split_percent: null }])).toBe(
@@ -527,9 +535,11 @@ describe('a joint inflow in the super bases', () => {
 describe('one-off inflows in the super bases', () => {
   it('earns no employer super, so it stays out of the guarantee base', () => {
     const salary = inflow({ schedule: 'annual', amount_cents: 100_000_00 })
-    expect(netAnnualSuperContributionFromRows([salary, severance], [], MEMBERS_ONE).get('m1')).toBe(
-      netAnnualSuperContributionFromRows([salary], [], MEMBERS_ONE).get('m1'),
-    )
+    expect(
+      netAnnualSuperContributionFromRows([salary, severance], [], MEMBERS_ONE, FY2027_CONFIG).get(
+        'm1',
+      ),
+    ).toBe(netAnnualSuperContributionFromRows([salary], [], MEMBERS_ONE, FY2027_CONFIG).get('m1'))
   })
 
   it('counts its assessable part in the co-contribution income test, tax-free part aside', () => {
@@ -545,7 +555,7 @@ describe('one-off inflows in the super bases', () => {
       amount_cents: 1_000_00,
     })
     expect(
-      superCapSummaryFromRows([redundancy], [], [nonConcessional], undefined, MEMBERS_ONE).get(
+      superCapSummaryFromRows([redundancy], [], [nonConcessional], FY2027_CONFIG, MEMBERS_ONE).get(
         'm1',
       ),
     ).toMatchObject({
@@ -556,7 +566,7 @@ describe('one-off inflows in the super bases', () => {
         [{ ...redundancy, one_off_tax_treatment: 'ordinary', years_of_service: null }],
         [],
         [nonConcessional],
-        undefined,
+        FY2027_CONFIG,
         MEMBERS_ONE,
       ).get('m1'),
     ).toMatchObject({ coContributionCents: 0 })
@@ -565,7 +575,7 @@ describe('one-off inflows in the super bases', () => {
         [{ ...redundancy, one_off_tax_treatment: null, years_of_service: null }],
         [],
         [nonConcessional],
-        undefined,
+        FY2027_CONFIG,
         MEMBERS_ONE,
       ).get('m1'),
     ).toMatchObject({ coContributionCents: 0 })

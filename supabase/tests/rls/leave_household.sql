@@ -1,7 +1,8 @@
 -- Assertions for `leave_household`: a member leaves and takes their own data
 -- into a new household of their own, the shared plan stays with the household
--- they left, each household is isolated from the other afterwards, and the
--- household's only member cannot leave it.
+-- they left, each household is isolated from the other afterwards, both
+-- households, each left with one member, budget with plain items instead of
+-- allowances, and the household's only member cannot leave it.
 --
 -- Any failed assertion aborts the script (psql ON_ERROR_STOP). Wrapped in a
 -- transaction and rolled back.
@@ -107,7 +108,7 @@ insert into public.trade (household_id, member_id, ticker, side, traded_on, unit
 -- Allowances, Bob's allowance item and rule, and shared items.
 update public.member_allowance set amount_cents = 500_00, destination_account_id = '47100000-0000-0000-0000-000000000003'
   where member_id = :'bob';
-update public.member_allowance set destination_account_id = '47100000-0000-0000-0000-000000000001'
+update public.member_allowance set amount_cents = 200_00, destination_account_id = '47100000-0000-0000-0000-000000000001'
   where member_id = :'alice';
 insert into public.budget_line (id, household_id, line_group, name, amount_cents, frequency, allowance_member_id, destination_account_id) values
   ('47a00000-0000-0000-0000-000000000001', :'hid', 'discretionary', 'Bob games', 100_00, 'fortnightly', :'bob', null),
@@ -256,19 +257,38 @@ begin
          and (select household_id from public.trade_document) = v_new, 'trade and its document move';
   assert jsonb_array_length(v_files) = 3, 'three stored files are reported to relocate';
 
-  -- Allowance, its item, rule, and placed spend.
-  assert (select household_id = v_new and destination_account_id is null
+  -- Allowance, its item, rule, and placed spend move, and become plain items:
+  -- the $500 allowance less the $100 item drawn from it leaves a $400 item.
+  assert (select household_id = v_new and destination_account_id is null and amount_cents = 0
           from public.member_allowance where member_id = v_bob),
-    'Bob''s allowance moves, unrouted from the joint account';
-  assert (select destination_account_id from public.member_allowance where member_id = v_alice) is null,
-    'Alice''s allowance is unrouted from Bob''s account';
-  assert (select household_id from public.budget_line where id = '47a00000-0000-0000-0000-000000000001') = v_new,
-    'Bob''s allowance item moves';
-  assert (select household_id from public.spend_rule where id = '47b00000-0000-0000-0000-000000000001') = v_new
-         and (select household_id from public.spend_rule_version) = v_new, 'his rule and its versions move';
-  assert (select household_id = v_new and member_id = v_bob from public.transaction_allocation
-          where transaction_id = '47300000-0000-0000-0000-000000000001'),
-    'spend on his card toward his allowance moves';
+    'Bob''s allowance moves, unrouted from the joint account, and drops to zero';
+  assert (select household_id = v_new and allowance_member_id is null and destination_account_id is null
+          from public.budget_line where id = '47a00000-0000-0000-0000-000000000001'),
+    'Bob''s allowance item moves and becomes an ordinary item';
+  assert (select b.household_id = v_new and b.line_group = 'discretionary' and b.name = 'Bob’s allowance'
+            and b.amount_cents = 400_00 and b.frequency = 'fortnightly' and b.allowance_member_id is null
+          from public.member_allowance a join public.budget_line b on b.id = a.remainder_budget_line_id
+          where a.member_id = v_bob),
+    'what Bob''s allowance left undrawn becomes an item named after it';
+  assert (select r.household_id = v_new and r.target_kind = 'budget_line'
+            and r.budget_line_id = a.remainder_budget_line_id and r.allowance_member_id is null
+          from public.spend_rule r, public.member_allowance a
+          where r.id = '47b00000-0000-0000-0000-000000000001' and a.member_id = v_bob)
+         and (select household_id from public.spend_rule_version) = v_new,
+    'his rule and its versions move, aimed at the item';
+  assert (select al.household_id = v_new and al.member_id = v_bob and al.target_kind = 'budget_line'
+            and al.budget_line_id = a.remainder_budget_line_id
+          from public.transaction_allocation al, public.member_allowance a
+          where al.transaction_id = '47300000-0000-0000-0000-000000000001' and a.member_id = v_bob),
+    'spend on his card toward his allowance moves, toward the item';
+  assert (select destination_account_id is null and amount_cents = 0
+          from public.member_allowance where member_id = v_alice),
+    'Alice''s allowance is unrouted from Bob''s account and drops to zero';
+  assert (select b.household_id = v_old and b.name = 'Alice’s allowance' and b.amount_cents = 200_00
+            and b.destination_account_id is null
+          from public.member_allowance a join public.budget_line b on b.id = a.remainder_budget_line_id
+          where a.member_id = v_alice),
+    'Alice''s allowance becomes an item in the household she stays in';
   assert not exists (select 1 from public.transaction_allocation
                      where transaction_id in ('47300000-0000-0000-0000-000000000004', '47300000-0000-0000-0000-000000000002')),
     'spend placed across the boundary is discarded';
@@ -311,7 +331,7 @@ do $$ begin
   assert (select count(*) from public.members) = 1, 'Bob sees only himself';
   assert (select count(*) from public.inflows) = 2, 'Bob sees his own inflows';
   assert (select count(*) from public.transactions) = 2, 'Bob sees his own transactions';
-  assert (select count(*) from public.budget_line) = 1, 'Bob sees his allowance item alone';
+  assert (select count(*) from public.budget_line) = 2, 'Bob sees his two items, plain now';
   assert (select count(*) from public.gift_budget) = 0, 'Bob sees none of the household''s gift plans';
 end $$;
 

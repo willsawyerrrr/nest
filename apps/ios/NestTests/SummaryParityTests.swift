@@ -42,9 +42,13 @@ import Testing
         #expect(SummaryRows.iso(Self.date("2026-12-01T00:00:00Z")) == "2026-12-01T00:00:00Z")
     }
 
-    @Test func picksTheFinancialYearInUTC() {
-        #expect(FinancialYear.containing(Self.date("2026-06-30T23:59:59Z")) == 2026)
-        #expect(FinancialYear.containing(Self.date("2026-07-01T00:00:00Z")) == 2027)
-        #expect(FinancialYear.containing(Self.date("2026-12-01T00:00:00Z")) == 2027)
+    @Test func picksTheFinancialYearOnTheGivenTimeZonesDay() {
+        let sydney = TimeZone(identifier: "Australia/Sydney")!
+        #expect(FinancialYear.containing(Self.date("2026-06-30T13:59:59Z"), in: sydney) == 2026)
+        #expect(FinancialYear.containing(Self.date("2026-06-30T14:00:00Z"), in: sydney) == 2027)
+        #expect(FinancialYear.containing(Self.date("2026-12-01T00:00:00Z"), in: sydney) == 2027)
+        let utc = TimeZone(identifier: "UTC")!
+        #expect(FinancialYear.containing(Self.date("2026-06-30T23:59:59Z"), in: utc) == 2026)
+        #expect(FinancialYear.containing(Self.date("2026-07-01T00:00:00Z"), in: utc) == 2027)
     }
 }

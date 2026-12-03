@@ -38,8 +38,9 @@ final class TaxViewModel {
     enum Mode: Sendable { case tax, eofy }
 
     private(set) var state: ScreenState<TaxContent> = .loading
-    /// The year shown; EOFY changes it, and the screen reloads on the change.
-    var financialYear: Int
+    /// The year EOFY's select chose, and the screen reloads on the change; the
+    /// household's current year until it does.
+    var selectedFinancialYear: Int?
 
     let mode: Mode
     fileprivate let data: NestData
@@ -56,26 +57,27 @@ final class TaxViewModel {
         self.engine = engine
         self.now = now
         self.planning = planning
-        financialYear = FinancialYear.containing(now())
     }
 
     /// Streams the screen's rows until the fresh fetch lands. Call from `.task`.
     func load() async {
-        let year = financialYear
-        let instant = now()
+        let selection = selectedFinancialYear
+        let current = await data.financialYear(containing: now())
+        let year = selection ?? current
         if let shown = state.value, shown.financialYear != year { state = .loading }
         let stream = RowsCombiner.stream(
             initial: TaxRows(),
             sources: TaxRows.sources(financialYear: year, eofy: mode == .eofy), data: data)
         do {
             for try await snapshot in stream {
-                guard year == financialYear else { return }
+                guard selection == selectedFinancialYear else { return }
                 let sandbox = planning.state
                 let useSandbox = mode == .tax && sandbox.active
                 if mode == .tax { planning.select(household: snapshot.rows.members.first?.householdId) }
                 let rows = useSandbox ? snapshot.rows.sandboxed(by: sandbox) : snapshot.rows
                 let input = rows.input(
-                    financialYear: year, now: instant, real: useSandbox ? snapshot.rows : nil)
+                    financialYear: year, currentFinancialYear: current,
+                    real: useSandbox ? snapshot.rows : nil)
                 let figures = try await engine.screen(input)
                 state = .loaded(
                     TaxContent(rows: rows, figures: figures, input: input, engine: engine),

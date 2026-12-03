@@ -102,12 +102,13 @@ struct TaxRows: Codable, Sendable, Equatable {
         return sources
     }
 
-    /// The engine input for `financialYear` at `now`. `real` is the household's
+    /// The engine input for `financialYear`, with the HELP payoff projected from
+    /// `currentFinancialYear` (the household's). `real` is the household's
     /// unsandboxed rows while planning mode is on, estimated again for the
     /// `real → proposed` moves.
-    func input(financialYear: Int, now: Date, real: TaxRows? = nil) -> TaxScreenInput {
+    func input(financialYear: Int, currentFinancialYear: Int, real: TaxRows? = nil) -> TaxScreenInput {
         TaxScreenInput(
-            financialYear: financialYear, now: SummaryRows.iso(now), inflows: inflows,
+            financialYear: financialYear, currentFinancialYear: currentFinancialYear, inflows: inflows,
             taxProfiles: taxProfiles, contributions: contributions, superProfiles: superProfiles,
             helpDebts: helpDebts, deductions: deductions, members: members, payslips: payslips,
             interestGoals: savingsGoals, interestSavers: savers.compactMap(SaverInput.init),
@@ -140,7 +141,7 @@ struct TaxScreenInput: Encodable, Sendable {
     }
 
     let financialYear: Int
-    let now: String
+    let currentFinancialYear: Int
     let inflows: [Inflow]
     let taxProfiles: [TaxProfile]
     let contributions: [SuperContribution]

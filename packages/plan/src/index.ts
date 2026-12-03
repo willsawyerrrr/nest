@@ -24,7 +24,7 @@ export { MS_PER_DAY } from './constants.ts'
 export { isBudgetLineActive, isBudgetLineRetired, localIsoDate } from './lifespan.ts'
 export type { Lifespan } from './lifespan.ts'
 
-export { isDrawnFromAllowance, summariseAllowances } from './allowance.ts'
+export { budgetedAllowances, isDrawnFromAllowance, summariseAllowances } from './allowance.ts'
 export type { AllowanceSummary, MemberAllowance } from './allowance.ts'
 
 export { budgetOverview } from './budgetOverview.ts'

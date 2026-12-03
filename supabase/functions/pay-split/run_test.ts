@@ -90,7 +90,7 @@ Deno.test('shapePaySplit routes a savings line through its goal and normalises c
 
 Deno.test('shapePaySplit routes an allowance through its own account and skips drawn lines', () => {
   const body = shapePaySplit(rows({
-    members: [{ id: 'm1', name: 'Ada' }],
+    members: [{ id: 'm1', name: 'Ada' }, { id: 'm2', name: 'Bo' }],
     allowances: [{
       member_id: 'm1',
       amount_cents: 100_00,
@@ -102,6 +102,22 @@ Deno.test('shapePaySplit routes an allowance through its own account and skips d
   }))
 
   assertEquals(body.splits, [{ accountId: 'bills', name: 'Bills', fortnightlyCents: 100_00 }])
+})
+
+Deno.test('shapePaySplit routes no allowance in a household with one member', () => {
+  const body = shapePaySplit(rows({
+    members: [{ id: 'm1', name: 'Ada' }],
+    allowances: [{
+      member_id: 'm1',
+      amount_cents: 100_00,
+      frequency: 'fortnightly',
+      interval_count: null,
+      destination_account_id: 'bills',
+    }],
+    budgetLines: [line({ amount_cents: 40_00, destination_account_id: 'bills' })],
+  }))
+
+  assertEquals(body.splits, [{ accountId: 'bills', name: 'Bills', fortnightlyCents: 40_00 }])
 })
 
 Deno.test('shapePaySplit ignores an allowance whose member is unknown', () => {

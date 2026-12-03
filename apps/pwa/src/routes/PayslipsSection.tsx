@@ -4,14 +4,16 @@ import { useDeductions } from '../hooks/useDeductions'
 import { useHelpDebts } from '../hooks/useHelpDebts'
 import { useInflows } from '../hooks/useInflows'
 import { useMembers } from '../hooks/useMembers'
+import { useCurrentTaxConfig } from '../hooks/useNow'
 import { usePayslipLines } from '../hooks/usePayslipLines'
 import { usePayslips } from '../hooks/usePayslips'
 import { useSalaryCredits } from '../hooks/useSalaryCredits'
 import { useSuperContributions } from '../hooks/useSuperContributions'
 import { useTaxProfiles } from '../hooks/useTaxProfiles'
-import { currentTaxConfig, estimateHouseholdTaxFromRows } from '../lib/tax'
+import { estimateHouseholdTaxFromRows } from '../lib/tax'
 
 export function PayslipsSection() {
+  const config = useCurrentTaxConfig()
   const { members, loading: membersLoading } = useMembers()
   const inflows = useInflows()
   const payslips = usePayslips()
@@ -39,7 +41,6 @@ export function PayslipsSection() {
 
   // The estimate supplies each member's annual tax and concessional super, which
   // the per-period withholding and super expectations are prorated from.
-  const config = currentTaxConfig()
   const estimate = estimateHouseholdTaxFromRows(
     inflows.inflows ?? [],
     taxProfiles.profiles ?? [],

@@ -613,12 +613,14 @@ that decides when to notify.
   engines —
 
   - **buffer_negative** — the fortnightly buffer (`summarise().afterSaving`) is
-    below zero. Dedupe key: the financial year, re-notified after 14 days.
+    below zero. Dedupe key: the financial year containing the household's local
+    day, re-notified after 14 days.
   - **goal_eta_slipped** — a dated savings goal's `projectGoal()` completion is
     past its `target_date` (or unreachable). Dedupe key: `<goal_id>:<target_date>`.
   - **temporary_item_expiring** — a `temporary_item.target_date` is within 14
-    days. Dedupe key: the item id.
-  - **fy_boundary** — within 14 days of 30 June. Dedupe key: the financial year.
+    days of the household's local day. Dedupe key: the item id.
+  - **fy_boundary** — the household's local day is within 14 days of 30 June.
+    Dedupe key: the financial year containing it.
   - **gift_purchase_unassigned** — a `gift_purchase` created in the last 7 days
     with neither `gift_budget_id` nor `gift_discretionary_budget_id`. Dedupe
     key: the purchase id.
@@ -696,8 +698,8 @@ double reconciliation — is the `@nest/household` package, imported here as the
 vendored copy under `_shared/vendor/household/` and by the PWA directly, so there
 is one implementation. The tax and plan math itself stays in `@nest/tax` /
 `@nest/plan`. `_shared/householdBuffer.ts` is the remaining edge-only glue:
-`loadBudgetSummaryBundle` and `readHouseholdTable`, the service-role row load both
-consumers wire in, plus `toSaverRows` for the `accounts` / `account_balance`
+`loadBudgetSummaryBundle` (scoped to the financial year containing the household's
+local day) and `readHouseholdTable`, the service-role row load both consumers wire in, plus `toSaverRows` for the `accounts` / `account_balance`
 split. The breakdown- and gift-derived budget lines are read straight from
 `budget_line`: the `reconcile_derived_lines` triggers keep their annual
 `amount_cents` canonical, so unlike the PWA (which re-derives them) the buffer

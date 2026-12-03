@@ -1,11 +1,11 @@
 import {
   availableFinancialYears,
-  currentTaxConfig,
   estimateHouseholdTaxFromRows,
   helpPayoffByMember,
   helpPayoffSummary,
   projectedInterestIncomeInputs,
   superCapSummaryFromRows,
+  taxConfigFor,
   type DeductionRow,
   type EquityRows,
   type HelpDebtRow,
@@ -21,7 +21,6 @@ import {
 } from '@nest/household'
 import { paygWithheldByMember, payslipYearToDateByMember, type PayslipTotalsRow } from '@nest/plan'
 import {
-  configsByYear,
   familyMedicareLevySurcharge,
   householdYearSummary,
   salarySacrificeWhatIf,
@@ -48,8 +47,8 @@ export interface PayslipRow {
 export interface TaxScreenInput {
   /** The financial year's ending calendar year; the year's config prices the estimate. */
   financialYear: number
-  /** ISO 8601 instant the HELP payoff projection starts from. */
-  now: string
+  /** The household's current financial year, which the HELP payoff projection starts from. */
+  currentFinancialYear: number
   inflows: InflowRow[]
   taxProfiles: TaxProfileRow[]
   contributions: SuperContributionRow[]
@@ -83,7 +82,7 @@ function toPayslipTotalsRow(payslip: PayslipRow): PayslipTotalsRow {
 }
 
 function configOf(input: TaxScreenInput) {
-  return configsByYear[input.financialYear] ?? currentTaxConfig()
+  return taxConfigFor(input.financialYear)
 }
 
 function estimateOf(
@@ -176,7 +175,12 @@ export function taxScreen(input: TaxScreenInput) {
     config,
     input.members,
   )
-  const helpPayoff = helpPayoffByMember(estimate, input.helpDebts, config, new Date(input.now))
+  const helpPayoff = helpPayoffByMember(
+    estimate,
+    input.helpDebts,
+    config,
+    input.currentFinancialYear,
+  )
   const payslipCounts = payslipYearToDateByMember(input.payslips.map(toPayslipTotalsRow))
   const baseline = input.baseline
     ? estimateOf(input, input.baseline.inflows, input.baseline.interestGoals).estimate

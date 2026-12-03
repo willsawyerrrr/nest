@@ -7,6 +7,7 @@ import {
   type NestContext,
 } from '../context.ts'
 import { fixedError, spendError, ToolError } from '../errors.ts'
+import { requireAllowances } from './shared.ts'
 import { isoDateSchema } from './write.ts'
 
 export const TARGET_KINDS = ['budget_line', 'allowance', 'not_budgeted'] as const
@@ -63,8 +64,11 @@ export const targetFields = {
   budget_line_id: z.uuid().optional(),
 }
 
-/** The RPC target arguments: a budget line by id, the member's own allowance, or Not budgeted. */
-export function targetArgs(
+/**
+ * The RPC target arguments: a budget line by id, the member's own allowance, or
+ * Not budgeted. A household with one member has no allowance to target.
+ */
+export async function targetArgs(
   ctx: NestContext,
   input: { target: TargetKind; budget_line_id?: string | undefined },
 ) {
@@ -74,6 +78,7 @@ export function targetArgs(
       'budget_line_id is given with target budget_line, and only then.',
     )
   }
+  if (input.target === 'allowance') await requireAllowances(ctx)
   return {
     p_target_kind: input.target,
     p_budget_line_id: input.budget_line_id ?? null,
@@ -139,7 +144,7 @@ export async function setTransactionSpendTarget(
 ) {
   const { error } = await ctx.supabase.rpc('set_transaction_spend_target', {
     p_transaction_id: input.transaction_id,
-    ...targetArgs(ctx, input),
+    ...(await targetArgs(ctx, input)),
   })
   if (error) throw spendError(error)
   const counts = await countsToward(ctx, [input.transaction_id])

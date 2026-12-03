@@ -338,7 +338,8 @@ begin
   update public.member_allowance
   set household_id = v_new,
       destination_account_id =
-        case when destination_account_id = any(v_accounts) then destination_account_id end
+        case when destination_account_id = any(v_accounts) then destination_account_id end,
+      remainder_budget_line_id = null
   where household_id = v_old and member_id = v_me.id;
   update public.budget_line set household_id = v_new where id = any(v_lines);
   update public.household_default_budget_line set budget_line_id = null
@@ -380,6 +381,12 @@ begin
   where household_id = v_old and member_id = v_me.id;
   update public.share_grant set created_by_member_id = null
   where household_id = v_old and created_by_member_id = v_me.id;
+
+  -- ── A household left with one member budgets without an allowance ──
+  if v_remaining = 1 then
+    perform public.convert_sole_member_allowance(v_old);
+  end if;
+  perform public.convert_sole_member_allowance(v_new);
 
   -- ── The new household's own gift recipient, and both households' derived lines ──
   insert into public.gift_recipient (household_id, member_id, name)

@@ -29,6 +29,40 @@ describe('listMemberAllowances', () => {
   })
 })
 
+describe('a household with one member', () => {
+  const sole = {
+    ...tables,
+    members: [members[0]!],
+    member_allowance: [{ ...allowance, amount_cents: 0 }],
+  }
+
+  it('lists no allowance', async () => {
+    const { ctx } = fakeContext({ tables: sole })
+    expect((await listMemberAllowances(ctx)).allowances).toEqual([])
+  })
+
+  it('refuses to set the allowance', async () => {
+    const { ctx, state } = fakeContext({ tables: sole })
+    const error = await failure(updateMemberAllowance(ctx, { amount_cents: 50_00 }))
+    expect(error.code).toBe('allowance_sole_member')
+    expect(error.message).toBe(
+      'A household with one member budgets with plain items, not an allowance.',
+    )
+    expect(state.updates).toEqual([])
+  })
+
+  it('reports the database refusal with the same code', async () => {
+    const { ctx } = fakeContext({
+      tables,
+      updateError: true,
+      failureMessage: 'allowance_sole_member',
+    })
+    expect((await failure(updateMemberAllowance(ctx, { amount_cents: 1 }))).code).toBe(
+      'allowance_sole_member',
+    )
+  })
+})
+
 describe('updateMemberAllowance', () => {
   it('defaults to the signed-in member and keeps unspecified fields', async () => {
     const { ctx, state } = fakeContext({ tables })

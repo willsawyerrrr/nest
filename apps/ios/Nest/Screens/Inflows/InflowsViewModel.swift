@@ -76,7 +76,9 @@ final class InflowsViewModel {
     /// payment comes to and a one-off's split. `nil` when the engine cannot answer.
     func preview(_ form: InflowFormState, members: [Member]) async -> InflowDraftPreview? {
         let dateOfBirth = members.first { $0.id == form.memberID }?.dateOfBirth
-        return try? await previewDraft(form.draftInput(now: now(), dateOfBirth: dateOfBirth))
+        let timeZone = state.value?.rows.timeZone ?? .current
+        return try? await previewDraft(
+            form.draftInput(now: now(), timeZone: timeZone, dateOfBirth: dateOfBirth))
     }
 
     // MARK: Writes

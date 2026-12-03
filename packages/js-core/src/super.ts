@@ -17,7 +17,7 @@ import {
   yearsToRetirement,
   type RetirementAssumptions,
 } from '@nest/plan'
-import { configsByYear, financialYearForDate, FY2027_CONFIG } from '@nest/tax'
+import { configsByYear, financialYearInTimeZone, FY2027_CONFIG } from '@nest/tax'
 
 /** A member's super balance as last confirmed, from their linked account. */
 export interface SuperBaseline {
@@ -36,6 +36,8 @@ export interface SuperInput {
   baselines: SuperBaseline[]
   /** ISO 8601 instant; it picks the financial year's config and the balances' accrual. */
   now: string
+  /** The household's IANA timezone (`households.timezone`), whose local day picks the financial year. */
+  timeZone: string
 }
 
 /** One member's super figures. */
@@ -50,11 +52,12 @@ export interface MemberSuper {
 
 /**
  * Each member's cap summary, net annual contribution and effective balance at
- * `input.now`, with the preservation age and default assumptions of that year.
+ * `input.now`, with the preservation age and default assumptions of the
+ * financial year containing the household's day.
  */
 export function summariseSuper(input: SuperInput) {
   const now = new Date(input.now)
-  const config = configsByYear[financialYearForDate(now)] ?? FY2027_CONFIG
+  const config = configsByYear[financialYearInTimeZone(now, input.timeZone)] ?? FY2027_CONFIG
   const memberIds = input.members.map((member) => member.id)
   const gross = grossByMemberFromInflows(input.inflows, config, memberIds)
   const assessable = assessableByMemberFromInflows(input.inflows, config, memberIds)

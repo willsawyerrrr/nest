@@ -1,6 +1,6 @@
 import { act } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { financialYearForDate, type HouseholdTaxEstimate } from '@nest/tax'
+import { financialYearInTimeZone, type HouseholdTaxEstimate } from '@nest/tax'
 import { makeGoal, makeInflow, makePayslip, makeSaver } from '../test/fixtures'
 import { render, screen } from '../test/render'
 import { EofySection } from './EofySection'
@@ -91,7 +91,7 @@ vi.mock('../components/TaxEstimateView', () => ({
   },
 }))
 
-const currentFy = financialYearForDate(new Date())
+const currentFy = financialYearInTimeZone(new Date(), 'Australia/Sydney')
 
 function mockLoaded() {
   hooks.useMembers.mockReturnValue({ members: [{ id: 'm1', name: 'Alex' }], loading: false })

@@ -99,7 +99,7 @@ Money is always integer cents.
 | Tool                             | Kind  | What it does                                                                                                                                                                                 |
 | -------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `list_budget_lines`              | read  | Budget lines with fortnightly and annual cents, and the `allowance_member_id` of any allowance a line is drawn from (only the member's own allowance lines are readable); each line's lifespan (`starts_on`, `retired_on`, and `status`: `active`, `upcoming`, or `retired` today) and `has_counted_spend` (spending has counted toward it, so it can be retired but not deleted); retired lines only with `include_retired`; optional case-insensitive `name` filter.                                                                                                     |
-| `get_fortnightly_buffer`         | read  | The fortnightly after-saving buffer plus available, outgoings, savings, one-off, and per-group figures, and each member's spending allowance, with its drawn and remaining cents for the member's own (null for a co-member's, whose drawn lines are private), from the same `summariseHouseholdFromRows` the Summary and Siri use.                  |
+| `get_fortnightly_buffer`         | read  | The fortnightly after-saving buffer plus available, outgoings, savings, one-off, and per-group figures, and each member's spending allowance, with its drawn and remaining cents for the member's own (null for a co-member's, whose drawn lines are private), from the same `summariseHouseholdFromRows` the Summary and Siri use (no allowance in a household with one member).                  |
 | `list_savings_goals`             | read  | Goals with saved, target, remaining, progress percent, target date, and `active` or `queued` status.                                                                                         |
 | `list_wishlist`                  | read  | Wishlist items, each tagged with the member's name where set, and the total cost.                                                                                                            |
 | `add_wishlist_item`              | write | `name`, `amount_cents` (positive), optional `member` (name) and `note`.                                                                                                                      |
@@ -110,8 +110,8 @@ Money is always integer cents.
 | `list_breakdowns` | read | Breakdowns with their items, fortnightly and annual cents, and the derived `budget_line_id`. |
 | `add_breakdown` / `update_breakdown` / `delete_breakdown` | write | A generic breakdown: `name` and `group`. Deleting also removes its items and derived line. |
 | `add_breakdown_item` / `update_breakdown_item` / `delete_breakdown_item` | write | An item on a breakdown: `name`, `amount_cents`, `frequency` (with `interval_count` for the `every_n_*` frequencies). |
-| `list_member_allowances` | read | Each member's allowance amount, cadence, fortnightly and annual cents, and funding account. |
-| `update_member_allowance` | write | `member` (default: the signed-in member), `amount_cents` (may be 0), `frequency` / `interval_count`, `destination_account_id` (`null` clears). Lowering it below what is drawn is refused (`allowance_overdrawn`). |
+| `list_member_allowances` | read | Each member's allowance amount, cadence, fortnightly and annual cents, and funding account; none in a household with one member. |
+| `update_member_allowance` | write | `member` (default: the signed-in member), `amount_cents` (may be 0), `frequency` / `interval_count`, `destination_account_id` (`null` clears). Lowering it below what is drawn is refused (`allowance_overdrawn`); a household with one member has no allowance to set (`allowance_sole_member`). |
 | `add_savings_goal` / `update_savings_goal` / `delete_savings_goal` | write | `name`, `target_amount_cents`, `target_date`, `current_balance_cents`, `linked_account_id` (a synced savings account), `annual_interest_bps` (0 to 10000), `planned_contribution_cents`; `update` takes `null` to clear the optional ones. Deleting leaves the funding lines, unlinked. |
 | `reorder_savings_goal_queue` | write | `goal_ids` first to last; positions become `0..n` and only goals that moved are written. |
 | `list_temporary_items` | read | Temporary items with their fortnightly contribution and target date. |
@@ -200,7 +200,8 @@ Budget-line links: `goal_id` funds a goal (savings and investments lines only),
 `destination_account_id` routes any other line to an account, and
 `allowance_member` (the member's own name, discretionary lines only) draws the
 line from their allowance, which funds it, so it takes no destination of its
-own. A group that cannot carry a link clears it when the line moves there.
+own; a household with one member has no allowance (`allowance_sole_member`).
+A group that cannot carry a link clears it when the line moves there.
 The tools pre-validate these (`invalid_details`, `not_found`, `invalid_account`)
 and the database's constraints back them up.
 
@@ -270,6 +271,7 @@ relayed.
 | `private_gift`                | The purchase is for the member's own gift, which is hidden from them.             |
 | `split_mismatch`              | A split's portions do not add up to the purchase or card transaction it divides. |
 | `allowance_overdrawn`         | The write would leave an allowance with less than is drawn from it. |
+| `allowance_sole_member`       | A household with one member budgets with plain items, not an allowance: drawing a line from, setting, or targeting an allowance is refused. |
 | `invalid_account`             | The account is unknown, not a synced saver for a goal, or not a transaction account for the pay account. |
 | `automatic_group`             | The donations group is automatic and cannot be filed into, renamed, or deleted. |
 | `not_categorisable`           | The transaction is not from Up, or Up does not let it be categorised. |

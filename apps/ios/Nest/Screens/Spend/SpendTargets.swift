@@ -22,7 +22,8 @@ struct SpendTargets: Equatable, Sendable {
     }
 
     /// The targets a transaction posted on local day `day` may be sent to: each
-    /// group's items live that day, the member's own allowance, and Not budgeted.
+    /// group's items live that day, the member's own allowance (none in a
+    /// household with one member), and Not budgeted.
     func choices(on day: String) -> [SpendChoiceSection] {
         let byName: (BudgetLine, BudgetLine) -> Bool = {
             $0.name.localizedStandardCompare($1.name) == .orderedAscending
@@ -36,7 +37,9 @@ struct SpendTargets: Equatable, Sendable {
                     choices: live.map { SpendChoice(target: .budgetLine($0.id), name: $0.name) })
         }
         var other: [SpendChoice] = []
-        if let own = currentMemberID, allowances.contains(where: { $0.memberId == own }) {
+        if let own = currentMemberID,
+            MemberAllowance.budgeted(allowances, members: members).contains(where: { $0.memberId == own })
+        {
             other.append(SpendChoice(target: .allowance(own), name: name(.allowance(own))))
         }
         other.append(SpendChoice(target: .notBudgeted, name: Self.notBudgetedName))
@@ -145,6 +148,7 @@ struct CountsToward: Equatable, Sendable {
         case "spend_target_inactive": "That item isn’t live on the day this was paid. Pick another."
         case "spend_target_invalid": "Spend can’t be sent there. Pick another."
         case "transaction_not_spend": "This transaction isn’t spend, so it counts toward nothing."
+        case AllowanceCopy.soleMemberRefusal: AllowanceCopy.soleMember
         default: (error as? NestError)?.userMessage ?? NestError(.unknown).userMessage
         }
     }

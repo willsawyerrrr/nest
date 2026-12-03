@@ -201,6 +201,7 @@ const rows = {
       frequency: 'fortnightly' as const,
       interval_count: null,
       destination_account_id: 'a2',
+      remainder_budget_line_id: null,
     },
     {
       ...base,
@@ -210,6 +211,7 @@ const rows = {
       frequency: 'monthly' as const,
       interval_count: null,
       destination_account_id: 'a1',
+      remainder_budget_line_id: null,
     },
   ],
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { FY2027_CONFIG } from '@nest/tax'
 import type { InflowRow, InterestGoalRow, SaverRow, TaxProfileRow } from '../rows.ts'
 import { estimateHouseholdTaxFromRows, projectedInterestIncomeInputs } from '../tax.ts'
 
@@ -163,7 +164,7 @@ describe('projectedInterestIncomeInputs', () => {
       [],
       [],
       [],
-      undefined,
+      FY2027_CONFIG,
       withheld,
       [],
     )
@@ -173,7 +174,7 @@ describe('projectedInterestIncomeInputs', () => {
       [],
       [],
       [],
-      undefined,
+      FY2027_CONFIG,
       withheld,
       [],
       interest,

@@ -49,9 +49,10 @@ final class BudgetViewModel {
     func load() async {
         let instant = now()
         let userID = try? await data.userID()
+        let year = await data.financialYear(containing: instant)
         let stream = RowsCombiner.stream(
             initial: BudgetRows(),
-            sources: BudgetRows.sources(financialYear: FinancialYear.containing(instant)),
+            sources: BudgetRows.sources(financialYear: year),
             data: data)
         do {
             for try await snapshot in stream {

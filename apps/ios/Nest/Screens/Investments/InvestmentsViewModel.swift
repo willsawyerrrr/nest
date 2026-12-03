@@ -87,7 +87,7 @@ final class InvestmentsViewModel {
     func makeDocumentQueue() -> UploadQueue<[ExtractedTrade]> {
         let documents = documents
         let household = state.value?.rows.householdID
-        let year = FinancialYear.containing(Date())
+        let data = data
         return UploadQueue(
             handlers: UploadHandlers(
                 upload: { id, file in
@@ -96,7 +96,8 @@ final class InvestmentsViewModel {
                 },
                 discard: { await documents.discard(path: $0) },
                 read: { path in
-                    TradeExtractionReader.readResult(
+                    let year = await data.financialYear(containing: Date())
+                    return TradeExtractionReader.readResult(
                         await documents.extract(path: path, financialYear: year))
                 },
                 blank: { [ExtractedTrade()] },

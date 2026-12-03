@@ -9,6 +9,7 @@ vi.mock('../lib/supabase', () => ({ supabase: { functions: { invoke } } }))
 
 const shareData: EofyShareData = {
   financialYear: 2027,
+  timeZone: 'Australia/Sydney',
   members: [{ id: 'm1', name: 'Alex', date_of_birth: null }],
   inflows: [],
   taxProfiles: [],

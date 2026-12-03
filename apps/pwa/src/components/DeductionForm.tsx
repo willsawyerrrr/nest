@@ -26,6 +26,7 @@ import type { DeductionGroupRow } from '../hooks/useDeductionGroups'
 import type { DeductionReceiptRow } from '../hooks/useDeductionReceipts'
 import type { DeductionCategory, DeductionRow, DeductionSubmission } from '../hooks/useDeductions'
 import { useFormSubmit } from '../hooks/useFormSubmit'
+import { useCurrentTaxConfig } from '../hooks/useNow'
 import type { UploadDraft } from '../lib/bulkUpload'
 import { todayIso } from '../lib/dates'
 import type { DeductionExtraction } from '../lib/deductionExtraction'
@@ -37,7 +38,6 @@ import {
   toNumericValue,
   workUseAmountCents,
 } from '../lib/money'
-import { currentTaxConfig } from '../lib/tax'
 import type { TransactionDeductionDraft } from '../lib/transactionDeduction'
 import { prepareUpload } from '../lib/uploadFile'
 import { ConditionalDropArea } from './ConditionalDropArea'
@@ -222,6 +222,7 @@ export function DeductionForm({
   onCancel,
   cancelLabel,
 }: DeductionFormProps) {
+  const currentConfig = useCurrentTaxConfig()
   const adding = initial === undefined
   const read = draft?.extraction?.fields
 
@@ -343,7 +344,7 @@ export function DeductionForm({
     placeholder: onAddFiles ? 'Attach a receipt or several' : 'Attach a receipt',
     disabled: receipts.busy,
   } as const
-  const config = configsByYear[financialYear] ?? currentTaxConfig()
+  const config = configsByYear[financialYear] ?? currentConfig
   // The dollar/distance choice is a work-expense concern alone: a donation or a
   // tax agent fee is always a dollar figure, so the picker is hidden and the
   // basis forced to 'amount' — whatever an earlier work-expense edit left in

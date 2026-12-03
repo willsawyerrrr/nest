@@ -14,6 +14,7 @@ import {
   type AssignableAllowance,
   type AssignableLine,
   assignmentsByAccount,
+  budgetedAllowances,
   type BudgetGroup,
   type Frequency,
   isBudgetLineActive,
@@ -144,19 +145,20 @@ export function shapePaySplit(rows: PaySplitRows): PaySplitBody {
     destinationAccountId: line.destination_account_id,
     allowanceMemberId: line.allowance_member_id,
   }))
-  const allowances: AssignableAllowance[] = rows.allowances.flatMap((row) => {
-    const member = rows.members.find((candidate) => candidate.id === row.member_id)
-    return member
-      ? [{
-        memberId: row.member_id,
-        amountCents: row.amount_cents,
-        frequency: row.frequency,
-        ...(row.interval_count != null && { interval: row.interval_count }),
-        name: `${member.name}’s allowance`,
-        destinationAccountId: row.destination_account_id,
-      }]
-      : []
-  })
+  const allowances: AssignableAllowance[] = budgetedAllowances(rows.allowances, rows.members.length)
+    .flatMap((row) => {
+      const member = rows.members.find((candidate) => candidate.id === row.member_id)
+      return member
+        ? [{
+          memberId: row.member_id,
+          amountCents: row.amount_cents,
+          frequency: row.frequency,
+          ...(row.interval_count != null && { interval: row.interval_count }),
+          name: `${member.name}’s allowance`,
+          destinationAccountId: row.destination_account_id,
+        }]
+        : []
+    })
   const { byAccount, unassignedFortnightlyCents } = assignmentsByAccount(
     lines,
     rows.goals.map((goal) => ({ id: goal.id, linkedAccountId: goal.linked_account_id })),

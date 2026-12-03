@@ -111,7 +111,10 @@ private enum SuperStub {
         #expect(!isRefreshing && error == nil)
         #expect(
             Set(server.paths)
-                == ["members", "inflows", "super_profile", "super_contribution", "accounts_with_balance"])
+                == [
+                    "members", "inflows", "super_profile", "super_contribution", "accounts_with_balance",
+                    "households",
+                ])
     }
 
     @Test func aFailureWithNothingCachedIsFailed() async {

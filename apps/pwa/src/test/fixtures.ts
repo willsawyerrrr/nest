@@ -240,6 +240,7 @@ export function makeMemberAllowance(overrides: Partial<MemberAllowance> = {}): M
     frequency: 'fortnightly',
     interval_count: null,
     destination_account_id: null,
+    remainder_budget_line_id: null,
     created_at: '',
     updated_at: '',
     ...overrides,

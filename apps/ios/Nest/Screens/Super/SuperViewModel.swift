@@ -60,12 +60,13 @@ final class SuperViewModel {
     /// Streams the screen's rows until the fresh fetch lands. Call from `.task`.
     func load() async {
         let instant = now()
-        let year = FinancialYear.containing(instant)
+        let timeZone = await data.householdCalendar(.current).timeZone
+        let year = FinancialYear.containing(instant, in: timeZone)
         let stream = RowsCombiner.stream(
             initial: SuperRows(), sources: SuperRows.sources(financialYear: year), data: data)
         do {
             for try await snapshot in stream {
-                let summary = try await summarise(snapshot.rows.input(now: instant))
+                let summary = try await summarise(snapshot.rows.input(now: instant, timeZone: timeZone))
                 stored = Self.readAssumptions(defaults, fallback: summary.defaultAssumptions)
                 let content = SuperContent(rows: snapshot.rows, summary: summary, financialYear: year)
                 projections = try await projected(content)

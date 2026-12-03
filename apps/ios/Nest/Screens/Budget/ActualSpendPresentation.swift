@@ -149,7 +149,7 @@ struct BudgetSpendPresentation {
             .filter { $0.lineGroup == section.group && $0.allowanceMemberId == nil }
             .reduce(SpendTotals()) { $0 + fortnight[.budgetLine($1.id)] }
         if section.group == .discretionary {
-            total = rows.memberAllowances.reduce(total) { $0 + allowanceSpend($1.memberId, in: fortnight) }
+            total = rows.allowances.reduce(total) { $0 + allowanceSpend($1.memberId, in: fortnight) }
         }
         return ActualSpendPresentation.groupSpend(plannedCents: section.subtotalCents, spent: total)
     }

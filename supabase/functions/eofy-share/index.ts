@@ -92,6 +92,14 @@ async function loadEofyShareRows(
   if (membersError) {
     throw new Error(`Failed to read members: ${membersError.message}`)
   }
+  const { data: household, error: householdError } = await admin
+    .from('households')
+    .select('timezone')
+    .eq('id', householdId)
+    .single()
+  if (householdError) {
+    throw new Error(`Failed to read households: ${householdError.message}`)
+  }
 
   const [
     inflows,
@@ -144,6 +152,7 @@ async function loadEofyShareRows(
   }
 
   return {
+    timeZone: household.timezone as string,
     members: (membersData ?? []) as Row[],
     inflows,
     taxProfiles,

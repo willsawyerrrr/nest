@@ -201,7 +201,7 @@ export const addSpendRuleInput = z.object({ ...targetFields, ...conditionFields,
  * the start of local day `apply_from` to backdate it.
  */
 export async function addSpendRule(ctx: NestContext, input: z.infer<typeof addSpendRuleInput>) {
-  const target = targetArgs(ctx, input)
+  const target = await targetArgs(ctx, input)
   const conditions = mergeConditions(NO_CONDITIONS, input)
   const { data, error } = await ctx.supabase.rpc('create_spend_rule', {
     ...target,
@@ -311,7 +311,7 @@ export async function previewSpendRule(
       )
     }
     args = {
-      ...targetArgs(ctx, { target: input.target, budget_line_id: input.budget_line_id }),
+      ...(await targetArgs(ctx, { target: input.target, budget_line_id: input.budget_line_id })),
       ...conditionArgs(mergeConditions(NO_CONDITIONS, input)),
     }
   } else {

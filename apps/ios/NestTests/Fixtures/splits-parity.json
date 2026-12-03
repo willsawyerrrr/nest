@@ -304,7 +304,8 @@
           "amount_cents": 15000,
           "frequency": "fortnightly",
           "interval_count": null,
-          "destination_account_id": "a2"
+          "destination_account_id": "a2",
+          "remainder_budget_line_id": null
         },
         {
           "household_id": "h1",
@@ -315,7 +316,8 @@
           "amount_cents": 60000,
           "frequency": "monthly",
           "interval_count": null,
-          "destination_account_id": "a1"
+          "destination_account_id": "a1",
+          "remainder_budget_line_id": null
         }
       ]
     },
@@ -771,7 +773,8 @@
           "amount_cents": 15000,
           "frequency": "fortnightly",
           "interval_count": null,
-          "destination_account_id": "a2"
+          "destination_account_id": "a2",
+          "remainder_budget_line_id": null
         },
         {
           "household_id": "h1",
@@ -782,7 +785,8 @@
           "amount_cents": 60000,
           "frequency": "monthly",
           "interval_count": null,
-          "destination_account_id": "a1"
+          "destination_account_id": "a1",
+          "remainder_budget_line_id": null
         }
       ]
     },

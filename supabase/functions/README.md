@@ -79,6 +79,14 @@ webhooks, with a scheduled poll as a backstop.
   deletes their webhook at Up (best effort) and clears it through
   `clear_up_webhook`, then clears their Vault token via the service-role-only
   `clear_up_token` RPC.
+- **`leave-household`** — JWT-verified. Calls `leave_household` as the caller,
+  which moves their member and everything they own into a new household of
+  their own (`household_sole_member` and `not_a_member` answer `409` with fixed
+  copy; any other failure a bare `leave_failed` `500`), then moves each stored
+  file it lists to the new household's Storage prefix with the service role,
+  three attempts each. A file that will not move is logged and counted in
+  `unmoved_files`; the leave stands. The flow (`leave.ts`) takes its I/O
+  injected and is unit-tested.
 - **`up-webhook`** — receives each member's Up webhook deliveries. It reads the
   member from `m`, verifies the `X-Up-Authenticity-Signature` HMAC-SHA256 over
   the raw body with that member's Vault secret (an unknown member, a missing
@@ -159,7 +167,7 @@ side compares and why a function is dated by its bundle inputs rather than its
 directory.
 
 The per-function JWT posture lives in `config.toml`, so the "deploy all" is safe:
-`up-connect`, `up-disconnect`, `up-sync`, `up-categorise`, `changelog`, `push-key`, `push-test`,
+`up-connect`, `up-disconnect`, `leave-household`, `up-sync`, `up-categorise`, `changelog`, `push-key`, `push-test`,
 `payslip-extract`, `deduction-extract`, `trade-extract`, `share-create`, `intent-summary`,
 `goal-progress`, `pay-split`, `notify-eval`, `redbark-connect`, `redbark-connect-complete`,
 `redbark-disconnect`, and `redbark-sync` are JWT-verified (the default, so they

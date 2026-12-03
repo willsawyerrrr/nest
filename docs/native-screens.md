@@ -936,8 +936,20 @@ one, it offers Create invite code. Create and Regenerate call `create_invite_cod
 Revoke calls `revoke_invite_code`, each invalidating `households`. A failed call
 shows a fixed alert.
 
+It also reads `members`. While the household has another member, a "Leave household"
+card offers a red Leave household button; the household's only member has nothing to
+leave and sees no card. The button asks for confirmation in an alert naming what moves
+(their income, payslips, tax and super, HELP debt, deductions, equity, investments, own
+accounts and transactions, Up and bank connections, and allowance) and what stays with
+the household (the budget, breakdowns, goals, gifts, wishlist, joint accounts and
+household settings), and that joint income is split by each person's share. Leave calls
+the `leave-household` edge function, empties the row cache, and bumps
+`AuthModel.householdGeneration`, which `ContentView` keys the `NavigationShell` on, so
+every screen reloads into the new household. A failed leave shows a fixed alert.
+
 There is no engine figure and no parity fixture; `HouseholdPresentationTests`
-pin the copy, the day rounding and the timestamp parsing.
+pin the copy, the day rounding and the timestamp parsing, and
+`HouseholdViewModelTests` the leave call and the emptied cache.
 
 ## Equity
 

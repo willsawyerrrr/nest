@@ -6,9 +6,10 @@ import SwiftUI
     import UIKit
 #endif
 
-/// The native Household route: the household's name, the signed-in email with sign out, and
-/// the single-use invite code.
+/// The native Household route: the household's name, the signed-in email with sign out, the
+/// single-use invite code, and leaving the household.
 struct HouseholdScreen: View {
+    @Environment(AuthModel.self) private var auth
     @State private var model: HouseholdViewModel
 
     init(model: HouseholdViewModel = HouseholdViewModel()) {
@@ -22,7 +23,12 @@ struct HouseholdScreen: View {
                 household: rows.household,
                 signOut: { await model.signOut() },
                 create: { try await model.createInviteCode() },
-                revoke: { try await model.revokeInviteCode() })
+                revoke: { try await model.revokeInviteCode() },
+                canLeave: rows.canLeave,
+                leave: {
+                    try await model.leaveHousehold()
+                    auth.householdChanged()
+                })
         }
         .task { await model.load() }
     }
@@ -35,9 +41,14 @@ struct HouseholdContentView: View {
     let signOut: () async -> Void
     let create: () async throws -> Void
     let revoke: () async throws -> Void
+    let canLeave: Bool
+    let leave: () async throws -> Void
 
     @State private var failed = false
     @State private var copied = false
+    @State private var confirmingLeave = false
+    @State private var leaving = false
+    @State private var leaveFailed = false
 
     var body: some View {
         ScrollView {
@@ -49,6 +60,7 @@ struct HouseholdContentView: View {
                     .accessibilityAddTraits(.isHeader)
                 accountCard
                 inviteCard
+                if canLeave { leaveCard }
             }
             .padding(NestSpacing.md)
         }
@@ -56,6 +68,41 @@ struct HouseholdContentView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(HouseholdPresentation.actionError)
+        }
+        .alert(HouseholdPresentation.leaveConfirmTitle, isPresented: $confirmingLeave) {
+            Button(HouseholdPresentation.leaveConfirmLabel, role: .destructive) { runLeave() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(HouseholdPresentation.leaveMessage(name))
+        }
+        .alert(HouseholdPresentation.leaveErrorTitle, isPresented: $leaveFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(HouseholdPresentation.actionError)
+        }
+    }
+
+    private var leaveCard: some View {
+        NestCard {
+            VStack(alignment: .leading, spacing: NestSpacing.md) {
+                Text(HouseholdPresentation.leaveTitle)
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .foregroundStyle(NestColor.text)
+                    .accessibilityAddTraits(.isHeader)
+                Text(HouseholdPresentation.leaveHint(name))
+                    .font(.system(size: 14)).foregroundStyle(NestColor.dimmedText)
+                Button(HouseholdPresentation.leaveLabel) { confirmingLeave = true }
+                    .buttonStyle(HouseholdButtonStyle(kind: .subtleRed))
+                    .disabled(leaving)
+            }
+        }
+    }
+
+    private func runLeave() {
+        leaving = true
+        Task {
+            defer { leaving = false }
+            do { try await leave() } catch { leaveFailed = true }
         }
     }
 

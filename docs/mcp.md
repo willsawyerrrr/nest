@@ -207,7 +207,7 @@ and the database's constraints back them up.
 
 Credentials and outward-facing surfaces are deliberately absent: Up and Redbark
 tokens and connect/disconnect, push subscriptions and VAPID keys, calendar feed
-tokens, EOFY share grants, invite codes, creating or joining a household, Vault
+tokens, EOFY share grants, invite codes, creating, joining or leaving a household, Vault
 RPCs, and any service-role-only function. There is no net-worth tool: the total
 is assembled in the PWA from super, equity, and HELP data as well as accounts.
 

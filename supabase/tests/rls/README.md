@@ -269,6 +269,19 @@ instance and can also be run locally.
   through `redbark-connect-complete`/`redbark-disconnect`/`redbark-sync`), that
   a different household's connection is invisible, and that `service_role`
   holds every grant.
+- `leave_household.sql` — the assertions that a member leaving takes their own
+  data into a new household (same member id, the old timezone, their pay
+  account): their accounts with balances, transactions and covers, inflows,
+  tax, super, HELP, payslips with lines, deductions with receipts, equity,
+  trades with their document, allowance with its item, rule and placed spend,
+  device and notification settings, with stored-file keys moved to the new
+  prefix; a joint inflow splits by its shares; the shared plan stays, no
+  longer naming them or routed to their accounts, their gift recipient
+  becoming an external one so the "Gifts for" line folds away; spend placed
+  across the boundary is discarded; each household sees only its own rows
+  afterwards; the only member (and a user with no household) is refused; a
+  sync never takes another household's account; and every composite foreign
+  key is deferrable.
 
 ## What runs
 
@@ -281,7 +294,7 @@ instance and can also be run locally.
 `reconcile_source_accounts.sql` → `reconcile_joint_up_accounts.sql` →
 `member_vault_cleanup.sql` → `redbark_connection.sql` → `wishlist_item.sql` → `calendar_feed.sql` →
 `inflow_joint_split.sql` → `trade.sql` → `trade_unit_price.sql` →
-`equity_exercise_sale.sql`.
+`equity_exercise_sale.sql` → `leave_household.sql`.
 Because the real migrations and policies are applied, the assertions test the
 actual security boundary and trigger behaviour, not a reimplementation.
 

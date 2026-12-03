@@ -30,7 +30,14 @@ final class AuthModel {
     /// `@State` flag.
     private(set) var isSigningIn = false
 
+    /// Bumped when the signed-in member moves to another household, so the shell
+    /// rebuilds every screen against the new household's rows.
+    private(set) var householdGeneration = 0
+
     private var observation: Task<Void, Never>?
+
+    /// Rebuilds the signed-in shell, after the member has moved household.
+    func householdChanged() { householdGeneration += 1 }
 
     /// Mirrors `supabaseAuth`'s session into `state` for the lifetime of the
     /// app. `authStateChanges` emits an initial value immediately (the restore

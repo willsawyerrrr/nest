@@ -101,7 +101,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   member's own recipient is not editable and a purchase for their own gift is
   refused (`private_gift`). `categorise_transaction`
   recategorises an Up transaction through `up-categorise`. Credentials and outward-facing surfaces (Up/Redbark
-  tokens, push, calendar tokens, share grants, invite codes, household create/join,
+  tokens, push, calendar tokens, share grants, invite codes, household create/join/leave,
   Vault) are never exposed. Income, tax, super, and equity are managed in full:
   `list_inflows` / `add_inflow` / `update_inflow` / `delete_inflow` (recurring or
   one-off, joint split, effective dates, pay cadence, `attracts_super`,
@@ -156,7 +156,24 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   (Security) and data-model.md (the ledger tables, `account_directory`, and
   `accounts_with_balance`). A partner joins via a temporary, opt-in, single-use
   invite code (`create_invite_code` mints one, `join_household` redeems and
-  consumes it, `revoke_invite_code` clears it); no email infrastructure.
+  consumes it, `revoke_invite_code` clears it); no email infrastructure. A member
+  of a household with someone else in it can leave it from the native Household
+  screen (`leave-household`, then `leave_household`): they keep their member id
+  and take everything they own into a new household of their own (copying the
+  timezone) — income, payslips, tax and super, HELP debt, deductions, equity,
+  trades, their own accounts (and a super account only their super profile links)
+  with their transactions, their allowance with its items and rules, devices,
+  notification settings, and Up/Redbark connections — with stored files moved to
+  the new household's Storage prefix. The shared plan stays: budget lines,
+  breakdowns, goals, gifts, wishlist, categories, joint accounts, pay splits, the
+  calendar feed, share grant, and invite code. In a two-member household each
+  joint inflow splits into two ordinary inflows by the shares it is assessed in;
+  the member's own gift recipient becomes an external recipient of the same name
+  so the household keeps its gift plans for them; shared rows stop naming them;
+  and spend placed across the boundary (their card toward a shared item, or a
+  shared card toward their allowance) is discarded. The household's only member
+  cannot leave (`household_sole_member`). See
+  [`docs/data-model.md`](docs/data-model.md#rpcs).
 - Inflows: the household owns many projection-based inflows, split by taxability
   — taxable income (salary, wage, or other regular income on a schedule — weekly
   through annual, or an arbitrary every-N-weeks or every-N-months cadence — each
@@ -988,8 +1005,8 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   member (an `after insert` trigger on `members`; a migration backfills existing
   members) and removed only with them: `authenticated` cannot insert or delete
   and may update only the amount, cadence, and funding account, a `before delete`
-  trigger refuses a delete while the member exists, and the member and household
-  are immutable. The Budget tab offers edit only. Money stays pooled: the allowance is a budgeting
+  trigger refuses a delete while the member exists, its member is fixed, and its
+  household is always its member's (it moves only when the member leaves). The Budget tab offers edit only. Money stays pooled: the allowance is a budgeting
   envelope in the Discretionary group, not an account or a permission, and any
   member sets any allowance's amount, cadence, and funding account. A manual Discretionary line may
   be **drawn from** a member's allowance (`budget_line.allowance_member_id`, a

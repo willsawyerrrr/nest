@@ -619,7 +619,8 @@ the anon key.
   `Caches/NestRows/<user id>/` (`<table>__<digest of the query>.json`), a plain
   file store that behaves identically on iOS and macOS. The system may
   purge it; a missing or unreadable file is a cache miss. Entries are scoped per
-  user id, and `NestData.live` clears the whole cache when the session ends.
+  user id, and `NestData.live` clears the whole cache when the session ends. Leaving
+the household clears it too, since every cached row belongs to the household left.
 - **`NestData`** — `rows(_:filters:order:limit:)` returns a stream that yields the
   cached rows first (`Snapshot.isCached == true`), then the fetched rows, which
   replace the cache. A failed fetch ends the stream with a `NestError` after any

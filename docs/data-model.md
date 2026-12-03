@@ -12,7 +12,11 @@ balance privacy (a co-member's balances and spend are not visible),
 is drawn from or sent to a co-member's allowance, and
 `push_subscription` and `apns_device` are own-member-only (see the security model in
 [`architecture.md`](architecture.md#security)). Cross-household references are
-additionally blocked by composite foreign keys on `(id, household_id)`.
+additionally blocked by composite foreign keys on `(id, household_id)`. Every
+composite foreign key is `deferrable initially immediate`: each write checks it at
+once, except `leave_household`, which defers them to move a member's rows to
+another household together and checks them before it returns
+(`leave_household.sql` asserts none is left non-deferrable).
 
 Every table carrying an `updated_at` maintains it through a `BEFORE UPDATE`
 `set_updated_at` trigger; `deduction_receipt` is the one table without the column
@@ -802,8 +806,10 @@ Discretionary lines may be drawn from.
     `destination_account_id` only, with `select` and `update` policies and no
     insert or delete grant. A `before delete` trigger refuses deleting an allowance
     while its member and household exist (the foreign-key cascades still remove it
-    with them), and a `before update` trigger refuses changing `member_id` or
-    `household_id`, so the guards hold for every role.
+    with them), and a `before update` trigger refuses changing `member_id`, and
+    `household_id` to anything but its member's own household (which differs
+    only while `leave_household` moves the member), so the guards hold for every
+    role.
   - `@nest/plan`'s `summarise` counts the allowance once as Discretionary with the
     lines drawn from it inside it, and pay splits route it as one line — see
     [budget-and-savings.md](budget-and-savings.md#member-spending-allowances).
@@ -1430,6 +1436,10 @@ applied to the files.
 - **payslips** — attached payslip documents, keyed
   `<household_id>/<payslip_id>/<file>`; the key is `payslip.file_path`.
 
+A member leaving their household takes their files with them: `leave_household`
+rewrites the keys it moves to the new household's prefix and the
+`leave-household` edge function moves each object there with the service role.
+
 **Any type of file** is accepted in both buckets — a Word or Excel document, a
 saved email, a HEIC photo, plain text — up to **25 MiB** (the buckets'
 `file_size_limit`, which the PWA also checks before it uploads). The `<file>`
@@ -1453,6 +1463,58 @@ not-yet-member can act past RLS in the narrow ways allowed:
   caller as its first member.
 - `join_household(code, member_name)` — enrol the caller via an active,
   unexpired invite code, then consume the code.
+- `leave_household()` → `jsonb` — move the caller's member, keeping its id, and
+  everything they own into a new household named `<name>'s household` with the
+  old one's timezone, returning `{ household_id, files }`. Refused for the
+  household's only member (`household_sole_member`) and for a caller with no
+  household (`not_a_member`); called by the `leave-household` edge function,
+  which then moves each listed file (`{ bucket, from, to }`) in Storage with the
+  service role, the path columns already naming the new prefix. Per table:
+  - **Moves:** `members`; the member's `inflows`, `tax_profile`, `help_debt`,
+    `super_profile`, `super_contribution`, `payslip` and `payslip_line`,
+    `deduction_group`, `deduction` and `deduction_receipt`, `equity_grant` with
+    its `equity_exercise` and `equity_sale`, `trade`, and a `trade_document`
+    only their trades read from; their own `accounts` (and an ownerless super
+    account only their `super_profile` links) with `account_balance`,
+    `transactions`, and `up_cover`; their `member_allowance`, its drawn
+    `budget_line`s, and the `spend_rule`s (with versions) targeting either;
+    `transaction_allocation` where the transaction and its target move
+    together; `notification_preference`, `notification_log`,
+    `push_subscription`, `apns_device`, and `redbark_connection`. The Up token,
+    webhook, and `up_webhook` row are keyed by member and follow it. A
+    household pay account that is theirs becomes the new household's.
+  - **Splits:** in a two-member household each joint inflow becomes an
+    ordinary inflow per partner at the share `member_split_percent` assesses
+    them (the primary's share rounded half up, as `splitByPercent`): the
+    member's moves, the other's stays; a share of nothing leaves no inflow.
+    With more members a joint inflow already reads as its primary's alone and
+    follows them.
+  - **Stays, no longer naming the member:** the shared plan (`budget_line`,
+    `breakdown`, `savings_goal`, `temporary_item`, gift tables, `wishlist_item`,
+    `categories`, `household_default_budget_line`, `calendar_feed`,
+    `share_grant`, the invite code) and joint accounts. The member's own
+    `gift_recipient` becomes an external recipient of the same name holding the
+    household's budgets and purchases for them (dropped when nothing names it),
+    so their "Gifts for" line folds into the external line; a moved
+    transaction's link from a `gift_purchase`, `deduction`, or `up_cover` is
+    cleared, as are its `gift_transaction_dismissal`s; attribution to the
+    member (`transactions.member_id`, `reviewed_by_member_id`,
+    `category_flagged_wrong_by_member_id`, `transaction_allocation.member_id`,
+    `super_contribution.contributor_member_id`, `wishlist_item.member_id`,
+    `share_grant.created_by_member_id`) is cleared; and routing to a moved
+    account (`pay_split` rows, `savings_goal.linked_account_id`,
+    `budget_line.destination_account_id`, a co-member's
+    `member_allowance.destination_account_id`, `super_profile.linked_account_id`,
+    `transactions.covered_from_account_id`) is dropped. A moved row's own
+    references into the household it left (a transaction's `category_id`, a
+    payslip line's kept inflow, a deduction's joint transaction) are cleared
+    the same way.
+  - **Discarded:** spend placed across the boundary — a moved transaction
+    toward a shared item or a co-member's allowance, or a shared transaction
+    toward the member's allowance or items — with the rest of its
+    transaction's allocation set (`discard_transaction_allocation_set`).
+  The new household's own member gift recipient is created, and both
+  households' derived lines are reconciled.
 - `create_invite_code()` — generate a single-use code (7-day expiry) for the
   caller's household.
 - `revoke_invite_code()` — clear the caller's household's invite code.
@@ -1561,7 +1623,10 @@ that live in Vault:
   external_id)`) and its balance into `account_balance` (on `account_id`) in
   one transaction, so identity and balance never diverge. Each row carries its
   own `source` (`'up'` or `'redbark'`) as data, so the one RPC serves both
-  syncs.
+  syncs. An account another household already holds is left untouched (the
+  conflict update applies only within the row's own household), so a member who
+  has left a household never takes its joint Up account with them through their
+  own token.
 - `sync_up_transactions(p_household_id, p_rows jsonb)` → `table(id, inserted)`
   — `up-sync`'s transaction upsert: lands each row in the household on
   `(source, external_id)`, reporting whether it inserted it (`xmax = 0`). It

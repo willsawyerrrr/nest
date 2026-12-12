@@ -126,7 +126,7 @@ actor Engine {
         try call(.budgetOverview, input)
     }
 
-    /// The pay-cycle fortnight the Budget screen reconciles.
+    /// The pay-cycle fortnight the Spending screen reconciles.
     func spendFortnight(_ input: some Encodable) throws -> SpendPeriod {
         try call(.spendFortnight, input)
     }

@@ -211,6 +211,7 @@ import Testing
         #expect(section.lines.map(\.id) == ["g", "n"])
         #expect(section.subtotalCents == 300_00)
         #expect(section.lines[1].subtitle == "Weekly · Starts 10 Dec 2026")
+        #expect(section.lines.map(\.lifespanNote) == [nil, "Starts 10 Dec 2026"])
     }
 
     @Test func anEarlierFortnightListsTheVersionInThePlanThen() {
@@ -233,7 +234,7 @@ import Testing
         #expect(changeover.lines[1].subtitle == "Weekly · Started 29 Jan 2026")
     }
 
-    @Test func onlyLinesLiveTodayCanBeEdited() {
+    @Test func onlyLinesLiveTodayAreLive() {
         let november = needs("2026-11-12", "2026-11-25")
         #expect(november.lines.map(\.id) == ["r3", "g"])
         #expect(november.lines.map(\.isLive) == [false, true])

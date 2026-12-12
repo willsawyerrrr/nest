@@ -581,9 +581,9 @@ Purely PostgREST + RLS (no new edge functions): the household already reads
 ## 3. Reconcile actual spend vs budget
 
 Every spend transaction counts toward a **target**: a budget item, a member's
-allowance, or Not budgeted. The native Budget screen shows each item's,
+allowance, or Not budgeted. The native Spending screen shows each item's,
 allowance's and group's actual beside its plan, and Not budgeted's total, from
-the per-target reads below, as does the PWA's. The plan stays plan-only — nothing about a line or
+the per-target reads below, as does the PWA's Budget screen. The plan stays plan-only — nothing about a line or
 the buffer moves with spend.
 
 ### Decisions
@@ -662,7 +662,7 @@ the buffer moves with spend.
   takes over from the retirement day, and changing it from a date hands the
   default to the replacement.
 - **Period: the pay-cycle fortnight.** The plan is fortnightly, so the
-  Budget screen's period is a fortnight on a 14-day grid stepped from the
+  reconciled period is a fortnight on a 14-day grid stepped from the
   household's earliest confirmed payday (`pay_anchor_date`) among its recurring
   salary and wage inflows, else from the calendar feed's `2020-07-01` epoch
   (`payCycleAnchor`, `spendFortnight` in `@nest/plan`). Planning mode never moves
@@ -723,8 +723,8 @@ the buffer moves with spend.
   target three times with no rule catching it, offers to make that a rule. Both
   reads are SECURITY INVOKER, so a co-member's private targets read as their
   allowance and their allowance choices are not counted.
-- The native Budget and Allowance screens (`apps/ios/Nest/Screens/Budget`) read
-  the per-target view. `ActualSpendViewModel` reads the household's stored
+- The native Spending (`apps/ios/Nest/Screens/Spend`) and Allowance
+  (`apps/ios/Nest/Screens/Budget`) screens read the per-target view. `ActualSpendViewModel` reads the household's stored
   `inflows` (never the planning sandbox), asks the engine's `spendFortnight`
   entry (`payCycleAnchor` + `spendFortnight`) for the fortnight at the chosen
   offset, then reads `actual_spend_by_target` through `NestData.rpcRows` (cached

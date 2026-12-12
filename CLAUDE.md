@@ -18,7 +18,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   compiled from the same sources, with its own macOS share extension) is a SwiftUI app: a navigation shell (burger menu
   and drawer on iPhone, persistent sidebar on iPad and Mac, both the PWA's
   collapsible nav groups) over a route registry (`Route.swift`) whose every route
-  is a native screen. Native screens (Summary, Budget, Allowance, Breakdowns, Goals, Payslips, Deductions, Planning mode, Wishlist, Tax estimate, EOFY, Inflows, Gifts, Pay splits, Members, Household, Connections, Notifications, What's new, Equity, Net worth, Accounts, Super, Investments, HELP debt, Transactions, Transaction review and Payees) follow
+  is a native screen. Native screens (Summary, Budget, Allowance, Breakdowns, Goals, Payslips, Deductions, Planning mode, Wishlist, Tax estimate, EOFY, Inflows, Gifts, Pay splits, Members, Household, Connections, Notifications, What's new, Equity, Net worth, Accounts, Super, Investments, HELP debt, Spending, Transactions, Transaction review and Payees) follow
   the pattern in [`docs/native-screens.md`](docs/native-screens.md) on the native
   design system (`apps/ios/Nest/DesignSystem/`) and data layer (typed Supabase
   access, a per-user row cache, `NestError`; see
@@ -839,8 +839,9 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   each active recurring inflow (taxes and salary sacrifice attributed across
   taxable inflows pro rata to gross; non-taxable bear none), draws a
   negative buffer as a Shortfall source, scales every node and ribbon
-  by one value-to-pixel factor, and can drill into budget lines. The Budget
-  tab shows each group's actual spend for a fortnight on the
+  by one value-to-pixel factor, and can drill into budget lines. The native
+  Budget screen shows the plan alone; the native Spending screen (`/spending`,
+  in the nav's Review group) shows each group's actual spend for a fortnight on the
   household's pay cycle (stepped from the earliest confirmed salary/wage payday,
   else 2020-07-01, from the stored inflows so planning mode never moves it;
   steppers back and forward to today's) beside its planned subtotal, as spent
@@ -892,9 +893,9 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   Every item has a lifespan, `budget_line.starts_on` (default today, backdated
   or future) to the optional `retired_on`: today's plan, the buffer, pay splits,
   goal funding, Siri and the calendar feed count only the items active today, a
-  future item shows as "starts <date>", the Budget screen stepped back to
+  future item shows as "starts <date>", the native Spending screen stepped back to
   an earlier fortnight lists and totals the items active in it (each prorated by
-  its days there, stopped versions read-only), and spend counts toward an item only
+  its days there), and spend counts toward an item only
   within its lifespan (choices outside it refused). An item spending has
   counted toward is retired (`retire_budget_line`, never un-retired; retiring
   the default names its successor), not deleted (`budget_line_has_spend`), so

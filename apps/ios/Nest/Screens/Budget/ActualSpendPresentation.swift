@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Budget screen's actual-spend copy and figures: each item, allowance and
+/// The Spending and Allowance screens' copy and figures: each item, allowance and
 /// group against its plan, and the spend counting toward Not budgeted.
 enum ActualSpendPresentation {
     /// What the bar's period is: this fortnight's spend or an earlier one's.
@@ -103,7 +103,7 @@ enum ActualSpendPresentation {
     }
 }
 
-/// The Budget screen's figures against actual spend, over `spend`'s periods.
+/// The budget's figures against actual spend, over `spend`'s periods.
 struct BudgetSpendPresentation {
     let presentation: BudgetPresentation
     let spend: BudgetSpend

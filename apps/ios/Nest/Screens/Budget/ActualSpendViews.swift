@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Budget screen's actual-spend controls: the reconciled fortnight with
+/// The Spending screen's controls: the reconciled fortnight with
 /// steppers back and forward (never past the current one), the spend counting
 /// toward Not budgeted, and the way into Not budgeted's rules.
 struct ActualSpendBar: View {

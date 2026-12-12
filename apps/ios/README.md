@@ -152,6 +152,9 @@ xcodebuild -project apps/ios/Nest.xcodeproj -scheme NestMac \
   -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO build
 ```
 
+An unsigned Mac build keeps its session in memory, so it starts signed out and
+never prompts for the keychain.
+
 Do not pass `SWIFT_EXEC=` — it breaks App Intents metadata extraction.
 
 `xcodebuild test` (with a concrete simulator `-destination`, or the `NestMac`

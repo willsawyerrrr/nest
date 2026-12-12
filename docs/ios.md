@@ -206,7 +206,12 @@ view's session.
   [notification content extension](#notification-content-extension) holds the
   same keychain group and reads the same item. The session is
   `kSecAttrAccessibleAfterFirstUnlock`, so a background-launched Intent can read
-  it any time after the first unlock following a reboot.
+  it any time after the first unlock following a reboot. A Mac build with no
+  keychain entitlement (`CODE_SIGNING_ALLOWED=NO`, the `NestMac` test host
+  included) keeps its session in memory (`SessionStorage.swift`): the stored
+  item belongs to the signed app, and macOS identifies an unsigned build only by
+  its binary's hash, so every rebuild reading it would raise keychain prompts
+  that **Always Allow** cannot silence. Such a build starts signed out.
 
 ### Supabase dashboard
 

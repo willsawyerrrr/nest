@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// The Budget screen's actual spend: the pay-cycle fortnight being reconciled,
+/// The Spending and Allowance screens' actual spend: the pay-cycle fortnight being reconciled,
 /// the month, quarter and financial year holding it, and each target's spend
 /// over each from `actual_spend_by_target`. The fortnight steps from the
 /// household's stored inflows, never planning mode's sandbox, so planning cannot

@@ -152,7 +152,9 @@ already is).
 ## Budget and Allowance
 
 `Route.budget` and `Route.allowance` are native (`BudgetScreen`,
-`AllowanceScreen`), sharing one `BudgetViewModel` and `BudgetPresentation`.
+`AllowanceScreen`), sharing `BudgetViewModel` and `BudgetPresentation` with
+[Spending](#spending). Budget shows the plan alone; Allowance also shows its
+items' actual spend and rules, as Spending does.
 Budget lists the five groups with the engine's fortnightly subtotals (a line
 drawn from an allowance counts inside the allowance, which joins Discretionary
 in full, so the subtotals equal the Summary's), each line's amount, cadence and
@@ -174,8 +176,8 @@ screen reads allowances through it: Budget's engine input and rows
 (`BudgetRows.allowances`), so no allowances block, progress bar or "Draw from
 allowance" choice shows; Pay splits' routes; the Summary bundle, so no allowance
 row or Sankey node shows; and `SpendTargets`, so no Counts toward picker, Payees
-screen or rule offers the allowance. Allowance, reached only from Budget's
-allowance row, says such a household budgets with plain items
+screen or rule offers the allowance. Allowance, reached only from the
+allowance row on Budget and Spending, says such a household budgets with plain items
 (`AllowanceCopy.soleMember`). The database's `allowance_sole_member` refusal
 shows the same copy.
 
@@ -207,13 +209,7 @@ Both screens edit as the PWA does, inline in place of the row
   (`household_default_budget_line`), the item that takes over, and calls
   `retire_budget_line`. A future item lists as "Starts <date>" and stays out of
   the subtotals (`budgetOverview` reads `today`); a retired item is hidden. Both
-  are real, dated writes, withheld in planning mode. Stepping the actual-spend bar
-  back to an earlier fortnight (`ActualSpendViewModel.viewing`) lists instead the
-  lines in the plan on any of its days (`BudgetPresentation(viewing:)`,
-  `BudgetLine.overlaps`), each group's subtotal and each item's window plan
-  prorated by the days each line was in it (`BudgetLine.activeShare`), a line
-  starting or stopping inside it subtitled "Started <date>" or "Stopped <date>",
-  and a line retired by today read-only (no rules, edit, delete or stop).
+  are real, dated writes, withheld in planning mode.
 - **Derived lines** (a gift line or a generic breakdown's) carry an edit pencil and
   a chevron to Gifts or Breakdowns instead of delete. `DerivedLineFormView`
   (`DerivedBudgetLineForm`) edits the group (Needs, Wants or Discretionary), the
@@ -253,8 +249,21 @@ columns it writes, and runs `normaliseManagementUrl` and `annualCents` over a se
 inputs, into `apps/ios/NestTests/Fixtures/budget-form-parity.json`;
 `BudgetFormParityTests` opens the native form state on the same rows and must agree.
 
-Between the add form and the search box sits the actual-spend bar
-(`ActualSpendBar`): "Spent this fortnight"
+`Route.allowance` is outside the nav, so it is reached by `NavigationLink(value:)`
+from Budget and Spending; the sidebar's detail pane is a `NavigationStack` for the push.
+
+## Spending
+
+`Route.spending` (`/spending`, the first item of the Review nav group; native
+only, the PWA shows the same spend on its Budget tab) is native
+(`SpendingScreen`): actual spend against the plan. It lists Budget's five groups
+with their planned subtotals, and Budget's search box and sort, over
+`BudgetViewModel` for the plan and `ActualSpendViewModel` for the spend. Each
+item (`SpendingRow`) shows its name, any start or stop day, its rules button and
+its spend; the plan is edited on Budget. The member's own allowance links to
+Allowance, and temporary items are not listed.
+
+At the top sits the actual-spend bar (`ActualSpendBar`): "Spent this fortnight"
 (or "Spent that fortnight") over the reconciled pay-cycle fortnight
 (`12 Nov 2026 – 25 Nov 2026`), outlined back and forward steppers (forward
 disabled on the current fortnight), the fortnight's "$… not budgeted" total
@@ -262,7 +271,14 @@ disabled on the current fortnight), the fortnight's "$… not budgeted" total
 "$… spent" and "$… left" (positive colour) or "$… over" (negative) beneath its
 subtotal once the spend has loaded (`GroupSpendLine`): the sum of its items'
 fortnight spend, a drawn item counting in its allowance and Discretionary adding
-every allowance's. The Temporary card shows none.
+every allowance's.
+
+Stepping the bar back to an earlier fortnight (`ActualSpendViewModel.viewing`)
+lists the lines in the plan on any of its days (`BudgetPresentation(viewing:)`,
+`BudgetLine.overlaps`), each group's subtotal and each item's window plan
+prorated by the days each line was in it (`BudgetLine.activeShare`), a line
+starting or stopping inside it noted "Started <date>" or "Stopped <date>", and a
+line retired by today without a rules button.
 
 Beneath each item started by the fortnight, and each allowance, `ItemSpendLine`
 compares its actual with its plan over its own window (`SpendWindow`): weekly and
@@ -315,16 +331,13 @@ planning commit) drops the cached `item_spend_rules`, spend reads and counted
 spend (`SpendReads.lineWrites`).
 
 `ActualSpendViewModel` loads independently of `BudgetViewModel`, so a failed
-spend read shows `NestError`'s fixed copy in the bar and leaves the plan in
+spend read shows `NestError`'s fixed copy in the bar and leaves the items in
 place. The fortnight comes from the engine's `spendFortnight` entry over the
 stored `inflows` (planning mode cannot move it) and the spend from
 `actual_spend_by_target` for each distinct period at once via
 `NestData.rpcRows`; see
 [`up-ledger-sync.md`](up-ledger-sync.md#3-reconcile-actual-spend-vs-budget).
 A budget-line write drops the cached spend reads and reloads them.
-
-`Route.allowance` is outside the nav, so it is reached by `NavigationLink(value:)`
-from Budget; the sidebar's detail pane is a `NavigationStack` for the push.
 
 ## Goals
 
@@ -506,13 +519,13 @@ fresh) whenever the sandbox moves.
 - **Summary** computes the engine's `summariseHousehold` twice while the sandbox
   is on, once from the sandboxed rows and once from the real ones; `LedgerCard`
   shows `ComparedAmount` per row. The cash-flow Sankey draws the sandboxed rows. **Budget** and **Allowance** read and write the
-  sandboxed lines and read the sandboxed goals. Breakdowns are not sandboxed, as in the web app.
+  sandboxed lines and read the sandboxed goals, and **Spending** reads the sandboxed lines. Breakdowns are not sandboxed, as in the web app.
 - **Planning** shows the projected impact (buffer, available, outgoings, saving:
   real vs proposed vs change), the pending changes (an Edited / New / Removed pill,
   `was → now`, and a Reset per row), a what-if list (an inflow's stated amount, a
   manual budget line's amount, a goal's target; a line derived from a breakdown or
-  gifts is read-only), and Save, Discard and Exit. `PlanningBanner` tops Summary
-  and Budget while the sandbox is on and links to Planning.
+  gifts is read-only), and Save, Discard and Exit. `PlanningBanner` tops Summary,
+  Budget and Spending while the sandbox is on and links to Planning.
 - **Save** calls `commit_planning_changes` with the same nine arguments as the web
   app (`CommitPlanningParams`), invalidating the three tables' cached rows. A
   failed save keeps every pending change and shows the error's fixed message.

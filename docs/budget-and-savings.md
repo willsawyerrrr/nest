@@ -4,8 +4,9 @@ The plan-only, fortnightly budget: how money in (inflows) is classified for tax,
 how it is allocated across grouped budget lines, how savings goals project
 toward a target, and how short-lived temporary items run until a target date. It
 replaces the
-household's spreadsheet. The plan is projections only; the Budget tab
-sets each group's actual spend from synced Up transactions beside it.
+household's spreadsheet. The plan is projections only; the native Spending
+screen (the Budget tab in the PWA) sets each group's actual spend from synced Up
+transactions beside it.
 
 Amounts are integer minor units (cents). The fortnight is the primary period; the
 household is a single shared container with money fully pooled.
@@ -83,9 +84,9 @@ it either (see [`payslips.md`](payslips.md#money-that-lands-once)).
 A budget line allocates a recurring amount to a named purpose within one of six
 fixed groups. There is one living budget per household; each item has a
 lifespan (see [Item lifespan](#item-lifespan)) rather than the budget having
-per-period versions. On the Budget tab each group shows the fortnight's actual
-spend from synced Up transactions beside its planned subtotal (see
-[Actual spend](#actual-spend)). The UI labels a budget line a
+per-period versions. The native Spending screen, and the PWA's Budget tab, show
+each group's actual spend for the fortnight from synced Up transactions beside
+its planned subtotal (see [Actual spend](#actual-spend)). The UI labels a budget line a
 **budget item** (Add item, Stop budgeting, Delete budget item, and so on); "line" persists only
 in the schema (the `budget_line` table and its `line_group` column).
 
@@ -120,8 +121,9 @@ instead.
   targeting it stop there, existing member choices keep pointing at it, and its
   past spending stays on it — past rent stays on a retired Rent item rather than
   falling to the default. A retired item cannot be chosen for a transaction
-  posted after its retirement, and is hidden from the Budget screen's current
-  fortnight (an earlier fortnight still lists it; see below). An item no
+  posted after its retirement, and is hidden from the Budget screen and the
+  Spending screen's current fortnight (an earlier fortnight still lists it; see
+  below). An item no
   spending has counted toward can still be deleted.
 - **Change from a date.** For a change that applies from a day (a rent rise, a
   new gym price, funding rent from another saver): the item retires that day
@@ -131,7 +133,7 @@ instead.
   so earlier spending stays on the old item and later spending counts toward the
   new one. Editing in place stays, for correcting mistakes, and rewrites the
   item for every period.
-- **Earlier fortnights.** Natively, stepping the Budget screen back to an
+- **Earlier fortnights.** Natively, stepping the Spending screen back to an
   earlier pay-cycle fortnight lists every item in the plan on any of its days —
   so each version a change from a date left shows in the fortnights it applied
   to — with its own figures: each group's planned subtotal counts each item at
@@ -139,9 +141,8 @@ instead.
   each version over its own days, every allowance in full), and each item's plan
   over its own window is likewise its share of that window. An item that started
   or stopped within that fortnight says "Started <date>" or "Stopped <date>"; an
-  item starting after it is not listed. Only items still live today offer edit,
-  Stop budgeting and Change from a date; a stopped version is read-only. The
-  current fortnight reads today's plan as described above, and the buffer,
+  item starting after it is not listed. Only items still live today offer their
+  spend rules. The current fortnight reads today's plan as described above, and the buffer,
   Summary and pay splits always do.
 - **Default item.** The household's default item is dated too: uncaught spend
   counts toward the default in force when it was posted. Retiring the default
@@ -231,8 +232,9 @@ target they count toward. It covers the accounts the signed-in member can see.
 The decisions behind each rule are in
 [`up-ledger-sync.md`](up-ledger-sync.md#3-reconcile-actual-spend-vs-budget).
 
-Above the groups, the Budget tab names a fortnight on the household's pay
-cycle — the one holding today, with steppers back through earlier ones and
+Natively, the Spending screen in the Review nav group holds the reconciliation
+and the Budget screen shows the plan alone. Above the groups, Spending names a
+fortnight on the household's pay cycle — the one holding today, with steppers back through earlier ones and
 forward again, never past today's — and each group shows what was spent in it,
 and what is left or by how much it went over its fortnightly subtotal: the sum
 of its items' spend. Beside its plan, each item and allowance shows its actual
@@ -675,6 +677,9 @@ reload-safe; keyboard shortcuts jump between them.
   Discretionary group (with what is drawn and what is left for the signed-in
   member's own, with a chevron through to the allowance page listing the
   member's allowance items).
+- **Spending screen** (native) — each group's, item's and allowance's actual
+  spend against the plan, by pay-cycle fortnight, with Not budgeted and spend
+  rules.
 - **Summary screen** — the reconciliation dashboard, led by an allocation donut and a cash-flow Sankey.
 - **Goals screen** — targets, dates, current balance, modelled interest rate,
   progress + ETA; link Savings lines to a goal.

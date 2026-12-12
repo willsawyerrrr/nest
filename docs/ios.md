@@ -45,7 +45,7 @@ route and `⇧⌘←` / `⇧⌘→` cycle through them.
 
 `Route` (`Route.swift`) is the single route registry: it enumerates every PWA
 path, its `NavSection` groups (Summary, Plan, Review, Grow, Tax, Settings) mirror the
-PWA's `NAV_SECTIONS`, Review holding Transactions, To review and the native-only Payees, and `planning`, `allowance` and `whatsNew` sit outside the
+PWA's `NAV_SECTIONS`, Review leading with the native-only Spending before Transactions, To review and Payees, and `planning`, `allowance` and `whatsNew` sit outside the
 nav (Planning is reached from the planning banner and the Planning mode settings
 screen; What's new from the header button). A screen is registered by adding or
 editing its `Route` case and `content`; the chrome reads the registry and never
@@ -245,7 +245,7 @@ cap summary, HELP payoff, projected interest and payslip count), `salarySacrific
 in its components) and `paySplitRoutes` (`@nest/plan`'s `assignmentsByAccount`: each
 routed account's exact fortnightly total with the lines behind it, and what is routed
 nowhere), `spendFortnight` (`@nest/plan`'s `payCycleAnchor` and `spendFortnight`:
-the pay-cycle fortnight the Budget screen reconciles) and `summariseEquity` (each equity grant's vested, exercised, sold and
+the pay-cycle fortnight the Spending screen reconciles) and `summariseEquity` (each equity grant's vested, exercised, sold and
 held units and gross, exercise-cost and net values, from `@nest/plan`'s equity
 functions). The inputs are the
 rows those functions already take (see `packages/js-core/src/index.ts`).

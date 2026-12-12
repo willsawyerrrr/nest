@@ -64,17 +64,22 @@ struct BudgetLineRow: Equatable, Identifiable, Sendable {
     var startedOn: String?
     /// The day the line stopped, when that falls inside an earlier fortnight being viewed.
     var stoppedOn: String?
-    /// Whether the line is still live today, so it can be edited, stopped or
-    /// changed; a version that has stopped is read-only.
+    /// Whether the line is still live today, so its spend rules can be edited.
     var isLive = true
 
     /// The cadence, route and any start or stop day, as the row's subtitle reads them.
     var subtitle: String {
-        [
-            cadence, route, startsOn.map(BudgetLifespanCopy.starts),
-            startedOn.map(BudgetLifespanCopy.started), stoppedOn.map(BudgetLifespanCopy.stopped),
+        [cadence, route, lifespanNote].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// Any start or stop day alone: `Starts 10 Dec 2026`; `nil` with none.
+    var lifespanNote: String? {
+        let notes = [
+            startsOn.map(BudgetLifespanCopy.starts), startedOn.map(BudgetLifespanCopy.started),
+            stoppedOn.map(BudgetLifespanCopy.stopped),
         ]
-        .compactMap { $0 }.joined(separator: " · ")
+        .compactMap { $0 }
+        return notes.isEmpty ? nil : notes.joined(separator: " · ")
     }
 
     /// Where a derived line's amount comes from and is edited.
@@ -143,12 +148,12 @@ struct TemporaryRow: Equatable, Identifiable, Sendable {
     let isActive: Bool
 }
 
-/// The Budget and Allowance screens' derived rows, mirroring the PWA's
+/// The Budget, Spending and Allowance screens' derived rows, mirroring the PWA's
 /// `BudgetLineList`, `MemberAllowanceList` and `AllowanceScreen` so both
 /// surfaces list, route and label the engine's figures identically.
 struct BudgetPresentation: Sendable {
     let content: BudgetContent
-    /// The earlier fortnight the Budget screen is viewing; `nil` for today's.
+    /// The earlier fortnight the Spending screen is viewing; `nil` for today's.
     var viewing: SpendPeriod?
 
     /// What the Allowance screen says an allowance is: a budgeting envelope, not extra money.

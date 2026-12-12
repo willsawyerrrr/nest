@@ -33,7 +33,7 @@ struct SpendFortnightInput: Encodable, Sendable {
     let offset: Int
 }
 
-/// The Budget screen's spend: each period's spend per target, as it arrives.
+/// The budget's actual spend: each period's spend per target, as it arrives.
 struct BudgetSpend: Equatable, Sendable {
     let periods: BudgetSpendPeriods
     var byPeriod: [SpendPeriod: TargetSpend] = [:]

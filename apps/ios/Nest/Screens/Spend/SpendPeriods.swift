@@ -34,7 +34,7 @@ enum SpendWindow: Equatable, Sendable {
     }
 }
 
-/// The periods the Budget screen reads spend over for one pay-cycle fortnight.
+/// The periods the Spending screen reads spend over for one pay-cycle fortnight.
 /// The month, quarter and financial year are the ones holding `reference`: the
 /// fortnight's last day, or today within the current fortnight.
 struct BudgetSpendPeriods: Equatable, Hashable, Sendable {

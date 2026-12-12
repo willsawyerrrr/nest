@@ -1,36 +1,25 @@
 import SwiftUI
 
-/// The native Budget route: budget lines by group with their fortnightly
-/// subtotals and each group's actual spend for the pay-cycle fortnight shown
-/// (an earlier one lists the lines in the plan then, stopped versions
-/// read-only), each line's and allowance's actual over its own cadence and the
-/// year to date, each member's allowance, and temporary items, with the PWA's add, edit and delete
-/// for lines, the allowance edit, and each target's spend rules. A `draft` (a
+/// The native Budget route, the plan alone: budget lines by group with their
+/// fortnightly subtotals, each member's allowance, and temporary items, with the
+/// PWA's add, edit and delete for lines and the allowance edit. A `draft` (a
 /// wishlist item promoted to a budget line) opens a prefilled add form above the list.
 struct BudgetScreen: View {
     @State private var model: BudgetViewModel
-    @State private var spend: ActualSpendViewModel
     @State private var draft: PromoteDraft?
     private let planning = PlanningStore.shared
 
-    init(
-        model: BudgetViewModel = BudgetViewModel(),
-        spend: ActualSpendViewModel = ActualSpendViewModel(), draft: PromoteDraft? = nil
-    ) {
+    init(model: BudgetViewModel = BudgetViewModel(), draft: PromoteDraft? = nil) {
         _model = State(initialValue: model)
-        _spend = State(initialValue: spend)
         _draft = State(initialValue: draft)
     }
 
     var body: some View {
         ScreenStateView(state: model.state, retry: { Task { await model.retry() } }) { content in
             BudgetContentView(
-                model: model, spend: spend,
-                presentation: BudgetPresentation(content: content, viewing: spend.viewing),
-                draft: $draft)
+                model: model, presentation: BudgetPresentation(content: content), draft: $draft)
         }
         .task(id: planning.revision) { await model.load() }
-        .task(id: spend.request) { await spend.load() }
     }
 }
 
@@ -49,16 +38,8 @@ enum BudgetEditing: Equatable {
     case temporary(String)
 }
 
-/// The target whose spend rules are open, and the sheet's title.
-struct SpendRulesTarget: Identifiable {
-    let target: SpendTarget
-    let title: String
-    var id: SpendTarget { target }
-}
-
 struct BudgetContentView: View {
     let model: BudgetViewModel
-    let spend: ActualSpendViewModel
     let presentation: BudgetPresentation
     @Binding var draft: PromoteDraft?
 
@@ -66,15 +47,8 @@ struct BudgetContentView: View {
     @State private var deleting: BudgetLineRow?
     @State private var deletingTemporary: TemporaryRow?
     @State private var search = ""
-    @State private var rules: SpendRulesTarget?
 
     private var searching: Bool { !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-
-    private var spendPresentation: BudgetSpendPresentation? {
-        spend.spend.map {
-            BudgetSpendPresentation(presentation: presentation, spend: $0, isCurrent: spend.isCurrent)
-        }
-    }
 
     var body: some View {
         NestPageSection(title: "Budget") {
@@ -93,9 +67,6 @@ struct BudgetContentView: View {
                     ) { try await model.createLine($0) }
                 }
             }
-            ActualSpendBar(model: spend, notBudgeted: spendPresentation?.notBudgeted) {
-                rules = SpendRulesTarget(target: .notBudgeted, title: "Not budgeted rules")
-            }
             InflowAddButton(label: "Add item") { editing = .addItem }
                 .accessibilityIdentifier("add-budget-item")
             BudgetSearchField(text: $search)
@@ -108,16 +79,10 @@ struct BudgetContentView: View {
                 }
             }
             ForEach(presentation.groups(search: search, sort: model.lineSort)) { section in
-                GroupCard(section: section, spend: spendPresentation?.group(section)) {
+                BudgetGroupCard(section: section) {
                     if section.group == .discretionary && !searching {
                         AllowancesBlock(
-                            rows: presentation.allowances, editing: $editing,
-                            spend: { spendPresentation?.allowance(of: $0) },
-                            onRules: model.isPlanning ? nil : { row in
-                                rules = SpendRulesTarget(
-                                    target: .allowance(row.memberID), title: "Rules for \(row.title)")
-                            },
-                            form: allowanceForm)
+                            rows: presentation.allowances, editing: $editing, form: allowanceForm)
                     }
                 } lines: {
                     if !searching && section.lines.isEmpty && editing != .add(section.group) {
@@ -146,10 +111,6 @@ struct BudgetContentView: View {
                 form: temporaryForm)
         }
         .budgetLineDeleteAlert($deleting) { try await model.deleteLine(id: $0) }
-        .sheet(item: $rules, onDismiss: { spend.refresh() }) { rules in
-            SpendRulesSheet(target: rules.target, title: rules.title)
-        }
-        .onChange(of: presentation.content.rows.budgetLines) { spend.refresh() }
         .alert(
             "Delete temporary item?",
             isPresented: Binding(
@@ -182,10 +143,7 @@ struct BudgetContentView: View {
     }
 
     @ViewBuilder private func lineRow(_ row: BudgetLineRow) -> some View {
-        if !row.isLive {
-            // A version that has stopped is read-only.
-            BudgetLineRowView(row: row, spend: spendPresentation?.line(id: row.id))
-        } else if editing == .line(row.id), let line = presentation.line(id: row.id) {
+        if editing == .line(row.id), let line = presentation.line(id: row.id) {
             if row.source != nil {
                 DerivedLineFormView(
                     line: row,
@@ -222,24 +180,14 @@ struct BudgetContentView: View {
             // A derived line's edit writes its breakdown, which the sandbox does
             // not cover, so it is read-only in planning mode.
             BudgetLineRowView(
-                row: row, spend: spendPresentation?.line(id: row.id),
-                onEdit: model.isPlanning ? nil : { editing = .line(row.id) },
-                onRules: rulesAction(row))
+                row: row, onEdit: model.isPlanning ? nil : { editing = .line(row.id) })
         } else {
             BudgetLineRowView(
-                row: row, spend: spendPresentation?.line(id: row.id),
-                onEdit: { editing = .line(row.id) }, onRules: rulesAction(row),
+                row: row, onEdit: { editing = .line(row.id) },
                 onDelete: row.hasCountedSpend ? nil : { deleting = row },
                 onRetire: row.hasCountedSpend && !model.isPlanning
                     ? { editing = .retire(row.id) } : nil)
         }
-    }
-
-    /// Opens the line's spend rules; withheld in planning mode, whose lines may not exist yet.
-    private func rulesAction(_ row: BudgetLineRow) -> (() -> Void)? {
-        model.isPlanning
-            ? nil
-            : { rules = SpendRulesTarget(target: .budgetLine(row.id), title: "Rules for \(row.name)") }
     }
 
     private func lineForm(
@@ -303,7 +251,7 @@ extension View {
 }
 
 /// The PWA's "Search budget items" box, with a clear button once typed in.
-private struct BudgetSearchField: View {
+struct BudgetSearchField: View {
     @Binding var text: String
 
     var body: some View {
@@ -327,10 +275,10 @@ private struct BudgetSearchField: View {
     }
 }
 
-private struct GroupCard<Header: View, Lines: View>: View {
+/// A budget group's card: its title and planned fortnightly subtotal, then its
+/// `header` and `lines`.
+struct BudgetGroupCard<Header: View, Lines: View>: View {
     let section: BudgetGroupSection
-    /// The group's spend this fortnight; nil while it loads.
-    let spend: ActualSpendPresentation.GroupSpend?
     @ViewBuilder var header: Header
     @ViewBuilder var lines: Lines
 
@@ -347,9 +295,6 @@ private struct GroupCard<Header: View, Lines: View>: View {
                             "\(section.title) fortnightly subtotal \(MoneyFormat.cents(Int(section.subtotalCents)))"
                         )
                 }
-                if let spend {
-                    GroupSpendLine(title: section.title, spend: spend)
-                }
                 header
                 lines
             }
@@ -359,9 +304,9 @@ private struct GroupCard<Header: View, Lines: View>: View {
 
 /// One budget line: name (with its management link), cadence, route and any
 /// start day, the amount and its fortnightly figure, then its controls — its
-/// spend rules, edit and delete (or stop budgeting, once spending has counted
+/// spend rules (when offered), edit and delete (or stop budgeting, once spending has counted
 /// toward it) for a manual line, edit (when offered) and a chevron to its source
-/// for a derived one — and beneath it its actual spend.
+/// for a derived one — and beneath it its actual spend, when given.
 struct BudgetLineRowView: View {
     let row: BudgetLineRow
     var spend: ActualSpendPresentation.ItemSpend?
@@ -442,9 +387,6 @@ struct RulesButton: View {
 private struct AllowancesBlock: View {
     let rows: [AllowanceRow]
     @Binding var editing: BudgetEditing?
-    let spend: (String) -> ActualSpendPresentation.ItemSpend?
-    /// Opens an allowance's rules; only the member's own allowance takes them.
-    let onRules: ((AllowanceRow) -> Void)?
     let form: (AllowanceRow) -> AnyView
 
     var body: some View {
@@ -461,14 +403,11 @@ private struct AllowancesBlock: View {
                         HStack(alignment: .top, spacing: NestSpacing.xxs) {
                             if row.isOwn {
                                 NavigationLink(value: Route.allowance) {
-                                    AllowanceRowView(row: row, spend: spend(row.memberID))
+                                    AllowanceRowView(row: row)
                                 }
                                 .buttonStyle(.plain)
                             } else {
-                                AllowanceRowView(row: row, spend: spend(row.memberID))
-                            }
-                            if row.isOwn, let onRules {
-                                RulesButton(label: "Rules for \(row.title)") { onRules(row) }
+                                AllowanceRowView(row: row)
                             }
                             EditDeleteActions(
                                 onEdit: { editing = .allowance(row.memberID) },

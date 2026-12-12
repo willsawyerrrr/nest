@@ -728,7 +728,7 @@ Discretionary lines may be drawn from.
     retired line never returns. Today's plan, the fortnightly buffer, pay
     splits, goal funding and the Budget screen's totals count only the lines
     active today; a line not yet started is listed as "starts <date>". The
-    native Budget screen viewing an earlier fortnight lists and totals the
+    native Spending screen viewing an earlier fortnight lists and totals the
     lines active in it instead. Spend
     counts toward a line only within its lifespan (see
     [Spend allocation](#spend-allocation)). "Today" is the local day in the

@@ -64,7 +64,7 @@ enum RouteContent {
     case web(path: String)
 }
 
-/// Every destination the PWA serves, keyed by its path.
+/// Every destination the PWA serves and the native-only Spending, keyed by path.
 enum Route: String, CaseIterable, Identifiable, Hashable {
     case summary = "/summary"
     case inflows = "/inflows"
@@ -72,6 +72,7 @@ enum Route: String, CaseIterable, Identifiable, Hashable {
     case breakdowns = "/breakdowns"
     case gifts = "/gifts"
     case splits = "/splits"
+    case spending = "/spending"
     case transactions = "/transactions"
     case transactionReview = "/transactions/review"
     case payees = "/transactions/payees"
@@ -132,6 +133,7 @@ enum Route: String, CaseIterable, Identifiable, Hashable {
         case .planning: "Planning"
         case .allowance: "Allowance"
         case .whatsNew: "What's new"
+        case .spending: "Spending"
         case .transactions: "Transactions"
         case .transactionReview: "To review"
         case .payees: "Payees"
@@ -143,7 +145,7 @@ enum Route: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .summary: .summary
         case .inflows, .budget, .breakdowns, .gifts, .splits: .plan
-        case .transactions, .transactionReview, .payees: .review
+        case .spending, .transactions, .transactionReview, .payees: .review
         case .netWorth, .accounts, .goals, .wishlist, .superannuation, .equity, .investments: .grow
         case .tax, .payslips, .deductions, .helpDebt, .eofy: .tax
         case .household, .members, .connections, .notifications, .planningMode, .documents: .settings
@@ -182,6 +184,7 @@ enum Route: String, CaseIterable, Identifiable, Hashable {
         case .superannuation: .native(AnyView(SuperScreen()))
         case .investments: .native(AnyView(InvestmentsScreen()))
         case .helpDebt: .native(AnyView(HelpDebtScreen()))
+        case .spending: .native(AnyView(SpendingScreen()))
         case .transactions: .native(AnyView(TransactionListScreen()))
         case .transactionReview: .native(AnyView(TransactionReviewScreen(focusID: id)))
         case .payees: .native(AnyView(PayeeSetupScreen()))

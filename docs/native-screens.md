@@ -1253,8 +1253,8 @@ through `TransactionListViewModel`.
 
 ## Payees
 
-`Route.payees` (`/transactions/payees`, the Payees item of the Review nav group;
-native only, the PWA has no such page) is native (`PayeeSetupScreen`): where
+`Route.payees` (`/transactions/payees`, the Payees item of the Review nav group)
+is native (`PayeeSetupScreen`), mirroring the PWA's page: where
 spending counts, set up a payee at a time. It lists the past three calendar
 months of spending the member can see by payee (`payee_spend`, from three months
 before today), net of refunds, payees with no net spend left out, in two cards,

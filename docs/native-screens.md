@@ -879,8 +879,9 @@ page: three cards (Connect Up, Connect a bank, Calendar feed). It reads `members
 `token_hash`.
 
 - **Up**: the signed-in member pastes a personal access token (a secure field, cleared on
-  submit) which goes to `up-connect`; Disconnect calls `up-disconnect`. Every member's
-  status reads Connected, Needs reconnecting or Not connected.
+  submit) which goes to `up-connect`. Every member has one row whose status reads
+  Connected, Needs reconnecting or Not connected; the signed-in member's own row carries
+  an icon Disconnect action while connected (confirm alert, `up-disconnect`).
 - **Bank**: `redbark-connect` returns a link session id and Redbark's hosted consent URL,
   which opens in the system browser with the web Connections page as the return address.
   The session id is kept in `UserDefaults` (`redbark-link-session-id`); on opening the

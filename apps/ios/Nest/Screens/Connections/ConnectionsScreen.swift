@@ -63,6 +63,7 @@ private struct UpCard: View {
     let model: ConnectionsViewModel
 
     @State private var token = ""
+    @State private var confirmingDisconnect = false
 
     private var me: Member? { rows.member(userID: model.userID) }
     private var connected: Bool { me?.upConnectedAt != nil }
@@ -77,17 +78,7 @@ private struct UpCard: View {
                         tone: .warning, title: ConnectionsPresentation.reconnectTitle,
                         message: AttributedString(ConnectionsPresentation.reconnectMessage))
                 }
-                if connected {
-                    HStack {
-                        StatusBadge(
-                            status: .init(label: "Connected", tone: .positive), fixedWidth: false)
-                        Spacer()
-                        ActionButton(
-                            label: "Disconnect", tone: .negative, compact: true,
-                            loading: model.upBusy
-                        ) { Task { await model.disconnectUp() } }
-                    }
-                } else {
+                if !connected {
                     VStack(alignment: .leading, spacing: NestSpacing.xs) {
                         Text(ConnectionsPresentation.upIntro).dimmed()
                         VStack(alignment: .leading, spacing: NestSpacing.xxs) {
@@ -127,10 +118,26 @@ private struct UpCard: View {
                             Text(member.name).font(.system(size: 14)).foregroundStyle(NestColor.text)
                                 .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                             StatusBadge(status: ConnectionsPresentation.upStatus(member))
+                            if connected {
+                                ZStack {
+                                    if member.id == me?.id {
+                                        DisconnectButton(label: "Disconnect Up", busy: model.upBusy) {
+                                            confirmingDisconnect = true
+                                        }
+                                    }
+                                }
+                                .frame(width: 28, height: 28)
+                            }
                         }
                     }
                 }
             }
+        }
+        .alert(ConnectionsPresentation.disconnectUpTitle, isPresented: $confirmingDisconnect) {
+            Button("Disconnect", role: .destructive) { Task { await model.disconnectUp() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(ConnectionsPresentation.disconnectUpDescription)
         }
     }
 }
@@ -179,20 +186,15 @@ private struct BankCard: View {
                                 .font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
                                 .lineLimit(1).frame(width: 72, alignment: .leading)
                                 StatusBadge(status: ConnectionsPresentation.bankStatus(connection))
-                                Group {
+                                ZStack {
                                     if connection.memberId == currentMemberID {
-                                        Button { disconnecting = connection } label: {
-                                            Image(systemName: "bolt.slash").font(.system(size: 14))
-                                                .foregroundStyle(NestColor.negative)
-                                                .frame(width: 28, height: 28)
-                                        }
-                                        .buttonStyle(.plain)
-                                        .disabled(model.bankBusy)
-                                        .accessibilityLabel(
-                                            "Disconnect \(connection.institutionName ?? "bank")")
+                                        DisconnectButton(
+                                            label: "Disconnect \(connection.institutionName ?? "bank")",
+                                            busy: model.bankBusy
+                                        ) { disconnecting = connection }
                                     }
                                 }
-                                .frame(width: 28)
+                                .frame(width: 28, height: 28)
                             }
                         }
                     }
@@ -333,7 +335,6 @@ private struct ListRowLine<Content: View>: View {
 /// A status pill, fixed-width so statuses align down a list of rows.
 private struct StatusBadge: View {
     let status: ConnectionStatus
-    var fixedWidth = true
 
     private var color: Color {
         switch status.tone {
@@ -349,11 +350,29 @@ private struct StatusBadge: View {
             .foregroundStyle(color)
             .lineLimit(1)
             .padding(.horizontal, 6).padding(.vertical, 2)
-            .frame(width: fixedWidth ? 88 : nil)
+            .frame(width: 88)
             .background(
                 color.opacity(0.16),
                 in: RoundedRectangle(cornerRadius: NestRadius.sm, style: .continuous))
             .fixedSize()
+    }
+}
+
+/// A list row's icon button to disconnect its connection.
+private struct DisconnectButton: View {
+    let label: String
+    let busy: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "bolt.slash").font(.system(size: 14))
+                .foregroundStyle(NestColor.negative)
+                .frame(width: 28, height: 28)
+        }
+        .buttonStyle(.plain)
+        .disabled(busy)
+        .accessibilityLabel(label)
     }
 }
 

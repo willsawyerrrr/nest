@@ -54,6 +54,9 @@ enum ConnectionsPresentation {
         needsReconnecting ? "Reconnect" : "Connect"
     }
 
+    static let disconnectUpTitle = "Disconnect Up?"
+    static let disconnectUpDescription = "Your Up accounts stop syncing."
+
     static let bankTitle = "Connect a bank"
     static let bankIntro =
         "Connect a bank account via Redbark to fund budget items and pay splits, or link it as a savings goal's saver. You'll be sent to a hosted consent screen to authorise access."

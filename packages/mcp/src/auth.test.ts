@@ -54,6 +54,13 @@ describe('verifyToken', () => {
     expect(await verifyToken(config, 'tok')).toBeNull()
   })
 
+  it('accepts the issuer of an alternate URL', async () => {
+    const iss = 'https://api.example.com/auth/v1'
+    mocks.getClaims.mockResolvedValue({ data: { claims: { ...claims, iss } }, error: null })
+    const alternateUrls = ['https://api.example.com/']
+    expect((await verifyToken({ ...config, alternateUrls }, 'tok'))?.userId).toBe('u1')
+  })
+
   it('rejects when verification throws', async () => {
     mocks.getClaims.mockRejectedValue(new Error('network'))
     expect(await verifyToken(config, 'tok')).toBeNull()

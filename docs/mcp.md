@@ -40,7 +40,7 @@ registration); the MCP server is only a resource server.
   `WWW-Authenticate: Bearer resource_metadata="…"`, which is how a client finds
   the authorization server.
 - A token verifies when its signature checks against the project's JWKS, it has
-  not expired, its issuer is the project's, and its role is `authenticated`
+  not expired, its issuer is `SUPABASE_URL`'s or `SUPABASE_ALTERNATE_URL`'s, and its role is `authenticated`
   (`auth.getClaims`). Each request then builds an anon-key client carrying that
   token and resolves the member behind it, so row-level security applies exactly
   as in the PWA. A signed-in user who is not a household member gets `403`.
@@ -50,7 +50,8 @@ registration); the MCP server is only a resource server.
 - Deploy: Vercel project with Root Directory `packages/mcp`, entry
   `src/vercel.ts` bundled over the `api/index.ts` stub by `pnpm run build:vercel`, rewrites in `vercel.json`, custom domain
   `mcp.nest.willsawyerrrr.dev`. Env: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and
-  optionally `MCP_ORIGIN` (defaults to the custom domain; set it on previews).
+  optionally `SUPABASE_ALTERNATE_URL` (another URL serving the same project,
+  whose issuer is trusted too) and `MCP_ORIGIN` (defaults to the custom domain; set it on previews).
   No service-role key is ever set.
 - Static files in `packages/mcp/public/` are served before the rewrites with no
   auth: `index.html` (a short blurb), `favicon.ico`, `favicon.svg`,

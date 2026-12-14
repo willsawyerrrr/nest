@@ -1,5 +1,5 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
-import { bearerToken, verifyToken, type AuthConfig, type VerifiedToken } from './auth.ts'
+import { bearerToken, issuer, verifyToken, type AuthConfig, type VerifiedToken } from './auth.ts'
 import type { NestContext } from './context.ts'
 import { createServer } from './server.ts'
 import { memberContext } from './session.ts'
@@ -54,7 +54,7 @@ export function createHandler(
       return json(
         {
           resource: `${origin}/mcp`,
-          authorization_servers: [`${config.supabaseUrl.replace(/\/$/, '')}/auth/v1`],
+          authorization_servers: [issuer(config.supabaseUrl)],
           bearer_methods_supported: ['header'],
           resource_name: 'Nest',
         },

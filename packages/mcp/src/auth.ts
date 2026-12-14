@@ -10,6 +10,13 @@ export interface VerifiedToken {
 export interface AuthConfig {
   supabaseUrl: string
   anonKey: string
+  /** Other URLs that serve the same project, whose issuer is trusted too. */
+  alternateUrls?: string[]
+}
+
+/** The issuer Supabase Auth stamps on tokens when it serves the project at `url`. */
+export function issuer(url: string): string {
+  return `${url.replace(/\/$/, '')}/auth/v1`
 }
 
 /** The bearer token of an `Authorization` header, if it carries one. */
@@ -36,7 +43,8 @@ export async function verifyToken(
     const { data, error } = await supabase.auth.getClaims(token)
     const claims = data?.claims
     if (error || !claims?.sub || claims.role !== 'authenticated') return null
-    if (claims.iss !== `${config.supabaseUrl.replace(/\/$/, '')}/auth/v1`) return null
+    const issuers = [config.supabaseUrl, ...(config.alternateUrls ?? [])].map(issuer)
+    if (!issuers.includes(claims.iss)) return null
     return { userId: claims.sub, supabase }
   } catch {
     return null

@@ -1732,8 +1732,9 @@ that live in Vault:
   `retire_budget_line`, plus `allowance_overdrawn`.
 - `budget_lines_with_counted_spend()` → `setof uuid` — the caller's visible
   budget lines spending in the household has ever counted toward (read
-  household-wide through `budget_line_has_counted_spend`): these can be retired
-  but not deleted.
+  household-wide, resolving the household's spend once; the lines
+  `budget_line_has_counted_spend` holds for): these can be retired but not
+  deleted.
 - `set_transaction_spend_target(p_transaction_id, p_target_kind, p_budget_line_id default null, p_allowance_member_id default null)`
   — sends the whole of a spend transaction the caller can see to a target as
   their `member_choice`, replacing any choice or suggestion; a joint-account

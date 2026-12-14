@@ -445,9 +445,23 @@ begin
   end;
 end $$;
 
--- ── Removing the household takes its items, spend or not ──────────────────────
+-- ── The counted lines match the check the delete guard makes ─────────────────
 
 reset role;
+do $$
+declare
+  v_listed uuid[] := (select array_agg(x order by x) from public.budget_lines_with_counted_spend() as x);
+begin
+  assert cardinality(v_listed) > 0, 'spend has counted toward some items';
+  assert v_listed = (select array_agg(b.id order by b.id) from public.budget_line b
+      where b.household_id in (select public.household_ids_for_current_user())
+        and (b.allowance_member_id is null or b.allowance_member_id in (select public.current_member_ids()))
+        and public.budget_line_has_counted_spend(b.id)),
+    'each listed item, retired and replacement alike, is one the delete guard refuses';
+end $$;
+
+-- ── Removing the household takes its items, spend or not ──────────────────────
+
 do $$ begin
   delete from public.households where id = current_setting('bl.chid')::uuid;
   assert not exists (select 1 from public.budget_line where id = current_setting('bl.carol_rent')::uuid),

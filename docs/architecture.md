@@ -184,9 +184,11 @@ RLS.
   RPC) and clears it through `up-disconnect`. The token is written and read only
   by SECURITY DEFINER RPCs granted to `service_role` alone (`store_up_token` /
   `up_token_for_member` / `clear_up_token`); a member sees only a boolean status
-  (`members.up_connected_at`). The Up scope funds savings goals from saver
-  balances and offers gift-category card spend as candidate gift purchases;
-  general spend/ledger reconciliation is deprioritised.
+  (`members.up_connected_at`). The Connections card lists each member once as a
+  `ListRow` (name, fixed-width status pill); the caller's own row carries an icon
+  Disconnect action while connected, guarded by a confirm dialog. The Up scope
+  funds savings goals from saver balances and offers gift-category card spend as
+  candidate gift purchases; general spend/ledger reconciliation is deprioritised.
 - **Webhook receiver** — the `up-webhook` edge function (pinned
   `verify_jwt=false` in `config.toml`) for near-real-time updates; verifies Up's
   HMAC signature. It persists nothing yet: gift-category ingestion runs on the

@@ -844,11 +844,33 @@ allow-list cover `nest.willsawyerrrr.dev`, `nest.vercel.app`,
 OAuth server is also on (dynamic registration, consent at `/oauth/consent`) so
 the remote MCP server can authenticate agents; see [`mcp.md`](mcp.md#remote-server).
 
+## Backend domain
+
+Supabase serves the project at the custom domain `https://api.nest.willsawyerrrr.dev`
+(a paid add-on). The PWA, iOS and Mac apps use it as their Supabase URL. Its DNS records are
+in Vercel: a CNAME to `dgfeittjtxjtgbretdkj.supabase.co` and the
+`_acme-challenge.api.nest` TXT record. Check it with
+`pnpm exec supabase domains get --project-ref dgfeittjtxjtgbretdkj`.
+
+- `https://dgfeittjtxjtgbretdkj.supabase.co` serves the same project, and
+  installed app builds, calendar subscriptions and Up webhooks may use it.
+- Supabase Auth's issuer stays `https://dgfeittjtxjtgbretdkj.supabase.co/auth/v1`
+  on both domains. The MCP server must name its authorization server by that
+  issuer, so its `SUPABASE_URL` is the `supabase.co` URL, with the custom domain
+  as `SUPABASE_ALTERNATE_URL`. The cron URLs in Vault use the `supabase.co` URL too.
+- Vercel DNS's `*` wildcard does not cover `nest` or anything under it, because a
+  record below a name stops the wildcard matching there. The explicit `nest` and
+  `*.nest` ALIAS records to `cname.vercel-dns-017.com` serve the PWA and the MCP
+  server; removing them takes both offline.
+- The Google OAuth client must allow `/auth/v1/callback` on both domains.
+- The PWA fixes its session storage key, because `supabase-js` derives the
+  default from the URL's hostname.
+
 ## Hosting
 
 The remote MCP server is a second Vercel project, `nest-mcp`, Root Directory
-`packages/mcp`, custom domain `mcp.nest.willsawyerrrr.dev`, env `SUPABASE_URL`
-and `SUPABASE_ANON_KEY` (see [`mcp.md`](mcp.md#remote-server)). The PWA project
+`packages/mcp`, custom domain `mcp.nest.willsawyerrrr.dev`, env `SUPABASE_URL`,
+`SUPABASE_ALTERNATE_URL`, and `SUPABASE_ANON_KEY` (see [`mcp.md`](mcp.md#remote-server)). The PWA project
 below is unaffected.
 
 Vercel project `nest` on the Pro plan, Root Directory `apps/pwa` (Vite preset).

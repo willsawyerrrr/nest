@@ -1,6 +1,6 @@
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { ITEM_OVERDRAWS_ALLOWANCE } from '../lib/allowances'
+import { ITEM_OVERDRAWS_ALLOWANCE, SOLE_MEMBER_ALLOWANCE } from '../lib/allowances'
 import { LIFESPAN_COPY } from '../lib/budgetLineLifespan'
 import { makeBudgetLine } from '../test/fixtures'
 import { render, screen, waitFor } from '../test/render'
@@ -605,6 +605,26 @@ describe('BudgetLineForm', () => {
       await user.click(screen.getByRole('button', { name: /add item/i }))
 
       expect(await screen.findByText(ITEM_OVERDRAWS_ALLOWANCE)).toBeInTheDocument()
+    })
+
+    it('says so when the database refuses an allowance in a household with one member', async () => {
+      const user = userEvent.setup()
+      const onSubmit = vi.fn().mockRejectedValue({ message: 'allowance_sole_member' })
+      render(
+        <BudgetLineForm
+          today={TODAY}
+          defaultGroup="discretionary"
+          allowances={allowances}
+          onSubmit={onSubmit}
+        />,
+      )
+
+      await user.type(screen.getByLabelText(/name/i), 'Gym')
+      await selectOption(user, /draw from allowance/i, 'Ada’s allowance')
+      await user.type(screen.getByLabelText(/amount/i), '10')
+      await user.click(screen.getByRole('button', { name: /add item/i }))
+
+      expect(await screen.findByText(SOLE_MEMBER_ALLOWANCE)).toBeInTheDocument()
     })
 
     it('does not offer the allowance outside Discretionary', () => {

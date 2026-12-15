@@ -4,6 +4,7 @@ import {
   allowanceChoices,
   allowanceName,
   isAllowanceOverdrawn,
+  isAllowanceSoleMember,
   toAssignableAllowances,
   toPlanAllowance,
   toPlanDrawableLine,
@@ -66,6 +67,15 @@ describe('isAllowanceOverdrawn', () => {
     expect(isAllowanceOverdrawn('allowance_overdrawn')).toBe(false)
     expect(isAllowanceOverdrawn(null)).toBe(false)
     expect(isAllowanceOverdrawn({})).toBe(false)
+  })
+})
+
+describe('isAllowanceSoleMember', () => {
+  it('recognises only the database’s sole-member refusal', () => {
+    expect(isAllowanceSoleMember({ message: 'allowance_sole_member' })).toBe(true)
+    expect(isAllowanceSoleMember(new Error('allowance_sole_member'))).toBe(true)
+    expect(isAllowanceSoleMember({ message: 'allowance_overdrawn' })).toBe(false)
+    expect(isAllowanceSoleMember(null)).toBe(false)
   })
 })
 

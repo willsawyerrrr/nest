@@ -1,6 +1,6 @@
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import { accountLabel } from './accountName'
-import { allowanceName } from './allowances'
+import { ALLOWANCE_SOLE_MEMBER, allowanceName, SOLE_MEMBER_ALLOWANCE } from './allowances'
 import type { Enums } from './database.types'
 import { formatIsoDate } from './dates'
 import { formatCents } from './money'
@@ -135,6 +135,7 @@ const REFUSALS: Record<string, string> = {
   spend_rule_order_mismatch: 'The rules changed elsewhere. Reload and try again.',
   spend_target_invalid: 'Spend cannot be sent there.',
   spend_target_inactive: 'This item has stopped by that day.',
+  [ALLOWANCE_SOLE_MEMBER]: SOLE_MEMBER_ALLOWANCE,
 }
 
 /** What a failed rule write says: the fixed copy for a refusal, else `fallback`. */

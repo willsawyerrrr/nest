@@ -1,6 +1,9 @@
+import { useMemo } from 'react'
+import { budgetedAllowances } from '@nest/plan'
 import type { Tables } from '../lib/database.types'
 import type { Frequency } from '../lib/domain'
 import { useHouseholdCollection } from './useCollection'
+import { useMembers } from './useMembers'
 
 /** A member's allowance row. */
 export type MemberAllowance = Tables<'member_allowance'>
@@ -25,12 +28,18 @@ export interface UseMemberAllowancesResult {
 /**
  * Loads and edits the household's member spending allowances. RLS scopes reads
  * to the household. Every member has exactly one allowance, created with the
- * member and never deleted, so there is no create or remove.
+ * member and never deleted, so there is no create or remove. A household with
+ * one member budgets with plain items, so it reads no allowances.
  */
 export function useMemberAllowances(): UseMemberAllowancesResult {
   const { rows, loading, reload, update } = useHouseholdCollection<
     'member_allowance',
     MemberAllowanceInput
   >({ table: 'member_allowance', orderBy: 'created_at' })
-  return { allowances: rows, loading, reload, update }
+  const { members, loading: membersLoading } = useMembers()
+  const allowances = useMemo(
+    () => (rows && members ? [...budgetedAllowances(rows, members.length)] : null),
+    [rows, members],
+  )
+  return { allowances, loading: loading || membersLoading, reload, update }
 }

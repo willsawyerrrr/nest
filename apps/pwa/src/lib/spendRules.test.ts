@@ -81,6 +81,9 @@ describe('spendRuleFailure', () => {
     expect(spendRuleFailure({ message: 'spend_rule_retired' })).toBe(
       'This rule has stopped. Add a new one instead.',
     )
+    expect(spendRuleFailure({ message: 'allowance_sole_member' })).toBe(
+      'A household with one member budgets with plain items, not an allowance.',
+    )
   })
 
   it('says a missing rule no longer exists', () => {

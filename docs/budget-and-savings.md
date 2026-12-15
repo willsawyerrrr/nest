@@ -347,8 +347,8 @@ ordinary Discretionary items:
 - The allowance drops to zero.
 
 This happens to every household with one member, and to both households when a
-member leaves. While a household has one member the native app and the MCP
-server show no allowance (no Allowance screen, "Draw from allowance", "Your
+member leaves. While a household has one member the PWA, the native app and
+the MCP server show no allowance (no Allowance screen, "Draw from allowance", "Your
 allowance" section, or allowance as a target), `@nest/plan` summaries report
 none, and the database refuses drawing from, setting, or targeting one
 (`allowance_sole_member`). When a second member joins nothing converts back:

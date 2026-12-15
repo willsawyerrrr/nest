@@ -1,6 +1,6 @@
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { ALLOWANCE_BELOW_DRAWN } from '../lib/allowances'
+import { ALLOWANCE_BELOW_DRAWN, SOLE_MEMBER_ALLOWANCE } from '../lib/allowances'
 import { makeMemberAllowance } from '../test/fixtures'
 import { render, screen, waitFor } from '../test/render'
 import { MemberAllowanceForm } from './MemberAllowanceForm'
@@ -181,6 +181,17 @@ describe('MemberAllowanceForm', () => {
 
     await user.click(screen.getByRole('button', { name: /save changes/i }))
     expect(await screen.findByText(ALLOWANCE_BELOW_DRAWN)).toBeInTheDocument()
+  })
+
+  it('says so when the database refuses an allowance in a household with one member', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn().mockRejectedValue({ message: 'allowance_sole_member' })
+    render(
+      <MemberAllowanceForm memberName="Ada" initial={makeMemberAllowance()} onSubmit={onSubmit} />,
+    )
+
+    await user.click(screen.getByRole('button', { name: /save changes/i }))
+    expect(await screen.findByText(SOLE_MEMBER_ALLOWANCE)).toBeInTheDocument()
   })
 
   it('keeps the generic message for any other failure', async () => {

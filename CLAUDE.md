@@ -10,9 +10,9 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
 
 - Platform priority: Nest is native iOS first. Every feature is built for the
   native iOS app (`apps/ios`). Native Mac (`NestMac`) ships
-  alongside iOS or as the next piece of work. The PWA gets no new work: any
-  change it would need is filed as a backlog issue in the Nest Linear project,
-  not built.
+  alongside iOS or as the next piece of work. The PWA gets the matching change
+  straight after, as part of the same piece of work, never as a backlog issue.
+  iOS and macOS always take priority over the PWA.
 - Platform: two clients over one backend. The native app (`apps/ios`: the `Nest`
   target is the iOS app, and `NestMac` is a native AppKit/SwiftUI macOS target
   compiled from the same sources, with its own macOS share extension) is a SwiftUI app: a navigation shell (burger menu

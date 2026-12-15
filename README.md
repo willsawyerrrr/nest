@@ -37,7 +37,8 @@ A pitch-level summary; the full locked list is canonical in
 
 - **Platform:** native iOS first. Every feature is built for the native SwiftUI
   app (`apps/ios`), with native Mac alongside or next. The React PWA serves the
-  web and gets no new work; anything it needs is filed as a backlog issue.
+  web and gets each feature straight after the native apps, as part of the same
+  piece of work; iOS and macOS always take priority.
   Supabase Auth via Google OAuth.
 - **Backend:** [Supabase](https://supabase.com/) (Sydney region, Pro) — managed
   Postgres, Auth, PostgREST, Edge Functions, Vault. Clients use direct PostgREST

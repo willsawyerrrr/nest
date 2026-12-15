@@ -1,21 +1,19 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { BudgetScreen } from '../components/BudgetScreen'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { usePlanningMode } from '../components/PlanningModeProvider'
 import { useAccountDirectory } from '../hooks/useAccountDirectory'
-import { useBreakdowns } from '../hooks/useBreakdowns'
 import { useBudgetLineLifespans } from '../hooks/useBudgetLineLifespans'
 import { useBudgetLines } from '../hooks/useBudgetLines'
 import { useCurrentMember } from '../hooks/useCurrentMember'
+import { useDerivedAmounts } from '../hooks/useDerivedAmounts'
 import { useDerivedLineEditor } from '../hooks/useDerivedLineEditor'
 import { useExchangeRates } from '../hooks/useExchangeRates'
-import { useGifts } from '../hooks/useGifts'
 import { useGoals } from '../hooks/useGoals'
 import { useMemberAllowances } from '../hooks/useMemberAllowances'
 import { useMembers } from '../hooks/useMembers'
 import { useSuperProfiles } from '../hooks/useSuperProfiles'
 import { useTemporaryItems } from '../hooks/useTemporaryItems'
-import { derivedAmountContext } from '../lib/breakdowns'
 import { isDefaultBudgetLineFrom } from '../lib/budgetLineLifespan'
 import { applyBreakdownAmounts } from '../lib/derivedBudget'
 import { takeBudgetDraft } from '../lib/promoteDraft'
@@ -27,8 +25,7 @@ export function BudgetSection() {
   const temporaryItems = useTemporaryItems()
   const goals = useGoals()
   const exchangeRates = useExchangeRates()
-  const gifts = useGifts()
-  const breakdowns = useBreakdowns()
+  const { breakdowns, context, loading: derivedAmountsLoading } = useDerivedAmounts()
   const accounts = useAccountDirectory()
   const superProfiles = useSuperProfiles()
   const members = useMembers()
@@ -36,23 +33,6 @@ export function BudgetSection() {
   const memberAllowances = useMemberAllowances()
   // A wishlist item promoted from the Wishlist tab, picked up once on mount.
   const [promoteDraft, setPromoteDraft] = useState(takeBudgetDraft)
-
-  const giftBudgets = useMemo(() => gifts.budgets ?? [], [gifts.budgets])
-  const giftRecipients = useMemo(() => gifts.recipients ?? [], [gifts.recipients])
-  const giftDiscretionaryBudget = gifts.discretionaryBudget
-  const breakdownRows = useMemo(() => breakdowns.breakdowns ?? [], [breakdowns.breakdowns])
-  const breakdownItems = useMemo(() => breakdowns.items ?? [], [breakdowns.items])
-  const context = useMemo(
-    () =>
-      derivedAmountContext(
-        breakdownRows,
-        breakdownItems,
-        giftBudgets,
-        giftRecipients,
-        giftDiscretionaryBudget,
-      ),
-    [breakdownRows, breakdownItems, giftBudgets, giftRecipients, giftDiscretionaryBudget],
-  )
 
   const handleUpdateDerivedLine = useDerivedLineEditor({
     lines: budgetLines.liveLines,
@@ -72,8 +52,7 @@ export function BudgetSection() {
     lifespans.loading ||
     temporaryItems.loading ||
     goals.loading ||
-    gifts.loading ||
-    breakdowns.loading ||
+    derivedAmountsLoading ||
     accounts.loading ||
     superProfiles.loading ||
     members.loading ||
@@ -100,7 +79,7 @@ export function BudgetSection() {
         .filter((account) => !superIds.has(account.id))
         .map((account) => ({ id: account.id, name: account.name }))}
       exchangeRates={exchangeRates}
-      breakdowns={breakdownRows.map((breakdown) => ({
+      breakdowns={(breakdowns.breakdowns ?? []).map((breakdown) => ({
         id: breakdown.id,
         name: breakdown.name,
         line_group: breakdown.line_group,

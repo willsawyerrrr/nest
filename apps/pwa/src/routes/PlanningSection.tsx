@@ -11,13 +11,12 @@ import {
   type PlanningRollupFigure,
 } from '../components/PlanningScreen'
 import { useAccounts } from '../hooks/useAccounts'
-import { useBreakdowns } from '../hooks/useBreakdowns'
 import { useBudgetLines, type BudgetLine } from '../hooks/useBudgetLines'
 import { useDeductions } from '../hooks/useDeductions'
+import { useDerivedAmounts } from '../hooks/useDerivedAmounts'
 import { useEquityExercises } from '../hooks/useEquityExercises'
 import { useEquityGrants, type EquityGrantRow } from '../hooks/useEquityGrants'
 import { useEquitySales } from '../hooks/useEquitySales'
-import { useGifts } from '../hooks/useGifts'
 import { useGoals, type Goal } from '../hooks/useGoals'
 import { useHelpDebts } from '../hooks/useHelpDebts'
 import { useInflows, type Inflow } from '../hooks/useInflows'
@@ -31,7 +30,6 @@ import { useTaxProfiles } from '../hooks/useTaxProfiles'
 import { useTemporaryItems } from '../hooks/useTemporaryItems'
 import { useTrades } from '../hooks/useTrades'
 import { isAllowanceOverdrawn, PLAN_OVERDRAWS_ALLOWANCE } from '../lib/allowances'
-import { derivedAmountContext } from '../lib/breakdowns'
 import { LIFESPAN_COPY, refusal } from '../lib/budgetLineLifespan'
 import { equityGrantToPlan } from '../lib/equity'
 import { memberName } from '../lib/members'
@@ -187,8 +185,7 @@ export function PlanningSection() {
   const trades = useTrades()
   const temporaryItems = useTemporaryItems()
   const memberAllowances = useMemberAllowances()
-  const gifts = useGifts()
-  const breakdowns = useBreakdowns()
+  const { breakdowns, context, loading: derivedAmountsLoading } = useDerivedAmounts()
 
   if (!planning.active) {
     return <Navigate to="/summary" replace />
@@ -212,8 +209,7 @@ export function PlanningSection() {
     trades.loading ||
     temporaryItems.loading ||
     memberAllowances.loading ||
-    gifts.loading ||
-    breakdowns.loading ||
+    derivedAmountsLoading ||
     !members
   ) {
     return <LoadingScreen />
@@ -244,13 +240,6 @@ export function PlanningSection() {
     ...overridesForTable('savings_goal', planning.layerFor('savings_goal'), baselineGoals, lookups),
   ]
 
-  const context = derivedAmountContext(
-    breakdowns.breakdowns ?? [],
-    breakdowns.items ?? [],
-    gifts.budgets ?? [],
-    gifts.recipients ?? [],
-    gifts.discretionaryBudget,
-  )
   const profileRows = taxProfiles.profiles ?? []
   const contributionRows = contributions.contributions ?? []
   const helpDebtRows = helpDebts.helpDebts ?? []

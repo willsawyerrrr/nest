@@ -50,6 +50,8 @@ export function GiftsSection() {
       onCreatePurchase={gifts.createPurchase}
       onUpdatePurchase={gifts.updatePurchase}
       onDeletePurchase={gifts.removePurchase}
+      onLinkPurchase={gifts.linkPurchase}
+      onSplitPurchase={gifts.splitPurchase}
       onUpsertDiscretionaryBudget={gifts.upsertDiscretionaryBudget}
       onDismissTransaction={giftTransactions.dismiss}
       onRestoreTransaction={giftTransactions.restore}

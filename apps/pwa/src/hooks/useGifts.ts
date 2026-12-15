@@ -1,5 +1,8 @@
 import { useCallback } from 'react'
-import type { Tables } from '../lib/database.types'
+import { useHouseholdId } from '../components/HouseholdProvider'
+import type { Json, Tables } from '../lib/database.types'
+import type { GiftSplitLinkRow, GiftSplitRpcPortion } from '../lib/giftSplit'
+import { supabase } from '../lib/supabase'
 import { useHouseholdCollection, useHouseholdUpsertCollection } from './useCollection'
 
 export type GiftRecipient = Tables<'gift_recipient'>
@@ -52,6 +55,13 @@ export interface GiftPurchaseInput {
   transaction_id?: string
 }
 
+/**
+ * The purchase fields an edit writes. A linked purchase's amount and date follow
+ * its card transaction, so an edit of one leaves them out.
+ */
+export type GiftPurchaseUpdate = Omit<GiftPurchaseInput, 'amount_cents' | 'purchased_on'> &
+  Partial<Pick<GiftPurchaseInput, 'amount_cents' | 'purchased_on'>>
+
 /** The discretionary-budget field a form supplies; the household is set by the hook. */
 export interface GiftDiscretionaryBudgetInput {
   budgeted_amount_cents: number
@@ -76,8 +86,12 @@ export interface UseGiftsResult {
   updateBudget: (id: string, input: GiftBudgetInput) => Promise<void>
   removeBudget: (id: string) => Promise<void>
   createPurchase: (input: GiftPurchaseInput) => Promise<void>
-  updatePurchase: (id: string, input: GiftPurchaseInput) => Promise<void>
+  updatePurchase: (id: string, input: GiftPurchaseUpdate) => Promise<void>
   removePurchase: (id: string) => Promise<void>
+  /** Links a card transaction as one purchase per portion, in one insert so its portions are checked together. */
+  linkPurchase: (rows: GiftSplitLinkRow[]) => Promise<void>
+  /** Replaces a purchase's split with `portions` through `split_gift_purchase`. */
+  splitPurchase: (purchaseId: string, portions: GiftSplitRpcPortion[]) => Promise<void>
   /** Creates the household's discretionary gift buffer row, or replaces its amount. */
   upsertDiscretionaryBudget: (input: GiftDiscretionaryBudgetInput) => Promise<void>
 }
@@ -98,7 +112,9 @@ export interface UseGiftsResult {
  * `budget_line` and the raw-line consumers (the Pay splits tab) refetch. A
  * gift-purchase write is excluded: it changes only spent/remaining, never the
  * derived lines. It invalidates `transactions` instead, since claiming a synced
- * transaction as a purchase takes it out of the gift inbox.
+ * transaction as a purchase takes it out of the gift inbox. Linking a card
+ * transaction as a split and re-splitting a purchase write several purchases at
+ * once, each in one request so the database checks the portions add up whole.
  */
 export function useGifts(): UseGiftsResult {
   const {
@@ -139,7 +155,7 @@ export function useGifts(): UseGiftsResult {
     create: createPurchase,
     update: updatePurchase,
     remove: removePurchase,
-  } = useHouseholdCollection<'gift_purchase', GiftPurchaseInput>({
+  } = useHouseholdCollection<'gift_purchase', GiftPurchaseInput, GiftPurchaseUpdate>({
     table: 'gift_purchase',
     orderBy: 'purchased_on',
     alsoInvalidate: ['transactions'],
@@ -153,6 +169,33 @@ export function useGifts(): UseGiftsResult {
     onConflict: 'household_id',
     alsoInvalidate: ['budget_line'],
   })
+
+  const householdId = useHouseholdId()
+  const linkPurchase = useCallback(
+    async (rows: GiftSplitLinkRow[]) => {
+      const { error } = await supabase
+        .from('gift_purchase')
+        .insert(rows.map((row) => ({ ...row, household_id: householdId })))
+      if (error) {
+        throw error
+      }
+      await reloadPurchases()
+    },
+    [householdId, reloadPurchases],
+  )
+  const splitPurchase = useCallback(
+    async (purchaseId: string, portions: GiftSplitRpcPortion[]) => {
+      const { error } = await supabase.rpc('split_gift_purchase', {
+        p_purchase_id: purchaseId,
+        p_portions: portions as unknown as Json,
+      })
+      if (error) {
+        throw error
+      }
+      await reloadPurchases()
+    },
+    [reloadPurchases],
+  )
 
   const reload = useCallback(async () => {
     await Promise.all([
@@ -211,6 +254,8 @@ export function useGifts(): UseGiftsResult {
     createPurchase,
     updatePurchase,
     removePurchase,
+    linkPurchase,
+    splitPurchase,
     upsertDiscretionaryBudget,
   }
 }

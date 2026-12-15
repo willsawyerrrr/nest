@@ -6,7 +6,7 @@ import { HouseholdProvider } from '../components/HouseholdProvider'
 import { makeWrapper } from '../test/queryWrapper'
 import { useGifts } from './useGifts'
 
-const { builder, from } = await vi.hoisted(async () => {
+const { builder, from, rpc } = await vi.hoisted(async () => {
   const { makeSupabaseBuilder } = await import('../test/supabaseBuilder')
   const builder = makeSupabaseBuilder([
     'select',
@@ -17,10 +17,14 @@ const { builder, from } = await vi.hoisted(async () => {
     'eq',
     'order',
   ])
-  return { builder, from: vi.fn((_table: string) => builder) }
+  return {
+    builder,
+    from: vi.fn((_table: string) => builder),
+    rpc: vi.fn(async (..._args: unknown[]) => ({ data: [] as unknown, error: null as unknown })),
+  }
 })
 
-vi.mock('../lib/supabase', () => ({ supabase: { from } }))
+vi.mock('../lib/supabase', () => ({ supabase: { from, rpc } }))
 
 const tables = [
   'gift_recipient',
@@ -198,6 +202,59 @@ describe('useGifts', () => {
     expect(builder.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ budgeted_amount_cents: 50_00, household_id: 'h1' }),
       { onConflict: 'household_id' },
+    )
+  })
+
+  it('links a card transaction as one insert of its portions, for the household', async () => {
+    const { result } = renderHook(() => useGifts(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    const row = {
+      gift_budget_id: 'gb1',
+      gift_discretionary_budget_id: null,
+      recipient_id: null,
+      amount_cents: 20_00,
+      description: 'Book',
+      purchased_on: '2026-11-20',
+      transaction_id: 't1',
+    }
+
+    const before = accesses('gift_purchase')
+    await act(() => result.current.linkPurchase([row, { ...row, gift_budget_id: null }]))
+    expect(builder.insert).toHaveBeenCalledWith([
+      { ...row, household_id: 'h1' },
+      { ...row, gift_budget_id: null, household_id: 'h1' },
+    ])
+    expect(accesses('gift_purchase')).toBeGreaterThan(before + 1)
+
+    builder.result = { data: null, error: new Error('gift_split_mismatch') }
+    await expect(result.current.linkPurchase([row])).rejects.toThrow('gift_split_mismatch')
+  })
+
+  it('splits a purchase through split_gift_purchase, then reloads purchases', async () => {
+    const { result } = renderHook(() => useGifts(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    const portions = [
+      {
+        id: 'gp1',
+        gift_budget_id: 'gb1',
+        gift_discretionary_budget_id: null,
+        recipient_id: null,
+        amount_cents: 20_00,
+        description: 'Book',
+      },
+    ]
+
+    const before = accesses('gift_purchase')
+    await act(() => result.current.splitPurchase('gp1', portions))
+    expect(rpc).toHaveBeenCalledWith('split_gift_purchase', {
+      p_purchase_id: 'gp1',
+      p_portions: portions,
+    })
+    expect(accesses('gift_purchase')).toBeGreaterThan(before)
+
+    rpc.mockResolvedValueOnce({ data: null, error: new Error('gift_split_mismatch') })
+    await expect(result.current.splitPurchase('gp1', portions)).rejects.toThrow(
+      'gift_split_mismatch',
     )
   })
 

@@ -9,17 +9,21 @@ import type {
   GiftOccasion,
   GiftPurchase,
   GiftPurchaseInput,
+  GiftPurchaseUpdate,
   GiftRecipient,
 } from '../hooks/useGifts'
 import { linkableGiftRecipients } from '../lib/giftCandidates'
 import { isUnassignedPurchase, unassignedSpentCents } from '../lib/gifts'
+import { isSplitPortion } from '../lib/giftSplit'
 import { formatCents } from '../lib/money'
 import { AddButton } from './AddButton'
 import { AppCard } from './AppCard'
 import { EmptyState } from './EmptyState'
 import { GiftPurchaseAssignForm } from './GiftPurchaseAssignForm'
+import { giftPurchaseDeleteTarget } from './giftPurchaseDelete'
 import { GiftPurchaseForm } from './GiftPurchaseForm'
 import { PurchaseRow } from './GiftRowParts'
+import { GiftPurchaseSplitForm, type GiftSplitSupport } from './GiftSplitForm'
 
 interface GiftUnassignedCardProps {
   purchases: GiftPurchase[]
@@ -30,8 +34,9 @@ interface GiftUnassignedCardProps {
   discretionaryBudget: GiftDiscretionaryBudget | null
   /** Budget ids whose gift is for the signed-in member (spend hidden from them). */
   hiddenBudgetIds: Set<string>
+  split: GiftSplitSupport
   onCreatePurchase: (input: GiftPurchaseInput) => Promise<void>
-  onUpdatePurchase: (id: string, input: GiftPurchaseInput) => Promise<void>
+  onUpdatePurchase: (id: string, input: GiftPurchaseUpdate) => Promise<void>
   onDeletePurchase: (id: string) => Promise<void>
 }
 
@@ -55,6 +60,7 @@ export function GiftUnassignedCard({
   recipients,
   discretionaryBudget,
   hiddenBudgetIds,
+  split,
   onCreatePurchase,
   onUpdatePurchase,
   onDeletePurchase,
@@ -63,6 +69,7 @@ export function GiftUnassignedCard({
   const [addingPurchase, setAddingPurchase] = useState(false)
   const [editingPurchaseId, setEditingPurchaseId] = useState<string | null>(null)
   const [assigningPurchaseId, setAssigningPurchaseId] = useState<string | null>(null)
+  const [splittingPurchaseId, setSplittingPurchaseId] = useState<string | null>(null)
   const { confirm, modal } = useConfirmDelete()
 
   const unassigned = purchases.filter(isUnassignedPurchase)
@@ -98,7 +105,14 @@ export function GiftUnassignedCard({
             )}
 
             {unassigned.map((purchase) =>
-              editingPurchaseId === purchase.id ? (
+              splittingPurchaseId === purchase.id ? (
+                <GiftPurchaseSplitForm
+                  key={purchase.id}
+                  purchase={purchase}
+                  support={split}
+                  onDone={() => setSplittingPurchaseId(null)}
+                />
+              ) : editingPurchaseId === purchase.id ? (
                 <GiftPurchaseForm
                   key={purchase.id}
                   initial={purchase}
@@ -117,9 +131,7 @@ export function GiftUnassignedCard({
                   onSubmit={async (assignment) => {
                     await onUpdatePurchase(purchase.id, {
                       ...assignment,
-                      amount_cents: purchase.amount_cents,
                       description: purchase.description,
-                      purchased_on: purchase.purchased_on,
                     })
                     setAssigningPurchaseId(null)
                   }}
@@ -129,23 +141,26 @@ export function GiftUnassignedCard({
                 <PurchaseRow
                   key={purchase.id}
                   purchase={purchase}
+                  isSplit={isSplitPortion(purchase, split.purchases)}
                   onAssign={() => {
                     setAddingPurchase(false)
                     setEditingPurchaseId(null)
+                    setSplittingPurchaseId(null)
                     setAssigningPurchaseId(purchase.id)
+                  }}
+                  onSplit={() => {
+                    setAddingPurchase(false)
+                    setEditingPurchaseId(null)
+                    setAssigningPurchaseId(null)
+                    setSplittingPurchaseId(purchase.id)
                   }}
                   onEdit={() => {
                     setAddingPurchase(false)
                     setAssigningPurchaseId(null)
+                    setSplittingPurchaseId(null)
                     setEditingPurchaseId(purchase.id)
                   }}
-                  onDelete={() =>
-                    confirm({
-                      title: 'Delete purchase?',
-                      itemLabel: purchase.description || 'Purchase',
-                      onConfirm: () => onDeletePurchase(purchase.id),
-                    })
-                  }
+                  onDelete={() => confirm(giftPurchaseDeleteTarget(purchase, onDeletePurchase))}
                 />
               ),
             )}

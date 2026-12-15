@@ -1,7 +1,11 @@
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { GiftRecipient } from '../hooks/useGifts'
-import { makeGiftDiscretionaryBudget, makeGiftPurchase } from '../test/fixtures'
+import {
+  makeGiftDiscretionaryBudget,
+  makeGiftPurchase,
+  makeGiftSplitSupport,
+} from '../test/fixtures'
 import { render, screen, within } from '../test/render'
 import { GiftDiscretionaryCard } from './GiftDiscretionaryCard'
 
@@ -21,6 +25,7 @@ function renderCard(overrides: Partial<Parameters<typeof GiftDiscretionaryCard>[
       discretionaryBudget={null}
       purchases={[]}
       recipients={[alice, bob]}
+      split={makeGiftSplitSupport({ purchases: overrides.purchases ?? [] })}
       onUpsertBudget={vi.fn()}
       onCreatePurchase={vi.fn()}
       onUpdatePurchase={vi.fn()}

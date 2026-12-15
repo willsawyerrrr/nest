@@ -78,4 +78,8 @@ describe('ConfirmDeleteModal', () => {
     await user.keyboard('{Escape}')
     expect(onCancel).not.toHaveBeenCalled()
   })
+  it("shows the last attempt's failure", () => {
+    renderModal({ error: 'Could not delete this. Please try again.' })
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not delete this. Please try again.')
+  })
 })

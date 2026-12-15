@@ -663,8 +663,8 @@ pairing, and swaps the date field for the occasion's own date where it has one.
 Refresh calls the `up-sync` function, as the PWA does, then reloads. Writes are
 the PWA's own PostgREST calls (`gift_recipient`, `gift_occasion`, `gift_budget`,
 `gift_purchase`, `gift_transaction_dismissal`, `gift_discretionary_budget`) with
-the same field rules. Splitting (`GiftSplitForm`, `GiftSplitDraft`) is native
-only: any purchase row's Split action divides it — a linked purchase, its whole
+the same field rules. Splitting (`GiftSplitForm`, `GiftSplitDraft`; the PWA's
+`GiftSplitForm` and `lib/giftSplit.ts`): any purchase row's Split action divides it — a linked purchase, its whole
 card payment — into portions, each counting against a gift, the ad hoc buffer or
 nothing yet, saved through `split_gift_purchase` once they add up; a linked
 payment is inserted as one purchase per portion. A portion of a split payment

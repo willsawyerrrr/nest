@@ -25,6 +25,10 @@ function commitSha(): string {
 export default defineConfig({
   define: {
     'import.meta.env.VITE_COMMIT_SHA': JSON.stringify(commitSha()),
+    // Vercel's `production` / `preview` / `development`, for Faro's app environment.
+    'import.meta.env.VITE_DEPLOYMENT_ENVIRONMENT': JSON.stringify(
+      process.env.VERCEL_ENV ?? 'development',
+    ),
   },
   plugins: [
     react(),

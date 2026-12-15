@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Button, Code, CopyButton, Group, Stack, Text, Title } from '@mantine/core'
+import { Alert, Button, Code, CopyButton, Group, Stack, Text, Title } from '@mantine/core'
 import { AppCard } from './AppCard'
+import { ConfirmDeleteModal } from './ConfirmDeleteModal'
 import { PageSection } from './PageSection'
 import { RenameHouseholdModal } from './RenameHouseholdModal'
 
@@ -12,6 +13,9 @@ interface HouseholdScreenProps {
   inviteCodeExpiresAt: string | null
   onCreateInviteCode: () => Promise<void>
   onRevokeInviteCode: () => Promise<void>
+  /** Whether the household has another member, so there is a household to leave. */
+  canLeave: boolean
+  onLeave: () => Promise<void>
   onRenameHousehold: (name: string) => Promise<void>
 }
 
@@ -25,9 +29,15 @@ function expiryLabel(expiresAt: string): string {
   return `Expires in ${days} days`
 }
 
+/** The confirmation's account of what moves with a leaving member and what stays. */
+function leaveMessage(householdName: string): string {
+  return `Your income, payslips, tax and super, HELP debt, deductions, equity, investments, your own accounts and their transactions, your Up and bank connections, and your allowance’s items move with you into a new household of your own, where they become plain budget items. The budget, breakdowns, goals, gifts, wishlist, joint accounts and household settings stay with ${householdName}. Joint income is split by each person’s share.`
+}
+
 /**
  * Presentational household settings: household name with rename, signed-in
- * email, sign out, and the partner invite code (create, regenerate, or revoke).
+ * email, sign out, the partner invite code (create, regenerate, or revoke), and,
+ * while the household has another member, leaving it.
  */
 export function HouseholdScreen({
   householdName,
@@ -37,9 +47,28 @@ export function HouseholdScreen({
   inviteCodeExpiresAt,
   onCreateInviteCode,
   onRevokeInviteCode,
+  canLeave,
+  onLeave,
   onRenameHousehold,
 }: HouseholdScreenProps) {
   const [renaming, setRenaming] = useState(false)
+  const [confirmingLeave, setConfirmingLeave] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const [leaveFailed, setLeaveFailed] = useState(false)
+
+  const leave = async () => {
+    setLeaving(true)
+    setLeaveFailed(false)
+    try {
+      await onLeave()
+    } catch {
+      setLeaveFailed(true)
+    } finally {
+      setLeaving(false)
+      setConfirmingLeave(false)
+    }
+  }
+
   const codeActive =
     inviteCode !== null &&
     inviteCodeExpiresAt !== null &&
@@ -121,6 +150,55 @@ export function HouseholdScreen({
           )}
         </Stack>
       </AppCard>
+
+      {canLeave && (
+        <AppCard>
+          <Stack gap="md">
+            <Title order={3} size="h5">
+              Leave household
+            </Title>
+            <Text size="sm" c="dimmed">
+              Leave {householdName} and take your own money with you into a new household.
+            </Text>
+            <Button
+              variant="subtle"
+              color="red"
+              loading={leaving}
+              onClick={() => setConfirmingLeave(true)}
+            >
+              Leave household
+            </Button>
+            {leaveFailed && (
+              <Alert
+                color="negative"
+                variant="light"
+                title="Couldn’t leave the household"
+                onClose={() => setLeaveFailed(false)}
+                withCloseButton
+                closeButtonLabel="Dismiss"
+              >
+                Something went wrong. Please try again.
+              </Alert>
+            )}
+          </Stack>
+          <ConfirmDeleteModal
+            target={
+              confirmingLeave
+                ? {
+                    title: 'Leave household?',
+                    itemLabel: householdName,
+                    confirmLabel: 'Leave',
+                    description: leaveMessage(householdName),
+                    onConfirm: leave,
+                  }
+                : null
+            }
+            deleting={leaving}
+            onConfirm={() => void leave()}
+            onCancel={() => setConfirmingLeave(false)}
+          />
+        </AppCard>
+      )}
 
       <RenameHouseholdModal
         opened={renaming}

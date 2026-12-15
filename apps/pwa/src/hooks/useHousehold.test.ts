@@ -4,12 +4,15 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useHousehold, validHouseholdName } from './useHousehold'
 
-const { builder, rpcMock, getUser } = await vi.hoisted(async () => {
+const { builder, rpcMock, invokeMock, getUser } = await vi.hoisted(async () => {
   const { makeSupabaseBuilder } = await import('../test/supabaseBuilder')
   return {
     builder: makeSupabaseBuilder(['select', 'update', 'eq', 'order']),
     rpcMock: vi.fn((): Promise<{ data: unknown; error: unknown }> =>
       Promise.resolve({ data: 'h1', error: null }),
+    ),
+    invokeMock: vi.fn((): Promise<{ data: unknown; error: unknown }> =>
+      Promise.resolve({ data: { household_id: 'h2', unmoved_files: [] }, error: null }),
     ),
     getUser: vi.fn((): Promise<{ data: { user: { id: string } | null } }> =>
       Promise.resolve({ data: { user: { id: 'u1' } } }),
@@ -18,7 +21,12 @@ const { builder, rpcMock, getUser } = await vi.hoisted(async () => {
 })
 
 vi.mock('../lib/supabase', () => ({
-  supabase: { from: vi.fn(() => builder), rpc: rpcMock, auth: { getUser } },
+  supabase: {
+    from: vi.fn(() => builder),
+    rpc: rpcMock,
+    functions: { invoke: invokeMock },
+    auth: { getUser },
+  },
 }))
 
 let client: QueryClient
@@ -29,6 +37,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   builder.result = { data: [{ id: 'h1' }], error: null }
   rpcMock.mockResolvedValue({ data: 'h1', error: null })
+  invokeMock.mockResolvedValue({ data: { household_id: 'h2', unmoved_files: [] }, error: null })
   getUser.mockResolvedValue({ data: { user: { id: 'u1' } } })
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 })
@@ -118,6 +127,31 @@ describe('useHousehold', () => {
       p_member_name: 'Will',
     })
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['budget_line', 'h1'] })
+  })
+
+  it('leaves the household, then resets every query so the new household reloads', async () => {
+    const { result } = renderHook(() => useHousehold(), { wrapper })
+    await waitFor(() => expect(result.current.households).toEqual([{ id: 'h1' }]))
+    client.setQueryData(['members', 'h1'], [{ id: 'm1' }])
+
+    builder.result = { data: [{ id: 'h2' }], error: null }
+    await act(async () => {
+      await result.current.leaveHousehold()
+    })
+
+    expect(invokeMock).toHaveBeenCalledWith('leave-household', { method: 'POST' })
+    expect(client.getQueryData(['members', 'h1'])).toBeUndefined()
+    await waitFor(() => expect(result.current.households).toEqual([{ id: 'h2' }]))
+  })
+
+  it('propagates a failed leave without touching the cache', async () => {
+    const { result } = renderHook(() => useHousehold(), { wrapper })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    client.setQueryData(['members', 'h1'], [{ id: 'm1' }])
+
+    invokeMock.mockResolvedValue({ data: null, error: new Error('household_sole_member') })
+    await expect(result.current.leaveHousehold()).rejects.toThrow('household_sole_member')
+    expect(client.getQueryData(['members', 'h1'])).toEqual([{ id: 'm1' }])
   })
 
   it('leaves the households null when the load fails', async () => {

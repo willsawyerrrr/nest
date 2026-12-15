@@ -4,8 +4,12 @@ import type { Household } from '../hooks/useHousehold'
 import { fireEvent, render, screen, within } from '../test/render'
 import { HouseholdSection } from './HouseholdSection'
 
-const hooks = vi.hoisted(() => ({ signOut: vi.fn() }))
+const hooks = vi.hoisted(() => ({
+  signOut: vi.fn(),
+  members: [{ id: 'm1' }, { id: 'm2' }] as unknown[] | null,
+}))
 vi.mock('../lib/nativeAuthBridge', () => ({ signOut: hooks.signOut }))
+vi.mock('../hooks/useMembers', () => ({ useMembers: () => ({ members: hooks.members }) }))
 
 const household = {
   id: 'h1',
@@ -22,6 +26,7 @@ function renderSection(overrides: Partial<Parameters<typeof HouseholdSection>[0]
       session={session}
       onCreateInviteCode={vi.fn()}
       onRevokeInviteCode={vi.fn()}
+      onLeaveHousehold={vi.fn()}
       onRenameHousehold={vi.fn()}
       {...overrides}
     />,
@@ -63,6 +68,24 @@ describe('HouseholdSection', () => {
 
     screen.getByRole('button', { name: /revoke/i }).click()
     expect(onRevokeInviteCode).toHaveBeenCalledOnce()
+  })
+
+  it('offers to leave while the household has another member', () => {
+    hooks.members = [{ id: 'm1' }, { id: 'm2' }]
+    renderSection()
+
+    expect(screen.getByRole('button', { name: 'Leave household' })).toBeInTheDocument()
+  })
+
+  it('offers no leave to the only member, or before members load', () => {
+    hooks.members = [{ id: 'm1' }]
+    const { unmount } = renderSection()
+    expect(screen.queryByRole('button', { name: 'Leave household' })).not.toBeInTheDocument()
+    unmount()
+
+    hooks.members = null
+    renderSection()
+    expect(screen.queryByRole('button', { name: 'Leave household' })).not.toBeInTheDocument()
   })
 
   it('renames the household it shows', async () => {

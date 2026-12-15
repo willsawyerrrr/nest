@@ -22,6 +22,12 @@ export interface UseHouseholdResult {
   joinHousehold: (code: string, memberName: string) => Promise<void>
   createInviteCode: () => Promise<void>
   revokeInviteCode: () => Promise<void>
+  /**
+   * Leaves the household through `leave-household`, moving the member's own data
+   * into a new household of their own, then resets every query so no screen shows
+   * the old household's data and the household list reloads.
+   */
+  leaveHousehold: () => Promise<void>
   renameHousehold: (id: string, name: string) => Promise<void>
 }
 
@@ -116,6 +122,14 @@ export function useHousehold(): UseHouseholdResult {
     await reload()
   }, [reload])
 
+  const leaveHousehold = useCallback(async () => {
+    const { error } = await supabase.functions.invoke('leave-household', { method: 'POST' })
+    if (error) {
+      throw error
+    }
+    await queryClient.resetQueries()
+  }, [queryClient])
+
   /**
    * Renames household `id` to `name`, trimmed, then refetches. A blank or
    * overlong name is refused before any request, and a household the member
@@ -151,6 +165,7 @@ export function useHousehold(): UseHouseholdResult {
     joinHousehold,
     createInviteCode,
     revokeInviteCode,
+    leaveHousehold,
     renameHousehold,
   }
 }

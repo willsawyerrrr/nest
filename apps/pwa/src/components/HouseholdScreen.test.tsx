@@ -137,6 +137,20 @@ describe('HouseholdScreen', () => {
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
+  it('ignores Enter on a blank name', async () => {
+    const onRenameHousehold = vi.fn(() => Promise.resolve())
+    renderHousehold({ onRenameHousehold })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rename household' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Rename household' })
+    const input = within(dialog).getByRole('textbox', { name: 'Household name' })
+    fireEvent.change(input, { target: { value: '   ' } })
+    fireEvent.submit(input)
+
+    expect(onRenameHousehold).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'Rename household' })).toBeInTheDocument()
+  })
+
   it('keeps the dialog open with an error when the rename fails', async () => {
     const onRenameHousehold = vi.fn(() => Promise.reject(new Error('nope')))
     renderHousehold({ onRenameHousehold })

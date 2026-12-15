@@ -913,3 +913,13 @@ commit into the app: `apps/pwa/vite.config.ts` reads Vercel's
 `VERCEL_GIT_COMMIT_SHA` (falling back to the local `git rev-parse HEAD`) and
 exposes it via `define` as `import.meta.env.VITE_COMMIT_SHA`. The changelog uses
 it as a cutoff — see below.
+
+Optional `VITE_FARO_URL` turns on Grafana Faro (Frontend Observability): the
+collector URL of the `nest-pwa` app, whose allowed CORS origins must list the
+PWA's domains (`nest.willsawyerrrr.dev` and the preview domain). Unset, the PWA
+sends nothing. `apps/pwa/src/lib/faro.ts` reports errors, Web Vitals, sessions,
+navigation and fetch traces, versioned by `VITE_COMMIT_SHA` and tagged with
+`VERCEL_ENV` (`VITE_DEPLOYMENT_ENVIRONMENT`). Console output is never captured,
+the EOFY share token and auth tokens or codes in URLs are redacted before
+sending, and `traceparent` is sent only to `<VITE_SUPABASE_URL>/functions/v1/`,
+whose CORS allows it, so a PWA request and its edge function share one trace.

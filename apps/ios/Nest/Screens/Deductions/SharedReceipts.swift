@@ -1,3 +1,4 @@
+import OpenTelemetryApi
 import SwiftUI
 
 /// The hand-off of files shared into the app from other apps (see `docs/ios.md`). The share
@@ -17,9 +18,19 @@ enum SharedReceipts {
     /// Queues every pending shared file into `model` and clears each from the inbox.
     @MainActor
     static func take(into model: DeductionsViewModel) {
-        guard let inbox else { return }
+        guard let inbox else {
+            Log.share.warning("Shared files inbox unavailable")
+            return
+        }
         inbox.purgeStale()
-        for id in model.receiveShared(inbox.pending()) { inbox.remove(id: id) }
+        let pending = inbox.pending()
+        let taken = model.receiveShared(pending)
+        for id in taken { inbox.remove(id: id) }
+        Log.share.info(
+            "Shared files queued", attributes: [
+                "files.pending": .int(pending.count),
+                "files.queued": .int(taken.count),
+            ])
     }
 }
 

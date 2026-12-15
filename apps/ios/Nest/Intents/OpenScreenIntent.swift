@@ -1,4 +1,5 @@
 import AppIntents
+import OpenTelemetryApi
 
 /// The native screens an App Shortcut can open, each a `Route`.
 enum ScreenShortcut: String, AppEnum, CaseIterable {
@@ -44,6 +45,11 @@ struct OpenScreenIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        Log.intents.info(
+            "Intent run", attributes: [
+                "intent": .string("open_screen"),
+                "route": .string(screen.route.rawValue),
+            ])
         NotificationRouter.shared.open(NotificationDestination(route: screen.route))
         return .result()
     }

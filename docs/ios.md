@@ -415,8 +415,9 @@ a draft deduction to review.
   same activation rule, inbox copy, and result messages, offered in the macOS
   share menu. Once a file is saved it opens the containing app
   (`NSWorkspace.openApplication`), which takes the files as it becomes active.
-- **App Group.** `group.dev.willsawyerrrr.nest`, in `Nest.entitlements` and
-  `ShareExtension.entitlements`. The native Mac app uses the team-prefixed
+- **App Group.** `group.dev.willsawyerrrr.nest`, in `Nest.entitlements`,
+  `ShareExtension.entitlements` and `NotificationContent.entitlements` (the last
+  for [telemetry](#telemetry) only). The native Mac app uses the team-prefixed
   `8558CXPT9G.dev.willsawyerrrr.nest` in `NestMac/Nest.entitlements` and
   `ShareExtensionMac/ShareExtension.entitlements`, authorised by its Developer ID
   profiles.
@@ -527,14 +528,15 @@ them, so the system forwards both to the app (see
 [Actions](#push-notifications)). `ReviewNotificationModel` holds the view's
 state and is compiled into the app too, so `NestTests` covers it; the extension
 compiles only the data-layer files it needs (`SupabaseConfig`, `Data/Models`,
-`Data/TaxModels`, `Data/NestError`, `Data/SupabaseAPI`) and the review files,
-listed in `project.yml`.
+`Data/TaxModels`, `Data/NestError`, `Data/Logging`, `Data/SupabaseAPI`), the
+review files and `Telemetry/`, listed in `project.yml`.
 
-**Session.** The app stays the single session owner. The extension's only
-entitlement is `keychain-access-groups` holding the app's default group
+**Session.** The app stays the single session owner. The extension's
+`keychain-access-groups` entitlement holds the app's default group
 (`$(AppIdentifierPrefix)dev.willsawyerrrr.nest`), so its default
-`KeychainLocalStorage` reads, and updates in place, the item the app writes; it
-needs no App Group. Its `AuthClient` (`NotificationContent/SharedSession.swift`)
+`KeychainLocalStorage` reads, and updates in place, the item the app writes. Its
+App Group (`group.dev.willsawyerrrr.nest`) carries only its buffered
+[telemetry](#telemetry). Its `AuthClient` (`NotificationContent/SharedSession.swift`)
 runs no auto-refresh loop and refreshes only when a request finds the access
 token expired. Its storage, `SharedSessionStorage`, passes reads and writes
 through and drops deletes. Why this shape:
@@ -562,6 +564,47 @@ through and drops deletes. Why this shape:
 - The item is `kSecAttrAccessibleAfterFirstUnlock`, so the extension reads it
   while the device is locked.
 
+## Telemetry
+
+`Telemetry/` is a verbatim copy of the platform repo's Swift template
+(`templates/swift/`, OpenTelemetry Swift 2.6+); change it there, then copy it
+here. It exports logs and traces over OTLP/HTTP to the telemetry relay
+(`https://telemetry.willsawyerrrr.dev`, which holds the Grafana Cloud token and
+allow-lists the `nest` namespace), so the apps carry no secret and need no
+configuration. An empty `TelemetryEndpoint` Info.plist property turns export off
+(logs then go to `os.Logger` only).
+
+| Target                | `service.name`             | Bootstrap                                                  |
+| --------------------- | -------------------------- | ---------------------------------------------------------- |
+| `Nest`                | `ios`                      | `NestApp.init`, uploading the App Group buffer             |
+| `NestMac`             | `macos`                    | `NestApp.init`, uploading the App Group buffer             |
+| `ShareExtension`      | `ios-share`                | `ShareViewController.viewDidLoad`, buffering to the group  |
+| `ShareExtensionMac`   | `macos-share`              | `ShareViewController.viewDidLoad`, buffering to the group  |
+| `NotificationContent` | `ios-notification-content` | `NotificationViewController.didReceive`, buffering         |
+
+Extensions buffer records in the App Group (`ShareInbox.appGroupIdentifier`);
+the app uploads the buffer at launch and on every return to the foreground. The
+resource also carries `service.namespace=nest`, `deployment.environment`
+(`development` in Debug, else `production`) and `service.version`
+(`CFBundleShortVersionString (CFBundleVersion)`).
+
+`Log` (categories `auth`, `sync`, `notifications`, `intents`, `share`, `api`,
+`engine`, `app`) records launch, auth state changes and sign-in outcomes, Up and
+Redbark sync and connection outcomes, push registration, notification responses,
+App Intent runs, Spotlight indexing, shared-file imports and every failure path.
+`SupabaseAPI` sends every PostgREST, RPC, Storage and edge function request
+through `URLSession.tracedData(for:)` inside a span named for its method and
+endpoint, so each carries `traceparent` and its edge function's span joins the
+app's trace; a refused or failed request is logged with its status and
+`NestError` code. `Log.failure` logs a `NestError`'s `logAttributes` or an
+error's type, domain and code, never its message, and logs never carry tokens,
+amounts, merchants, account names, transaction descriptions, file names, Storage
+object paths or query filters.
+
+View the data in Grafana: logs in Explore → Loki
+(`{service_namespace="nest", service_name=~"ios.*|macos.*"}`) and traces in
+Explore → Tempo (`{resource.service.namespace="nest" && resource.service.name=~"ios.*|macos.*"}`).
+
 ## Apple Developer Program
 
 A paid Apple Developer Program membership is **not** required to build, run, or
@@ -569,10 +612,9 @@ use this app on either platform. Per Apple's App Intents documentation, an
 `AppShortcutsProvider` needs no entitlement: a free personal team covers
 compile, Simulator, on-device install (7-day provisioning), a local `NestMac`
 build, and the App Shortcut reaching the Shortcuts app and Spotlight
-on both platforms. (The share extension is the exception: its App Group
-needs the paid team to register, so sharing into Nest runs on TestFlight builds.
-The notification content extension needs no App Group: its only entitlement is
-the keychain access group the app already holds.)
+on both platforms. (The share and notification content extensions are the
+exception: their App Group needs the paid team to register, so they run on
+TestFlight builds.)
 `com.apple.developer.siri` is the legacy SiriKit /
 Apple-Intelligence-schema entitlement, which this app uses neither of.
 
@@ -672,6 +714,8 @@ the household clears it too, since every cached row belongs to the household lef
   `Info.plist` is generated).
 - `Shared/` — `ShareInbox.swift` and `ShareSummary.swift`, compiled into both
   `Nest` and `ShareExtension`.
+- `Telemetry/` — the platform Swift telemetry template (see
+  [Telemetry](#telemetry)), compiled into every app and extension target.
 - `NestTests/` — Swift Testing unit tests for the Intent logic (each service's
   phrasing, its request shape, and the signed-out / HTTP-failure sentence
   mapping), for `SessionBridge`'s injected JavaScript and string escaping, for

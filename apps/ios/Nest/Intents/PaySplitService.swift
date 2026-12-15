@@ -1,4 +1,5 @@
 import Foundation
+import OpenTelemetryApi
 
 /// One account's fortnightly figure in the `pay-split` response.
 struct PaySplitAccount: Decodable, Sendable, Equatable {
@@ -27,7 +28,7 @@ enum PaySplitServiceError: Error {
 struct PaySplitService: Sendable {
     var send: @Sendable (_ request: URLRequest) async throws -> (Data, URLResponse)
 
-    static let live = PaySplitService { try await URLSession.shared.data(for: $0) }
+    static let live = PaySplitService { try await URLSession.shared.tracedData(for: $0) }
 
     func summary(accessToken: String) async throws -> PaySplitSummary {
         var request = URLRequest(
@@ -65,14 +66,19 @@ func paySplitLoad(
     do {
         token = try await accessToken()
     } catch {
+        Log.intents.warning(
+            "Intent run while signed out", attributes: ["intent.service": .string("pay_split")])
         return .signedOut
     }
 
     do {
         return .summary(try await service.summary(accessToken: token))
     } catch PaySplitServiceError.http(status: 401) {
+        Log.intents.warning("Intent session rejected", attributes: ["intent.service": .string("pay_split")])
         return .signedOut
     } catch {
+        Log.intents.failure(
+            "Intent request failed", error, attributes: ["intent.service": .string("pay_split")])
         return .unreachable
     }
 }

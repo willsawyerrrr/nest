@@ -1,4 +1,5 @@
 import Foundation
+import OpenTelemetryApi
 
 /// A PostgREST filter, rendered as `column=op.value`.
 struct Filter: Equatable, Sendable {
@@ -64,7 +65,7 @@ struct SupabaseAPI: Sendable {
         baseURL: SupabaseConfig.url,
         anonKey: SupabaseConfig.anonKey,
         accessToken: { try await supabaseAuth.session.accessToken },
-        send: { try await URLSession.shared.data(for: $0) }
+        send: { try await URLSession.shared.tracedData(for: $0) }
     )
 
     // MARK: PostgREST
@@ -225,6 +226,16 @@ struct SupabaseAPI: Sendable {
         init(from decoder: Decoder) throws {}
     }
 
+    private static let log = Log(category: "api")
+
+    /// `path` as logged: a Storage path stops at its bucket, since object paths
+    /// name the member's files.
+    static func endpoint(_ path: String) -> String {
+        let parts = path.split(separator: "/")
+        guard parts.first == "storage", parts.count > 4 else { return path }
+        return parts.prefix(["sign", "authenticated"].contains(parts[3]) ? 5 : 4).joined(separator: "/")
+    }
+
     private static func items(_ filters: [Filter]) -> [URLQueryItem] {
         filters.map { URLQueryItem(name: $0.column, value: $0.queryValue) }
     }
@@ -256,10 +267,15 @@ struct SupabaseAPI: Sendable {
         _ method: String, path: String, query: [URLQueryItem] = [], body: Data? = nil,
         headers: [String: String] = [:]
     ) async throws -> (response: HTTPURLResponse?, data: Data) {
+        let endpoint = Self.endpoint(path)
+        let attributes: Log.Attributes = [
+            "http.request.method": .string(method), "endpoint": .string(endpoint),
+        ]
         let token: String
         do {
             token = try await accessToken()
         } catch {
+            Self.log.warning("Request without a session", attributes: attributes)
             throw NestError(.unauthenticated)
         }
 
@@ -277,14 +293,29 @@ struct SupabaseAPI: Sendable {
         }
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
 
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await send(request)
-        } catch {
-            throw NestError.from(error)
+        return try await Telemetry.withSpan("\(method) \(endpoint)", attributes: attributes) { _ in
+            let data: Data
+            let response: URLResponse
+            do {
+                (data, response) = try await send(request)
+            } catch {
+                let mapped = NestError.from(error)
+                Self.log.failure("Request failed", mapped, attributes: attributes)
+                throw mapped
+            }
+            let http = response as? HTTPURLResponse
+            if let status = http?.statusCode, !(200..<300).contains(status) {
+                let failure = attributes.merging(
+                    NestError.response(status: status, body: data).logAttributes
+                ) { current, _ in current }
+                if status >= 500 {
+                    Self.log.error("Request failed", attributes: failure)
+                } else {
+                    Self.log.warning("Request refused", attributes: failure)
+                }
+            }
+            return (http, data)
         }
-        return (response as? HTTPURLResponse, data)
     }
 
     private func encode(_ value: some Encodable) throws -> Data {
@@ -293,6 +324,8 @@ struct SupabaseAPI: Sendable {
 
     private func decode<R: Decodable>(_: R.Type, from data: Data) throws -> R {
         do { return try JSONDecoder().decode(R.self, from: data) } catch {
+            Self.log.error(
+                "Response decoding failed", attributes: ["type": .string(String(describing: R.self))])
             throw NestError(.decoding)
         }
     }

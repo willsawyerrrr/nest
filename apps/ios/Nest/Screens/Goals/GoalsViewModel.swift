@@ -238,9 +238,13 @@ final class GoalsViewModel {
         defer { isSyncing = false }
         do {
             struct Ignored: Decodable { init(from decoder: Decoder) throws {} }
-            let _: Ignored = try await data.api.invoke("up-sync")
+            let _: Ignored = try await Telemetry.withSpan("up-sync") { _ in
+                try await data.api.invoke("up-sync")
+            }
+            Log.sync.info("Up sync finished")
             await load()
         } catch {
+            Log.sync.failure("Up sync failed", error)
             syncError = Self.syncFailure
         }
     }

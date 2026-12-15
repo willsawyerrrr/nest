@@ -120,8 +120,10 @@ final class GiftsViewModel {
         actionError = nil
         defer { isSyncing = false }
         do {
-            try await syncUp()
+            try await Telemetry.withSpan("up-sync") { _ in try await syncUp() }
+            Log.sync.info("Up sync finished")
         } catch {
+            Log.sync.failure("Up sync failed", error)
             actionError = "Could not refresh from Up. Try again."
             return
         }

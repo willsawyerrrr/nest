@@ -1,3 +1,4 @@
+import OpenTelemetryApi
 import SwiftUI
 import UIKit
 import UserNotifications
@@ -10,7 +11,13 @@ final class NotificationViewController: UIViewController, UNNotificationContentE
     private let model = ReviewNotificationModel()
 
     func didReceive(_ notification: UNNotification) {
+        Telemetry.bootstrapExtension(
+            appGroup: "group.dev.willsawyerrrr.nest", namespace: "nest", service: "ios-notification-content")
         let content = notification.request.content
+        Log.notifications.info(
+            "Review notification expanded", attributes: [
+                "notification.category": .string(content.categoryIdentifier),
+            ])
         let host = UIHostingController(rootView: ReviewNotificationView(title: content.title, model: model))
         addChild(host)
         host.view.translatesAutoresizingMaskIntoConstraints = false
@@ -24,7 +31,9 @@ final class NotificationViewController: UIViewController, UNNotificationContentE
         host.didMove(toParent: self)
         preferredContentSize = CGSize(width: view.bounds.width, height: 104)
         let id = ReviewNotification.transactionID(content.userInfo)
-        Task { await model.load(transactionID: id) }
+        Task {
+            await Telemetry.withSpan("review_notification.load") { _ in await model.load(transactionID: id) }
+        }
     }
 }
 

@@ -1,4 +1,5 @@
 import AppIntents
+import OpenTelemetryApi
 
 /// One account's recommended fortnightly pay split, as the intent's account
 /// parameter and as a result other shortcuts can use. Resolved by id from the
@@ -70,12 +71,15 @@ struct PaySplitIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<PaySplitEntity?> & ProvidesDialog {
-        let outcome = await paySplitResponse(
-            accountId: account.id,
-            name: account.name,
-            accessToken: { try await supabaseAuth.session.accessToken },
-            service: .live
-        )
+        Log.intents.info("Intent run", attributes: ["intent": .string("pay_split")])
+        let outcome = await Telemetry.withSpan("intent.pay_split") { _ in
+            await paySplitResponse(
+                accountId: account.id,
+                name: account.name,
+                accessToken: { try await supabaseAuth.session.accessToken },
+                service: .live
+            )
+        }
         return .result(
             value: outcome.split.map(PaySplitEntity.init),
             dialog: IntentDialog(stringLiteral: outcome.sentence)

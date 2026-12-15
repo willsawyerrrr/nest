@@ -1,4 +1,5 @@
 import Foundation
+import OpenTelemetryApi
 
 /// Response body of the `intent-summary` edge function.
 struct IntentSummary: Decodable, Sendable {
@@ -16,7 +17,7 @@ enum BufferServiceError: Error {
 struct BufferService: Sendable {
     var send: @Sendable (_ request: URLRequest) async throws -> (Data, URLResponse)
 
-    static let live = BufferService { try await URLSession.shared.data(for: $0) }
+    static let live = BufferService { try await URLSession.shared.tracedData(for: $0) }
 
     func fortnightlyAfterSavingCents(accessToken: String) async throws -> Int {
         var request = URLRequest(
@@ -66,6 +67,7 @@ func bufferQuerySpokenResponse(
     do {
         token = try await accessToken()
     } catch {
+        Log.intents.warning("Intent run while signed out", attributes: ["intent.service": .string("buffer")])
         return "Open Nest and sign in to check your buffer."
     }
 
@@ -73,8 +75,10 @@ func bufferQuerySpokenResponse(
         let cents = try await service.fortnightlyAfterSavingCents(accessToken: token)
         return BufferPhrasing.spokenSummary(fortnightlyAfterSavingCents: cents)
     } catch BufferServiceError.http(status: 401) {
+        Log.intents.warning("Intent session rejected", attributes: ["intent.service": .string("buffer")])
         return "Open Nest and sign in to check your buffer."
     } catch {
+        Log.intents.failure("Intent request failed", error, attributes: ["intent.service": .string("buffer")])
         return "Couldn't reach Nest just now. Try again in a moment."
     }
 }

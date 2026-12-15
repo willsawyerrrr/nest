@@ -22,12 +22,14 @@ final class ReviewNotificationModel {
     func load(transactionID: String?) async {
         state = .loading
         guard let transactionID else {
+            Log.notifications.warning("Review notification names no transaction")
             state = .failed(message: Self.message(NestError(.notFound)))
             return
         }
         do {
             state = .loaded(try await loader.summary(transactionID: transactionID))
         } catch {
+            Log.notifications.failure("Review notification failed to load", error)
             state = .failed(message: Self.message(error))
         }
     }

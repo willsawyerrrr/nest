@@ -1,4 +1,5 @@
 import Foundation
+import OpenTelemetryApi
 
 /// The matched budget line in the `budget-line` response.
 struct BudgetLineMatch: Decodable, Sendable, Equatable {
@@ -29,7 +30,7 @@ enum BudgetLineServiceError: Error {
 struct BudgetLineService: Sendable {
     var send: @Sendable (_ request: URLRequest) async throws -> (Data, URLResponse)
 
-    static let live = BudgetLineService { try await URLSession.shared.data(for: $0) }
+    static let live = BudgetLineService { try await URLSession.shared.tracedData(for: $0) }
 
     func lookUp(query: String, accessToken: String) async throws -> BudgetLineResponse {
         var request = URLRequest(
@@ -67,14 +68,19 @@ func budgetLineLoad(
     do {
         token = try await accessToken()
     } catch {
+        Log.intents.warning(
+            "Intent run while signed out", attributes: ["intent.service": .string("budget_line")])
         return .signedOut
     }
 
     do {
         return .lines(try await service.lookUp(query: "", accessToken: token).lines)
     } catch BudgetLineServiceError.http(status: 401) {
+        Log.intents.warning("Intent session rejected", attributes: ["intent.service": .string("budget_line")])
         return .signedOut
     } catch {
+        Log.intents.failure(
+            "Intent request failed", error, attributes: ["intent.service": .string("budget_line")])
         return .unreachable
     }
 }
@@ -140,6 +146,8 @@ func budgetLineSpokenResponse(
     do {
         token = try await accessToken()
     } catch {
+        Log.intents.warning(
+            "Intent run while signed out", attributes: ["intent.service": .string("budget_line")])
         return "Open Nest and sign in to check your budget."
     }
 
@@ -147,8 +155,11 @@ func budgetLineSpokenResponse(
         let response = try await service.lookUp(query: query, accessToken: token)
         return BudgetLinePhrasing.spokenSummary(response, query: query)
     } catch BudgetLineServiceError.http(status: 401) {
+        Log.intents.warning("Intent session rejected", attributes: ["intent.service": .string("budget_line")])
         return "Open Nest and sign in to check your budget."
     } catch {
+        Log.intents.failure(
+            "Intent request failed", error, attributes: ["intent.service": .string("budget_line")])
         return "Couldn't reach Nest just now. Try again in a moment."
     }
 }

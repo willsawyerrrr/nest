@@ -59,6 +59,17 @@ enum NotificationResponse: Equatable, Sendable {
     case flagWrongCategory(transactionID: String)
     case ignore
 
+    /// The case's name, for logs: never the transaction it names.
+    var name: String {
+        switch self {
+        case .open: "open"
+        case .dismissGiftCandidate: "dismiss_gift_candidate"
+        case .markReviewed: "mark_reviewed"
+        case .flagWrongCategory: "flag_wrong_category"
+        case .ignore: "ignore"
+        }
+    }
+
     /// The response for the action the member chose. A tap and the link action
     /// open the payload's destination; the dismiss action needs the payload's
     /// non-empty `transactionId`, and the review actions a uuid one.

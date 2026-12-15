@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 import GoogleSignIn
 import Observation
+import OpenTelemetryApi
 
 /// Observable wrapper around `supabaseAuth` for the SwiftUI layer: a coarse
 /// session state plus the native Google sign-in entry point.
@@ -46,7 +47,13 @@ final class AuthModel {
     func start() {
         guard observation == nil else { return }
         observation = Task { [weak self] in
-            for await (_, session) in supabaseAuth.authStateChanges {
+            for await (event, session) in supabaseAuth.authStateChanges {
+                Log.auth.info(
+                    "Auth state changed",
+                    attributes: [
+                        "auth.event": .string(event.rawValue),
+                        "auth.signed_in": .bool(session != nil),
+                    ])
                 self?.state = session == nil ? .signedOut : .signedIn
             }
         }
@@ -61,6 +68,7 @@ final class AuthModel {
         lastError = nil
         isSigningIn = true
         defer { isSigningIn = false }
+        Log.auth.info("Sign-in started")
         do {
             guard let presenter = Self.presenter() else {
                 throw AuthError.noPresenter
@@ -84,11 +92,13 @@ final class AuthModel {
                 )
             )
             state = .signedIn
+            Log.auth.info("Signed in")
         } catch let error as NSError
             where error.domain == kGIDSignInErrorDomain && error.code == GIDSignInError.canceled.rawValue
         {
-            // The member dismissed the sign-in sheet.
+            Log.auth.info("Sign-in cancelled")
         } catch {
+            Log.auth.failure("Sign-in failed", error)
             lastError = error.localizedDescription
         }
     }

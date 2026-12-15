@@ -1,10 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import { ActionIcon, CloseButton, Flex, Group, Select, Stack, TextInput } from '@mantine/core'
+import { Stack } from '@mantine/core'
 import { budgetOverview, type MemberAllowance } from '@nest/plan'
 import type { BudgetLine, BudgetLineInput } from '../hooks/useBudgetLines'
 import { useConfirmDelete } from '../hooks/useConfirmDelete'
 import { useInlineEditing } from '../hooks/useInlineEditing'
-import { useSortPreference } from '../hooks/useSortPreference'
 import { allowanceChoices, toPlanBudgetLine } from '../lib/allowances'
 import { BUDGET_GROUPS } from '../lib/budgetGroups'
 import {
@@ -14,11 +13,10 @@ import {
   type BudgetLineRetirement,
 } from '../lib/budgetLineLifespan'
 import { resolveRoute } from '../lib/budgetLineRoute'
-import { budgetLineSearch, visibleBudgetLines, type BudgetLineSortKey } from '../lib/budgetLineSort'
+import { visibleBudgetLines } from '../lib/budgetLineSort'
 import type { BudgetGroup } from '../lib/domain'
-import type { SortPreference } from '../lib/sort'
-import type { GroupSpend, ItemSpend } from '../lib/spend'
 import { AddButton } from './AddButton'
+import { BudgetLineFilters, useBudgetLineFilters } from './BudgetLineFilters'
 import { BudgetLineForm } from './BudgetLineForm'
 import { BudgetLineItem, type DerivedSource } from './BudgetLineItem'
 import { BudgetLineRetireForm } from './BudgetLineRetireForm'
@@ -67,33 +65,10 @@ interface BudgetLineListProps {
   onRetire?: ((id: string, retirement: BudgetLineRetirement) => Promise<void>) | undefined
   /** Changes a line from a date. Omitted in planning mode. */
   onChangeFrom?: ((id: string, day: string, input: BudgetLineInput) => Promise<void>) | undefined
-  /** Each line's and group's actual spend; omitted shows none. */
-  spend?: BudgetLineSpend | undefined
-  /** Each group's subtotal in place of today's plan, as for an earlier fortnight. */
-  subtotalFor?: ((group: BudgetGroup) => number) | undefined
-  /** Whether a line is still live and so editable; a stopped line is read-only. */
-  isLive?: ((line: BudgetLine) => boolean) | undefined
-  /** Opens a line's spend rules; omitted, as in planning mode, shows no rules control. */
-  onRules?: ((line: BudgetLine) => void) | undefined
-}
-
-/** A line's and a group's actual spend, null while it loads. */
-export interface BudgetLineSpend {
-  line: (line: BudgetLine) => ItemSpend | null
-  group: (group: BudgetGroup, plannedCents: number) => GroupSpend | null
 }
 
 /** Which add form is open: the top-level item form or a per-group line form. */
 type AddContext = { kind: 'item' } | { kind: 'group'; group: BudgetGroup }
-
-const SORT_STORAGE_KEY = 'budget-line-sort'
-const DEFAULT_SORT: SortPreference<BudgetLineSortKey> = { key: 'default', direction: 'asc' }
-
-const SORT_OPTIONS: { value: BudgetLineSortKey; label: string }[] = [
-  { value: 'default', label: 'Default' },
-  { value: 'name', label: 'Name' },
-  { value: 'amount', label: 'Amount' },
-]
 
 /**
  * The household's budget lines grouped by the five groups, each group showing a
@@ -123,10 +98,6 @@ export function BudgetLineList({
   onDelete,
   onRetire,
   onChangeFrom,
-  spend,
-  subtotalFor,
-  isLive = () => true,
-  onRules,
 }: BudgetLineListProps) {
   // Account name lookup for each line's route badge and its icon.
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]))
@@ -167,36 +138,17 @@ export function BudgetLineList({
   const { confirm, modal } = useConfirmDelete()
   const addingItem = adding?.kind === 'item'
   const addingGroup = adding?.kind === 'group' ? adding.group : null
-  const [query, setQuery] = useState('')
-  const {
-    key: sortKey,
-    direction: sortDirection,
-    setKey,
-    toggleDirection,
-  } = useSortPreference(SORT_STORAGE_KEY, DEFAULT_SORT)
+  const filters = useBudgetLineFilters()
+  const { search } = filters
 
   const startAdding = (group: BudgetGroup) => startAddingContext({ kind: 'group', group })
   const startAddingItem = () => startAddingContext({ kind: 'item' })
 
-  const search = budgetLineSearch(query)
   const searching = search !== ''
   const isOwnAllowanceLine = (line: BudgetLine) =>
     ownAllowance != null && line.allowance_member_id === ownAllowanceMemberId
 
   const renderLine = (line: BudgetLine) => {
-    const lineSpend = spend?.line(line)
-    const rules = onRules && (() => onRules(line))
-    if (!isLive(line)) {
-      return (
-        <BudgetLineItem
-          key={line.id}
-          line={line}
-          route={resolveRoute(line, goals, accountNames, allowanceNames)}
-          spend={lineSpend}
-          onRules={rules}
-        />
-      )
-    }
     const breakdown = line.breakdown_id ? breakdownsById.get(line.breakdown_id) : undefined
     // A gift line is derived off `is_gift_line` (no breakdown); a generic
     // line is derived off its owning breakdown. Either edits inline: a
@@ -243,8 +195,6 @@ export function BudgetLineList({
           source={source}
           startsOn={upcomingStart(line, today)}
           onEdit={onUpdateDerivedLine ? () => startEditing(line.id) : undefined}
-          spend={lineSpend}
-          onRules={rules}
         />
       )
     }
@@ -297,8 +247,6 @@ export function BudgetLineList({
         line={line}
         route={resolveRoute(line, goals, accountNames, allowanceNames)}
         startsOn={upcomingStart(line, today)}
-        spend={lineSpend}
-        onRules={rules}
         onEdit={() => startEditing(line.id)}
         onDelete={
           hasCountedSpend
@@ -318,40 +266,7 @@ export function BudgetLineList({
   return (
     <Stack gap="lg">
       <AddButton label="Add item" onClick={startAddingItem} />
-      <Flex
-        direction={{ base: 'column', sm: 'row' }}
-        gap="sm"
-        align={{ sm: 'flex-end' }}
-        wrap="wrap"
-      >
-        <TextInput
-          aria-label="Search budget items"
-          placeholder="Search budget items"
-          value={query}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-          rightSection={
-            query ? <CloseButton aria-label="Clear search" onClick={() => setQuery('')} /> : null
-          }
-          style={{ flexGrow: 1 }}
-        />
-        <Group gap="xs" wrap="nowrap">
-          <Select
-            aria-label="Sort by"
-            data={SORT_OPTIONS}
-            value={sortKey}
-            onChange={(value) => value && setKey(value as BudgetLineSortKey)}
-            allowDeselect={false}
-          />
-          <ActionIcon
-            variant="default"
-            size="lg"
-            aria-label="Toggle sort direction"
-            onClick={toggleDirection}
-          >
-            {sortDirection === 'asc' ? '↑' : '↓'}
-          </ActionIcon>
-        </Group>
-      </Flex>
+      <BudgetLineFilters filters={filters} />
 
       {addingItem && (
         <BudgetLineForm
@@ -371,18 +286,12 @@ export function BudgetLineList({
         const groupLines = lines.filter(
           (line) => line.line_group === group && !isOwnAllowanceLine(line),
         )
-        const subtotal = subtotalFor ? subtotalFor(group) : overview.groups[group]
-        const visibleLines = visibleBudgetLines(groupLines, search, sortKey, sortDirection)
+        const visibleLines = visibleBudgetLines(groupLines, search, filters.key, filters.direction)
         if (searching && visibleLines.length === 0) {
           return null
         }
         return (
-          <GroupSection
-            key={group}
-            title={label}
-            subtotalCents={subtotal}
-            spend={spend?.group(group, subtotal)}
-          >
+          <GroupSection key={group} title={label} subtotalCents={overview.groups[group]}>
             {group === 'discretionary' && !searching && discretionaryHeader}
             {!searching && groupLines.length === 0 && addingGroup !== group && (
               <EmptyState>No {label.toLowerCase()} items yet.</EmptyState>

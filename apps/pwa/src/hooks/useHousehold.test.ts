@@ -2,12 +2,12 @@ import { createElement, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useHousehold } from './useHousehold'
+import { useHousehold, validHouseholdName } from './useHousehold'
 
 const { builder, rpcMock, invokeMock, getUser } = await vi.hoisted(async () => {
   const { makeSupabaseBuilder } = await import('../test/supabaseBuilder')
   return {
-    builder: makeSupabaseBuilder(['select', 'eq', 'order']),
+    builder: makeSupabaseBuilder(['select', 'update', 'eq', 'order']),
     rpcMock: vi.fn((): Promise<{ data: unknown; error: unknown }> =>
       Promise.resolve({ data: 'h1', error: null }),
     ),
@@ -63,6 +63,40 @@ describe('useHousehold', () => {
       await result.current.revokeInviteCode()
     })
     expect(rpcMock).toHaveBeenCalledWith('revoke_invite_code')
+  })
+
+  it('renames the household to the trimmed name, refetching after', async () => {
+    const { result } = renderHook(() => useHousehold(), { wrapper })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    const invalidateSpy = vi.spyOn(client, 'invalidateQueries')
+
+    await act(async () => {
+      await result.current.renameHousehold('h1', '  The Burrow  ')
+    })
+    expect(builder.update).toHaveBeenCalledWith({ name: 'The Burrow' })
+    expect(builder.eq).toHaveBeenCalledWith('id', 'h1')
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['households'] })
+  })
+
+  it('refuses a blank or overlong name before any request', async () => {
+    const { result } = renderHook(() => useHousehold(), { wrapper })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    builder.update.mockClear()
+
+    for (const name of ['   ', 'a'.repeat(101)]) {
+      await expect(result.current.renameHousehold('h1', name)).rejects.toThrow()
+    }
+    expect(builder.update).not.toHaveBeenCalled()
+  })
+
+  it('refuses a rename that updates no household', async () => {
+    const { result } = renderHook(() => useHousehold(), { wrapper })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    builder.result = { data: [], error: null }
+    await expect(result.current.renameHousehold('h1', 'Home')).rejects.toThrow()
+    builder.result = { data: null, error: new Error('update failed') }
+    await expect(result.current.renameHousehold('h1', 'Home')).rejects.toThrow('update failed')
   })
 
   it('creates and joins a household, invalidating the new household’s budget lines', async () => {
@@ -144,5 +178,14 @@ describe('useHousehold', () => {
     await expect(result.current.revokeInviteCode()).rejects.toThrow('rpc failed')
     await expect(result.current.createHousehold('Home', 'Will')).rejects.toThrow('rpc failed')
     await expect(result.current.joinHousehold('CODE', 'Will')).rejects.toThrow('rpc failed')
+  })
+})
+
+describe('validHouseholdName', () => {
+  it('trims the name and holds it to 1 to 100 characters', () => {
+    expect(validHouseholdName('  Home ')).toBe('Home')
+    expect(validHouseholdName('a'.repeat(100))).toBe('a'.repeat(100))
+    expect(validHouseholdName(' ')).toBeNull()
+    expect(validHouseholdName('a'.repeat(101))).toBeNull()
   })
 })

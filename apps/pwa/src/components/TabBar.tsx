@@ -49,6 +49,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: 'Review',
     items: [
+      { path: '/spending', label: 'Spending' },
       { path: '/transactions/review', label: 'To review' },
       { path: '/transactions', label: 'Transactions' },
       { path: '/transactions/payees', label: 'Payees' },

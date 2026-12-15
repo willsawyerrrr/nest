@@ -96,6 +96,9 @@ const SplitsSection = lazy(() =>
 const RuleOrderSection = lazy(() =>
   import('./routes/RuleOrderSection').then((m) => ({ default: m.RuleOrderSection })),
 )
+const SpendingSection = lazy(() =>
+  import('./routes/SpendingSection').then((m) => ({ default: m.SpendingSection })),
+)
 const SummarySection = lazy(() =>
   import('./routes/SummarySection').then((m) => ({ default: m.SummarySection })),
 )
@@ -204,6 +207,7 @@ function AuthedApp({ session }: { session: Session }) {
     createInviteCode,
     revokeInviteCode,
     leaveHousehold,
+    renameHousehold,
   } = useHousehold()
 
   if (loading) {
@@ -223,6 +227,7 @@ function AuthedApp({ session }: { session: Session }) {
       onCreateInviteCode={createInviteCode}
       onRevokeInviteCode={revokeInviteCode}
       onLeaveHousehold={leaveHousehold}
+      onRenameHousehold={renameHousehold}
     />
   )
 }
@@ -233,12 +238,14 @@ function HouseholdApp({
   onCreateInviteCode,
   onRevokeInviteCode,
   onLeaveHousehold,
+  onRenameHousehold,
 }: {
   household: Household
   session: Session
   onCreateInviteCode: () => Promise<void>
   onRevokeInviteCode: () => Promise<void>
   onLeaveHousehold: () => Promise<void>
+  onRenameHousehold: (id: string, name: string) => Promise<void>
 }) {
   return (
     <HouseholdProvider householdId={household.id} timeZone={household.timezone}>
@@ -249,6 +256,7 @@ function HouseholdApp({
           onCreateInviteCode={onCreateInviteCode}
           onRevokeInviteCode={onRevokeInviteCode}
           onLeaveHousehold={onLeaveHousehold}
+          onRenameHousehold={onRenameHousehold}
         />
       </PlanningModeProvider>
     </HouseholdProvider>
@@ -261,12 +269,14 @@ function HouseholdShell({
   onCreateInviteCode,
   onRevokeInviteCode,
   onLeaveHousehold,
+  onRenameHousehold,
 }: {
   household: Household
   session: Session
   onCreateInviteCode: () => Promise<void>
   onRevokeInviteCode: () => Promise<void>
   onLeaveHousehold: () => Promise<void>
+  onRenameHousehold: (id: string, name: string) => Promise<void>
 }) {
   const { active: planningActive } = usePlanningMode()
   const native = isNativeShell()
@@ -297,6 +307,7 @@ function HouseholdShell({
             <Route path="/equity" element={<EquitySection />} />
             <Route path="/investments" element={<InvestmentsSection />} />
             <Route path="/gifts" element={<GiftsSection />} />
+            <Route path="/spending" element={<SpendingSection />} />
             <Route path="/transactions" element={<TransactionsSection />} />
             <Route path="/transactions/review" element={<TransactionReviewSection />} />
             <Route path="/transactions/payees" element={<PayeesSection />} />
@@ -312,6 +323,7 @@ function HouseholdShell({
                   onCreateInviteCode={onCreateInviteCode}
                   onRevokeInviteCode={onRevokeInviteCode}
                   onLeaveHousehold={onLeaveHousehold}
+                  onRenameHousehold={onRenameHousehold}
                 />
               }
             />

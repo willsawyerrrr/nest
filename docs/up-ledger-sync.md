@@ -309,7 +309,9 @@ rows and review form appear on the [transactions list](#transactions-list-transa
 which shows every transaction rather than only those awaiting review.
 
 Each row (`components/TransactionRow.tsx`, shared with the transactions list)
-shows the description, signed amount, account, date, a `Pending` pill while Up
+shows the description, signed amount, account, `Covered from <saver>` for a
+purchase Up covered from a saver (`Covered from a saver` where the member cannot
+see it), date, a `Pending` pill while Up
 holds it, a `Transfer` pill for a transfer, a `Wrong category` pill while a
 member's flag from the review notification awaits a fix (changing the category,
 or Looks right, clears it), its Up category (`Parent › Child` from `up_category`), and
@@ -335,8 +337,8 @@ A transaction that has a deduction shows a `Deduction` pill and no button, and
 the database refuses a second deduction on it. The deduction shows
 `From <description> · <date>` beneath its row.
 
-Every row with a `deep_link_url` also carries **Open in Up**: Up's API exposes
-no cover data, so fixing a cover happens in Up. A refused category change leaves
+Every row with a `deep_link_url` also carries **Open in Up**: Nest cannot change
+a cover, so fixing one happens in Up. A refused category change leaves
 the transaction unreviewed and renders Nest's own copy per `up-categorise` code
 (`up_not_connected` and `up_auth_failed` link to Connections). That includes
 `save_failed`: Up took the category but Nest's copy did not, so the transaction
@@ -581,9 +583,9 @@ Purely PostgREST + RLS (no new edge functions): the household already reads
 ## 3. Reconcile actual spend vs budget
 
 Every spend transaction counts toward a **target**: a budget item, a member's
-allowance, or Not budgeted. The native Spending screen shows each item's,
+allowance, or Not budgeted. The Spending screen, native and PWA, shows each item's,
 allowance's and group's actual beside its plan, and Not budgeted's total, from
-the per-target reads below, as does the PWA's Budget screen. The plan stays plan-only — nothing about a line or
+the per-target reads below. The plan stays plan-only — nothing about a line or
 the buffer moves with spend.
 
 ### Decisions
@@ -740,13 +742,15 @@ the buffer moves with spend.
   and write a choice through `set_transaction_spend_target` /
   `clear_transaction_spend_target`. See
   [`native-screens.md`](native-screens.md#budget-and-allowance).
-- The PWA's Budget and Allowance screens read the same per-target view:
+- The PWA's Spending (`routes/SpendingSection.tsx`) and Allowance screens read
+  the same per-target view:
   `useActualSpend` places the fortnight from the stored inflows
   (`baselineInflows`, never the planning sandbox) and reads
   `actual_spend_by_target` for each distinct period through React Query, keyed
   by its range; `lib/spend.ts` mirrors `SpendWindow`, `BudgetSpendPeriods` and
   `BudgetSpendPresentation`. Stepping back lists the lines in the plan during
-  that fortnight, prorated, stopped ones read-only. A budget-line write
+  that fortnight, prorated, each one that started or stopped within it saying
+  so, and only those still live offering their rules. A budget-line write
   refetches the spend. Outside planning mode each item, the member's own
   allowance and Not budgeted (from the fortnight bar) open `SpendRulesModal`,
   read and written by `useSpendRules` over the same views and RPCs as the

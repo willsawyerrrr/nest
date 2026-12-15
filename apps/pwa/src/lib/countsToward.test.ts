@@ -192,6 +192,9 @@ describe('failure copy', () => {
     expect(countsTowardFailure({ message: 'spend_target_inactive' })).toMatch(/isn’t live/)
     expect(countsTowardFailure({ message: 'spend_target_invalid' })).toMatch(/can’t be sent/)
     expect(countsTowardFailure({ message: 'transaction_not_spend' })).toMatch(/isn’t spend/)
+    expect(countsTowardFailure({ message: 'allowance_sole_member' })).toBe(
+      'A household with one member budgets with plain items, not an allowance.',
+    )
     expect(countsTowardFailure({ message: 'Some upstream detail' })).toBe(
       'Could not save where this counts. Please try again.',
     )
@@ -208,6 +211,9 @@ describe('failure copy', () => {
     )
     expect(payeeRuleFailure({ message: 'spend_target_inactive' })).toBe(
       'This item has stopped by that day.',
+    )
+    expect(payeeRuleFailure({ message: 'allowance_sole_member' })).toBe(
+      'A household with one member budgets with plain items, not an allowance.',
     )
     expect(payeeRuleFailure(new Error('down'))).toBe('Could not save this rule. Please try again.')
   })

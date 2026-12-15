@@ -3,7 +3,12 @@ import { NumberInput, Select } from '@mantine/core'
 import { annualCents } from '@nest/plan'
 import { useFormSubmit } from '../hooks/useFormSubmit'
 import type { MemberAllowance, MemberAllowanceInput } from '../hooks/useMemberAllowances'
-import { ALLOWANCE_BELOW_DRAWN, isAllowanceOverdrawn } from '../lib/allowances'
+import {
+  ALLOWANCE_BELOW_DRAWN,
+  isAllowanceOverdrawn,
+  isAllowanceSoleMember,
+  SOLE_MEMBER_ALLOWANCE,
+} from '../lib/allowances'
 import type { Frequency } from '../lib/domain'
 import { FREQUENCY_OPTIONS } from '../lib/frequency'
 import { centsToDollars, dollarsToCents } from '../lib/money'
@@ -55,7 +60,9 @@ export function MemberAllowanceForm({
     errorMessage: (thrown) =>
       isAllowanceOverdrawn(thrown)
         ? ALLOWANCE_BELOW_DRAWN
-        : 'Could not save this allowance. Please try again.',
+        : isAllowanceSoleMember(thrown)
+          ? SOLE_MEMBER_ALLOWANCE
+          : 'Could not save this allowance. Please try again.',
     onSubmit,
     buildInput: (): MemberAllowanceInput => ({
       amount_cents: cents ?? 0,

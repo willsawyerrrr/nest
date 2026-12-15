@@ -79,6 +79,9 @@ vi.mock('./routes/TransactionsSection', () => ({
 vi.mock('./routes/TransactionReviewSection', () => ({
   TransactionReviewSection: () => <div>TransactionReviewSection</div>,
 }))
+vi.mock('./routes/SpendingSection', () => ({
+  SpendingSection: () => <div>SpendingSection</div>,
+}))
 vi.mock('./routes/PayeesSection', () => ({ PayeesSection: () => <div>PayeesSection</div> }))
 vi.mock('./routes/TaxSection', () => ({ TaxSection: () => <div>TaxSection</div> }))
 vi.mock('./routes/DeductionsSection', () => ({
@@ -133,6 +136,7 @@ function householdResult(overrides: Partial<UseHouseholdResult> = {}): UseHouseh
     createHousehold: vi.fn().mockResolvedValue(undefined),
     joinHousehold: vi.fn().mockResolvedValue(undefined),
     createInviteCode: vi.fn().mockResolvedValue(undefined),
+    renameHousehold: vi.fn().mockResolvedValue(undefined),
     revokeInviteCode: vi.fn().mockResolvedValue(undefined),
     leaveHousehold: vi.fn().mockResolvedValue(undefined),
     ...overrides,
@@ -259,6 +263,7 @@ describe('App', () => {
     ['/gifts', 'GiftsSection'],
     ['/transactions', 'TransactionsSection'],
     ['/transactions/review', 'TransactionReviewSection'],
+    ['/spending', 'SpendingSection'],
     ['/transactions/payees', 'PayeesSection'],
     ['/allowance', 'AllowanceSection'],
     ['/breakdowns', 'BreakdownsSection'],

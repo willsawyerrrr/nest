@@ -195,7 +195,8 @@ Both screens edit as the PWA does, inline in place of the row
   year than is left (counting back what the line already draws) shows the fixed
   overdraw copy and cannot be saved; a database `allowance_overdrawn` refusal
   (`NestError.refusal`) shows the same copy. Edit and delete (behind "Delete budget
-  item?") sit on each manual line; a line with a management link opens it.
+  item?") sit on each manual line; a line with a management link opens it from
+  an icon right after its name, leaving the amounts aligned.
   A manual line can be priced in another currency: once `exchange_rate` holds a
   rate, a **Currency** picker (AUD first, then each rate's currency) sits before
   the amount, whose prefix becomes the currency code, and a note under it gives
@@ -263,8 +264,8 @@ from Budget and Spending; the sidebar's detail pane is a `NavigationStack` for t
 
 ## Spending
 
-`Route.spending` (`/spending`, the first item of the Review nav group; native
-only, the PWA shows the same spend on its Budget tab) is native
+`Route.spending` (`/spending`, the first item of the Review nav group, as in
+the PWA) is native
 (`SpendingScreen`): actual spend against the plan. It lists Budget's five groups
 with their planned subtotals, and Budget's search box and sort, over
 `BudgetViewModel` for the plan and `ActualSpendViewModel` for the spend. Each
@@ -969,6 +970,9 @@ the `households_name_valid` limits). It patches `households.name` by id through
 `NestData.update`, which invalidates `households`, so every screen reading the
 household picks up the new name, then reloads. A failed rename shows an alert with the
 `NestError`'s fixed copy.
+The PWA's Rename opens a dialog with the same copy and limits (`validHouseholdName`),
+patching `households.name` through `useHousehold`'s `renameHousehold` and refetching;
+a failed rename keeps the dialog open with "Couldn't rename the household".
 
 Sign out unregisters the push token and clears the native session, as the web
 view's `nestAuth` request does. The invite card shows the code, a Copy button

@@ -3,6 +3,7 @@ import { Alert, Button, Code, CopyButton, Group, Stack, Text, Title } from '@man
 import { AppCard } from './AppCard'
 import { ConfirmDeleteModal } from './ConfirmDeleteModal'
 import { PageSection } from './PageSection'
+import { RenameHouseholdModal } from './RenameHouseholdModal'
 
 interface HouseholdScreenProps {
   householdName: string
@@ -15,6 +16,7 @@ interface HouseholdScreenProps {
   /** Whether the household has another member, so there is a household to leave. */
   canLeave: boolean
   onLeave: () => Promise<void>
+  onRenameHousehold: (name: string) => Promise<void>
 }
 
 /** Describes when an active invite code lapses, e.g. "Expires in 3 days". */
@@ -33,9 +35,9 @@ function leaveMessage(householdName: string): string {
 }
 
 /**
- * Presentational household settings: household name, signed-in email, sign
- * out, the partner invite code (create, regenerate, or revoke), and, while the
- * household has another member, leaving it.
+ * Presentational household settings: household name with rename, signed-in
+ * email, sign out, the partner invite code (create, regenerate, or revoke), and,
+ * while the household has another member, leaving it.
  */
 export function HouseholdScreen({
   householdName,
@@ -47,7 +49,9 @@ export function HouseholdScreen({
   onRevokeInviteCode,
   canLeave,
   onLeave,
+  onRenameHousehold,
 }: HouseholdScreenProps) {
+  const [renaming, setRenaming] = useState(false)
   const [confirmingLeave, setConfirmingLeave] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [leaveFailed, setLeaveFailed] = useState(false)
@@ -82,6 +86,14 @@ export function HouseholdScreen({
           <Title order={1} ta="center">
             {householdName}
           </Title>
+          <Button
+            size="xs"
+            variant="light"
+            aria-label="Rename household"
+            onClick={() => setRenaming(true)}
+          >
+            Rename
+          </Button>
           <Text c="dimmed">Signed in as {email}</Text>
           <Button variant="default" fullWidth onClick={onSignOut}>
             Sign out
@@ -187,6 +199,13 @@ export function HouseholdScreen({
           />
         </AppCard>
       )}
+
+      <RenameHouseholdModal
+        opened={renaming}
+        currentName={householdName}
+        onRename={onRenameHousehold}
+        onClose={() => setRenaming(false)}
+      />
     </PageSection>
   )
 }

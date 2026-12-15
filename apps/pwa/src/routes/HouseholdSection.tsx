@@ -10,12 +10,14 @@ export function HouseholdSection({
   onCreateInviteCode,
   onRevokeInviteCode,
   onLeaveHousehold,
+  onRenameHousehold,
 }: {
   household: Household
   session: Session
   onCreateInviteCode: () => Promise<void>
   onRevokeInviteCode: () => Promise<void>
   onLeaveHousehold: () => Promise<void>
+  onRenameHousehold: (id: string, name: string) => Promise<void>
 }) {
   const { members } = useMembers()
   return (
@@ -29,6 +31,7 @@ export function HouseholdSection({
       onRevokeInviteCode={onRevokeInviteCode}
       canLeave={(members?.length ?? 0) > 1}
       onLeave={onLeaveHousehold}
+      onRenameHousehold={(name) => onRenameHousehold(household.id, name)}
     />
   )
 }

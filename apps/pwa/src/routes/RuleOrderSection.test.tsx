@@ -38,10 +38,10 @@ describe('RuleOrderSection', () => {
     expect(hooks.move).toHaveBeenCalledWith(['r2', 'r1'])
   })
 
-  it('returns to Budget otherwise', () => {
+  it('returns to Spending otherwise', () => {
     renderAt({ from: '/elsewhere' })
-    expect(hooks.screenProps).toMatchObject({ backTo: '/budget', backLabel: 'Budget' })
+    expect(hooks.screenProps).toMatchObject({ backTo: '/spending', backLabel: 'Spending' })
     renderAt(null)
-    expect(hooks.screenProps).toMatchObject({ backTo: '/budget', backLabel: 'Budget' })
+    expect(hooks.screenProps).toMatchObject({ backTo: '/spending', backLabel: 'Spending' })
   })
 })

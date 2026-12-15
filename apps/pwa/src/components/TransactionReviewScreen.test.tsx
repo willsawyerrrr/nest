@@ -76,6 +76,23 @@ describe('TransactionReviewScreen', () => {
     )
   })
 
+  it('names the saver Up covered a purchase from', () => {
+    renderScreen({
+      accountNames: { a1: 'Spending', s1: 'Rainy Day' },
+      transactions: [
+        makeReviewTransaction({ id: 't1', covered_from_account_id: 's1' }),
+        makeReviewTransaction({ id: 't2', covered_from_account_id: 'hidden' }),
+      ],
+    })
+    const [named, hidden] = screen.getAllByTestId('transaction-row')
+    expect(
+      within(named!).getByText('Spending · Covered from Rainy Day · 20 Nov 2026'),
+    ).toBeInTheDocument()
+    expect(
+      within(hidden!).getByText('Spending · Covered from a saver · 20 Nov 2026'),
+    ).toBeInTheDocument()
+  })
+
   it('marks a transfer', () => {
     renderScreen({ transactions: [makeReviewTransaction({ kind: 'transfer' })] })
     expect(within(screen.getByTestId('transaction-row')).getByText('Transfer')).toBeInTheDocument()

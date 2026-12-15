@@ -157,11 +157,11 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   `accounts_with_balance`). A partner joins via a temporary, opt-in, single-use
   invite code (`create_invite_code` mints one, `join_household` redeems and
   consumes it, `revoke_invite_code` clears it); no email infrastructure. Any
-  member renames the household from the native Household screen (a direct
+  member renames the household from the Household screen, native or PWA (a direct
   `households` update under the members' update policy; `households_name_valid`
   holds the name non-blank and at most 100 characters). A member
   of a household with someone else in it can leave it from the Household screen,
-  native or web (`leave-household`, then `leave_household`): they keep their member id
+  native or PWA (`leave-household`, then `leave_household`): they keep their member id
   and take everything they own into a new household of their own (copying the
   timezone) — income, payslips, tax and super, HELP debt, deductions, equity,
   trades, their own accounts (and a super account only their super profile links)
@@ -839,9 +839,9 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   each active recurring inflow (taxes and salary sacrifice attributed across
   taxable inflows pro rata to gross; non-taxable bear none), draws a
   negative buffer as a Shortfall source, scales every node and ribbon
-  by one value-to-pixel factor, and can drill into budget lines. The native
-  Budget screen shows the plan alone; the native Spending screen (`/spending`,
-  in the nav's Review group) shows each group's actual spend for a fortnight on the
+  by one value-to-pixel factor, and can drill into budget lines. The
+  Budget screen shows the plan alone; the Spending screen (`/spending`,
+  in the nav's Review group, native and PWA) shows each group's actual spend for a fortnight on the
   household's pay cycle (stepped from the earliest confirmed salary/wage payday,
   else 2020-07-01, from the stored inflows so planning mode never moves it;
   steppers back and forward to today's) beside its planned subtotal, as spent
@@ -864,7 +864,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   (`/transactions/payees`, native and PWA) lists the past three months by payee
   (`payee_spend`), largest first, sending a payee somewhere as a rule backdated
   over them (`payee_spend_choices` counts the choices, both SECURITY INVOKER).
-  The PWA's Budget and Allowance screens show the same actual spend (fortnight
+  The PWA's Spending and Allowance screens show the same actual spend (fortnight
   bar, group, item and allowance lines, Not budgeted) and the same rules sheets,
   with Rule order as its own page (`/budget/rules/order`), and its review,
   Transactions and Payees screens carry the same picker, prompts and rules.
@@ -893,7 +893,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   Every item has a lifespan, `budget_line.starts_on` (default today, backdated
   or future) to the optional `retired_on`: today's plan, the buffer, pay splits,
   goal funding, Siri and the calendar feed count only the items active today, a
-  future item shows as "starts <date>", the native Spending screen stepped back to
+  future item shows as "starts <date>", the Spending screen stepped back to
   an earlier fortnight lists and totals the items active in it (each prorated by
   its days there), and spend counts toward an item only
   within its lifespan (choices outside it refused). An item spending has

@@ -64,7 +64,7 @@ enum RouteContent {
     case web(path: String)
 }
 
-/// Every destination the PWA serves and the native-only Spending, keyed by path.
+/// Every destination the PWA serves, keyed by its path.
 enum Route: String, CaseIterable, Identifiable, Hashable {
     case summary = "/summary"
     case inflows = "/inflows"

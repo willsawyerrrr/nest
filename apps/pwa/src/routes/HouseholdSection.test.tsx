@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { describe, expect, it, vi } from 'vitest'
 import type { Household } from '../hooks/useHousehold'
-import { render, screen } from '../test/render'
+import { fireEvent, render, screen, within } from '../test/render'
 import { HouseholdSection } from './HouseholdSection'
 
 const hooks = vi.hoisted(() => ({
@@ -27,6 +27,7 @@ function renderSection(overrides: Partial<Parameters<typeof HouseholdSection>[0]
       onCreateInviteCode={vi.fn()}
       onRevokeInviteCode={vi.fn()}
       onLeaveHousehold={vi.fn()}
+      onRenameHousehold={vi.fn()}
       {...overrides}
     />,
   )
@@ -85,5 +86,19 @@ describe('HouseholdSection', () => {
     hooks.members = null
     renderSection()
     expect(screen.queryByRole('button', { name: 'Leave household' })).not.toBeInTheDocument()
+  })
+
+  it('renames the household it shows', async () => {
+    const onRenameHousehold = vi.fn(() => Promise.resolve())
+    renderSection({ onRenameHousehold })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rename household' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Rename household' })
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Household name' }), {
+      target: { value: 'The Burrow' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    expect(onRenameHousehold).toHaveBeenCalledWith('h1', 'The Burrow')
   })
 })

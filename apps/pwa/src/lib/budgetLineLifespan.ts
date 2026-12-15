@@ -1,4 +1,4 @@
-import { isBudgetLineActive, isBudgetLineRetired } from '@nest/plan'
+import { isBudgetLineActive, isBudgetLineRetired, type PayPeriod } from '@nest/plan'
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import { formatIsoDate } from './dates'
 
@@ -37,6 +37,38 @@ export const LIFESPAN_COPY = {
 /** `Starts 1 Mar 2027`. */
 export function startsLabel(iso: string): string {
   return `Starts ${formatIsoDate(iso)}`
+}
+
+/** `Started 29 Jan 2026`. */
+export function startedLabel(iso: string): string {
+  return `Started ${formatIsoDate(iso)}`
+}
+
+/** `Stopped 18 Nov 2026`. */
+export function stoppedLabel(iso: string): string {
+  return `Stopped ${formatIsoDate(iso)}`
+}
+
+/**
+ * Any start or stop day a line shows on the Spending screen: today, the day a
+ * line not yet started starts; viewing an earlier `period`, the day it started
+ * or stopped within it. Null with none.
+ */
+export function lifespanNote(
+  line: Pick<BudgetLine, 'starts_on' | 'retired_on'>,
+  today: string,
+  period: PayPeriod | null,
+): string | null {
+  const notes = period
+    ? [
+        line.starts_on > period.periodStart ? startedLabel(line.starts_on) : null,
+        line.retired_on !== null && line.retired_on <= period.periodEnd
+          ? stoppedLabel(line.retired_on)
+          : null,
+      ]
+    : [line.starts_on > today ? startsLabel(line.starts_on) : null]
+  const present = notes.filter((note) => note !== null)
+  return present.length > 0 ? present.join(' · ') : null
 }
 
 /** The lines listed for today: every line not yet retired, including one not yet started. */

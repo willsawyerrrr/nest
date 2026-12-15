@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   categoryGroups,
   categoryLabel,
+  coveredFromLabel,
   isGift,
   reviewErrorMessage,
   reviewErrorNeedsConnections,
@@ -59,6 +60,23 @@ describe('transactionLabel', () => {
   it("uses the transaction's description, or a generic label when unnamed", () => {
     expect(transactionLabel({ description: 'Cafe Lune' })).toBe('Cafe Lune')
     expect(transactionLabel({ description: '' })).toBe('Card purchase')
+  })
+})
+
+describe('coveredFromLabel', () => {
+  const names = { s1: 'Rainy Day' }
+
+  it('names the saver Up covered a purchase from, or a saver the member cannot see', () => {
+    expect(coveredFromLabel({ covered_from_account_id: 's1' }, names)).toBe(
+      'Covered from Rainy Day',
+    )
+    expect(coveredFromLabel({ covered_from_account_id: 'hidden' }, names)).toBe(
+      'Covered from a saver',
+    )
+  })
+
+  it('is null for an uncovered purchase', () => {
+    expect(coveredFromLabel({ covered_from_account_id: null }, names)).toBeNull()
   })
 })
 

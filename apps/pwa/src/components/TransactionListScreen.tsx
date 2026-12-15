@@ -164,7 +164,7 @@ export function TransactionListScreen({
               transaction={transaction}
               categories={categories}
               groups={groups}
-              accountName={accountNames[transaction.account_id] ?? null}
+              accountNames={accountNames}
               attribution={transactionAttribution(members, transaction)}
               deducted={deductedIds?.has(transaction.id) ?? false}
               countsToward={countsToward?.get(transaction.id)}

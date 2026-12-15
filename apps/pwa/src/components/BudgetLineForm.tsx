@@ -5,8 +5,10 @@ import { annualCents } from '@nest/plan'
 import type { BudgetLine, BudgetLineInput } from '../hooks/useBudgetLines'
 import { useFormSubmit } from '../hooks/useFormSubmit'
 import {
+  ALLOWANCE_SOLE_MEMBER,
   isAllowanceOverdrawn,
   ITEM_OVERDRAWS_ALLOWANCE,
+  SOLE_MEMBER_ALLOWANCE,
   type AllowanceChoice,
 } from '../lib/allowances'
 import { BUDGET_GROUPS } from '../lib/budgetGroups'
@@ -53,6 +55,8 @@ function saveFailureMessage(thrown: unknown): string {
       return LIFESPAN_COPY.changeBeforeStart
     case 'budget_line_retired':
       return LIFESPAN_COPY.alreadyRetired
+    case ALLOWANCE_SOLE_MEMBER:
+      return SOLE_MEMBER_ALLOWANCE
     default:
       return 'Could not save this budget item. Please try again.'
   }

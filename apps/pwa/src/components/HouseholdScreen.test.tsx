@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '../test/render'
+import { fireEvent, render, screen, waitFor, within } from '../test/render'
 import { HouseholdScreen } from './HouseholdScreen'
 
 function renderHousehold(overrides: Partial<Parameters<typeof HouseholdScreen>[0]> = {}) {
@@ -12,6 +12,8 @@ function renderHousehold(overrides: Partial<Parameters<typeof HouseholdScreen>[0
       inviteCodeExpiresAt={null}
       onCreateInviteCode={vi.fn()}
       onRevokeInviteCode={vi.fn()}
+      canLeave={false}
+      onLeave={vi.fn()}
       {...overrides}
     />,
   )
@@ -105,5 +107,59 @@ describe('HouseholdScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: /revoke/i }))
 
     expect(onRevokeInviteCode).toHaveBeenCalledOnce()
+  })
+
+  it('offers no leave action to the household’s only member', () => {
+    renderHousehold()
+
+    expect(screen.queryByRole('button', { name: /leave household/i })).not.toBeInTheDocument()
+  })
+
+  it('confirms what moves and what stays before leaving', async () => {
+    const onLeave = vi.fn(() => Promise.resolve())
+    renderHousehold({ canLeave: true, onLeave })
+
+    expect(
+      screen.getByText('Leave The Sawyers and take your own money with you into a new household.'),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Leave household' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Leave household?' })
+    expect(within(dialog).getByText(/Your income, payslips, tax and super/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/stay with The Sawyers\./)).toBeInTheDocument()
+    expect(
+      within(dialog).getByText(/Joint income is split by each person’s share\./),
+    ).toBeInTheDocument()
+    expect(onLeave).not.toHaveBeenCalled()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Leave' }))
+
+    expect(onLeave).toHaveBeenCalledOnce()
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Leave household?' })).not.toBeInTheDocument(),
+    )
+  })
+
+  it('stays put when the leave is cancelled', async () => {
+    const onLeave = vi.fn(() => Promise.resolve())
+    renderHousehold({ canLeave: true, onLeave })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Leave household' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Leave household?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+    expect(onLeave).not.toHaveBeenCalled()
+  })
+
+  it('reports a failed leave', async () => {
+    const onLeave = vi.fn(() => Promise.reject(new Error('leave_failed')))
+    renderHousehold({ canLeave: true, onLeave })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Leave household' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Leave household?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Leave' }))
+
+    expect(await screen.findByText('Couldn’t leave the household')).toBeInTheDocument()
+    expect(screen.getByText('Something went wrong. Please try again.')).toBeInTheDocument()
   })
 })

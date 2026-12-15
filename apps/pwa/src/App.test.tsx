@@ -134,6 +134,7 @@ function householdResult(overrides: Partial<UseHouseholdResult> = {}): UseHouseh
     joinHousehold: vi.fn().mockResolvedValue(undefined),
     createInviteCode: vi.fn().mockResolvedValue(undefined),
     revokeInviteCode: vi.fn().mockResolvedValue(undefined),
+    leaveHousehold: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   }
 }

@@ -160,8 +160,8 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   member renames the household from the native Household screen (a direct
   `households` update under the members' update policy; `households_name_valid`
   holds the name non-blank and at most 100 characters). A member
-  of a household with someone else in it can leave it from the native Household
-  screen (`leave-household`, then `leave_household`): they keep their member id
+  of a household with someone else in it can leave it from the Household screen,
+  native or web (`leave-household`, then `leave_household`): they keep their member id
   and take everything they own into a new household of their own (copying the
   timezone) — income, payslips, tax and super, HELP debt, deductions, equity,
   trades, their own accounts (and a super account only their super profile links)

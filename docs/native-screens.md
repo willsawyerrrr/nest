@@ -988,7 +988,10 @@ the household (the budget, breakdowns, goals, gifts, wishlist, joint accounts an
 household settings), and that joint income is split by each person's share. Leave calls
 the `leave-household` edge function, empties the row cache, and bumps
 `AuthModel.householdGeneration`, which `ContentView` keys the `NavigationShell` on, so
-every screen reloads into the new household. A failed leave shows a fixed alert.
+every screen reloads into the new household. A failed leave shows a fixed alert. The PWA's
+`HouseholdScreen` offers the same card and confirmation, with the same copy; there a
+successful leave resets every react-query query, so the household list reloads and
+every screen reads the new household.
 
 There is no engine figure and no parity fixture; `HouseholdPresentationTests`
 pin the copy, the day rounding, the timestamp parsing and the name limits, and

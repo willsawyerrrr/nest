@@ -27,6 +27,7 @@ import {
   upload,
 } from '../test/payslipForm'
 import { fireEvent, render, screen, waitFor } from '../test/render'
+import { enter } from '../test/userInput'
 import { PayslipForm } from './PayslipForm'
 
 beforeEach(resetPayslipAttachmentMocks)
@@ -137,7 +138,7 @@ describe('PayslipForm extraction', () => {
       />,
     )
 
-    await user.type(screen.getByLabelText('Gross'), '5000')
+    await enter(user, screen.getByLabelText('Gross'), '5000')
     await attach(user)
 
     expect(screen.getByLabelText('Gross')).toHaveValue('$5,000.00')
@@ -163,10 +164,10 @@ describe('PayslipForm extraction', () => {
 
     await attach(user)
 
-    await user.type(screen.getByLabelText('Salary sacrifice'), '50')
-    await user.type(screen.getByLabelText('YTD gross'), '12000')
-    await user.type(screen.getByLabelText('YTD tax withheld'), '3000')
-    await user.type(screen.getByLabelText('YTD super'), '1400')
+    await enter(user, screen.getByLabelText('Salary sacrifice'), '50')
+    await enter(user, screen.getByLabelText('YTD gross'), '12000')
+    await enter(user, screen.getByLabelText('YTD tax withheld'), '3000')
+    await enter(user, screen.getByLabelText('YTD super'), '1400')
     await user.click(screen.getByRole('button', { name: /add payslip/i }))
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
@@ -244,10 +245,10 @@ describe('PayslipForm extraction', () => {
     expect(screen.getByText(/is not configured\. Enter the figures by hand\./)).toBeInTheDocument()
     expect(screen.getByLabelText('Gross')).toHaveValue('')
 
-    await user.type(screen.getByLabelText('Gross'), '1000')
-    await user.type(screen.getByLabelText('Tax withheld'), '200')
-    await user.type(screen.getByLabelText('Super'), '120')
-    await user.type(screen.getByLabelText('Net'), '800')
+    await enter(user, screen.getByLabelText('Gross'), '1000')
+    await enter(user, screen.getByLabelText('Tax withheld'), '200')
+    await enter(user, screen.getByLabelText('Super'), '120')
+    await enter(user, screen.getByLabelText('Net'), '800')
     await user.click(screen.getByRole('button', { name: /add payslip/i }))
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
@@ -281,10 +282,10 @@ describe('PayslipForm extraction', () => {
     // And never the unset-key note: topping up an account is a different fix.
     expect(screen.queryByText(EXTRACTION_UNCONFIGURED_MESSAGE)).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText('Gross'), '1000')
-    await user.type(screen.getByLabelText('Tax withheld'), '200')
-    await user.type(screen.getByLabelText('Super'), '120')
-    await user.type(screen.getByLabelText('Net'), '800')
+    await enter(user, screen.getByLabelText('Gross'), '1000')
+    await enter(user, screen.getByLabelText('Tax withheld'), '200')
+    await enter(user, screen.getByLabelText('Super'), '120')
+    await enter(user, screen.getByLabelText('Net'), '800')
     await user.click(screen.getByRole('button', { name: /add payslip/i }))
 
     // The save is untouched: the figures are typed by hand exactly as before, and
@@ -321,10 +322,10 @@ describe('PayslipForm extraction', () => {
     expect(screen.queryByText(EXTRACTION_UNCONFIGURED_MESSAGE)).not.toBeInTheDocument()
     expect(screen.queryByText(EXTRACTION_OUT_OF_CREDIT_MESSAGE)).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText('Gross'), '1000')
-    await user.type(screen.getByLabelText('Tax withheld'), '200')
-    await user.type(screen.getByLabelText('Super'), '120')
-    await user.type(screen.getByLabelText('Net'), '800')
+    await enter(user, screen.getByLabelText('Gross'), '1000')
+    await enter(user, screen.getByLabelText('Tax withheld'), '200')
+    await enter(user, screen.getByLabelText('Super'), '120')
+    await enter(user, screen.getByLabelText('Net'), '800')
     await user.click(screen.getByRole('button', { name: /add payslip/i }))
 
     // The save is untouched: the figures are typed by hand exactly as before, and
@@ -498,7 +499,7 @@ describe('PayslipForm extraction', () => {
 
     await user.upload(filePicker(), new File(['x'], 'slip.pdf', { type: 'application/pdf' }))
     expect(await screen.findByText('Reading the slip…')).toBeInTheDocument()
-    await user.type(screen.getByLabelText('Net'), '3072')
+    await enter(user, screen.getByLabelText('Net'), '3072')
 
     // The slip does not print a net, so the read has nothing to say about it.
     finishRead({
@@ -530,10 +531,10 @@ describe('PayslipForm extraction', () => {
       />,
     )
 
-    await user.type(screen.getByLabelText('Gross'), '1000')
-    await user.type(screen.getByLabelText('Tax withheld'), '200')
-    await user.type(screen.getByLabelText('Super'), '120')
-    await user.type(screen.getByLabelText('Net'), '800')
+    await enter(user, screen.getByLabelText('Gross'), '1000')
+    await enter(user, screen.getByLabelText('Tax withheld'), '200')
+    await enter(user, screen.getByLabelText('Super'), '120')
+    await enter(user, screen.getByLabelText('Net'), '800')
     await user.upload(filePicker(), new File(['x'], 'slip.pdf', { type: 'application/pdf' }))
 
     // Submitting here would save no attachment, orphaning the object being
@@ -725,8 +726,8 @@ describe('PayslipForm extracted lines', () => {
     const onSubmit = renderForm()
 
     await user.click(screen.getByRole('button', { name: /add earnings line/i }))
-    await user.type(screen.getByLabelText('Earnings line 1 name'), 'Overtime')
-    await user.type(screen.getByLabelText('Earnings line 1 amount'), '5495.50')
+    await enter(user, screen.getByLabelText('Earnings line 1 name'), 'Overtime')
+    await enter(user, screen.getByLabelText('Earnings line 1 amount'), '5495.50')
     await attach(user)
 
     expect(screen.getByLabelText('Earnings line 1 name')).toHaveValue('Overtime')
@@ -842,8 +843,8 @@ describe('PayslipForm extracted lines', () => {
 
     await fillQuartet(user)
     await user.click(screen.getByRole('button', { name: /add earnings line/i }))
-    await user.type(screen.getByLabelText('Earnings line 1 name'), 'Ordinary Hours')
-    await user.type(screen.getByLabelText('Earnings line 1 amount'), '5495.50')
+    await enter(user, screen.getByLabelText('Earnings line 1 name'), 'Ordinary Hours')
+    await enter(user, screen.getByLabelText('Earnings line 1 amount'), '5495.50')
     await user.click(screen.getByRole('button', { name: /^add payslip$/i }))
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())

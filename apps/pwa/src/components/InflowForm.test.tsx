@@ -2,6 +2,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { makeInflow, makeMember } from '../test/fixtures'
 import { fireEvent, render, screen, waitFor } from '../test/render'
+import { enter } from '../test/userInput'
 import { InflowForm } from './InflowForm'
 
 const members = [
@@ -25,8 +26,8 @@ describe('InflowForm', () => {
     const onSubmit = vi.fn()
     render(<InflowForm members={members} onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'Day job')
-    await user.type(screen.getByLabelText(/amount/i), '1234.56')
+    await enter(user, screen.getByLabelText(/name/i), 'Day job')
+    await enter(user, screen.getByLabelText(/amount/i), '1234.56')
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
     await waitFor(() =>
@@ -61,10 +62,10 @@ describe('InflowForm', () => {
     const onSubmit = vi.fn()
     render(<InflowForm members={members} onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'Shifts')
+    await enter(user, screen.getByLabelText(/name/i), 'Shifts')
     await selectOption(user, /type/i, 'Wage')
-    await user.type(screen.getByLabelText(/hourly rate/i), '45')
-    await user.type(screen.getByLabelText(/hours per fortnight/i), '38')
+    await enter(user, screen.getByLabelText(/hourly rate/i), '45')
+    await enter(user, screen.getByLabelText(/hours per fortnight/i), '38')
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
     await waitFor(() =>
@@ -102,8 +103,8 @@ describe('InflowForm', () => {
     await user.click(screen.getByText('Non-taxable inflow'))
     expect(screen.queryByRole('combobox', { name: /member/i })).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText(/name/i), 'Travel reimbursement')
-    await user.type(screen.getByLabelText(/amount/i), '80')
+    await enter(user, screen.getByLabelText(/name/i), 'Travel reimbursement')
+    await enter(user, screen.getByLabelText(/amount/i), '80')
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
     await waitFor(() =>
@@ -139,9 +140,9 @@ describe('InflowForm', () => {
     render(<InflowForm members={members} onSubmit={onSubmit} />)
 
     await user.click(screen.getByText('Non-taxable inflow'))
-    await user.type(screen.getByLabelText(/name/i), 'Side gig')
+    await enter(user, screen.getByLabelText(/name/i), 'Side gig')
     await selectOption(user, /type/i, 'Hobby income')
-    await user.type(screen.getByLabelText(/amount/i), '120')
+    await enter(user, screen.getByLabelText(/amount/i), '120')
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
     await waitFor(() =>
@@ -162,8 +163,8 @@ describe('InflowForm', () => {
     await user.click(screen.getByText('Taxable income'))
     expect(screen.getByRole('combobox', { name: /type/i })).toHaveValue('Salary')
 
-    await user.type(screen.getByLabelText(/name/i), 'Day job')
-    await user.type(screen.getByLabelText(/amount/i), '100')
+    await enter(user, screen.getByLabelText(/name/i), 'Day job')
+    await enter(user, screen.getByLabelText(/amount/i), '100')
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
     await waitFor(() =>
@@ -178,8 +179,8 @@ describe('InflowForm', () => {
     const onSubmit = vi.fn()
     render(<InflowForm members={members} onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'On-call (T1)')
-    await user.type(screen.getByLabelText(/amount/i), '495.50')
+    await enter(user, screen.getByLabelText(/name/i), 'On-call (T1)')
+    await enter(user, screen.getByLabelText(/amount/i), '495.50')
     await user.click(screen.getByRole('switch', { name: /employer super accrues on this/i }))
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
@@ -217,8 +218,8 @@ describe('InflowForm', () => {
     const onSubmit = vi.fn()
     render(<InflowForm members={members} onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'On-call (T1)')
-    await user.type(screen.getByLabelText(/amount/i), '6600')
+    await enter(user, screen.getByLabelText(/name/i), 'On-call (T1)')
+    await enter(user, screen.getByLabelText(/amount/i), '6600')
     await user.click(screen.getByRole('switch', { name: /arrives in every pay period/i }))
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
@@ -261,8 +262,8 @@ describe('InflowForm', () => {
 
     await user.click(screen.getByRole('switch', { name: /arrives in every pay period/i }))
     await user.click(screen.getByText('Non-taxable inflow'))
-    await user.type(screen.getByLabelText(/name/i), 'Rebate')
-    await user.type(screen.getByLabelText(/amount/i), '50')
+    await enter(user, screen.getByLabelText(/name/i), 'Rebate')
+    await enter(user, screen.getByLabelText(/amount/i), '50')
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
     await waitFor(() =>
@@ -279,8 +280,8 @@ describe('InflowForm', () => {
 
     await user.click(screen.getByRole('switch', { name: /employer super/i }))
     await user.click(screen.getByText('Non-taxable inflow'))
-    await user.type(screen.getByLabelText(/name/i), 'Rebate')
-    await user.type(screen.getByLabelText(/amount/i), '50')
+    await enter(user, screen.getByLabelText(/name/i), 'Rebate')
+    await enter(user, screen.getByLabelText(/amount/i), '50')
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
     await waitFor(() =>
@@ -312,8 +313,8 @@ describe('InflowForm', () => {
 
     expect(screen.queryByLabelText(/weeks in a period/i)).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText(/name/i), 'On-call')
-    await user.type(screen.getByLabelText(/amount/i), '300')
+    await enter(user, screen.getByLabelText(/name/i), 'On-call')
+    await enter(user, screen.getByLabelText(/amount/i), '300')
     await selectOption(user, /frequency/i, 'Every N weeks')
 
     const weeks = screen.getByLabelText(/weeks in a period/i)
@@ -321,7 +322,7 @@ describe('InflowForm', () => {
     // Without a valid interval the form cannot submit.
     expect(screen.getByRole('button', { name: /add inflow/i })).toBeDisabled()
 
-    await user.type(weeks, '4')
+    await enter(user, weeks, '4')
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
     await waitFor(() =>
@@ -358,8 +359,8 @@ describe('InflowForm', () => {
 
     expect(screen.queryByLabelText(/months in a period/i)).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText(/name/i), 'Quarterly bonus')
-    await user.type(screen.getByLabelText(/amount/i), '900')
+    await enter(user, screen.getByLabelText(/name/i), 'Quarterly bonus')
+    await enter(user, screen.getByLabelText(/amount/i), '900')
     await selectOption(user, /frequency/i, 'Every N months')
 
     const months = screen.getByLabelText(/months in a period/i)
@@ -367,7 +368,7 @@ describe('InflowForm', () => {
     // Without a valid interval the form cannot submit.
     expect(screen.getByRole('button', { name: /add inflow/i })).toBeDisabled()
 
-    await user.type(months, '3')
+    await enter(user, months, '3')
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
     await waitFor(() =>
@@ -437,8 +438,8 @@ describe('InflowForm', () => {
 
     expect(screen.getByLabelText(/confirmed payday/i)).toHaveValue('')
 
-    await user.type(screen.getByLabelText(/name/i), 'Day job')
-    await user.type(screen.getByLabelText(/amount/i), '100')
+    await enter(user, screen.getByLabelText(/name/i), 'Day job')
+    await enter(user, screen.getByLabelText(/amount/i), '100')
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
     await waitFor(() =>
@@ -462,10 +463,10 @@ describe('InflowForm', () => {
     render(<InflowForm members={members} onSubmit={onSubmit} />)
 
     await user.click(screen.getByText('Non-taxable inflow'))
-    await user.type(screen.getByLabelText(/name/i), 'Project reimbursement')
-    await user.type(screen.getByLabelText(/amount/i), '80')
-    await user.type(screen.getByLabelText(/effective from/i), '15 Sep 2026')
-    await user.type(screen.getByLabelText(/effective until/i), '30 Jun 2027')
+    await enter(user, screen.getByLabelText(/name/i), 'Project reimbursement')
+    await enter(user, screen.getByLabelText(/amount/i), '80')
+    await enter(user, screen.getByLabelText(/effective from/i), '15 Sep 2026')
+    await enter(user, screen.getByLabelText(/effective until/i), '30 Jun 2027')
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
     await waitFor(() =>
@@ -495,7 +496,7 @@ describe('InflowForm', () => {
     expect(screen.getByLabelText(/effective until/i)).toHaveValue('30 Jun 2027')
 
     await user.clear(screen.getByLabelText(/effective until/i))
-    await user.type(screen.getByLabelText(/effective until/i), '31 Dec 2026')
+    await enter(user, screen.getByLabelText(/effective until/i), '31 Dec 2026')
     await user.click(screen.getByRole('button', { name: /save changes/i }))
 
     await waitFor(() =>
@@ -516,10 +517,10 @@ describe('InflowForm', () => {
     const button = screen.getByRole('button', { name: /add inflow/i })
     expect(button).toBeDisabled()
 
-    await user.type(screen.getByLabelText(/name/i), 'Day job')
+    await enter(user, screen.getByLabelText(/name/i), 'Day job')
     expect(button).toBeDisabled()
 
-    await user.type(screen.getByLabelText(/amount/i), '100')
+    await enter(user, screen.getByLabelText(/amount/i), '100')
     expect(button).toBeEnabled()
   })
 
@@ -553,8 +554,8 @@ describe('InflowForm', () => {
     const onSubmit = vi.fn()
     render(<InflowForm members={members} onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'Day job')
-    await user.type(screen.getByLabelText(/amount/i), '100')
+    await enter(user, screen.getByLabelText(/name/i), 'Day job')
+    await enter(user, screen.getByLabelText(/amount/i), '100')
     await selectOption(user, /member/i, 'Sam')
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
@@ -568,9 +569,9 @@ describe('InflowForm', () => {
     const onSubmit = vi.fn()
     render(<InflowForm members={members} onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'Day job')
+    await enter(user, screen.getByLabelText(/name/i), 'Day job')
     await selectOption(user, /frequency/i, 'Annually')
-    await user.type(screen.getByLabelText(/amount per year/i), '130000')
+    await enter(user, screen.getByLabelText(/amount per year/i), '130000')
     await selectOption(user, /^paid$/i, 'Fortnightly')
 
     expect(screen.getByText('That is $5,000.00 each fortnight.')).toBeInTheDocument()
@@ -625,9 +626,9 @@ describe('InflowForm', () => {
     const onSubmit = vi.fn()
     render(<InflowForm members={members} onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'Day job')
+    await enter(user, screen.getByLabelText(/name/i), 'Day job')
     await selectOption(user, /frequency/i, 'Annually')
-    await user.type(screen.getByLabelText(/amount per year/i), '100000')
+    await enter(user, screen.getByLabelText(/amount per year/i), '100000')
     await selectOption(user, /^paid$/i, 'Fortnightly')
 
     expect(
@@ -651,7 +652,7 @@ describe('InflowForm', () => {
     render(<InflowForm members={members} onSubmit={vi.fn()} />)
 
     await selectOption(user, /frequency/i, 'Annually')
-    await user.type(screen.getByLabelText(/amount per year/i), '50000')
+    await enter(user, screen.getByLabelText(/amount per year/i), '50000')
     await selectOption(user, /^paid$/i, 'Monthly')
 
     expect(
@@ -666,9 +667,9 @@ describe('InflowForm', () => {
     const onSubmit = vi.fn()
     render(<InflowForm members={members} onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'Day job')
+    await enter(user, screen.getByLabelText(/name/i), 'Day job')
     await selectOption(user, /frequency/i, 'Weekly')
-    await user.type(screen.getByLabelText(/amount per week/i), '1000')
+    await enter(user, screen.getByLabelText(/amount per week/i), '1000')
     await selectOption(user, /^paid$/i, 'Fortnightly')
 
     expect(screen.getByText('That is $2,000.00 each fortnight.')).toBeInTheDocument()
@@ -691,16 +692,16 @@ describe('InflowForm', () => {
     const onSubmit = vi.fn()
     render(<InflowForm members={members} onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'On-call')
+    await enter(user, screen.getByLabelText(/name/i), 'On-call')
     await selectOption(user, /frequency/i, 'Annually')
-    await user.type(screen.getByLabelText(/amount per year/i), '13000')
+    await enter(user, screen.getByLabelText(/amount per year/i), '13000')
     await selectOption(user, /^paid$/i, 'Every N weeks')
 
     // Until the interval is given there is no pay cycle to divide by, and nothing to say.
     expect(screen.queryByText(/That is/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /add inflow/i })).toBeDisabled()
 
-    await user.type(screen.getByLabelText(/weeks between payments/i), '4')
+    await enter(user, screen.getByLabelText(/weeks between payments/i), '4')
     expect(screen.getByText('That is $1,000.00 each payment.')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
@@ -722,10 +723,10 @@ describe('InflowForm', () => {
     const onSubmit = vi.fn()
     render(<InflowForm members={members} onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'On-call')
+    await enter(user, screen.getByLabelText(/name/i), 'On-call')
     await selectOption(user, /frequency/i, 'Every N weeks')
-    await user.type(screen.getByLabelText(/weeks in a period/i), '3')
-    await user.type(screen.getByLabelText(/amount per period/i), '300')
+    await enter(user, screen.getByLabelText(/weeks in a period/i), '3')
+    await enter(user, screen.getByLabelText(/amount per period/i), '300')
     await selectOption(user, /^paid$/i, 'Fortnightly')
 
     // $300 every 3 weeks is $5,200 a year, which arrives as $200.00 a fortnight.
@@ -750,11 +751,11 @@ describe('InflowForm', () => {
     const onSubmit = vi.fn()
     render(<InflowForm members={members} onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'Shifts')
+    await enter(user, screen.getByLabelText(/name/i), 'Shifts')
     await selectOption(user, /type/i, 'Wage')
     await selectOption(user, /frequency/i, 'Weekly')
-    await user.type(screen.getByLabelText(/hourly rate/i), '45')
-    await user.type(screen.getByLabelText(/hours per week/i), '38')
+    await enter(user, screen.getByLabelText(/hourly rate/i), '45')
+    await enter(user, screen.getByLabelText(/hours per week/i), '38')
     await selectOption(user, /^paid$/i, 'Fortnightly')
 
     // $45 × 38 hours a week = $1,710 a week, arriving as $3,420.00 a fortnight.
@@ -780,7 +781,7 @@ describe('InflowForm', () => {
     render(<InflowForm members={members} onSubmit={vi.fn()} />)
 
     await selectOption(user, /frequency/i, 'Annually')
-    await user.type(screen.getByLabelText(/amount per year/i), '6600')
+    await enter(user, screen.getByLabelText(/amount per year/i), '6600')
     await selectOption(user, /^paid$/i, 'Fortnightly')
     expect(screen.getByText(/That is \$253\.85 each fortnight\./)).toBeInTheDocument()
 
@@ -795,8 +796,8 @@ describe('InflowForm', () => {
     const onSubmit = vi.fn()
     render(<InflowForm members={members} onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'Day job')
-    await user.type(screen.getByLabelText(/amount per fortnight/i), '5000')
+    await enter(user, screen.getByLabelText(/name/i), 'Day job')
+    await enter(user, screen.getByLabelText(/amount per fortnight/i), '5000')
     expect(screen.getByRole('combobox', { name: /^paid$/i })).toHaveValue('Same as above')
     expect(screen.queryByText(/That is/)).not.toBeInTheDocument()
 
@@ -817,9 +818,9 @@ describe('InflowForm', () => {
     const onSubmit = vi.fn()
     render(<InflowForm members={members} onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'Day job')
+    await enter(user, screen.getByLabelText(/name/i), 'Day job')
     await selectOption(user, /frequency/i, 'Annually')
-    await user.type(screen.getByLabelText(/amount per year/i), '130000')
+    await enter(user, screen.getByLabelText(/amount per year/i), '130000')
     expect(screen.getByText(/says the money arrives once a year/)).toBeInTheDocument()
 
     // Naming the cycle it lands on is exactly what the advice asks for, so it goes away.
@@ -856,8 +857,8 @@ describe('InflowForm', () => {
     await user.click(screen.getByText('Non-taxable inflow'))
     expect(screen.queryByRole('combobox', { name: /^paid$/i })).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText(/name/i), 'Rebate')
-    await user.type(screen.getByLabelText(/amount/i), '50')
+    await enter(user, screen.getByLabelText(/name/i), 'Rebate')
+    await enter(user, screen.getByLabelText(/amount/i), '50')
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
     await waitFor(() =>
@@ -872,8 +873,8 @@ describe('InflowForm', () => {
     const onSubmit = vi.fn().mockRejectedValue(new Error('boom'))
     render(<InflowForm members={members} onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'Day job')
-    await user.type(screen.getByLabelText(/amount/i), '100')
+    await enter(user, screen.getByLabelText(/name/i), 'Day job')
+    await enter(user, screen.getByLabelText(/amount/i), '100')
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()

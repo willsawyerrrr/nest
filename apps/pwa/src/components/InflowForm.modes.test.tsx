@@ -2,6 +2,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { makeInflow, makeMember } from '../test/fixtures'
 import { render, screen, waitFor } from '../test/render'
+import { enter } from '../test/userInput'
 import { InflowForm } from './InflowForm'
 
 const members = [
@@ -26,9 +27,9 @@ describe('InflowForm one-off mode', () => {
     render(<InflowForm members={members} onSubmit={onSubmit} />)
 
     await user.click(screen.getByText('One-off'))
-    await user.type(screen.getByLabelText(/name/i), 'Severance')
-    await user.type(screen.getByLabelText('Amount'), '40000')
-    await user.type(screen.getByLabelText(/paid on/i), '12 Sep 2026')
+    await enter(user, screen.getByLabelText(/name/i), 'Severance')
+    await enter(user, screen.getByLabelText('Amount'), '40000')
+    await enter(user, screen.getByLabelText(/paid on/i), '12 Sep 2026')
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
     await waitFor(() =>
@@ -92,17 +93,17 @@ describe('InflowForm one-off mode', () => {
     render(<InflowForm members={members} onSubmit={vi.fn()} />)
 
     await user.click(screen.getByText('One-off'))
-    await user.type(screen.getByLabelText(/name/i), 'Redundancy')
-    await user.type(screen.getByLabelText('Amount'), '100000')
+    await enter(user, screen.getByLabelText(/name/i), 'Redundancy')
+    await enter(user, screen.getByLabelText('Amount'), '100000')
     const button = screen.getByRole('button', { name: /add inflow/i })
     expect(button).toBeDisabled()
 
-    await user.type(screen.getByLabelText(/paid on/i), '12 Sep 2026')
+    await enter(user, screen.getByLabelText(/paid on/i), '12 Sep 2026')
     expect(button).toBeEnabled()
 
     await selectOption(user, /tax treatment/i, 'Genuine redundancy')
     expect(button).toBeDisabled()
-    await user.type(screen.getByLabelText(/completed years of service/i), '10')
+    await enter(user, screen.getByLabelText(/completed years of service/i), '10')
     expect(button).toBeEnabled()
   })
 
@@ -131,9 +132,9 @@ describe('InflowForm one-off mode', () => {
 
     await user.click(screen.getByText('One-off'))
     await user.click(screen.getByText('Non-taxable inflow'))
-    await user.type(screen.getByLabelText(/name/i), 'Wedding gift')
-    await user.type(screen.getByLabelText('Amount'), '500')
-    await user.type(screen.getByLabelText(/paid on/i), '12 Sep 2026')
+    await enter(user, screen.getByLabelText(/name/i), 'Wedding gift')
+    await enter(user, screen.getByLabelText('Amount'), '500')
+    await enter(user, screen.getByLabelText(/paid on/i), '12 Sep 2026')
     expect(screen.queryByRole('combobox', { name: /tax treatment/i })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
@@ -155,8 +156,8 @@ describe('InflowForm one-off mode', () => {
 
 describe('InflowForm joint income', () => {
   const fillNameAndAmount = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.type(screen.getByLabelText(/name/i), 'Rental')
-    await user.type(screen.getByLabelText(/amount per/i), '20000')
+    await enter(user, screen.getByLabelText(/name/i), 'Rental')
+    await enter(user, screen.getByLabelText(/amount per/i), '20000')
   }
 
   it('shows the joint switch only for a recurring taxable other inflow', async () => {
@@ -191,7 +192,7 @@ describe('InflowForm joint income', () => {
     const split = screen.getByLabelText(/split — % to will/i)
     expect(split).toHaveValue('50')
     await user.clear(split)
-    await user.type(split, '70')
+    await enter(user, split, '70')
     expect(screen.getByText(/sam: 30%/i)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /add inflow/i }))

@@ -8,11 +8,13 @@ export function HouseholdSection({
   session,
   onCreateInviteCode,
   onRevokeInviteCode,
+  onRenameHousehold,
 }: {
   household: Household
   session: Session
   onCreateInviteCode: () => Promise<void>
   onRevokeInviteCode: () => Promise<void>
+  onRenameHousehold: (id: string, name: string) => Promise<void>
 }) {
   return (
     <HouseholdScreen
@@ -23,6 +25,7 @@ export function HouseholdSection({
       inviteCodeExpiresAt={household.invite_code_expires_at}
       onCreateInviteCode={onCreateInviteCode}
       onRevokeInviteCode={onRevokeInviteCode}
+      onRenameHousehold={(name) => onRenameHousehold(household.id, name)}
     />
   )
 }

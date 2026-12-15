@@ -203,6 +203,7 @@ function AuthedApp({ session }: { session: Session }) {
     joinHousehold,
     createInviteCode,
     revokeInviteCode,
+    renameHousehold,
   } = useHousehold()
 
   if (loading) {
@@ -221,6 +222,7 @@ function AuthedApp({ session }: { session: Session }) {
       session={session}
       onCreateInviteCode={createInviteCode}
       onRevokeInviteCode={revokeInviteCode}
+      onRenameHousehold={renameHousehold}
     />
   )
 }
@@ -230,11 +232,13 @@ function HouseholdApp({
   session,
   onCreateInviteCode,
   onRevokeInviteCode,
+  onRenameHousehold,
 }: {
   household: Household
   session: Session
   onCreateInviteCode: () => Promise<void>
   onRevokeInviteCode: () => Promise<void>
+  onRenameHousehold: (id: string, name: string) => Promise<void>
 }) {
   return (
     <HouseholdProvider householdId={household.id} timeZone={household.timezone}>
@@ -244,6 +248,7 @@ function HouseholdApp({
           session={session}
           onCreateInviteCode={onCreateInviteCode}
           onRevokeInviteCode={onRevokeInviteCode}
+          onRenameHousehold={onRenameHousehold}
         />
       </PlanningModeProvider>
     </HouseholdProvider>
@@ -255,11 +260,13 @@ function HouseholdShell({
   session,
   onCreateInviteCode,
   onRevokeInviteCode,
+  onRenameHousehold,
 }: {
   household: Household
   session: Session
   onCreateInviteCode: () => Promise<void>
   onRevokeInviteCode: () => Promise<void>
+  onRenameHousehold: (id: string, name: string) => Promise<void>
 }) {
   const { active: planningActive } = usePlanningMode()
   const native = isNativeShell()
@@ -304,6 +311,7 @@ function HouseholdShell({
                   session={session}
                   onCreateInviteCode={onCreateInviteCode}
                   onRevokeInviteCode={onRevokeInviteCode}
+                  onRenameHousehold={onRenameHousehold}
                 />
               }
             />

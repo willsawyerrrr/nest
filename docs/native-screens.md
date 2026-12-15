@@ -969,6 +969,9 @@ the `households_name_valid` limits). It patches `households.name` by id through
 `NestData.update`, which invalidates `households`, so every screen reading the
 household picks up the new name, then reloads. A failed rename shows an alert with the
 `NestError`'s fixed copy.
+The PWA's Rename opens a dialog with the same copy and limits (`validHouseholdName`),
+patching `households.name` through `useHousehold`'s `renameHousehold` and refetching;
+a failed rename keeps the dialog open with "Couldn't rename the household".
 
 Sign out unregisters the push token and clears the native session, as the web
 view's `nestAuth` request does. The invite card shows the code, a Copy button

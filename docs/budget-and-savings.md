@@ -4,9 +4,8 @@ The plan-only, fortnightly budget: how money in (inflows) is classified for tax,
 how it is allocated across grouped budget lines, how savings goals project
 toward a target, and how short-lived temporary items run until a target date. It
 replaces the
-household's spreadsheet. The plan is projections only; the native Spending
-screen (the Budget tab in the PWA) sets each group's actual spend from synced Up
-transactions beside it.
+household's spreadsheet. The plan is projections only; the Spending
+screen sets each group's actual spend from synced Up transactions beside it.
 
 Amounts are integer minor units (cents). The fortnight is the primary period; the
 household is a single shared container with money fully pooled.
@@ -84,7 +83,7 @@ it either (see [`payslips.md`](payslips.md#money-that-lands-once)).
 A budget line allocates a recurring amount to a named purpose within one of six
 fixed groups. There is one living budget per household; each item has a
 lifespan (see [Item lifespan](#item-lifespan)) rather than the budget having
-per-period versions. The native Spending screen, and the PWA's Budget tab, show
+per-period versions. The Spending screen shows
 each group's actual spend for the fortnight from synced Up transactions beside
 its planned subtotal (see [Actual spend](#actual-spend)). The UI labels a budget line a
 **budget item** (Add item, Stop budgeting, Delete budget item, and so on); "line" persists only
@@ -133,7 +132,7 @@ instead.
   so earlier spending stays on the old item and later spending counts toward the
   new one. Editing in place stays, for correcting mistakes, and rewrites the
   item for every period.
-- **Earlier fortnights.** Natively, stepping the Spending screen back to an
+- **Earlier fortnights.** Stepping the Spending screen back to an
   earlier pay-cycle fortnight lists every item in the plan on any of its days —
   so each version a change from a date left shows in the fortnights it applied
   to — with its own figures: each group's planned subtotal counts each item at
@@ -257,8 +256,9 @@ target they count toward. It covers the accounts the signed-in member can see.
 The decisions behind each rule are in
 [`up-ledger-sync.md`](up-ledger-sync.md#3-reconcile-actual-spend-vs-budget).
 
-Natively, the Spending screen in the Review nav group holds the reconciliation
-and the Budget screen shows the plan alone. Above the groups, Spending names a
+The Spending screen (`/spending`) in the Review nav group holds the
+reconciliation and the Budget screen shows the plan alone, natively and in the
+PWA. Above the groups, Spending names a
 fortnight on the household's pay cycle — the one holding today, with steppers back through earlier ones and
 forward again, never past today's — and each group shows what was spent in it,
 and what is left or by how much it went over its fortnightly subtotal: the sum
@@ -269,10 +269,11 @@ quarterly ones, the financial year for annual ones — and the financial year to
 date against what should have accrued by then. Not budgeted shows as its own
 total. Each item, the member's own allowance and Not budgeted has its rules,
 edited with a preview of the recent spend they match, and a transaction's
-review form picks where it counts. The PWA's Budget and Allowance screens show
-the same actual spend: the fortnight bar with its steppers and Not budgeted
-total, each group's spent and left, and each item's and allowance's window and
-year-to-date lines (`lib/spend.ts`, `hooks/useActualSpend.ts`).
+review form picks where it counts. The PWA's Spending screen shows the same
+actual spend, and its Allowance screen the allowance's and its items': the
+fortnight bar with its steppers and Not budgeted total, each group's spent and
+left, and each item's and allowance's window and year-to-date lines
+(`lib/spend.ts`, `hooks/useActualSpend.ts`).
 
 ### Member spending allowances
 
@@ -704,7 +705,7 @@ reload-safe; keyboard shortcuts jump between them.
   Discretionary group (with what is drawn and what is left for the signed-in
   member's own, with a chevron through to the allowance page listing the
   member's allowance items).
-- **Spending screen** (native) — each group's, item's and allowance's actual
+- **Spending screen** — each group's, item's and allowance's actual
   spend against the plan, by pay-cycle fortnight, with Not budgeted and spend
   rules.
 - **Summary screen** — the reconciliation dashboard, led by an allocation donut and a cash-flow Sankey.

@@ -45,7 +45,7 @@ route and `⇧⌘←` / `⇧⌘→` cycle through them.
 
 `Route` (`Route.swift`) is the single route registry: it enumerates every PWA
 path, its `NavSection` groups (Summary, Plan, Review, Grow, Tax, Settings) mirror the
-PWA's `NAV_SECTIONS`, Review leading with the native-only Spending before Transactions, To review and Payees, and `planning`, `allowance` and `whatsNew` sit outside the
+PWA's `NAV_SECTIONS`, Review holding Spending, Transactions, To review and Payees, and `planning`, `allowance` and `whatsNew` sit outside the
 nav (Planning is reached from the planning banner and the Planning mode settings
 screen; What's new from the header button). A screen is registered by adding or
 editing its `Route` case and `content`; the chrome reads the registry and never

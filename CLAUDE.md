@@ -839,9 +839,9 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   each active recurring inflow (taxes and salary sacrifice attributed across
   taxable inflows pro rata to gross; non-taxable bear none), draws a
   negative buffer as a Shortfall source, scales every node and ribbon
-  by one value-to-pixel factor, and can drill into budget lines. The native
-  Budget screen shows the plan alone; the native Spending screen (`/spending`,
-  in the nav's Review group) shows each group's actual spend for a fortnight on the
+  by one value-to-pixel factor, and can drill into budget lines. The
+  Budget screen shows the plan alone; the Spending screen (`/spending`,
+  in the nav's Review group, native and PWA) shows each group's actual spend for a fortnight on the
   household's pay cycle (stepped from the earliest confirmed salary/wage payday,
   else 2020-07-01, from the stored inflows so planning mode never moves it;
   steppers back and forward to today's) beside its planned subtotal, as spent
@@ -864,7 +864,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   (`/transactions/payees`, native and PWA) lists the past three months by payee
   (`payee_spend`), largest first, sending a payee somewhere as a rule backdated
   over them (`payee_spend_choices` counts the choices, both SECURITY INVOKER).
-  The PWA's Budget and Allowance screens show the same actual spend (fortnight
+  The PWA's Spending and Allowance screens show the same actual spend (fortnight
   bar, group, item and allowance lines, Not budgeted) and the same rules sheets,
   with Rule order as its own page (`/budget/rules/order`), and its review,
   Transactions and Payees screens carry the same picker, prompts and rules.
@@ -893,7 +893,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   Every item has a lifespan, `budget_line.starts_on` (default today, backdated
   or future) to the optional `retired_on`: today's plan, the buffer, pay splits,
   goal funding, Siri and the calendar feed count only the items active today, a
-  future item shows as "starts <date>", the native Spending screen stepped back to
+  future item shows as "starts <date>", the Spending screen stepped back to
   an earlier fortnight lists and totals the items active in it (each prorated by
   its days there), and spend counts toward an item only
   within its lifespan (choices outside it refused). An item spending has

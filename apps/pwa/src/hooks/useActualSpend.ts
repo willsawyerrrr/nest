@@ -26,7 +26,7 @@ export const SPEND_READS = [
   'payee_spend_choices',
 ] as const
 
-/** The Budget screen's actual spend over one pay-cycle fortnight and the periods holding it. */
+/** The Spending screen's actual spend over one pay-cycle fortnight and the periods holding it. */
 export interface ActualSpend {
   /** The household's local day. */
   today: string

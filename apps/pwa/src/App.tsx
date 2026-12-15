@@ -96,6 +96,9 @@ const SplitsSection = lazy(() =>
 const RuleOrderSection = lazy(() =>
   import('./routes/RuleOrderSection').then((m) => ({ default: m.RuleOrderSection })),
 )
+const SpendingSection = lazy(() =>
+  import('./routes/SpendingSection').then((m) => ({ default: m.SpendingSection })),
+)
 const SummarySection = lazy(() =>
   import('./routes/SummarySection').then((m) => ({ default: m.SummarySection })),
 )
@@ -290,6 +293,7 @@ function HouseholdShell({
             <Route path="/equity" element={<EquitySection />} />
             <Route path="/investments" element={<InvestmentsSection />} />
             <Route path="/gifts" element={<GiftsSection />} />
+            <Route path="/spending" element={<SpendingSection />} />
             <Route path="/transactions" element={<TransactionsSection />} />
             <Route path="/transactions/review" element={<TransactionReviewSection />} />
             <Route path="/transactions/payees" element={<PayeesSection />} />

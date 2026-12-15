@@ -9,18 +9,22 @@ import type {
   GiftOccasion,
   GiftPurchase,
   GiftPurchaseInput,
+  GiftPurchaseUpdate,
   GiftRecipient,
 } from '../hooks/useGifts'
 import { useIsWide } from '../hooks/useIsWide'
 import { formatIsoDate } from '../lib/dates'
 import type { GiftRow } from '../lib/gifts'
+import { isSplitPortion } from '../lib/giftSplit'
 import { formatCents, moneyColor } from '../lib/money'
 import { AppCard } from './AppCard'
 import { EditAction } from './EditAction'
 import { EmptyState } from './EmptyState'
 import { GiftBudgetForm } from './GiftBudgetForm'
+import { giftPurchaseDeleteTarget } from './giftPurchaseDelete'
 import { GiftPurchaseForm } from './GiftPurchaseForm'
 import { GiftCompactRow, GiftSpendBar, PurchaseRow } from './GiftRowParts'
+import { GiftPurchaseSplitForm, type GiftSplitSupport } from './GiftSplitForm'
 import { MoneyText } from './MoneyText'
 
 /** A gift row's label and date, with an optional expand chevron before it. */
@@ -41,7 +45,7 @@ function GiftRowLabel({ row, chevron }: { row: GiftRow; chevron?: 'open' | 'clos
   )
 }
 
-/** One pairing row: its money, expandable to its purchases with add/edit/delete and budget edit. */
+/** One pairing row: its money, expandable to its purchases with add/edit/split/delete and budget edit. */
 export function GiftRowCard({
   row,
   budget,
@@ -50,6 +54,7 @@ export function GiftRowCard({
   occasions,
   takenPairs,
   hidden,
+  split,
   onUpdateBudget,
   onDeleteBudget,
   onCreatePurchase,
@@ -64,16 +69,18 @@ export function GiftRowCard({
   takenPairs: Set<string>
   /** The gift is for the signed-in member: hide its spend and purchases from them. */
   hidden: boolean
+  split: GiftSplitSupport
   onUpdateBudget: (id: string, input: GiftBudgetInput) => Promise<void>
   onDeleteBudget: (id: string) => Promise<void>
   onCreatePurchase: (input: GiftPurchaseInput) => Promise<void>
-  onUpdatePurchase: (id: string, input: GiftPurchaseInput) => Promise<void>
+  onUpdatePurchase: (id: string, input: GiftPurchaseUpdate) => Promise<void>
   onDeletePurchase: (id: string) => Promise<void>
 }) {
   const [opened, { toggle }] = useDisclosure(false)
   const [editingBudget, setEditingBudget] = useState(false)
   const [addingPurchase, setAddingPurchase] = useState(false)
   const [editingPurchaseId, setEditingPurchaseId] = useState<string | null>(null)
+  const [splittingPurchaseId, setSplittingPurchaseId] = useState<string | null>(null)
   const { confirm, modal } = useConfirmDelete()
   const wide = useIsWide()
 
@@ -162,7 +169,14 @@ export function GiftRowCard({
             <EmptyState>No purchases yet.</EmptyState>
           )}
           {rowPurchases.map((purchase) =>
-            editingPurchaseId === purchase.id ? (
+            splittingPurchaseId === purchase.id ? (
+              <GiftPurchaseSplitForm
+                key={purchase.id}
+                purchase={purchase}
+                support={split}
+                onDone={() => setSplittingPurchaseId(null)}
+              />
+            ) : editingPurchaseId === purchase.id ? (
               <GiftPurchaseForm
                 key={purchase.id}
                 budgetId={row.budgetId}
@@ -178,17 +192,18 @@ export function GiftRowCard({
                 key={purchase.id}
                 purchase={purchase}
                 flat={!wide}
+                isSplit={isSplitPortion(purchase, split.purchases)}
+                onSplit={() => {
+                  setAddingPurchase(false)
+                  setEditingPurchaseId(null)
+                  setSplittingPurchaseId(purchase.id)
+                }}
                 onEdit={() => {
                   setAddingPurchase(false)
+                  setSplittingPurchaseId(null)
                   setEditingPurchaseId(purchase.id)
                 }}
-                onDelete={() =>
-                  confirm({
-                    title: 'Delete purchase?',
-                    itemLabel: purchase.description || 'Purchase',
-                    onConfirm: () => onDeletePurchase(purchase.id),
-                  })
-                }
+                onDelete={() => confirm(giftPurchaseDeleteTarget(purchase, onDeletePurchase))}
               />
             ),
           )}

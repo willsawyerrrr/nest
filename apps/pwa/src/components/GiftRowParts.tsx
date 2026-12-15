@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { ActionIcon, Badge, Group, Progress, Stack, Text } from '@mantine/core'
-import { IconGift } from '@tabler/icons-react'
+import { IconArrowsSplit2, IconGift } from '@tabler/icons-react'
 import type { GiftPurchase } from '../hooks/useGifts'
 import { useIsWide } from '../hooks/useIsWide'
 import { formatIsoDate } from '../lib/dates'
@@ -114,14 +114,18 @@ export function GiftCompactRow({
  * recipient shows that tag as a badge — record-keeping only, so it reads apart
  * from the transaction-linked badge. An ad hoc purchase also offers an Assign
  * action, moving it out of the buffer and into a specific recipient's gift
- * budget once one is known. A `flat` purchase stays a dense row on mobile, for
- * a list that already sits inside a card.
+ * budget once one is known. Every purchase offers a Split action, dividing it —
+ * a linked purchase, its whole card payment — across several gifts, and a
+ * portion of a split payment carries a `Split` badge. A `flat` purchase stays a
+ * dense row on mobile, for a list that already sits inside a card.
  */
 export function PurchaseRow({
   purchase,
   recipientLabel,
   flat = false,
+  isSplit = false,
   onAssign,
+  onSplit,
   onEdit,
   onDelete,
 }: {
@@ -130,8 +134,11 @@ export function PurchaseRow({
   flat?: boolean
   /** The tagged recipient's name, for an ad hoc purchase that names one. */
   recipientLabel?: string | undefined
+  /** The purchase is one portion of a split card payment. */
+  isSplit?: boolean
   /** Assigns this ad hoc purchase to a recipient's gift budget; omitted for a budget-linked purchase, or when there is nothing yet to assign it to. */
   onAssign?: (() => void) | undefined
+  onSplit: () => void
   onEdit: () => void
   onDelete: () => void
 }) {
@@ -153,6 +160,11 @@ export function PurchaseRow({
           From Up
         </Badge>
       )}
+      {isSplit && (
+        <Badge size="xs" variant="light" color="gray" style={{ flexShrink: 0 }}>
+          Split
+        </Badge>
+      )}
       {recipientLabel !== undefined && (
         <Badge size="xs" variant="light" color="gray" style={{ flexShrink: 0 }}>
           For {recipientLabel}
@@ -165,7 +177,7 @@ export function PurchaseRow({
       gap="xxs"
       wrap="nowrap"
       justify="flex-end"
-      style={{ flexShrink: 0, ...(wide && { width: '6rem' }) }}
+      style={{ flexShrink: 0, ...(wide && { width: '8rem' }) }}
     >
       {onAssign && (
         <ActionIcon
@@ -176,6 +188,13 @@ export function PurchaseRow({
           <IconGift size={16} />
         </ActionIcon>
       )}
+      <ActionIcon
+        variant="subtle"
+        aria-label={`Split ${purchase.description || 'purchase'}`}
+        onClick={onSplit}
+      >
+        <IconArrowsSplit2 size={16} />
+      </ActionIcon>
       <EditDeleteActions onEdit={onEdit} onDelete={onDelete} />
     </Group>
   )

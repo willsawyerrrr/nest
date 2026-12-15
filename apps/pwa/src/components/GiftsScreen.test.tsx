@@ -62,6 +62,8 @@ function renderScreen(overrides: Partial<Parameters<typeof GiftsScreen>[0]> = {}
         onCreatePurchase={vi.fn()}
         onUpdatePurchase={vi.fn()}
         onDeletePurchase={vi.fn()}
+        onLinkPurchase={vi.fn()}
+        onSplitPurchase={vi.fn()}
         onUpsertDiscretionaryBudget={vi.fn()}
         onDismissTransaction={vi.fn()}
         onRestoreTransaction={vi.fn()}
@@ -818,5 +820,198 @@ describe('GiftsScreen wide rows', () => {
     expect(screen.getByText(/spending on this gift is hidden from you/i)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Edit budget' }))
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument()
+  })
+})
+
+describe('GiftsScreen split purchases', () => {
+  beforeEach(() => localStorage.clear())
+
+  // One $50 card payment: $30 for Alice's Christmas gift, $20 not yet anyone's.
+  const giftPortion = makeGiftPurchase({
+    id: 'p1',
+    gift_budget_id: 'b1',
+    amount_cents: 30_00,
+    description: 'Books',
+    transaction_id: 't1',
+  })
+  const unassignedPortion = makeGiftPurchase({
+    id: 'p2',
+    gift_budget_id: null,
+    amount_cents: 20_00,
+    description: 'Wrapping',
+    transaction_id: 't1',
+  })
+
+  it('marks each portion of a split payment and re-splits the whole payment', async () => {
+    const user = userEvent.setup()
+    const onSplitPurchase = vi.fn()
+    renderScreen({ purchases: [giftPortion, unassignedPortion], onSplitPurchase })
+
+    await expandRow(user)
+    // Both portions carry the badge: one in Alice's row, one in the Unassigned card.
+    expect(screen.getAllByText('Split')).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: 'Split Books' }))
+    expect(
+      screen.getByText(/splits the whole card payment\. portions add up to \$50\.00/i),
+    ).toBeVisible()
+    const amounts = screen.getAllByLabelText('Amount')
+    expect(amounts.map((input) => (input as HTMLInputElement).value)).toEqual(['$30.00', '$20.00'])
+
+    await user.click(screen.getByRole('button', { name: 'Save split' }))
+    expect(onSplitPurchase).toHaveBeenCalledWith('p1', [
+      expect.objectContaining({ id: 'p1', gift_budget_id: 'b1', amount_cents: 30_00 }),
+      expect.objectContaining({ id: 'p2', gift_budget_id: null, amount_cents: 20_00 }),
+    ])
+    expect(screen.queryByRole('button', { name: 'Save split' })).not.toBeInTheDocument()
+  })
+
+  it('splits a hand-entered purchase into new portions, and cancels', async () => {
+    const user = userEvent.setup()
+    const onSplitPurchase = vi.fn()
+    renderScreen({
+      purchases: [makeGiftPurchase({ id: 'p1', gift_budget_id: 'b1' })],
+      onSplitPurchase,
+    })
+
+    await expandRow(user)
+    expect(screen.queryByText('Split')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Split Book' }))
+    expect(screen.queryByText(/whole card payment/i)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('button', { name: 'Split Book' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Split Book' }))
+    await user.click(screen.getByRole('button', { name: 'Add portion' }))
+    const amounts = screen.getAllByLabelText('Amount')
+    await user.clear(amounts[0]!)
+    await user.type(amounts[0]!, '10')
+    await user.clear(amounts[1]!)
+    await user.type(amounts[1]!, '20')
+    await user.click(screen.getByRole('button', { name: 'Save split' }))
+    expect(onSplitPurchase).toHaveBeenCalledWith('p1', [
+      expect.objectContaining({ id: 'p1', amount_cents: 10_00 }),
+      expect.not.objectContaining({ id: expect.anything() }),
+    ])
+  })
+
+  it('shows a failed split and keeps the form open', async () => {
+    const user = userEvent.setup()
+    renderScreen({
+      purchases: [giftPortion, unassignedPortion],
+      onSplitPurchase: vi.fn().mockRejectedValue(new Error('boom')),
+    })
+
+    await expandRow(user)
+    await user.click(screen.getByRole('button', { name: 'Split Books' }))
+    await user.click(screen.getByRole('button', { name: 'Save split' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not split this purchase/i)
+  })
+
+  it("keeps a linked purchase's amount and date to its card transaction when edited", async () => {
+    const user = userEvent.setup()
+    const onUpdatePurchase = vi.fn()
+    renderScreen({ purchases: [giftPortion, unassignedPortion], onUpdatePurchase })
+
+    await expandRow(user)
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.queryByLabelText('Amount')).not.toBeInTheDocument()
+    expect(screen.getByText(/amount and date follow the card transaction/i)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    const [, update] = onUpdatePurchase.mock.calls[0]!
+    expect(update).toEqual(expect.objectContaining({ gift_budget_id: 'b1', description: 'Books' }))
+    expect(update).not.toHaveProperty('amount_cents')
+    expect(update).not.toHaveProperty('purchased_on')
+  })
+
+  it('names why deleting one portion of a split payment is refused', async () => {
+    const user = userEvent.setup()
+    renderScreen({
+      purchases: [giftPortion, unassignedPortion],
+      onDeletePurchase: vi.fn().mockRejectedValue({ message: 'gift_split_mismatch' }),
+    })
+
+    await expandRow(user)
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(
+      /one portion of a split card payment/i,
+    )
+  })
+
+  it('says a delete failed for any other reason', async () => {
+    const user = userEvent.setup()
+    renderScreen({
+      purchases: [giftPortion],
+      onDeletePurchase: vi.fn().mockRejectedValue(new Error('boom')),
+    })
+
+    await expandRow(user)
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(
+      /could not delete this purchase/i,
+    )
+  })
+
+  it('splits an unassigned portion from its own card', async () => {
+    const user = userEvent.setup()
+    const onSplitPurchase = vi.fn()
+    renderScreen({ purchases: [giftPortion, unassignedPortion], onSplitPurchase })
+
+    await user.click(screen.getByRole('button', { name: /unassigned purchases/i }))
+    const card = screen.getByRole('button', { name: 'Split Wrapping' })
+    await user.click(card)
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Assign Wrapping' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Split Wrapping' }))
+    await user.click(screen.getByRole('button', { name: 'Save split' }))
+    expect(onSplitPurchase).toHaveBeenCalledWith('p2', expect.any(Array))
+  })
+
+  it('splits an ad hoc purchase from the ad hoc card', async () => {
+    const user = userEvent.setup()
+    const onSplitPurchase = vi.fn()
+    renderScreen({
+      discretionaryBudget: makeGiftDiscretionaryBudget({ id: 'gdb1' }),
+      purchases: [
+        makeGiftPurchase({
+          id: 'p3',
+          gift_budget_id: null,
+          gift_discretionary_budget_id: 'gdb1',
+          description: 'Flowers',
+        }),
+      ],
+      onSplitPurchase,
+    })
+
+    await user.click(screen.getByRole('button', { name: /Ad hoc gifts/ }))
+    await user.click(screen.getByRole('button', { name: 'Split Flowers' }))
+    expect(screen.getByRole('radio', { name: 'Ad hoc' })).toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Split Flowers' }))
+    await user.click(screen.getByRole('button', { name: 'Save split' }))
+    expect(onSplitPurchase).toHaveBeenCalledWith('p3', [
+      expect.objectContaining({ gift_discretionary_budget_id: 'gdb1' }),
+    ])
+  })
+
+  it('links a card payment through the inbox as one purchase per portion', async () => {
+    const user = userEvent.setup()
+    const onLinkPurchase = vi.fn()
+    renderScreen({
+      transactions: [makeGiftTransaction({ id: 't9', description: 'Bookshop' })],
+      onLinkPurchase,
+    })
+
+    await user.click(screen.getByRole('button', { name: /from your card/i }))
+    await user.click(screen.getByRole('button', { name: 'Link to a gift' }))
+    await user.click(screen.getByRole('button', { name: 'Link purchase' }))
+    expect(onLinkPurchase).toHaveBeenCalledWith([
+      expect.objectContaining({ gift_budget_id: 'b1', transaction_id: 't9' }),
+    ])
   })
 })

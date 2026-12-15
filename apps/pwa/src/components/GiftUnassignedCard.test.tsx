@@ -1,7 +1,11 @@
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { GiftBudget, GiftOccasion, GiftRecipient } from '../hooks/useGifts'
-import { makeGiftDiscretionaryBudget, makeGiftPurchase } from '../test/fixtures'
+import {
+  makeGiftDiscretionaryBudget,
+  makeGiftPurchase,
+  makeGiftSplitSupport,
+} from '../test/fixtures'
 import { render, screen, within } from '../test/render'
 import { GiftUnassignedCard } from './GiftUnassignedCard'
 
@@ -42,6 +46,7 @@ function renderCard(overrides: Partial<Parameters<typeof GiftUnassignedCard>[0]>
       recipients={[alice, bob]}
       discretionaryBudget={null}
       hiddenBudgetIds={new Set()}
+      split={makeGiftSplitSupport({ purchases: overrides.purchases ?? [] })}
       onCreatePurchase={vi.fn()}
       onUpdatePurchase={vi.fn()}
       onDeletePurchase={vi.fn()}
@@ -246,9 +251,7 @@ describe('GiftUnassignedCard', () => {
 
     expect(onUpdatePurchase).toHaveBeenCalledWith('p1', {
       gift_budget_id: 'b1',
-      amount_cents: 12_00,
       description: 'Wrapping paper',
-      purchased_on: '2026-08-01',
     })
   })
 
@@ -284,9 +287,7 @@ describe('GiftUnassignedCard', () => {
     expect(onUpdatePurchase).toHaveBeenCalledWith('p1', {
       gift_discretionary_budget_id: 'gdb1',
       recipient_id: 'r2',
-      amount_cents: 12_00,
       description: 'Wrapping paper',
-      purchased_on: '2026-08-01',
     })
   })
 

@@ -8,15 +8,19 @@ import type {
   GiftDiscretionaryBudgetInput,
   GiftPurchase,
   GiftPurchaseInput,
+  GiftPurchaseUpdate,
   GiftRecipient,
 } from '../hooks/useGifts'
 import { discretionaryTotals } from '../lib/gifts'
+import { isSplitPortion } from '../lib/giftSplit'
 import { centsToDollars, dollarsToCents } from '../lib/money'
 import { AddButton } from './AddButton'
 import { AppCard } from './AppCard'
 import { EmptyState } from './EmptyState'
+import { giftPurchaseDeleteTarget } from './giftPurchaseDelete'
 import { GiftPurchaseForm } from './GiftPurchaseForm'
 import { GiftMoneyBar, PurchaseRow } from './GiftRowParts'
+import { GiftPurchaseSplitForm, type GiftSplitSupport } from './GiftSplitForm'
 import { MoneyInput } from './MoneyInput'
 
 /** Inline editable amount for the household's discretionary gift buffer. */
@@ -84,9 +88,10 @@ interface GiftDiscretionaryCardProps {
   discretionaryBudget: GiftDiscretionaryBudget | null
   purchases: GiftPurchase[]
   recipients: GiftRecipient[]
+  split: GiftSplitSupport
   onUpsertBudget: (input: GiftDiscretionaryBudgetInput) => Promise<void>
   onCreatePurchase: (input: GiftPurchaseInput) => Promise<void>
-  onUpdatePurchase: (id: string, input: GiftPurchaseInput) => Promise<void>
+  onUpdatePurchase: (id: string, input: GiftPurchaseUpdate) => Promise<void>
   onDeletePurchase: (id: string) => Promise<void>
 }
 
@@ -106,6 +111,7 @@ export function GiftDiscretionaryCard({
   discretionaryBudget,
   purchases,
   recipients,
+  split,
   onUpsertBudget,
   onCreatePurchase,
   onUpdatePurchase,
@@ -114,6 +120,7 @@ export function GiftDiscretionaryCard({
   const [opened, { toggle }] = useDisclosure(false)
   const [addingPurchase, setAddingPurchase] = useState(false)
   const [editingPurchaseId, setEditingPurchaseId] = useState<string | null>(null)
+  const [splittingPurchaseId, setSplittingPurchaseId] = useState<string | null>(null)
   const { confirm, modal } = useConfirmDelete()
 
   const adHocPurchases = purchases.filter(
@@ -148,7 +155,14 @@ export function GiftDiscretionaryCard({
               <EmptyState>No ad hoc purchases yet.</EmptyState>
             )}
             {adHocPurchases.map((purchase) =>
-              editingPurchaseId === purchase.id ? (
+              splittingPurchaseId === purchase.id ? (
+                <GiftPurchaseSplitForm
+                  key={purchase.id}
+                  purchase={purchase}
+                  support={split}
+                  onDone={() => setSplittingPurchaseId(null)}
+                />
+              ) : editingPurchaseId === purchase.id ? (
                 <GiftPurchaseForm
                   key={purchase.id}
                   discretionaryBudgetId={purchase.gift_discretionary_budget_id!}
@@ -169,17 +183,18 @@ export function GiftDiscretionaryCard({
                       ? (recipientNameById.get(purchase.recipient_id) ?? 'Unknown')
                       : undefined
                   }
+                  isSplit={isSplitPortion(purchase, split.purchases)}
+                  onSplit={() => {
+                    setAddingPurchase(false)
+                    setEditingPurchaseId(null)
+                    setSplittingPurchaseId(purchase.id)
+                  }}
                   onEdit={() => {
                     setAddingPurchase(false)
+                    setSplittingPurchaseId(null)
                     setEditingPurchaseId(purchase.id)
                   }}
-                  onDelete={() =>
-                    confirm({
-                      title: 'Delete purchase?',
-                      itemLabel: purchase.description || 'Purchase',
-                      onConfirm: () => onDeletePurchase(purchase.id),
-                    })
-                  }
+                  onDelete={() => confirm(giftPurchaseDeleteTarget(purchase, onDeletePurchase))}
                 />
               ),
             )}

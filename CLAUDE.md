@@ -944,7 +944,8 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   the Gifts tab's "From your card" inbox offers each unclaimed `gifts-and-charity`
   transaction (see Ingestion) to link against a gift budget — picked as a recipient
   and then one of that recipient's occasions, two dependent selects that name the
-  one budget for the pair; the
+  one budget for the pair — the ad hoc buffer, or nothing yet, or split across
+  several; the
   purchase takes the transaction's amount and its local payment date, with only the
   description editable — or to set aside as "not a gift"
   (`gift_transaction_dismissal`), Up's category covering charity too. The inbox
@@ -1002,10 +1003,9 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   notification. Privacy holds per portion: a member never reads their own
   portion nor the payment behind it (`hidden_gift_transaction_ids_for_current_member()`
   covers a gift-budget portion for them and an ad hoc one tagged to them), while
-  its other portions stay visible. The native Gifts screen links a payment as a
-  split and splits any purchase from its row, and the MCP server's
-  `split_gift_purchase` does the same; the PWA links a payment to one gift budget
-  and shows a split's portions as ordinary purchases.
+  its other portions stay visible. The Gifts screen, native and PWA, links a
+  payment as a split and splits any purchase from its row, and the MCP server's
+  `split_gift_purchase` does the same.
   Every household member has one permanent **spending allowance**
   (`member_allowance`, exactly one row per member: an amount on a frequency
   including `interval_count`, and an optional `destination_account_id`) — a

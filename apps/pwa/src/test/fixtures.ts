@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import type { GiftSplitSupport } from '../components/GiftSplitForm'
 import type { AccountDirectoryEntry } from '../hooks/useAccountDirectory'
 import type { Account } from '../hooks/useAccounts'
 import type { ActualSpend } from '../hooks/useActualSpend'
@@ -288,6 +289,19 @@ export function makeGiftPurchase(overrides: Partial<GiftPurchase> = {}): GiftPur
     transaction_id: null,
     created_at: '',
     updated_at: '',
+    ...overrides,
+  }
+}
+
+/** Builds what a purchase row needs to split its purchase: nothing to split against by default. */
+export function makeGiftSplitSupport(overrides: Partial<GiftSplitSupport> = {}): GiftSplitSupport {
+  return {
+    purchases: [],
+    budgets: [],
+    recipientChoices: [],
+    recipients: [],
+    discretionaryBudgetId: null,
+    onSplit: async () => {},
     ...overrides,
   }
 }

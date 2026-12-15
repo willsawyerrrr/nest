@@ -1,15 +1,20 @@
 import { useState } from 'react'
-import { Select, TextInput } from '@mantine/core'
+import { Select, Text, TextInput } from '@mantine/core'
 import { DateInput } from '@mantine/dates'
 import { useFormSubmit } from '../hooks/useFormSubmit'
-import type { GiftPurchase, GiftPurchaseInput, GiftRecipient } from '../hooks/useGifts'
+import type {
+  GiftPurchase,
+  GiftPurchaseInput,
+  GiftPurchaseUpdate,
+  GiftRecipient,
+} from '../hooks/useGifts'
 import { todayIso } from '../lib/dates'
 import { compareRecipients } from '../lib/gifts'
 import { centsToDollars, dollarsToCents } from '../lib/money'
 import { FormShell } from './FormShell'
 import { MoneyInput } from './MoneyInput'
 
-interface GiftPurchaseFormProps {
+interface GiftPurchaseFormFields {
   /** The gift budget this purchase counts against; omit for an ad hoc purchase. */
   budgetId?: string
   /** The household's discretionary buffer this ad hoc purchase counts against; omit for a budget-linked purchase. */
@@ -21,23 +26,28 @@ interface GiftPurchaseFormProps {
    * already its gift budget's.
    */
   recipients?: GiftRecipient[]
-  initial?: GiftPurchase
-  onSubmit: (input: GiftPurchaseInput) => void | Promise<void>
   onCancel?: (() => void) | undefined
 }
 
 /**
+ * An add writes a whole purchase; an edit writes an update, which leaves a
+ * linked purchase's amount and date to its card transaction.
+ */
+type GiftPurchaseFormProps = GiftPurchaseFormFields &
+  (
+    | { initial?: undefined; onSubmit: (input: GiftPurchaseInput) => void | Promise<void> }
+    | { initial: GiftPurchase; onSubmit: (input: GiftPurchaseUpdate) => void | Promise<void> }
+  )
+
+/**
  * Presentational add/edit form for one gift purchase, budget-linked or ad hoc.
+ * A purchase linked from a card transaction keeps the transaction's amount and
+ * date, so its edit offers neither; splitting changes how the payment divides.
  * Persistence lives in the caller.
  */
-export function GiftPurchaseForm({
-  budgetId,
-  discretionaryBudgetId,
-  recipients,
-  initial,
-  onSubmit,
-  onCancel,
-}: GiftPurchaseFormProps) {
+export function GiftPurchaseForm(props: GiftPurchaseFormProps) {
+  const { budgetId, discretionaryBudgetId, recipients, initial, onCancel } = props
+  const linked = initial !== undefined && initial.transaction_id !== null
   const [description, setDescription] = useState(initial?.description ?? '')
   const [amount, setAmount] = useState<number | string>(centsToDollars(initial?.amount_cents))
   const [purchasedOn, setPurchasedOn] = useState<string | null>(initial?.purchased_on ?? todayIso())
@@ -48,7 +58,13 @@ export function GiftPurchaseForm({
   const { submitting, error, handleSubmit } = useFormSubmit({
     canSubmit,
     errorMessage: 'Could not save this purchase. Please try again.',
-    onSubmit,
+    onSubmit: (input: GiftPurchaseInput) => {
+      if (props.initial === undefined || !linked) {
+        return props.onSubmit(input)
+      }
+      const { amount_cents: _amount, purchased_on: _date, ...update } = input
+      return props.onSubmit(update)
+    },
     buildInput: (): GiftPurchaseInput => ({
       gift_budget_id: budgetId,
       gift_discretionary_budget_id: discretionaryBudgetId,
@@ -77,22 +93,30 @@ export function GiftPurchaseForm({
         onChange={(event) => setDescription(event.currentTarget.value)}
       />
 
-      <MoneyInput
-        label="Amount"
-        size="sm"
-        min={0}
-        hideControls
-        value={amount}
-        onChange={setAmount}
-      />
+      {linked ? (
+        <Text size="xs" c="dimmed">
+          The amount and date follow the card transaction. Split it to change how it is divided.
+        </Text>
+      ) : (
+        <>
+          <MoneyInput
+            label="Amount"
+            size="sm"
+            min={0}
+            hideControls
+            value={amount}
+            onChange={setAmount}
+          />
 
-      <DateInput
-        label="Purchased on"
-        size="sm"
-        valueFormat="D MMM YYYY"
-        value={purchasedOn}
-        onChange={setPurchasedOn}
-      />
+          <DateInput
+            label="Purchased on"
+            size="sm"
+            valueFormat="D MMM YYYY"
+            value={purchasedOn}
+            onChange={setPurchasedOn}
+          />
+        </>
+      )}
 
       {recipients !== undefined && (
         <Select

@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react'
 import { Button, Group, Modal, Stack, Text } from '@mantine/core'
+import { FormError } from './FormError'
 
 /** A queued destructive delete awaiting confirmation. */
 export interface ConfirmDeleteTarget {
@@ -13,6 +14,8 @@ export interface ConfirmDeleteTarget {
   description?: ReactNode
   /** Removes the target once confirmed. */
   onConfirm: () => void | Promise<void>
+  /** Chooses the message shown when `onConfirm` throws, in place of a generic one. */
+  errorMessage?: (error: unknown) => string
 }
 
 const DEFAULT_DESCRIPTION = 'This cannot be undone.'
@@ -25,11 +28,14 @@ const DEFAULT_DESCRIPTION = 'This cannot be undone.'
 export function ConfirmDeleteModal({
   target,
   deleting,
+  error = null,
   onConfirm,
   onCancel,
 }: {
   target: ConfirmDeleteTarget | null
   deleting: boolean
+  /** The failure message of the last attempt, shown above the buttons. */
+  error?: string | null
   onConfirm: () => void
   onCancel: () => void
 }) {
@@ -45,6 +51,7 @@ export function ConfirmDeleteModal({
         <Text size="sm">
           {verb} <b>{target?.itemLabel}</b>? {target?.description ?? DEFAULT_DESCRIPTION}
         </Text>
+        {error && <FormError>{error}</FormError>}
         <Group grow>
           <Button color="red" onClick={onConfirm} loading={deleting}>
             {verb}

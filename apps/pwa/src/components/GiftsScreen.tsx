@@ -21,6 +21,7 @@ import type {
   GiftOccasionInput,
   GiftPurchase,
   GiftPurchaseInput,
+  GiftPurchaseUpdate,
   GiftRecipient,
   GiftRecipientInput,
 } from '../hooks/useGifts'
@@ -40,6 +41,7 @@ import {
   type GiftGroup,
   type GiftGroupBy,
 } from '../lib/gifts'
+import type { GiftSplitLinkRow, GiftSplitRpcPortion } from '../lib/giftSplit'
 import { AddButton } from './AddButton'
 import { AppCard } from './AppCard'
 import { BreakdownPageLayout } from './BreakdownPageLayout'
@@ -51,6 +53,7 @@ import { GiftDiscretionaryCard } from './GiftDiscretionaryCard'
 import { GiftManagement } from './GiftManagement'
 import { GiftRowCard } from './GiftRowCard'
 import { GiftMoneyBar } from './GiftRowParts'
+import type { GiftSplitSupport } from './GiftSplitForm'
 import { GiftUnassignedCard } from './GiftUnassignedCard'
 
 interface GiftsScreenProps {
@@ -77,8 +80,12 @@ interface GiftsScreenProps {
   onUpdateBudget: (id: string, input: GiftBudgetInput) => Promise<void>
   onDeleteBudget: (id: string) => Promise<void>
   onCreatePurchase: (input: GiftPurchaseInput) => Promise<void>
-  onUpdatePurchase: (id: string, input: GiftPurchaseInput) => Promise<void>
+  onUpdatePurchase: (id: string, input: GiftPurchaseUpdate) => Promise<void>
   onDeletePurchase: (id: string) => Promise<void>
+  /** Links a card transaction as one purchase per portion. */
+  onLinkPurchase: (rows: GiftSplitLinkRow[]) => Promise<void>
+  /** Replaces a purchase's split. */
+  onSplitPurchase: (purchaseId: string, portions: GiftSplitRpcPortion[]) => Promise<void>
   onUpsertDiscretionaryBudget: (input: GiftDiscretionaryBudgetInput) => Promise<void>
   /** Sets a candidate aside as "not a gift". */
   onDismissTransaction: (transactionId: string) => Promise<void>
@@ -102,6 +109,7 @@ function GiftGroupCard({
   occasions,
   takenPairs,
   hiddenBudgetIds,
+  split,
   onCreateBudget,
   onUpdateBudget,
   onDeleteBudget,
@@ -118,11 +126,12 @@ function GiftGroupCard({
   takenPairs: Set<string>
   /** Budget ids whose gift is for the signed-in member (spend hidden from them). */
   hiddenBudgetIds: Set<string>
+  split: GiftSplitSupport
   onCreateBudget: (input: GiftBudgetInput) => Promise<void>
   onUpdateBudget: (id: string, input: GiftBudgetInput) => Promise<void>
   onDeleteBudget: (id: string) => Promise<void>
   onCreatePurchase: (input: GiftPurchaseInput) => Promise<void>
-  onUpdatePurchase: (id: string, input: GiftPurchaseInput) => Promise<void>
+  onUpdatePurchase: (id: string, input: GiftPurchaseUpdate) => Promise<void>
   onDeletePurchase: (id: string) => Promise<void>
 }) {
   const [opened, { toggle }] = useDisclosure(false)
@@ -180,6 +189,7 @@ function GiftGroupCard({
                   occasions={occasions}
                   takenPairs={takenPairs}
                   hidden={hiddenBudgetIds.has(row.budgetId)}
+                  split={split}
                   onUpdateBudget={onUpdateBudget}
                   onDeleteBudget={onDeleteBudget}
                   onCreatePurchase={onCreatePurchase}
@@ -239,6 +249,8 @@ export function GiftsScreen({
   onCreatePurchase,
   onUpdatePurchase,
   onDeletePurchase,
+  onLinkPurchase,
+  onSplitPurchase,
   onUpsertDiscretionaryBudget,
   onDismissTransaction,
   onRestoreTransaction,
@@ -282,6 +294,15 @@ export function GiftsScreen({
     budgets.every((budget) => hiddenBudgetIds.has(budget.id)) &&
     (discretionaryBudget?.budgeted_amount_cents ?? 0) === 0
   const noEntities = recipients.length === 0 && occasions.length === 0
+  const recipientChoices = linkableGiftRecipients(budgets, recipients, occasions, hiddenBudgetIds)
+  const split: GiftSplitSupport = {
+    purchases,
+    budgets,
+    recipientChoices,
+    recipients,
+    discretionaryBudgetId: discretionaryBudget?.id ?? null,
+    onSplit: onSplitPurchase,
+  }
 
   return (
     <BreakdownPageLayout
@@ -311,8 +332,10 @@ export function GiftsScreen({
       <GiftCandidateInbox
         candidates={giftCandidates(transactions, purchases, dismissals)}
         dismissed={dismissedGiftCandidates(transactions, dismissals)}
-        recipientChoices={linkableGiftRecipients(budgets, recipients, occasions, hiddenBudgetIds)}
-        onLink={onCreatePurchase}
+        recipientChoices={recipientChoices}
+        recipients={recipients}
+        discretionaryBudgetId={discretionaryBudget?.id ?? null}
+        onLink={onLinkPurchase}
         onDismiss={onDismissTransaction}
         onRestore={onRestoreTransaction}
       />
@@ -335,6 +358,7 @@ export function GiftsScreen({
         recipients={recipients}
         discretionaryBudget={discretionaryBudget}
         hiddenBudgetIds={hiddenBudgetIds}
+        split={split}
         onCreatePurchase={onCreatePurchase}
         onUpdatePurchase={onUpdatePurchase}
         onDeletePurchase={onDeletePurchase}
@@ -344,6 +368,7 @@ export function GiftsScreen({
         discretionaryBudget={discretionaryBudget}
         purchases={purchases}
         recipients={recipients}
+        split={split}
         onUpsertBudget={onUpsertDiscretionaryBudget}
         onCreatePurchase={onCreatePurchase}
         onUpdatePurchase={onUpdatePurchase}
@@ -399,6 +424,7 @@ export function GiftsScreen({
             occasions={occasions}
             takenPairs={takenPairs}
             hiddenBudgetIds={hiddenBudgetIds}
+            split={split}
             onCreateBudget={onCreateBudget}
             onUpdateBudget={onUpdateBudget}
             onDeleteBudget={onDeleteBudget}

@@ -42,6 +42,8 @@ function renderInbox(overrides: Partial<Parameters<typeof GiftCandidateInbox>[0]
       candidates={[bookshop]}
       dismissed={[]}
       recipientChoices={choices}
+      recipients={[]}
+      discretionaryBudgetId={null}
       onLink={vi.fn()}
       onDismiss={vi.fn()}
       onRestore={vi.fn()}
@@ -121,13 +123,17 @@ describe('GiftCandidateInbox', () => {
     await user.type(screen.getByLabelText('Description'), '  Novel  ')
     await user.click(screen.getByRole('button', { name: 'Link purchase' }))
 
-    expect(onLink).toHaveBeenCalledWith({
-      gift_budget_id: 'b2',
-      amount_cents: 45_00,
-      description: 'Novel',
-      purchased_on: '2026-11-20',
-      transaction_id: 't1',
-    })
+    expect(onLink).toHaveBeenCalledWith([
+      {
+        gift_budget_id: 'b2',
+        gift_discretionary_budget_id: null,
+        recipient_id: null,
+        amount_cents: 45_00,
+        description: 'Novel',
+        purchased_on: '2026-11-20',
+        transaction_id: 't1',
+      },
+    ])
   })
 
   it('holds the occasion inert, and the purchase back, until a recipient is chosen', async () => {
@@ -160,7 +166,7 @@ describe('GiftCandidateInbox', () => {
 
     expect(screen.getByRole('combobox', { name: 'Occasion' })).toHaveValue('Christmas')
     await user.click(screen.getByRole('button', { name: 'Link purchase' }))
-    expect(onLink).toHaveBeenCalledWith(expect.objectContaining({ gift_budget_id: 'b3' }))
+    expect(onLink).toHaveBeenCalledWith([expect.objectContaining({ gift_budget_id: 'b3' })])
   })
 
   it('starts on the only recipient there is, with their only occasion', async () => {
@@ -205,13 +211,114 @@ describe('GiftCandidateInbox', () => {
     expect(onLink).not.toHaveBeenCalled()
   })
 
-  it('withholds linking until a gift budget exists', async () => {
+  it('links a candidate as unassigned while there is no gift budget', async () => {
     const user = userEvent.setup()
-    renderInbox({ recipientChoices: [] })
+    const onLink = vi.fn()
+    renderInbox({ recipientChoices: [], onLink })
 
     await expandInbox(user)
-    expect(screen.getByRole('button', { name: 'Link to a gift' })).toBeDisabled()
-    expect(screen.getByText(/add a gift budget to link these against/i)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Link to a gift' }))
+    expect(screen.getByRole('radio', { name: 'Unassigned' })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'A gift' }))
+    expect(screen.getByText(/no gift budgets yet/i)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Link purchase' })).toBeDisabled()
+
+    await user.click(screen.getByRole('radio', { name: 'Unassigned' }))
+    await user.click(screen.getByRole('button', { name: 'Link purchase' }))
+    expect(onLink).toHaveBeenCalledWith([
+      expect.objectContaining({ gift_budget_id: null, gift_discretionary_budget_id: null }),
+    ])
+  })
+
+  it('splits a candidate across a gift and the ad hoc buffer, saving once the portions add up', async () => {
+    const user = userEvent.setup()
+    const onLink = vi.fn()
+    renderInbox({
+      recipientChoices: [bob],
+      recipients: [
+        {
+          id: 'r1',
+          name: 'Alice',
+          member_id: null,
+          household_id: 'h',
+          created_at: '',
+          updated_at: '',
+        },
+      ],
+      discretionaryBudgetId: 'gdb1',
+      onLink,
+    })
+
+    await expandInbox(user)
+    await user.click(screen.getByRole('button', { name: 'Link to a gift' }))
+    expect(screen.queryByLabelText('Amount')).not.toBeInTheDocument()
+    expect(screen.getByText(/portions add up to \$45\.00/i)).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Add portion' }))
+    const amounts = screen.getAllByLabelText('Amount')
+    expect(amounts[0]).toHaveValue('$45.00')
+    expect(amounts[1]).toHaveValue('$0.00')
+    expect(screen.getAllByLabelText('Description')[1]).toHaveValue('Bookshop')
+
+    await user.clear(amounts[1]!)
+    await user.type(amounts[1]!, '50')
+    expect(screen.getByText('Over by $50.00')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Link purchase' })).toBeDisabled()
+
+    await user.clear(amounts[0]!)
+    await user.type(amounts[0]!, '30')
+    await user.clear(amounts[1]!)
+    await user.type(amounts[1]!, '10')
+    expect(screen.getByText('Left to split $5.00')).toBeVisible()
+    await user.clear(amounts[1]!)
+    await user.type(amounts[1]!, '15')
+    expect(screen.getByText('Left to split $0.00')).toBeVisible()
+
+    await user.click(screen.getAllByRole('radio', { name: 'Ad hoc' })[1]!)
+    await user.click(
+      screen.getByRole('combobox', { name: /recipient/i, description: /record-keeping/i }),
+    )
+    await user.click(await screen.findByRole('option', { name: 'Alice' }))
+    await user.click(screen.getByRole('button', { name: 'Link purchase' }))
+
+    expect(onLink).toHaveBeenCalledWith([
+      expect.objectContaining({ gift_budget_id: 'b3', amount_cents: 30_00, transaction_id: 't1' }),
+      expect.objectContaining({
+        gift_budget_id: null,
+        gift_discretionary_budget_id: 'gdb1',
+        recipient_id: 'r1',
+        amount_cents: 15_00,
+        transaction_id: 't1',
+      }),
+    ])
+  })
+
+  it('removes a portion, the last one standing taking the whole payment', async () => {
+    const user = userEvent.setup()
+    const onLink = vi.fn()
+    renderInbox({ recipientChoices: [bob], onLink })
+
+    await expandInbox(user)
+    await user.click(screen.getByRole('button', { name: 'Link to a gift' }))
+    await user.click(screen.getByRole('button', { name: 'Add portion' }))
+    await user.click(screen.getAllByRole('button', { name: 'Remove portion' })[1]!)
+
+    expect(screen.queryByRole('button', { name: 'Remove portion' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Link purchase' }))
+    expect(onLink).toHaveBeenCalledWith([
+      expect.objectContaining({ gift_budget_id: 'b3', amount_cents: 45_00 }),
+    ])
+  })
+
+  it('asks for the ad hoc budget before a portion counts against it', async () => {
+    const user = userEvent.setup()
+    renderInbox({ recipientChoices: [bob] })
+
+    await expandInbox(user)
+    await user.click(screen.getByRole('button', { name: 'Link to a gift' }))
+    await user.click(screen.getByRole('radio', { name: 'Ad hoc' }))
+    expect(screen.getByText(/set the ad hoc gifts budget/i)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Link purchase' })).toBeDisabled()
   })
 
   it('sets a candidate aside as not a gift', async () => {

@@ -5,6 +5,7 @@ import {
   defaultCandidates,
   isDefaultBudgetLineFrom,
   LIFESPAN_COPY,
+  lifespanNote,
   liveBudgetLines,
   refusal,
   retireFailureMessage,
@@ -32,6 +33,21 @@ describe('budget line lifespans', () => {
       'stopping',
     ])
     expect(activeBudgetLines(lines, TODAY).map((line) => line.id)).toEqual(['current', 'stopping'])
+  })
+
+  it('notes a line’s start today, and its start or stop within an earlier fortnight', () => {
+    expect(lifespanNote(upcoming, TODAY, null)).toBe('Starts 1 July 2026')
+    expect(lifespanNote(current, TODAY, null)).toBeNull()
+    const fortnight = { periodStart: '2026-01-01', periodEnd: '2026-01-14' }
+    expect(lifespanNote(current, TODAY, fortnight)).toBeNull()
+    expect(
+      lifespanNote(
+        makeBudgetLine({ starts_on: '2026-01-05', retired_on: '2026-01-10' }),
+        TODAY,
+        fortnight,
+      ),
+    ).toBe('Started 5 Jan 2026 · Stopped 10 Jan 2026')
+    expect(lifespanNote(stopped, TODAY, fortnight)).toBeNull()
   })
 
   it('names the start of a line not yet started only', () => {

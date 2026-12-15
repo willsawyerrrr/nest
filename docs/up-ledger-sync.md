@@ -583,9 +583,9 @@ Purely PostgREST + RLS (no new edge functions): the household already reads
 ## 3. Reconcile actual spend vs budget
 
 Every spend transaction counts toward a **target**: a budget item, a member's
-allowance, or Not budgeted. The native Spending screen shows each item's,
+allowance, or Not budgeted. The Spending screen, native and PWA, shows each item's,
 allowance's and group's actual beside its plan, and Not budgeted's total, from
-the per-target reads below, as does the PWA's Budget screen. The plan stays plan-only — nothing about a line or
+the per-target reads below. The plan stays plan-only — nothing about a line or
 the buffer moves with spend.
 
 ### Decisions
@@ -742,13 +742,15 @@ the buffer moves with spend.
   and write a choice through `set_transaction_spend_target` /
   `clear_transaction_spend_target`. See
   [`native-screens.md`](native-screens.md#budget-and-allowance).
-- The PWA's Budget and Allowance screens read the same per-target view:
+- The PWA's Spending (`routes/SpendingSection.tsx`) and Allowance screens read
+  the same per-target view:
   `useActualSpend` places the fortnight from the stored inflows
   (`baselineInflows`, never the planning sandbox) and reads
   `actual_spend_by_target` for each distinct period through React Query, keyed
   by its range; `lib/spend.ts` mirrors `SpendWindow`, `BudgetSpendPeriods` and
   `BudgetSpendPresentation`. Stepping back lists the lines in the plan during
-  that fortnight, prorated, stopped ones read-only. A budget-line write
+  that fortnight, prorated, each one that started or stopped within it saying
+  so, and only those still live offering their rules. A budget-line write
   refetches the spend. Outside planning mode each item, the member's own
   allowance and Not budgeted (from the fortnight bar) open `SpendRulesModal`,
   read and written by `useSpendRules` over the same views and RPCs as the

@@ -172,7 +172,7 @@ export function financialYearStart(day: string): string {
 }
 
 /**
- * The periods the Budget screen reads spend over for one pay-cycle fortnight.
+ * The periods the Spending and Allowance screens read spend over for one pay-cycle fortnight.
  * The month, quarter and financial year are the ones holding `reference`: the
  * fortnight's last day, or today within the current fortnight.
  */
@@ -377,7 +377,7 @@ export function itemSpend({
   }
 }
 
-/** What the Budget screen's spend figures read: the periods, their spend, and the local day. */
+/** What the Spending and Allowance screens' spend figures read: the periods, their spend, and the local day. */
 export interface BudgetSpendContext {
   periods: BudgetSpendPeriods
   byPeriod: ReadonlyMap<string, TargetSpend>

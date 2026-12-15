@@ -79,6 +79,9 @@ vi.mock('./routes/TransactionsSection', () => ({
 vi.mock('./routes/TransactionReviewSection', () => ({
   TransactionReviewSection: () => <div>TransactionReviewSection</div>,
 }))
+vi.mock('./routes/SpendingSection', () => ({
+  SpendingSection: () => <div>SpendingSection</div>,
+}))
 vi.mock('./routes/PayeesSection', () => ({ PayeesSection: () => <div>PayeesSection</div> }))
 vi.mock('./routes/TaxSection', () => ({ TaxSection: () => <div>TaxSection</div> }))
 vi.mock('./routes/DeductionsSection', () => ({
@@ -258,6 +261,7 @@ describe('App', () => {
     ['/gifts', 'GiftsSection'],
     ['/transactions', 'TransactionsSection'],
     ['/transactions/review', 'TransactionReviewSection'],
+    ['/spending', 'SpendingSection'],
     ['/transactions/payees', 'PayeesSection'],
     ['/allowance', 'AllowanceSection'],
     ['/breakdowns', 'BreakdownsSection'],

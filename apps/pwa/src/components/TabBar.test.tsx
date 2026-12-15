@@ -218,12 +218,15 @@ describe('TabBar', () => {
 
     expect(groupHeader('Review')).toHaveAttribute('aria-expanded', 'false')
 
-    // Ninth in flattened order: Summary, Plan's five, then the Review group's three.
+    // Ninth in flattened order: Summary, Plan's five, then the Review group's first three.
     await user.keyboard('{Control>}9{/Control}')
 
-    expect(pathname()).toBe('/transactions/payees')
+    expect(pathname()).toBe('/transactions')
     expect(groupHeader('Review')).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('link', { name: 'Payees' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Transactions' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
   })
 
   it('highlights only the deepest tab a route sits under, and cycles from it', async () => {
@@ -253,7 +256,7 @@ describe('TabBar', () => {
 
     await user.keyboard('{Control>}{Shift>}{ArrowRight}{/Shift}{/Control}')
 
-    expect(pathname()).toBe('/transactions/review')
+    expect(pathname()).toBe('/spending')
     expect(groupHeader('Review')).toHaveAttribute('aria-expanded', 'true')
     expect(groupHeader('Plan')).toHaveAttribute('aria-expanded', 'false')
   })
@@ -401,6 +404,7 @@ describe('flattenNavItems', () => {
       '/breakdowns',
       '/gifts',
       '/splits',
+      '/spending',
       '/transactions/review',
       '/transactions',
       '/transactions/payees',

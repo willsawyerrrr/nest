@@ -7,7 +7,7 @@ import { AppCard } from './AppCard'
 import { FormError } from './FormError'
 
 /**
- * The Budget screen's actual-spend controls: the reconciled fortnight with
+ * The Spending screen's actual-spend controls: the reconciled fortnight with
  * steppers back and forward (never past the current one), the spend counting
  * toward Not budgeted, and the way into Not budgeted's rules.
  */

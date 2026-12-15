@@ -264,8 +264,8 @@ from Budget and Spending; the sidebar's detail pane is a `NavigationStack` for t
 
 ## Spending
 
-`Route.spending` (`/spending`, the first item of the Review nav group; native
-only, the PWA shows the same spend on its Budget tab) is native
+`Route.spending` (`/spending`, the first item of the Review nav group, as in
+the PWA) is native
 (`SpendingScreen`): actual spend against the plan. It lists Budget's five groups
 with their planned subtotals, and Budget's search box and sort, over
 `BudgetViewModel` for the plan and `ActualSpendViewModel` for the spend. Each

@@ -19,8 +19,8 @@ app). They require iOS 27 and macOS 27. It is a SwiftUI app built on:
 
 Nest is native iOS first: every feature is built here for iOS, with Mac
 alongside or next. Every route is native. The PWA stays in service in the
-browser and installed via Safari, but gets no new work; anything it needs is
-filed as a backlog issue.
+browser and installed via Safari, and gets each feature straight after iOS and
+Mac, as part of the same piece of work; iOS and macOS always take priority.
 
 Nothing about how the PWA is built, deployed, or served changes because this
 app exists. `NestMac` compiles the same `Nest/` and `Shared/` sources for macOS; the few platform differences

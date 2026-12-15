@@ -13,6 +13,12 @@ packages:
   GoogleSignIn:
     url: https://github.com/google/GoogleSignIn-iOS
     from: 9.0.0
+  OpenTelemetryCore:
+    url: https://github.com/open-telemetry/opentelemetry-swift-core
+    from: 2.6.0
+  OpenTelemetry:
+    url: https://github.com/open-telemetry/opentelemetry-swift
+    from: 2.6.0
 
 settings:
   base:
@@ -33,11 +39,16 @@ targets:
           - NestAppDelegate+macOS.swift
           - NestApp+macOS.swift
       - path: Shared
+      - path: Telemetry
     dependencies:
       - package: Supabase
         product: Auth
       - package: GoogleSignIn
         product: GoogleSignIn
+      - package: OpenTelemetryCore
+        products: [OpenTelemetryApi, OpenTelemetrySdk]
+      - package: OpenTelemetry
+        product: OpenTelemetryProtocolExporterHTTP
       - target: ShareExtension
       - target: NotificationContent
     info:
@@ -90,6 +101,12 @@ targets:
     sources:
       - path: ShareExtension
       - path: Shared
+      - path: Telemetry
+    dependencies:
+      - package: OpenTelemetryCore
+        products: [OpenTelemetryApi, OpenTelemetrySdk]
+      - package: OpenTelemetry
+        product: OpenTelemetryProtocolExporterHTTP
     info:
       path: ShareExtension/Info.plist
       properties:
@@ -124,13 +141,19 @@ targets:
       - path: Nest/Data/Models.swift
       - path: Nest/Data/TaxModels.swift
       - path: Nest/Data/NestError.swift
+      - path: Nest/Data/Logging.swift
       - path: Nest/Data/SupabaseAPI.swift
       - path: Nest/Screens/TransactionReview/UpCategories.swift
       - path: Nest/Screens/TransactionReview/ReviewNotification.swift
       - path: Nest/Screens/TransactionReview/ReviewNotificationModel.swift
+      - path: Telemetry
     dependencies:
       - package: Supabase
         product: Auth
+      - package: OpenTelemetryCore
+        products: [OpenTelemetryApi, OpenTelemetrySdk]
+      - package: OpenTelemetry
+        product: OpenTelemetryProtocolExporterHTTP
       # Linked explicitly: it declares the extension point's context class, and
       # an unreferenced `import` is not enough to make the linker keep it.
       - sdk: UserNotificationsUI.framework
@@ -154,7 +177,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.willsawyerrrr.nest.notification-content
         PRODUCT_NAME: NotificationContent
-        # Holds only the app's keychain group, to read and update its session.
+        # The app's keychain group, to read and update its session, and its App
+        # Group, to buffer telemetry for the app to upload.
         CODE_SIGN_ENTITLEMENTS: NotificationContent/NotificationContent.entitlements
         DEVELOPMENT_TEAM: 8558CXPT9G
         APPLICATION_EXTENSION_API_ONLY: true
@@ -214,11 +238,16 @@ targets:
           - NestAppDelegate+iOS.swift
           - NestApp+iOS.swift
       - path: Shared
+      - path: Telemetry
     dependencies:
       - package: Supabase
         product: Auth
       - package: GoogleSignIn
         product: GoogleSignIn
+      - package: OpenTelemetryCore
+        products: [OpenTelemetryApi, OpenTelemetrySdk]
+      - package: OpenTelemetry
+        product: OpenTelemetryProtocolExporterHTTP
       - target: ShareExtensionMac
     info:
       path: NestMac/Info.plist
@@ -259,6 +288,12 @@ targets:
         excludes:
           - ShareExtension.entitlements
       - path: Shared
+      - path: Telemetry
+    dependencies:
+      - package: OpenTelemetryCore
+        products: [OpenTelemetryApi, OpenTelemetrySdk]
+      - package: OpenTelemetry
+        product: OpenTelemetryProtocolExporterHTTP
     info:
       path: ShareExtensionMac/Info.plist
       properties:

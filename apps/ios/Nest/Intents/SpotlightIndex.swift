@@ -87,8 +87,10 @@ actor SpotlightIndexer {
             try await index.deleteAppEntities(ofType: PaySplitEntity.self)
             try await index.indexAppEntities(budgetLines.map(BudgetLineEntity.init))
             try await index.indexAppEntities(summary.splits.map(PaySplitEntity.init))
+            Log.intents.info("Spotlight indexed")
         } catch {
             // Indexing is best effort; the next refresh retries.
+            Log.intents.failure("Spotlight indexing failed", error)
         }
     }
 

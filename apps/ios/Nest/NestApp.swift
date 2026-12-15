@@ -7,6 +7,15 @@ struct NestApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @PlatformAppDelegateAdaptor private var appDelegate
 
+    init() {
+        #if os(macOS)
+            Telemetry.bootstrap(namespace: "nest", service: "macos", appGroup: ShareInbox.appGroupIdentifier)
+        #else
+            Telemetry.bootstrap(namespace: "nest", service: "ios", appGroup: ShareInbox.appGroupIdentifier)
+        #endif
+        Log.info("Launched")
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()

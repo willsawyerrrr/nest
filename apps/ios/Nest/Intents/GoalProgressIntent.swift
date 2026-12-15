@@ -1,4 +1,5 @@
 import AppIntents
+import OpenTelemetryApi
 
 /// Speaks how the household's savings goals are tracking, from the
 /// `goal-progress` edge function. Runs in-process and reads the Keychain
@@ -10,10 +11,13 @@ struct GoalProgressIntent: AppIntent {
     )
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let sentence = await goalProgressSpokenResponse(
-            accessToken: { try await supabaseAuth.session.accessToken },
-            service: .live
-        )
+        Log.intents.info("Intent run", attributes: ["intent": .string("goal_progress")])
+        let sentence = await Telemetry.withSpan("intent.goal_progress") { _ in
+            await goalProgressSpokenResponse(
+                accessToken: { try await supabaseAuth.session.accessToken },
+                service: .live
+            )
+        }
         return .result(dialog: IntentDialog(stringLiteral: sentence))
     }
 }

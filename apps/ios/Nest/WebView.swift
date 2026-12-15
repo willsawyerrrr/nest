@@ -153,9 +153,14 @@ struct WebView: PlatformViewRepresentable {
             case "nestAuth":
                 switch SessionBridge.pageRequest(from: message.body) {
                 case .signOut:
+                    Log.auth.info("Sign-out requested by the web app")
                     Task {
                         await PushRegistrar.shared.unregister()
-                        try? await supabaseAuth.signOut()
+                        do {
+                            try await supabaseAuth.signOut()
+                        } catch {
+                            Log.auth.failure("Sign-out failed", error)
+                        }
                     }
                 case nil: break
                 }
@@ -169,8 +174,11 @@ struct WebView: PlatformViewRepresentable {
         /// Reads the current session — refreshing it if it has expired, so the
         /// page never receives a stale token — and pushes it into the page.
         private func pushCurrentSession() async {
-            guard let session = try? await supabaseAuth.session else { return }
-            apply(session)
+            do {
+                apply(try await supabaseAuth.session)
+            } catch {
+                Log.auth.failure("Session unavailable for the web app", error)
+            }
         }
 
         /// Keeps the page in step with later token refreshes and sign-outs.
@@ -198,6 +206,7 @@ struct WebView: PlatformViewRepresentable {
         /// not a real failure.
         private func reportFailure(_ error: Error) {
             guard (error as NSError).code != NSURLErrorCancelled else { return }
+            Log.app.failure("Web view navigation failed", error)
             parent.isLoading = false
             parent.loadError = error.localizedDescription
         }

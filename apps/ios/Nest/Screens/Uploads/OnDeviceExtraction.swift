@@ -108,6 +108,7 @@ struct OnDeviceExtraction<Extraction: Sendable>: Sendable {
         } catch OnDeviceExtractionError.unsupported {
             return .unsupported
         } catch {
+            Log.app.failure("On-device extraction failed", error)
             return nil
         }
     }

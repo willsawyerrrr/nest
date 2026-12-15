@@ -1,4 +1,5 @@
 import Foundation
+import OpenTelemetryApi
 import Observation
 
 /// Loads the household's members, Redbark connections and calendar feed through the
@@ -86,8 +87,10 @@ final class ConnectionsViewModel {
         do {
             let _: IgnoredResponse = try await data.api.invoke(
                 "up-connect", body: UpConnectBody(token: token))
+            Log.sync.info("Up connected")
             await refresh([Member.table])
         } catch {
+            Log.sync.failure("Up connection failed", error)
             upError = Self.failure(error)
         }
     }
@@ -99,8 +102,10 @@ final class ConnectionsViewModel {
         defer { upBusy = false }
         do {
             let _: IgnoredResponse = try await data.api.invoke("up-disconnect")
+            Log.sync.info("Up disconnected")
             await refresh([Member.table])
         } catch {
+            Log.sync.failure("Up disconnection failed", error)
             upError = Self.failure(error)
         }
     }
@@ -118,8 +123,10 @@ final class ConnectionsViewModel {
             let link: RedbarkLink = try await data.api.invoke(
                 "redbark-connect", body: RedbarkConnectBody(returnUrl: returnURL.absoluteString))
             defaults.set(link.linkSessionId, forKey: Self.linkSessionKey)
+            Log.sync.info("Bank connection started")
             return link.url
         } catch {
+            Log.sync.failure("Bank connection failed to start", error)
             bankFailure = BankFailure(code: (Self.failure(error)).upstreamCode)
             return nil
         }
@@ -137,9 +144,18 @@ final class ConnectionsViewModel {
             let completion: RedbarkCompletion = try await data.api.invoke(
                 "redbark-connect-complete",
                 body: RedbarkCompleteBody(linkSessionId: linkSessionId))
+            Log.sync.info(
+                "Bank connection completed", attributes: ["status": .string(completion.status ?? "unknown")])
             if completion.connected {
                 completeResult = .connected
-                _ = try? await data.api.invoke("redbark-sync") as IgnoredResponse
+                do {
+                    let _: IgnoredResponse = try await Telemetry.withSpan("redbark-sync") { _ in
+                        try await data.api.invoke("redbark-sync")
+                    }
+                    Log.sync.info("Bank sync finished")
+                } catch {
+                    Log.sync.failure("Bank sync failed", error)
+                }
                 await refresh([
                     RedbarkConnection.table, AccountWithBalance.table, Account.table,
                 ])
@@ -147,6 +163,7 @@ final class ConnectionsViewModel {
                 completeResult = completion.status == "failed" ? .failed(code: nil) : .pending
             }
         } catch {
+            Log.sync.failure("Bank connection failed to complete", error)
             completeResult = .failed(code: Self.failure(error).upstreamCode)
         }
     }
@@ -162,7 +179,9 @@ final class ConnectionsViewModel {
             await refresh([
                 RedbarkConnection.table, AccountWithBalance.table, Account.table,
             ])
+            Log.sync.info("Bank disconnected")
         } catch {
+            Log.sync.failure("Bank disconnection failed", error)
             bankFailure = BankFailure(code: Self.failure(error).upstreamCode)
         }
     }

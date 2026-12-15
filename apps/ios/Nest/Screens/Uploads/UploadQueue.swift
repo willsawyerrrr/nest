@@ -194,12 +194,14 @@ final class UploadQueue<Draft: Sendable> {
                 pump()
                 return
             case .unreadable:
+                Log.app.warning("Upload unreadable")
                 patch(id) { $0.status = .failed; $0.message = Self.uploadFailedMessage }
                 pump()
                 return
             case .ready(let file):
                 let path: String
                 do { path = try await handlers.upload(id, file) } catch {
+                    Log.app.failure("Upload failed", error)
                     if item(id) != nil {
                         patch(id) { $0.status = .failed; $0.message = Self.uploadFailedMessage }
                         pump()

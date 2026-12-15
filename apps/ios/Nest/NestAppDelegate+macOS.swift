@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import OpenTelemetryApi
 import UserNotifications
 
 /// Receives the member's taps on notifications, which SwiftUI's `App`
@@ -17,6 +18,12 @@ final class NestAppDelegate: NSObject, NSApplicationDelegate, UNUserNotification
         withCompletionHandler completionHandler: @escaping @Sendable () -> Void
     ) {
         let destination = NotificationDestination(userInfo: response.notification.request.content.userInfo)
+        Log.notifications.info(
+            "Notification response",
+            attributes: [
+                "notification.category": .string(response.notification.request.content.categoryIdentifier),
+                "notification.outcome": .string(destination == nil ? "ignore" : "open"),
+            ])
         Task { @MainActor in
             if let destination { NotificationRouter.shared.open(destination) }
             completionHandler()

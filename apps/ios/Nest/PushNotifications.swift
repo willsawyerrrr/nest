@@ -1,4 +1,5 @@
 import Foundation
+import OpenTelemetryApi
 
 /// Which APNs host a device token belongs to. A build signed for development
 /// is issued sandbox tokens that the production host rejects; TestFlight and
@@ -103,7 +104,7 @@ enum PushDeviceServiceError: Error {
 struct PushDeviceService: Sendable {
     var send: @Sendable (_ request: URLRequest) async throws -> (Data, URLResponse)
 
-    static let live = PushDeviceService { try await URLSession.shared.data(for: $0) }
+    static let live = PushDeviceService { try await URLSession.shared.tracedData(for: $0) }
 
     /// `register_apns_device` stores the token for the caller, taking it over
     /// from whichever member it was last registered to.
@@ -186,13 +187,22 @@ actor PushRegistrar {
         do {
             try await service.register(token: token, environment: environment, accessToken: accessToken)
             registered = true
-        } catch {}
+            Log.notifications.info(
+                "Push device registered", attributes: ["push.environment": .string(environment.rawValue)])
+        } catch {
+            Log.notifications.failure("Push device registration failed", error)
+        }
     }
 
     /// Run before sign-out, while the session can still authorise the delete.
     func unregister() async {
         guard let token, let accessToken = try? await accessToken() else { return }
-        try? await service.unregister(token: token, accessToken: accessToken)
+        do {
+            try await service.unregister(token: token, accessToken: accessToken)
+            Log.notifications.info("Push device unregistered")
+        } catch {
+            Log.notifications.failure("Push device unregistration failed", error)
+        }
         registered = false
     }
 }

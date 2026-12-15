@@ -1,5 +1,6 @@
 import UIKit
 import UserNotifications
+import OpenTelemetryApi
 import UniformTypeIdentifiers
 
 /// The share sheet's "Nest" destination. It copies each shared PDF or image
@@ -7,12 +8,15 @@ import UniformTypeIdentifiers
 /// deduction review the next time it is opened. An extension cannot open its
 /// containing app, so it posts a notification that opens Nest when tapped.
 final class ShareViewController: UIViewController {
+    private let log = Log(category: "share")
     private let label = UILabel()
     private let spinner = UIActivityIndicatorView(style: .large)
     private let doneButton = UIButton(type: .system)
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        Telemetry.bootstrapExtension(
+            appGroup: ShareInbox.appGroupIdentifier, namespace: "nest", service: "ios-share")
         view.backgroundColor = .systemBackground
 
         label.numberOfLines = 0
@@ -62,6 +66,21 @@ final class ShareViewController: UIViewController {
             summary.reviewPrompt = "Tap the notification to review."
         }
 
+        let attributes: Log.Attributes = [
+            "files.offered": .int(providers.count),
+            "files.saved": .int(summary.saved),
+            "files.unsupported": .int(summary.unsupported),
+            "files.too_large": .int(summary.tooLarge),
+            "files.failed": .int(summary.failed),
+        ]
+        if summary.storageUnavailable {
+            log.error("Shared files inbox unavailable", attributes: attributes)
+        } else if summary.failed > 0 {
+            log.error("Some shared files could not be saved", attributes: attributes)
+        } else {
+            log.info("Shared files saved", attributes: attributes)
+        }
+
         spinner.stopAnimating()
         spinner.isHidden = true
         label.text = summary.message
@@ -81,7 +100,16 @@ final class ShareViewController: UIViewController {
         content.sound = .default
         let request = UNNotificationRequest(
             identifier: UUID().uuidString, content: content, trigger: nil)
-        return (try? await center.add(request)) != nil
+        do {
+            try await center.add(request)
+            return true
+        } catch {
+            let bridged = error as NSError
+            log.error(
+                "Review notification failed",
+                attributes: ["error.domain": .string(bridged.domain), "error.code": .int(bridged.code)])
+            return false
+        }
     }
 
     /// Copies one attachment into the inbox. `loadFileRepresentation` hands

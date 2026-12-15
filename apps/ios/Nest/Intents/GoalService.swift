@@ -1,4 +1,5 @@
 import Foundation
+import OpenTelemetryApi
 
 /// One goal in the `goal-progress` response.
 struct GoalProgress: Decodable, Sendable {
@@ -27,7 +28,7 @@ enum GoalServiceError: Error {
 struct GoalService: Sendable {
     var send: @Sendable (_ request: URLRequest) async throws -> (Data, URLResponse)
 
-    static let live = GoalService { try await URLSession.shared.data(for: $0) }
+    static let live = GoalService { try await URLSession.shared.tracedData(for: $0) }
 
     func progress(accessToken: String) async throws -> GoalProgressSummary {
         var request = URLRequest(
@@ -86,6 +87,7 @@ func goalProgressSpokenResponse(
     do {
         token = try await accessToken()
     } catch {
+        Log.intents.warning("Intent run while signed out", attributes: ["intent.service": .string("goal")])
         return "Open Nest and sign in to check your savings goals."
     }
 
@@ -93,8 +95,10 @@ func goalProgressSpokenResponse(
         let summary = try await service.progress(accessToken: token)
         return GoalProgressPhrasing.spokenSummary(summary)
     } catch GoalServiceError.http(status: 401) {
+        Log.intents.warning("Intent session rejected", attributes: ["intent.service": .string("goal")])
         return "Open Nest and sign in to check your savings goals."
     } catch {
+        Log.intents.failure("Intent request failed", error, attributes: ["intent.service": .string("goal")])
         return "Couldn't reach Nest just now. Try again in a moment."
     }
 }

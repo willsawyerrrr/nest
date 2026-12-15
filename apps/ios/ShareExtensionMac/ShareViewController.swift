@@ -1,4 +1,5 @@
 import AppKit
+import OpenTelemetryApi
 import UniformTypeIdentifiers
 
 /// The macOS share menu's "Nest" destination. It copies each shared PDF or image
@@ -6,6 +7,7 @@ import UniformTypeIdentifiers
 /// deduction review. The app is opened once a file is saved, and takes the files
 /// as it becomes active.
 final class ShareViewController: NSViewController {
+    private let log = Log(category: "share")
     private let label = NSTextField(wrappingLabelWithString: "Saving to Nest…")
     private let spinner = NSProgressIndicator()
     private let doneButton = NSButton(title: "Done", target: nil, action: nil)
@@ -16,6 +18,8 @@ final class ShareViewController: NSViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        Telemetry.bootstrapExtension(
+            appGroup: ShareInbox.appGroupIdentifier, namespace: "nest", service: "macos-share")
 
         label.alignment = .center
         label.font = .preferredFont(forTextStyle: .headline)
@@ -64,6 +68,21 @@ final class ShareViewController: NSViewController {
             summary.reviewPrompt = "Opening Nest to review."
         }
 
+        let attributes: Log.Attributes = [
+            "files.offered": .int(providers.count),
+            "files.saved": .int(summary.saved),
+            "files.unsupported": .int(summary.unsupported),
+            "files.too_large": .int(summary.tooLarge),
+            "files.failed": .int(summary.failed),
+        ]
+        if summary.storageUnavailable {
+            log.error("Shared files inbox unavailable", attributes: attributes)
+        } else if summary.failed > 0 {
+            log.error("Some shared files could not be saved", attributes: attributes)
+        } else {
+            log.info("Shared files saved", attributes: attributes)
+        }
+
         spinner.stopAnimation(nil)
         spinner.isHidden = true
         label.stringValue = summary.message
@@ -77,7 +96,16 @@ final class ShareViewController: NSViewController {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
-        return (try? await NSWorkspace.shared.openApplication(at: appURL, configuration: configuration)) != nil
+        do {
+            _ = try await NSWorkspace.shared.openApplication(at: appURL, configuration: configuration)
+            return true
+        } catch {
+            let bridged = error as NSError
+            log.error(
+                "Opening Nest failed",
+                attributes: ["error.domain": .string(bridged.domain), "error.code": .int(bridged.code)])
+            return false
+        }
     }
 
     /// Copies one attachment into the inbox. `loadFileRepresentation` hands

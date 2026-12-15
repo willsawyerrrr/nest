@@ -1,4 +1,5 @@
 import AppIntents
+import OpenTelemetryApi
 
 /// Speaks how much the household has budgeted for a named spending category,
 /// from the `budget-line` edge function. Runs in-process and reads the Keychain
@@ -21,11 +22,14 @@ struct BudgetLineIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let sentence = await budgetLineSpokenResponse(
-            query: line.name,
-            accessToken: { try await supabaseAuth.session.accessToken },
-            service: .live
-        )
+        Log.intents.info("Intent run", attributes: ["intent": .string("budget_line")])
+        let sentence = await Telemetry.withSpan("intent.budget_line") { _ in
+            await budgetLineSpokenResponse(
+                query: line.name,
+                accessToken: { try await supabaseAuth.session.accessToken },
+                service: .live
+            )
+        }
         return .result(dialog: IntentDialog(stringLiteral: sentence))
     }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '../test/render'
+import { fireEvent, render, screen, waitFor, within } from '../test/render'
 import { HouseholdScreen } from './HouseholdScreen'
 
 function renderHousehold(overrides: Partial<Parameters<typeof HouseholdScreen>[0]> = {}) {
@@ -12,6 +12,7 @@ function renderHousehold(overrides: Partial<Parameters<typeof HouseholdScreen>[0
       inviteCodeExpiresAt={null}
       onCreateInviteCode={vi.fn()}
       onRevokeInviteCode={vi.fn()}
+      onRenameHousehold={vi.fn()}
       {...overrides}
     />,
   )
@@ -105,5 +106,61 @@ describe('HouseholdScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: /revoke/i }))
 
     expect(onRevokeInviteCode).toHaveBeenCalledOnce()
+  })
+
+  it('renames the household from a dialog seeded with the current name', async () => {
+    const onRenameHousehold = vi.fn(() => Promise.resolve())
+    renderHousehold({ onRenameHousehold })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rename household' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Rename household' })
+    expect(within(dialog).getByText(/Every member sees the new name/)).toBeInTheDocument()
+    const input = within(dialog).getByRole('textbox', { name: 'Household name' })
+    expect(input).toHaveValue('The Sawyers')
+
+    fireEvent.change(input, { target: { value: '  The Burrow  ' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    expect(onRenameHousehold).toHaveBeenCalledWith('  The Burrow  ')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('disables Save for a blank name', async () => {
+    renderHousehold()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rename household' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Rename household' })
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Household name' }), {
+      target: { value: '   ' },
+    })
+
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+
+  it('ignores Enter on a blank name', async () => {
+    const onRenameHousehold = vi.fn(() => Promise.resolve())
+    renderHousehold({ onRenameHousehold })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rename household' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Rename household' })
+    const input = within(dialog).getByRole('textbox', { name: 'Household name' })
+    fireEvent.change(input, { target: { value: '   ' } })
+    fireEvent.submit(input)
+
+    expect(onRenameHousehold).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'Rename household' })).toBeInTheDocument()
+  })
+
+  it('keeps the dialog open with an error when the rename fails', async () => {
+    const onRenameHousehold = vi.fn(() => Promise.reject(new Error('nope')))
+    renderHousehold({ onRenameHousehold })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rename household' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Rename household' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      "Couldn't rename the household",
+    )
   })
 })

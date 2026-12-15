@@ -157,7 +157,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   `accounts_with_balance`). A partner joins via a temporary, opt-in, single-use
   invite code (`create_invite_code` mints one, `join_household` redeems and
   consumes it, `revoke_invite_code` clears it); no email infrastructure. Any
-  member renames the household from the native Household screen (a direct
+  member renames the household from the Household screen, native or PWA (a direct
   `households` update under the members' update policy; `households_name_valid`
   holds the name non-blank and at most 100 characters). A member
   of a household with someone else in it can leave it from the native Household

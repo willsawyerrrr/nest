@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { Button, Code, CopyButton, Group, Stack, Text, Title } from '@mantine/core'
 import { AppCard } from './AppCard'
 import { PageSection } from './PageSection'
+import { RenameHouseholdModal } from './RenameHouseholdModal'
 
 interface HouseholdScreenProps {
   householdName: string
@@ -10,6 +12,7 @@ interface HouseholdScreenProps {
   inviteCodeExpiresAt: string | null
   onCreateInviteCode: () => Promise<void>
   onRevokeInviteCode: () => Promise<void>
+  onRenameHousehold: (name: string) => Promise<void>
 }
 
 /** Describes when an active invite code lapses, e.g. "Expires in 3 days". */
@@ -23,8 +26,8 @@ function expiryLabel(expiresAt: string): string {
 }
 
 /**
- * Presentational household settings: household name, signed-in email, sign
- * out, and the partner invite code (create, regenerate, or revoke).
+ * Presentational household settings: household name with rename, signed-in
+ * email, sign out, and the partner invite code (create, regenerate, or revoke).
  */
 export function HouseholdScreen({
   householdName,
@@ -34,7 +37,9 @@ export function HouseholdScreen({
   inviteCodeExpiresAt,
   onCreateInviteCode,
   onRevokeInviteCode,
+  onRenameHousehold,
 }: HouseholdScreenProps) {
+  const [renaming, setRenaming] = useState(false)
   const codeActive =
     inviteCode !== null &&
     inviteCodeExpiresAt !== null &&
@@ -52,6 +57,14 @@ export function HouseholdScreen({
           <Title order={1} ta="center">
             {householdName}
           </Title>
+          <Button
+            size="xs"
+            variant="light"
+            aria-label="Rename household"
+            onClick={() => setRenaming(true)}
+          >
+            Rename
+          </Button>
           <Text c="dimmed">Signed in as {email}</Text>
           <Button variant="default" fullWidth onClick={onSignOut}>
             Sign out
@@ -108,6 +121,13 @@ export function HouseholdScreen({
           )}
         </Stack>
       </AppCard>
+
+      <RenameHouseholdModal
+        opened={renaming}
+        currentName={householdName}
+        onRename={onRenameHousehold}
+        onClose={() => setRenaming(false)}
+      />
     </PageSection>
   )
 }

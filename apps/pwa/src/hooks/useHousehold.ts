@@ -5,6 +5,15 @@ import { supabase } from '../lib/supabase'
 
 export type Household = Tables<'households'>
 
+/** The longest name a household takes, as `households_name_valid` holds it. */
+export const HOUSEHOLD_NAME_LIMIT = 100
+
+/** `name` trimmed, or `null` when it is blank or longer than {@link HOUSEHOLD_NAME_LIMIT}. */
+export function validHouseholdName(name: string): string | null {
+  const trimmed = name.trim()
+  return trimmed === '' || trimmed.length > HOUSEHOLD_NAME_LIMIT ? null : trimmed
+}
+
 export interface UseHouseholdResult {
   households: Household[] | null
   loading: boolean
@@ -13,6 +22,7 @@ export interface UseHouseholdResult {
   joinHousehold: (code: string, memberName: string) => Promise<void>
   createInviteCode: () => Promise<void>
   revokeInviteCode: () => Promise<void>
+  renameHousehold: (id: string, name: string) => Promise<void>
 }
 
 /**
@@ -106,6 +116,33 @@ export function useHousehold(): UseHouseholdResult {
     await reload()
   }, [reload])
 
+  /**
+   * Renames household `id` to `name`, trimmed, then refetches. A blank or
+   * overlong name is refused before any request, and a household the member
+   * cannot see (no row updated) throws.
+   */
+  const renameHousehold = useCallback(
+    async (id: string, name: string) => {
+      const valid = validHouseholdName(name)
+      if (valid === null) {
+        throw new Error('Invalid household name')
+      }
+      const { data, error } = await supabase
+        .from('households')
+        .update({ name: valid })
+        .eq('id', id)
+        .select('id')
+      if (error) {
+        throw error
+      }
+      if (data.length === 0) {
+        throw new Error('Household not found')
+      }
+      await reload()
+    },
+    [reload],
+  )
+
   return {
     households: query.data ?? null,
     loading: userLoading || query.isPending,
@@ -114,5 +151,6 @@ export function useHousehold(): UseHouseholdResult {
     joinHousehold,
     createInviteCode,
     revokeInviteCode,
+    renameHousehold,
   }
 }

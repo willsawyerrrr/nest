@@ -195,7 +195,8 @@ Both screens edit as the PWA does, inline in place of the row
   year than is left (counting back what the line already draws) shows the fixed
   overdraw copy and cannot be saved; a database `allowance_overdrawn` refusal
   (`NestError.refusal`) shows the same copy. Edit and delete (behind "Delete budget
-  item?") sit on each manual line; a line with a management link opens it.
+  item?") sit on each manual line; a line with a management link opens it from
+  an icon right after its name, leaving the amounts aligned.
   A manual line can be priced in another currency: once `exchange_rate` holds a
   rate, a **Currency** picker (AUD first, then each rate's currency) sits before
   the amount, whose prefix becomes the currency code, and a note under it gives

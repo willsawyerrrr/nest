@@ -104,6 +104,21 @@ describe('SpendingScreen', () => {
     expect(screen.queryByRole('link', { name: /Bo’s allowance/ })).toBeNull()
   })
 
+  it('shows the plan alone while spend loads, skipping a member with no allowance', () => {
+    renderScreen({
+      members: [
+        { id: 'm1', name: 'Ada' },
+        { id: 'm2', name: 'Bo' },
+      ],
+      allowances: [makeMemberAllowance()],
+      actual: makeActualSpend({ periods: null, byPeriod: new Map() }),
+    })
+    expect(screen.getByLabelText('Reconciled fortnight')).toHaveTextContent('')
+    expect(screen.getByText('Ada’s allowance')).toBeInTheDocument()
+    expect(screen.queryByText('Bo’s allowance')).toBeNull()
+    expect(screen.queryByText(/This fortnight ·/)).toBeNull()
+  })
+
   it('notes a line not yet started', () => {
     const upcoming = makeBudgetLine({ id: 'l2', name: 'Gym', starts_on: '2027-01-01' })
     renderScreen({ lines: [RENT, upcoming], allLines: [RENT, upcoming] })

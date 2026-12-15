@@ -43,6 +43,7 @@ import {
   type TransactionRow,
   UP_GIFT_CATEGORY,
 } from './eval.ts'
+import { withTelemetry } from '../_shared/telemetry.ts'
 
 /**
  * The household's gift-category transactions that entered the category inside
@@ -86,7 +87,7 @@ async function readReviewTransactions(
   return (data ?? []) as ReviewTransactionRow[]
 }
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('notify-eval', async (request) => {
   const preflight = handlePreflight(request)
   if (preflight) return preflight
   const methodError = requirePost(request)
@@ -162,4 +163,4 @@ Deno.serve(async (request) => {
   })
 
   return json(result, 200)
-})
+}))

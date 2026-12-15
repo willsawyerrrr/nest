@@ -1,4 +1,5 @@
 import { UpApiError } from './up.ts'
+import { log } from './telemetry.ts'
 
 /** The stable error codes a failed Up call, or a missing Up token, is reported to clients as. */
 export type UpFailureCode =
@@ -69,6 +70,6 @@ export function upFailure(
   error: unknown,
   action: string,
 ): { status: number; body: { code: UpFailureCode; error: string } } {
-  console.error(`Up ${action} failed:`, error)
+  log.error(`Up ${action} failed:`, error)
   return upFailureResponse(upFailureCode(error))
 }

@@ -34,8 +34,9 @@ import { registerWithUp } from '../_shared/upWebhook.ts'
 import { isServiceRoleToken } from './auth.ts'
 import type { TransactionUpsert } from './map.ts'
 import { type AccountRow, runSync, type StoredGiftQuery, UP_GIFT_CATEGORY } from './sync.ts'
+import { log, withTelemetry } from '../_shared/telemetry.ts'
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('up-sync', async (request) => {
   const preflight = handlePreflight(request)
   if (preflight) return preflight
   const methodError = requirePost(request)
@@ -213,7 +214,7 @@ Deno.serve(async (request) => {
     registerWebhook: async (memberId, token) => {
       const outcome = await registerWithUp(supabase, supabaseUrl, memberId, token)
       if (outcome === 'cap_reached') {
-        console.error(`Up webhook cap reached for member ${memberId}; none registered`)
+        log.error(`Up webhook cap reached for member ${memberId}; none registered`)
       }
     },
     promptReview: (householdId, insertedIds) =>
@@ -221,4 +222,4 @@ Deno.serve(async (request) => {
   }, householdId)
 
   return json(result, 200)
-})
+}))

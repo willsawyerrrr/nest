@@ -13,10 +13,11 @@ import { promptReviewOfInserted } from '../_shared/notifyClient.ts'
 import { UpClient } from '../_shared/up.ts'
 import { requirePost } from '../_shared/http.ts'
 import { handleDelivery } from './handle.ts'
+import { withTelemetry } from '../_shared/telemetry.ts'
 
 const SIGNATURE_HEADER = 'X-Up-Authenticity-Signature'
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('up-webhook', async (request) => {
   // Server-to-server, so no CORS preflight — only the shared method guard.
   const methodError = requirePost(request)
   if (methodError) return methodError
@@ -96,4 +97,4 @@ Deno.serve(async (request) => {
   })
 
   return new Response(body, { status })
-})
+}))

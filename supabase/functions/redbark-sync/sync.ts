@@ -24,6 +24,7 @@
 
 import type { RedbarkAccount, RedbarkBalance } from '../_shared/redbark.ts'
 import { type AccountUpsert, mapAccount } from './map.ts'
+import { log } from '../_shared/telemetry.ts'
 
 /** One household's Redbark connection, joined to its owning member's name. */
 export interface Connection {
@@ -137,7 +138,7 @@ export async function runSync(
         presentExternalIds: member.presentExternalIds,
       })
     } catch (error) {
-      console.error(`Redbark account reconcile failed for member ${memberId}:`, error)
+      log.error(`Redbark account reconcile failed for member ${memberId}:`, error)
     }
   }
 

@@ -26,8 +26,9 @@ import {
   type MemberRow,
   runPaySplit,
 } from './run.ts'
+import { withTelemetry } from '../_shared/telemetry.ts'
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('pay-split', async (request) => {
   const preflight = handlePreflight(request)
   if (preflight) return preflight
   const methodError = requirePost(request)
@@ -85,4 +86,4 @@ Deno.serve(async (request) => {
   })
 
   return json(result.body, result.status)
-})
+}))

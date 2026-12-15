@@ -23,8 +23,9 @@ import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import { resolveCaller } from '../_shared/caller.ts'
 import { isServiceRoleToken } from '../up-sync/auth.ts'
 import { type AccountRow, runSync } from './sync.ts'
+import { withTelemetry } from '../_shared/telemetry.ts'
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('redbark-sync', async (request) => {
   const preflight = handlePreflight(request)
   if (preflight) return preflight
   const methodError = requirePost(request)
@@ -116,4 +117,4 @@ Deno.serve(async (request) => {
   }, householdId)
 
   return json(result, 200)
-})
+}))

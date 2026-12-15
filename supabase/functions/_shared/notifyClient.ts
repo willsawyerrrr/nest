@@ -22,6 +22,7 @@ import {
 } from './transactionReview.ts'
 import { loadVapidKeys } from './vapid.ts'
 import { createPushSender, type PushSender } from './webpush.ts'
+import { log } from './telemetry.ts'
 
 /** How far back `notification_log` is read for the dedupe check. */
 const LOG_LOOKBACK_DAYS = 40
@@ -194,6 +195,6 @@ export async function promptReviewOfInserted(
       new Date(),
     )
   } catch (error) {
-    console.error(`Prompting review of new transactions in household ${householdId} failed:`, error)
+    log.error(`Prompting review of new transactions in household ${householdId} failed:`, error)
   }
 }

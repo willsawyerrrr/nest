@@ -5,6 +5,7 @@
  */
 
 import { upFailure, type UpFailureCode, upFailureResponse } from '../_shared/upFailure.ts'
+import { log } from '../_shared/telemetry.ts'
 
 /** The stable error codes the function's own checks are reported as. */
 export type CategoriseCode =
@@ -125,7 +126,7 @@ export async function runCategorise(
   try {
     return await categorise(body, deps)
   } catch (error) {
-    console.error('Recategorising failed:', error)
+    log.error('Recategorising failed:', error)
     return fail('server_error')
   }
 }

@@ -16,8 +16,9 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import { resolveShareGrant, type ShareGrant } from '../_shared/shareGrant.ts'
 import { type EofyShareRows, type Row, runEofyShare } from './data.ts'
+import { withTelemetry } from '../_shared/telemetry.ts'
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('eofy-share', async (request) => {
   const preflight = handlePreflight(request)
   if (preflight) return preflight
   const methodError = requirePost(request)
@@ -43,7 +44,7 @@ Deno.serve(async (request) => {
   })
 
   return json(result.body, result.status)
-})
+}))
 
 /** Runs one `select` scoped to `householdId`, throwing on a database error. */
 async function selectForHousehold(

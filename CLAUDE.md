@@ -1416,7 +1416,8 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
 - Edge functions never pass a third-party API's response (body, message,
   request id, URL) through to the client. A failed upstream call returns our own
   stable `code` plus fixed copy, the upstream detail is logged server-side
-  (`console.error`, no secrets), and the PWA renders its own copy per `code`.
+  (`log.error` from `_shared/telemetry.ts`, no secrets), and the PWA renders its
+  own copy per `code`.
   Redbark does this via `_shared/redbarkFailure.ts`.
 - Money is stored as integer minor units (cents); never floats.
 - Integer-cent numeric literals are grouped to read as dollars: a trailing `_NN`

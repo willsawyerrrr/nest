@@ -7,6 +7,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { type CreatedUpWebhook, UpClient, type UpWebhook } from './up.ts'
+import { log } from './telemetry.ts'
 
 /** The most webhooks Up lets one user register. */
 export const UP_WEBHOOK_CAP = 10
@@ -131,7 +132,7 @@ export async function unregisterWithUp(
     try {
       await new UpClient(token).deleteWebhook(data.webhook_id)
     } catch (error) {
-      console.error(`Deleting the Up webhook for member ${memberId} failed:`, error)
+      log.error(`Deleting the Up webhook for member ${memberId} failed:`, error)
     }
   }
   const { error } = await admin.rpc('clear_up_webhook', { p_member_id: memberId })

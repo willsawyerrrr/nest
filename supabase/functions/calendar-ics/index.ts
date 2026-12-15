@@ -16,8 +16,9 @@ import { corsHeaders } from '../_shared/cors.ts'
 import { resolveCalendarFeed } from '../_shared/calendarFeed.ts'
 import type { CalendarDatedRow, CalendarInflowRow, CalendarRows } from './events.ts'
 import { runCalendarIcs, tokenFromRequest } from './feed.ts'
+import { withTelemetry } from '../_shared/telemetry.ts'
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('calendar-ics', async (request) => {
   if (request.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
@@ -41,7 +42,7 @@ Deno.serve(async (request) => {
     status: result.status,
     headers: { ...corsHeaders, 'Content-Type': result.contentType },
   })
-})
+}))
 
 function jsonResponse(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {

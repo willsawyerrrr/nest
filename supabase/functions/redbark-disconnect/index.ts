@@ -14,8 +14,9 @@ import { RedbarkApiError, RedbarkClient } from '../_shared/redbark.ts'
 import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import { resolveMemberWithAdmin } from '../_shared/caller.ts'
 import { runDisconnect } from './disconnect.ts'
+import { withTelemetry } from '../_shared/telemetry.ts'
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('redbark-disconnect', async (request) => {
   const preflight = handlePreflight(request)
   if (preflight) return preflight
   const methodError = requirePost(request)
@@ -64,4 +65,4 @@ Deno.serve(async (request) => {
   })
 
   return json(result.body, result.status)
-})
+}))

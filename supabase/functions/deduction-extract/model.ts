@@ -15,6 +15,7 @@ import Anthropic, { type APIError } from '@anthropic-ai/sdk'
 import { financialYearBounds } from '@nest/tax'
 import { encodeBase64 } from '@std/encoding/base64'
 import { type RawDeductionFields, readRawFields } from './fields.ts'
+import { log } from '../_shared/telemetry.ts'
 
 /**
  * The pinned model: Claude Haiku 4.5, whose dated snapshot id is the pin
@@ -351,7 +352,7 @@ async function extractWithClient(
   } catch (error) {
     // The upstream detail is logged and goes no further: a failure's `message` is
     // our own fixed wording, so nothing the API said can reach a client.
-    console.error('Anthropic request failed:', error)
+    log.error('Anthropic request failed:', error)
     if (error instanceof Anthropic.APIConnectionTimeoutError) {
       return { ok: false, failure: 'timeout', message: 'The model did not answer in time.' }
     }

@@ -9,8 +9,9 @@ import { createClient } from '@supabase/supabase-js'
 import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import { isServiceRoleToken } from '../up-sync/auth.ts'
 import { fetchRates } from './rates.ts'
+import { log, withTelemetry } from '../_shared/telemetry.ts'
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('exchange-rate-sync', async (request) => {
   const preflight = handlePreflight(request)
   if (preflight) return preflight
   const methodError = requirePost(request)
@@ -35,7 +36,7 @@ Deno.serve(async (request) => {
     if (error) throw new Error(`Failed to apply exchange rates: ${error.message}`)
     return json({ date, currencies: Object.keys(rates).length, repriced: data })
   } catch (error) {
-    console.error(error)
+    log.error('Refreshing exchange rates failed:', error)
     return json({ error: 'Could not refresh exchange rates', code: 'rates_unavailable' }, 502)
   }
-})
+}))

@@ -423,6 +423,8 @@ Vault holds every secret that must never reach a client:
 | `apns_private_key`       | the APNs auth key's `.p8` contents (PEM)                   |
 | `resend_api_key`         | the `share-create` function's Resend API key (see below)   |
 | `REDBARK_API_KEY`        | the platform-wide Redbark API key (see below)              |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | the Grafana Cloud OTLP gateway edge function telemetry goes to (see below) |
+| `OTEL_EXPORTER_OTLP_HEADERS`  | that gateway's `Authorization` header                 |
 
 Up tokens and webhook secrets are written/read/cleared only by the
 service-role-only SECURITY DEFINER RPCs (see [`data-model.md`](data-model.md#rpcs)); the VAPID set is read
@@ -709,7 +711,7 @@ verbatim, so a `401` (a bad key) and a `403` (a key without permission) are told
 apart there, alongside this section.
 
 The `payslip-extract`, `deduction-extract`, and `trade-extract` functions log every
-Anthropic API failure with `console.error` and answer with their own fixed copy only; nothing the
+Anthropic API failure with `log.error` and answer with their own fixed copy only; nothing the
 API said reaches the client.
 
 Every other upstream failure stays a `502`/`429`/`504`, deliberately. Only the
@@ -814,6 +816,35 @@ out the setup, set the same way as `GITHUB_CHANGELOG_TOKEN` above:
 
 Set both in prod with `supabase secrets set PWA_APP_URL=... RESEND_FROM_ADDRESS=... --project-ref dgfeittjtxjtgbretdkj`
 and locally in `supabase/functions/.env`.
+
+## Edge function telemetry
+
+Every edge function's handler runs inside `withTelemetry`
+(`supabase/functions/_shared/telemetry.ts`), which records a server span per
+request, continuing an incoming `traceparent` (the PWA's and the MCP server's
+calls), and exports it with the request's `log` lines to Grafana Cloud over
+OTLP/HTTP protobuf, flushed after the response through `EdgeRuntime.waitUntil`.
+Each log line carries its request's trace and span IDs and is also written to
+the console, so Supabase's own function logs keep every line. The resource is
+`service.namespace=nest`, `service.name=edge-functions`, and
+`deployment.environment` `production` for the hosted project, else
+`development`. Hosted Supabase gives no way to configure Deno's built-in
+OpenTelemetry, so the OpenTelemetry JS SDK does it in-process.
+
+Two plain edge function secrets configure it; with
+`OTEL_EXPORTER_OTLP_ENDPOINT` unset nothing is exported and the functions only
+log to the console:
+
+- **Prod:** `supabase secrets set OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp-gateway-prod-<region>.grafana.net/otlp 'OTEL_EXPORTER_OTLP_HEADERS=Authorization=Basic%20<base64 instanceId:token>' --project-ref dgfeittjtxjtgbretdkj`.
+  The headers value is `key=value` pairs, comma-separated and percent-encoded.
+- **Local dev:** add both to `supabase/functions/.env` to export from
+  `supabase functions serve`.
+
+View the data in Grafana: traces in Explore → Tempo
+(`{resource.service.namespace="nest" && resource.service.name="edge-functions"}`,
+one span per request named after its function), and logs in Explore → Loki
+(`{service_namespace="nest", service_name="edge-functions"}`), each linking to
+its trace.
 
 ## `REDBARK_API_KEY` setup
 

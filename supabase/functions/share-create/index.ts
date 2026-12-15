@@ -16,11 +16,12 @@
 import { resolveCaller, type ResolvedCaller } from '../_shared/caller.ts'
 import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import { type MintedGrant, runShareCreate, type ShareEmail } from './create.ts'
+import { withTelemetry } from '../_shared/telemetry.ts'
 
 /** The Resend sending identity; override via `RESEND_FROM_ADDRESS` once a sending domain is verified. */
 const DEFAULT_FROM_ADDRESS = 'Nest <onboarding@resend.dev>'
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('share-create', async (request) => {
   const preflight = handlePreflight(request)
   if (preflight) return preflight
   const methodError = requirePost(request)
@@ -70,7 +71,7 @@ Deno.serve(async (request) => {
   })
 
   return json(result.body, result.status)
-})
+}))
 
 /** Sends the share-link email via the Resend API; true only on a successful (2xx) response. */
 async function sendShareEmail(apiKey: string, email: ShareEmail): Promise<boolean> {

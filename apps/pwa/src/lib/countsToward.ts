@@ -2,7 +2,7 @@ import { isBudgetLineActive, localIsoDate } from '@nest/plan'
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import type { MemberAllowance } from '../hooks/useMemberAllowances'
 import type { Member } from '../hooks/useMembers'
-import { allowanceName } from './allowances'
+import { ALLOWANCE_SOLE_MEMBER, allowanceName, SOLE_MEMBER_ALLOWANCE } from './allowances'
 import { BUDGET_GROUPS } from './budgetGroups'
 import type { Tables } from './database.types'
 import {
@@ -189,6 +189,8 @@ export function countsTowardFailure(error: unknown): string {
       return 'Spend can’t be sent there. Pick another.'
     case 'transaction_not_spend':
       return 'This transaction isn’t spend, so it counts toward nothing.'
+    case ALLOWANCE_SOLE_MEMBER:
+      return SOLE_MEMBER_ALLOWANCE
     default:
       return 'Could not save where this counts. Please try again.'
   }
@@ -203,6 +205,8 @@ export function payeeRuleFailure(error: unknown): string {
       return 'Spend cannot be sent there.'
     case 'spend_target_inactive':
       return 'This item has stopped by that day.'
+    case ALLOWANCE_SOLE_MEMBER:
+      return SOLE_MEMBER_ALLOWANCE
     default:
       return 'Could not save this rule. Please try again.'
   }

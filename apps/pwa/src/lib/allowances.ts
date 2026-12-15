@@ -73,6 +73,23 @@ export function isAllowanceOverdrawn(error: unknown): boolean {
   )
 }
 
+/** The database's refusal of any allowance use in a household with one member. */
+export const ALLOWANCE_SOLE_MEMBER = 'allowance_sole_member'
+
+/** What a household with one member is told when an allowance use is refused. */
+export const SOLE_MEMBER_ALLOWANCE =
+  'A household with one member budgets with plain items, not an allowance.'
+
+/** Whether `error` is the database refusing an allowance in a household with one member. */
+export function isAllowanceSoleMember(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'message' in error &&
+    error.message === ALLOWANCE_SOLE_MEMBER
+  )
+}
+
 /** The copy shown when saving an item is refused because it would overdraw an allowance. */
 export const ITEM_OVERDRAWS_ALLOWANCE =
   'That is more than is left in the allowance. Lower the amount, or draw it from elsewhere.'

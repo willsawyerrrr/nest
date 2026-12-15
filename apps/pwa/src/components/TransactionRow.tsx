@@ -31,6 +31,7 @@ import { GIFT_TRANSACTION_CATEGORY } from '../lib/giftCandidates'
 import { createDeductionPath, isOutflow } from '../lib/transactionDeduction'
 import {
   categoryLabel,
+  coveredFromLabel,
   isGift,
   ReviewError,
   reviewErrorMessage,
@@ -212,17 +213,17 @@ function ReviewForm({
 /**
  * One transaction: a header summarising it — description, pending, transfer,
  * reviewed, wrong-category, deduction and new-payee pills, who it belongs to when `attribution` is given,
- * account and date, Up's category, where its spend counts, and Up's words, the signed
+ * account, the saver Up covered it from, and date, Up's category, where its spend counts, and Up's words, the signed
  * amount — that expands to the review form, beside an "Open in Up" link that
- * stays outside the disclosure. Up exposes no cover data, so the link is how a
- * cover is fixed. Wide screens render a dense row, narrow ones a compact card.
+ * stays outside the disclosure. Nest cannot change a cover, so the link is how
+ * one is fixed. Wide screens render a dense row, narrow ones a compact card.
  * A `focused` row starts expanded and scrolls into view.
  */
 export function TransactionRow({
   transaction,
   categories,
   groups,
-  accountName,
+  accountNames,
   attribution,
   focused = false,
   deducted,
@@ -236,7 +237,8 @@ export function TransactionRow({
   transaction: ReviewTransaction
   categories: UpCategory[]
   groups: CategoryGroup[]
-  accountName: string | null
+  /** Account labels by id, naming its account and the saver Up covered it from. */
+  accountNames: Readonly<Record<string, string>>
   /** Whose transaction it is (a member's name, or `Joint`); omitted to show none. */
   attribution?: string
   focused?: boolean
@@ -262,7 +264,11 @@ export function TransactionRow({
   }, [focused])
 
   const category = categoryLabel(categories, transaction.external_category)
-  const meta = [accountName, formatIsoDate(isoDate(new Date(transaction.posted_at)))]
+  const meta = [
+    accountNames[transaction.account_id],
+    coveredFromLabel(transaction, accountNames),
+    formatIsoDate(isoDate(new Date(transaction.posted_at))),
+  ]
     .filter(Boolean)
     .join(' · ')
 

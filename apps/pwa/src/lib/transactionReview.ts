@@ -128,3 +128,15 @@ export function reviewErrorNeedsConnections(code: string | null): boolean {
 export function transactionLabel(transaction: Pick<ReviewTransaction, 'description'>): string {
   return transaction.description || 'Card purchase'
 }
+
+/**
+ * `Covered from <saver>` for a purchase Up covered from a saver, naming a saver
+ * the member cannot see `a saver`; null when uncovered.
+ */
+export function coveredFromLabel(
+  transaction: Pick<ReviewTransaction, 'covered_from_account_id'>,
+  accountNames: Readonly<Record<string, string>>,
+): string | null {
+  const saverId = transaction.covered_from_account_id
+  return saverId === null ? null : `Covered from ${accountNames[saverId] ?? 'a saver'}`
+}

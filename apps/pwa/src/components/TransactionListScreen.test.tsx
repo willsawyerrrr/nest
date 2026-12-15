@@ -82,6 +82,17 @@ describe('TransactionListScreen', () => {
     expect(within(joint!).getByText('Joint · $alex')).toBeInTheDocument()
   })
 
+  it('names the saver Up covered a purchase from beside its account', () => {
+    renderScreen({
+      accountNames: { a1: 'Spending', s1: 'Rainy Day' },
+      transactions: [makeReviewTransaction({ covered_from_account_id: 's1' })],
+    })
+    const row = screen.getByTestId('transaction-row')
+    expect(
+      within(row).getByText('Spending · Covered from Rainy Day · 20 Nov 2026'),
+    ).toBeInTheDocument()
+  })
+
   it('shows the row summary and opens the review form', async () => {
     renderScreen({ transactions: [makeReviewTransaction({ status: 'pending' })] })
     const row = screen.getByTestId('transaction-row')

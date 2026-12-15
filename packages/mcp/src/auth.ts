@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { tracedFetch } from './telemetry.ts'
 
 /** A verified Supabase access token and a client that acts as its member. */
 export interface VerifiedToken {
@@ -37,7 +38,7 @@ export async function verifyToken(
 ): Promise<VerifiedToken | null> {
   const supabase = createClient(config.supabaseUrl, config.anonKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    global: { headers: { Authorization: `Bearer ${token}` } },
+    global: { headers: { Authorization: `Bearer ${token}` }, fetch: tracedFetch },
   })
   try {
     const { data, error } = await supabase.auth.getClaims(token)

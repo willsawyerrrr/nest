@@ -3,6 +3,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import type { NestContext } from './context.ts'
 import { fixedError, ToolError } from './errors.ts'
+import { log } from './telemetry.ts'
 import {
   addBudgetLine,
   addBudgetLineInput,
@@ -94,6 +95,13 @@ export async function respond(run: () => Promise<unknown>): Promise<CallToolResu
     return { content: [{ type: 'text', text: JSON.stringify(await run(), null, 2) }] }
   } catch (error) {
     const failure = error instanceof ToolError ? error : fixedError('query_failed')
+    if (error instanceof ToolError) log.warn('Tool refused', { 'error.code': error.code })
+    else {
+      log.error('Tool failed', {
+        'error.code': failure.code,
+        'exception.message': error instanceof Error ? error.message : String(error),
+      })
+    }
     return {
       isError: true,
       content: [

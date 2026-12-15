@@ -53,6 +53,22 @@ registration); the MCP server is only a resource server.
   optionally `SUPABASE_ALTERNATE_URL` (another URL serving the same project,
   whose issuer is trusted too) and `MCP_ORIGIN` (defaults to the custom domain; set it on previews).
   No service-role key is ever set.
+- Telemetry (`src/telemetry.ts`): with `OTEL_EXPORTER_OTLP_ENDPOINT`
+  (`https://otlp-gateway-prod-<region>.grafana.net/otlp`) and
+  `OTEL_EXPORTER_OTLP_HEADERS` (`Authorization=Basic%20<base64 instanceId:token>`)
+  set on the Vercel project, each request is a server span continuing any
+  incoming `traceparent` (with the JSON-RPC method and tool name), every Supabase
+  call is a client span that sends its `traceparent` on so edge function spans
+  join the trace, and tool failures are log records carrying the trace and span
+  IDs (an error's code and message, never household data). Both go to Grafana
+  Cloud over OTLP/HTTP protobuf as `service.namespace=nest`,
+  `service.name=mcp-server`, `deployment.environment` from `VERCEL_ENV` and
+  `service.version` from `VERCEL_GIT_COMMIT_SHA`, flushed after the response with
+  `waitUntil`. Unset, nothing is exported. View them in Grafana Explore: Tempo
+  `{resource.service.name="mcp-server"}`, Loki
+  `{service_namespace="nest", service_name="mcp-server"}`. The `build:vercel`
+  banner defines `require`, which the bundled CommonJS dependencies call for
+  Node built-ins.
 - Static files in `packages/mcp/public/` are served before the rewrites with no
   auth: `index.html` (a short blurb), `favicon.ico`, `favicon.svg`,
   `icon-192.png`, `icon-512.png`, and `apple-touch-icon.png` (the Nest logo,

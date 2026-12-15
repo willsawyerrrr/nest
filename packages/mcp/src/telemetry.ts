@@ -1,0 +1,174 @@
+import {
+  context,
+  logs,
+  propagation,
+  SeverityNumber,
+  SpanKind,
+  SpanStatusCode,
+  trace,
+  type Attributes,
+} from '@opentelemetry/api'
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
+import { W3CTraceContextPropagator } from '@opentelemetry/core'
+import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-proto'
+import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto'
+import { resourceFromAttributes } from '@opentelemetry/resources'
+import { BatchLogRecordProcessor, LoggerProvider } from '@opentelemetry/sdk-logs'
+import { BatchSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
+
+type Handler = (request: Request) => Promise<Response>
+type Level = 'warn' | 'error'
+
+const SEVERITY: Record<Level, SeverityNumber> = {
+  warn: SeverityNumber.WARN,
+  error: SeverityNumber.ERROR,
+}
+
+const tracer = () => trace.getTracer('nest-mcp')
+
+/**
+ * Sets up OpenTelemetry logs and traces exported over OTLP/HTTP protobuf to
+ * `OTEL_EXPORTER_OTLP_ENDPOINT` (with `OTEL_EXPORTER_OTLP_HEADERS`, which the
+ * exporters read themselves), and returns a function that flushes both.
+ * Returns `null`, registering nothing, when the endpoint is unset.
+ */
+export function setUpTelemetry(env: NodeJS.ProcessEnv): (() => Promise<void>) | null {
+  if (!env.OTEL_EXPORTER_OTLP_ENDPOINT?.trim()) return null
+  const resource = resourceFromAttributes({
+    'service.namespace': 'nest',
+    'service.name': 'mcp-server',
+    'deployment.environment': env.VERCEL_ENV ?? 'development',
+    ...(env.VERCEL_GIT_COMMIT_SHA ? { 'service.version': env.VERCEL_GIT_COMMIT_SHA } : {}),
+  })
+  context.setGlobalContextManager(new AsyncLocalStorageContextManager())
+  propagation.setGlobalPropagator(new W3CTraceContextPropagator())
+  const tracerProvider = new TracerProvider({
+    resource,
+    spanProcessors: [new BatchSpanProcessor({ exporter: new OTLPTraceExporter() })],
+  })
+  const loggerProvider = new LoggerProvider({
+    resource,
+    processors: [new BatchLogRecordProcessor({ exporter: new OTLPLogExporter() })],
+  })
+  trace.setGlobalTracerProvider(tracerProvider)
+  logs.setGlobalLoggerProvider(loggerProvider)
+  return async () => {
+    await Promise.all([tracerProvider.forceFlush(), loggerProvider.forceFlush()]).catch(() => {})
+  }
+}
+
+function emit(level: Level, message: string, attributes?: Attributes): void {
+  console[level](message, ...(attributes ? [attributes] : []))
+  logs.getLogger('nest-mcp').emit({
+    severityNumber: SEVERITY[level],
+    severityText: level.toUpperCase(),
+    body: message,
+    ...(attributes ? { attributes } : {}),
+  })
+}
+
+/**
+ * Writes to stderr (stdout carries the stdio transport) and exports an OTLP log record carrying the active
+ * span's trace and span IDs. Never pass tokens or household data.
+ */
+export const log = {
+  warn: (message: string, attributes?: Attributes) => emit('warn', message, attributes),
+  error: (message: string, attributes?: Attributes) => emit('error', message, attributes),
+}
+
+/** The JSON-RPC method and tool a request calls, read from a copy of its body. */
+async function rpcAttributes(request: Request): Promise<Attributes> {
+  if (request.method !== 'POST') return {}
+  try {
+    const body = (await request.clone().json()) as { method?: unknown; params?: { name?: unknown } }
+    return {
+      ...(typeof body.method === 'string' ? { 'rpc.method': body.method } : {}),
+      ...(typeof body.params?.name === 'string' ? { 'mcp.tool.name': body.params.name } : {}),
+    }
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * Wraps `handler` in a server span per request, continuing an incoming
+ * `traceparent`, and hands the flush of that request's spans and logs to
+ * `waitUntil` once the response is ready. A thrown error is recorded, logged
+ * and rethrown.
+ */
+export function instrument(
+  handler: Handler,
+  flush: () => Promise<void>,
+  waitUntil: (promise: Promise<unknown>) => void,
+): Handler {
+  return async (request) => {
+    const { pathname } = new URL(request.url)
+    const parent = propagation.extract(context.active(), Object.fromEntries(request.headers))
+    const span = tracer().startSpan(
+      `${request.method} ${pathname}`,
+      {
+        kind: SpanKind.SERVER,
+        attributes: {
+          'http.request.method': request.method,
+          'url.path': pathname,
+          ...(await rpcAttributes(request)),
+        },
+      },
+      parent,
+    )
+    try {
+      const response = await context.with(trace.setSpan(parent, span), () => handler(request))
+      span.setAttribute('http.response.status_code', response.status)
+      if (response.status >= 500) span.setStatus({ code: SpanStatusCode.ERROR })
+      return response
+    } catch (error) {
+      span.recordException(error as Error)
+      span.setStatus({ code: SpanStatusCode.ERROR })
+      context.with(trace.setSpan(parent, span), () =>
+        log.error('Request failed', {
+          'exception.message': error instanceof Error ? error.message : String(error),
+        }),
+      )
+      throw error
+    } finally {
+      span.end()
+      waitUntil(flush())
+    }
+  }
+}
+
+/**
+ * `fetch` that records a client span and sends its `traceparent`, so the
+ * Supabase API and edge function spans join the request's trace. Without a
+ * registered tracer and propagator it is plain `fetch`.
+ */
+export const tracedFetch: typeof fetch = async (input, init) => {
+  const url = new URL(input instanceof Request ? input.url : input)
+  const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
+  const span = tracer().startSpan(`${method} ${url.pathname}`, {
+    kind: SpanKind.CLIENT,
+    attributes: {
+      'http.request.method': method,
+      'server.address': url.hostname,
+      'url.path': url.pathname,
+    },
+  })
+  const headers = new Headers(
+    init?.headers ?? (input instanceof Request ? input.headers : undefined),
+  )
+  propagation.inject(trace.setSpan(context.active(), span), headers, {
+    set: (carrier, key, value) => carrier.set(key, value),
+  })
+  try {
+    const response = await fetch(input, { ...init, headers })
+    span.setAttribute('http.response.status_code', response.status)
+    if (response.status >= 500) span.setStatus({ code: SpanStatusCode.ERROR })
+    return response
+  } catch (error) {
+    span.recordException(error as Error)
+    span.setStatus({ code: SpanStatusCode.ERROR })
+    throw error
+  } finally {
+    span.end()
+  }
+}

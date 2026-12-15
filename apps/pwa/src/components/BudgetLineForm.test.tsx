@@ -5,6 +5,7 @@ import { LIFESPAN_COPY } from '../lib/budgetLineLifespan'
 import type { ExchangeRate } from '../lib/foreignPrice'
 import { makeBudgetLine } from '../test/fixtures'
 import { render, screen, waitFor } from '../test/render'
+import { enter } from '../test/userInput'
 import { BudgetLineForm } from './BudgetLineForm'
 
 const TODAY = '2026-06-01'
@@ -25,8 +26,8 @@ describe('BudgetLineForm', () => {
     const onSubmit = vi.fn()
     render(<BudgetLineForm today={TODAY} defaultGroup="wants" onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'Dining out')
-    await user.type(screen.getByLabelText(/amount/i), '250.50')
+    await enter(user, screen.getByLabelText(/name/i), 'Dining out')
+    await enter(user, screen.getByLabelText(/amount/i), '250.50')
     await user.click(screen.getByRole('button', { name: /add item/i }))
 
     await waitFor(() =>
@@ -80,9 +81,9 @@ describe('BudgetLineForm', () => {
     render(<BudgetLineForm today={TODAY} onSubmit={onSubmit} />)
 
     await selectOption(user, /group/i, 'Savings')
-    await user.type(screen.getByLabelText(/name/i), 'Emergency fund')
+    await enter(user, screen.getByLabelText(/name/i), 'Emergency fund')
     await selectOption(user, /frequency/i, 'Monthly')
-    await user.type(screen.getByLabelText(/amount/i), '400')
+    await enter(user, screen.getByLabelText(/amount/i), '400')
     await user.click(screen.getByRole('button', { name: /add item/i }))
 
     await waitFor(() =>
@@ -108,10 +109,10 @@ describe('BudgetLineForm', () => {
     const onSubmit = vi.fn()
     render(<BudgetLineForm today={TODAY} defaultGroup="needs" onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'Bin night')
+    await enter(user, screen.getByLabelText(/name/i), 'Bin night')
     await selectOption(user, /frequency/i, 'Every N weeks')
-    await user.type(screen.getByLabelText(/weeks between allocations/i), '4')
-    await user.type(screen.getByLabelText(/amount/i), '20')
+    await enter(user, screen.getByLabelText(/weeks between allocations/i), '4')
+    await enter(user, screen.getByLabelText(/amount/i), '20')
     await user.click(screen.getByRole('button', { name: /add item/i }))
 
     await waitFor(() =>
@@ -137,10 +138,10 @@ describe('BudgetLineForm', () => {
     const onSubmit = vi.fn()
     render(<BudgetLineForm today={TODAY} defaultGroup="needs" onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'Car service')
+    await enter(user, screen.getByLabelText(/name/i), 'Car service')
     await selectOption(user, /frequency/i, 'Every N months')
-    await user.type(screen.getByLabelText(/months between allocations/i), '6')
-    await user.type(screen.getByLabelText(/amount/i), '300')
+    await enter(user, screen.getByLabelText(/months between allocations/i), '6')
+    await enter(user, screen.getByLabelText(/amount/i), '300')
     await user.click(screen.getByRole('button', { name: /add item/i }))
 
     await waitFor(() =>
@@ -165,14 +166,14 @@ describe('BudgetLineForm', () => {
     const user = userEvent.setup()
     render(<BudgetLineForm today={TODAY} defaultGroup="needs" onSubmit={vi.fn()} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'Car service')
+    await enter(user, screen.getByLabelText(/name/i), 'Car service')
     await selectOption(user, /frequency/i, 'Every N months')
-    await user.type(screen.getByLabelText(/amount/i), '300')
+    await enter(user, screen.getByLabelText(/amount/i), '300')
 
     const button = screen.getByRole('button', { name: /add item/i })
     expect(button).toBeDisabled()
 
-    await user.type(screen.getByLabelText(/months between allocations/i), '6')
+    await enter(user, screen.getByLabelText(/months between allocations/i), '6')
     expect(button).toBeEnabled()
   })
 
@@ -180,14 +181,14 @@ describe('BudgetLineForm', () => {
     const user = userEvent.setup()
     render(<BudgetLineForm today={TODAY} defaultGroup="needs" onSubmit={vi.fn()} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'Bin night')
+    await enter(user, screen.getByLabelText(/name/i), 'Bin night')
     await selectOption(user, /frequency/i, 'Every N weeks')
-    await user.type(screen.getByLabelText(/amount/i), '20')
+    await enter(user, screen.getByLabelText(/amount/i), '20')
 
     const button = screen.getByRole('button', { name: /add item/i })
     expect(button).toBeDisabled()
 
-    await user.type(screen.getByLabelText(/weeks between allocations/i), '4')
+    await enter(user, screen.getByLabelText(/weeks between allocations/i), '4')
     expect(button).toBeEnabled()
   })
 
@@ -198,10 +199,10 @@ describe('BudgetLineForm', () => {
     const button = screen.getByRole('button', { name: /add item/i })
     expect(button).toBeDisabled()
 
-    await user.type(screen.getByLabelText(/name/i), 'Rent')
+    await enter(user, screen.getByLabelText(/name/i), 'Rent')
     expect(button).toBeDisabled()
 
-    await user.type(screen.getByLabelText(/amount/i), '1000')
+    await enter(user, screen.getByLabelText(/amount/i), '1000')
     expect(button).toBeEnabled()
   })
 
@@ -256,8 +257,8 @@ describe('BudgetLineForm', () => {
       />,
     )
 
-    await user.type(screen.getByLabelText(/name/i), 'Deposit saver')
-    await user.type(screen.getByLabelText(/amount/i), '500')
+    await enter(user, screen.getByLabelText(/name/i), 'Deposit saver')
+    await enter(user, screen.getByLabelText(/amount/i), '500')
     await selectOption(user, /goal/i, 'House deposit')
     await user.click(screen.getByRole('button', { name: /add item/i }))
 
@@ -278,8 +279,8 @@ describe('BudgetLineForm', () => {
       />,
     )
 
-    await user.type(screen.getByLabelText(/name/i), 'Rent')
-    await user.type(screen.getByLabelText(/amount/i), '500')
+    await enter(user, screen.getByLabelText(/name/i), 'Rent')
+    await enter(user, screen.getByLabelText(/amount/i), '500')
     await selectOption(user, /goal/i, 'House deposit')
     await selectOption(user, /group/i, 'Needs')
     expect(screen.queryByRole('combobox', { name: /goal/i })).not.toBeInTheDocument()
@@ -328,8 +329,8 @@ describe('BudgetLineForm', () => {
       />,
     )
 
-    await user.type(screen.getByLabelText(/name/i), 'Rent')
-    await user.type(screen.getByLabelText(/amount/i), '1000')
+    await enter(user, screen.getByLabelText(/name/i), 'Rent')
+    await enter(user, screen.getByLabelText(/amount/i), '1000')
     await selectOption(user, /funded from/i, 'Everyday')
     await user.click(screen.getByRole('button', { name: /add item/i }))
 
@@ -359,7 +360,7 @@ describe('BudgetLineForm', () => {
     expect(screen.getByRole('option', { name: 'Everyday' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Holiday saver' })).toBeInTheDocument()
 
-    await user.type(combobox, 'Holi')
+    await enter(user, combobox, 'Holi')
     expect(screen.queryByRole('option', { name: 'Everyday' })).not.toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Holiday saver' })).toBeInTheDocument()
   })
@@ -377,8 +378,8 @@ describe('BudgetLineForm', () => {
       />,
     )
 
-    await user.type(screen.getByLabelText(/name/i), 'Rent')
-    await user.type(screen.getByLabelText(/amount/i), '1000')
+    await enter(user, screen.getByLabelText(/name/i), 'Rent')
+    await enter(user, screen.getByLabelText(/amount/i), '1000')
     await selectOption(user, /funded from/i, 'Everyday')
     await selectOption(user, /group/i, 'Savings')
     expect(screen.queryByRole('combobox', { name: /funded from/i })).not.toBeInTheDocument()
@@ -408,8 +409,8 @@ describe('BudgetLineForm', () => {
     const onSubmit = vi.fn().mockRejectedValue(new Error('nope'))
     render(<BudgetLineForm today={TODAY} defaultGroup="needs" onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'Rent')
-    await user.type(screen.getByLabelText(/amount/i), '1000')
+    await enter(user, screen.getByLabelText(/name/i), 'Rent')
+    await enter(user, screen.getByLabelText(/amount/i), '1000')
     await user.click(screen.getByRole('button', { name: /add item/i }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not save this budget item/i)
@@ -439,9 +440,9 @@ describe('BudgetLineForm', () => {
     const onSubmit = vi.fn()
     render(<BudgetLineForm today={TODAY} defaultGroup="wants" onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'Netflix')
-    await user.type(screen.getByLabelText(/amount/i), '20')
-    await user.type(screen.getByLabelText(/management link/i), 'netflix.com/account')
+    await enter(user, screen.getByLabelText(/name/i), 'Netflix')
+    await enter(user, screen.getByLabelText(/amount/i), '20')
+    await enter(user, screen.getByLabelText(/management link/i), 'netflix.com/account')
     await user.click(screen.getByRole('button', { name: /add item/i }))
 
     await waitFor(() =>
@@ -456,9 +457,9 @@ describe('BudgetLineForm', () => {
     const onSubmit = vi.fn()
     render(<BudgetLineForm today={TODAY} defaultGroup="wants" onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText(/name/i), 'Netflix')
-    await user.type(screen.getByLabelText(/amount/i), '20')
-    await user.type(screen.getByLabelText(/management link/i), 'javascript:alert(1)')
+    await enter(user, screen.getByLabelText(/name/i), 'Netflix')
+    await enter(user, screen.getByLabelText(/amount/i), '20')
+    await enter(user, screen.getByLabelText(/management link/i), 'javascript:alert(1)')
 
     expect(screen.getByText(/starting with http/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /add item/i })).toBeDisabled()
@@ -501,8 +502,8 @@ describe('BudgetLineForm', () => {
         />,
       )
 
-      await user.type(screen.getByLabelText(/name/i), 'Gym')
-      await user.type(screen.getByLabelText(/amount/i), '40')
+      await enter(user, screen.getByLabelText(/name/i), 'Gym')
+      await enter(user, screen.getByLabelText(/amount/i), '40')
       await selectOption(user, /funded from/i, 'Everyday')
       await selectOption(user, /draw from allowance/i, 'Ada’s allowance')
 
@@ -532,15 +533,15 @@ describe('BudgetLineForm', () => {
         />,
       )
 
-      await user.type(screen.getByLabelText(/name/i), 'Gym')
+      await enter(user, screen.getByLabelText(/name/i), 'Gym')
       await selectOption(user, /draw from allowance/i, 'Ada’s allowance')
       // $100 fortnightly is $2,600 a year: exactly what is left.
-      await user.type(screen.getByLabelText(/amount/i), '100')
+      await enter(user, screen.getByLabelText(/amount/i), '100')
       expect(screen.queryByText(/more than is left/i)).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: /add item/i })).toBeEnabled()
 
       await user.clear(screen.getByLabelText(/amount/i))
-      await user.type(screen.getByLabelText(/amount/i), '100.01')
+      await enter(user, screen.getByLabelText(/amount/i), '100.01')
       expect(screen.getByText(/more than is left in the allowance/i)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /add item/i })).toBeDisabled()
     })
@@ -565,7 +566,7 @@ describe('BudgetLineForm', () => {
 
       expect(screen.getByRole('button', { name: /save changes/i })).toBeEnabled()
       await user.clear(screen.getByLabelText(/amount/i))
-      await user.type(screen.getByLabelText(/amount/i), '2600.01')
+      await enter(user, screen.getByLabelText(/amount/i), '2600.01')
       expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled()
     })
 
@@ -600,9 +601,9 @@ describe('BudgetLineForm', () => {
         />,
       )
 
-      await user.type(screen.getByLabelText(/name/i), 'Gym')
+      await enter(user, screen.getByLabelText(/name/i), 'Gym')
       await selectOption(user, /draw from allowance/i, 'Ada’s allowance')
-      await user.type(screen.getByLabelText(/amount/i), '10')
+      await enter(user, screen.getByLabelText(/amount/i), '10')
       await user.click(screen.getByRole('button', { name: /add item/i }))
 
       expect(await screen.findByText(ITEM_OVERDRAWS_ALLOWANCE)).toBeInTheDocument()
@@ -620,9 +621,9 @@ describe('BudgetLineForm', () => {
         />,
       )
 
-      await user.type(screen.getByLabelText(/name/i), 'Gym')
+      await enter(user, screen.getByLabelText(/name/i), 'Gym')
       await selectOption(user, /draw from allowance/i, 'Ada’s allowance')
-      await user.type(screen.getByLabelText(/amount/i), '10')
+      await enter(user, screen.getByLabelText(/amount/i), '10')
       await user.click(screen.getByRole('button', { name: /add item/i }))
 
       expect(await screen.findByText(SOLE_MEMBER_ALLOWANCE)).toBeInTheDocument()
@@ -676,11 +677,11 @@ describe('BudgetLineForm', () => {
       const onSubmit = vi.fn()
       render(<BudgetLineForm today={TODAY} defaultGroup="wants" onSubmit={onSubmit} />)
 
-      await user.type(screen.getByLabelText(/name/i), 'Gym')
-      await user.type(screen.getByLabelText(/amount/i), '40')
+      await enter(user, screen.getByLabelText(/name/i), 'Gym')
+      await enter(user, screen.getByLabelText(/amount/i), '40')
       const starts = screen.getByRole('textbox', { name: /starts/i })
       await user.clear(starts)
-      await user.type(starts, '1 July 2026')
+      await enter(user, starts, '1 July 2026')
       await user.tab()
       await user.click(screen.getByRole('button', { name: /add item/i }))
 
@@ -740,7 +741,7 @@ describe('BudgetLineForm', () => {
       await user.click(screen.getByRole('switch', { name: /change from a date/i }))
       const from = screen.getByRole('textbox', { name: /from/i })
       await user.clear(from)
-      await user.type(from, '1 July 2026')
+      await enter(user, from, '1 July 2026')
       await user.tab()
       const save = screen.getByRole('button', { name: 'Save from that day' })
 
@@ -791,8 +792,8 @@ describe('BudgetLineForm', () => {
         'AUD · Australian Dollar',
       )
       await selectOption(user, /currency/i, 'USD · US Dollar')
-      await user.type(screen.getByLabelText(/name/i), 'Supabase')
-      await user.type(screen.getByLabelText(/amount/i), '27.50')
+      await enter(user, screen.getByLabelText(/name/i), 'Supabase')
+      await enter(user, screen.getByLabelText(/amount/i), '27.50')
       expect(screen.getByText('About $42.31, at the rate on 15 Dec 2026.')).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: /add item/i }))
 
@@ -812,8 +813,8 @@ describe('BudgetLineForm', () => {
       const onSubmit = vi.fn()
       render(<BudgetLineForm today={TODAY} exchangeRates={rates} onSubmit={onSubmit} />)
 
-      await user.type(screen.getByLabelText(/name/i), 'Rent')
-      await user.type(screen.getByLabelText(/amount/i), '100')
+      await enter(user, screen.getByLabelText(/name/i), 'Rent')
+      await enter(user, screen.getByLabelText(/amount/i), '100')
       await user.click(screen.getByRole('button', { name: /add item/i }))
 
       await waitFor(() => expect(onSubmit).toHaveBeenCalled())

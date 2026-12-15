@@ -12,6 +12,7 @@ import {
   submitted,
 } from '../test/payslipForm'
 import { render, screen, waitFor } from '../test/render'
+import { enter } from '../test/userInput'
 import { PayslipForm } from './PayslipForm'
 
 beforeEach(resetPayslipAttachmentMocks)
@@ -144,7 +145,7 @@ describe('PayslipForm', () => {
       />,
     )
 
-    await user.type(screen.getByLabelText('Note'), 'Includes back-pay')
+    await enter(user, screen.getByLabelText('Note'), 'Includes back-pay')
     await user.click(screen.getByRole('button', { name: /save changes/i }))
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
@@ -272,10 +273,10 @@ describe('PayslipForm', () => {
     // Nothing is entered yet, so the add action stays disabled.
     expect(screen.getByRole('button', { name: /add payslip/i })).toBeDisabled()
 
-    await user.type(screen.getByLabelText('Gross'), '1000')
-    await user.type(screen.getByLabelText('Tax withheld'), '200')
-    await user.type(screen.getByLabelText('Super'), '120')
-    await user.type(screen.getByLabelText('Net'), '800')
+    await enter(user, screen.getByLabelText('Gross'), '1000')
+    await enter(user, screen.getByLabelText('Tax withheld'), '200')
+    await enter(user, screen.getByLabelText('Super'), '120')
+    await enter(user, screen.getByLabelText('Net'), '800')
     await user.click(screen.getByRole('button', { name: /add payslip/i }))
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
@@ -314,8 +315,8 @@ describe('PayslipForm earnings lines', () => {
     amount: string,
     inflow?: string,
   ) {
-    await user.type(screen.getByLabelText(`Earnings line ${position} name`), label)
-    await user.type(screen.getByLabelText(`Earnings line ${position} amount`), amount)
+    await enter(user, screen.getByLabelText(`Earnings line ${position} name`), label)
+    await enter(user, screen.getByLabelText(`Earnings line ${position} amount`), amount)
     if (inflow !== undefined) {
       await user.click(screen.getByRole('combobox', { name: `Earnings line ${position} draws on` }))
       await user.click(await screen.findByRole('option', { name: inflow }))
@@ -406,7 +407,7 @@ describe('PayslipForm earnings lines', () => {
     expect(screen.getByText(/of the gross is not itemised/i)).toHaveTextContent('$495.50')
 
     await user.clear(screen.getByLabelText('Earnings line 1 amount'))
-    await user.type(screen.getByLabelText('Earnings line 1 amount'), '6000')
+    await enter(user, screen.getByLabelText('Earnings line 1 amount'), '6000')
     expect(screen.getByText(/more than the gross is itemised/i)).toHaveTextContent('$504.50')
   })
 
@@ -479,11 +480,11 @@ describe('PayslipForm earnings lines', () => {
 
     await fillQuartet(user)
     await user.click(screen.getByRole('button', { name: /add earnings line/i }))
-    await user.type(screen.getByLabelText('Earnings line 1 name'), 'Ordinary Hours')
+    await enter(user, screen.getByLabelText('Earnings line 1 name'), 'Ordinary Hours')
 
     expect(screen.getByRole('button', { name: /^add payslip$/i })).toBeDisabled()
 
-    await user.type(screen.getByLabelText('Earnings line 1 amount'), '5495.50')
+    await enter(user, screen.getByLabelText('Earnings line 1 amount'), '5495.50')
     expect(screen.getByRole('button', { name: /^add payslip$/i })).toBeEnabled()
   })
 
@@ -531,8 +532,8 @@ describe('PayslipForm tax lines', () => {
     amount: string,
     component?: string,
   ) {
-    await user.type(screen.getByLabelText(`Tax line ${position} name`), label)
-    await user.type(screen.getByLabelText(`Tax line ${position} amount`), amount)
+    await enter(user, screen.getByLabelText(`Tax line ${position} name`), label)
+    await enter(user, screen.getByLabelText(`Tax line ${position} amount`), amount)
     if (component !== undefined) {
       await user.click(screen.getByRole('combobox', { name: `Tax line ${position} pays` }))
       await user.click(await screen.findByRole('option', { name: component }))
@@ -607,11 +608,11 @@ describe('PayslipForm tax lines', () => {
     expect(screen.getByText(/of the tax withheld is not itemised/i)).toHaveTextContent('$434.00')
 
     await user.clear(screen.getByLabelText('Tax line 1 amount'))
-    await user.type(screen.getByLabelText('Tax line 1 amount'), '1900')
+    await enter(user, screen.getByLabelText('Tax line 1 amount'), '1900')
     expect(screen.getByText(/more than the tax withheld is itemised/i)).toHaveTextContent('$50.00')
 
     await user.clear(screen.getByLabelText('Tax line 1 amount'))
-    await user.type(screen.getByLabelText('Tax line 1 amount'), '1850')
+    await enter(user, screen.getByLabelText('Tax line 1 amount'), '1850')
     expect(screen.getByText(/every dollar is itemised/i)).toBeInTheDocument()
   })
 

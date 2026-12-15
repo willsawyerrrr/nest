@@ -7,6 +7,7 @@ import type { PayslipAttachments, PayslipSubmission } from '../hooks/usePayslips
 import type { ExtractionOutcome, PayslipExtraction } from '../lib/payslipExtraction'
 import { makeInflow } from './fixtures'
 import { render, screen, waitFor } from './render'
+import { enter } from './userInput'
 
 type User = ReturnType<typeof userEvent.setup>
 
@@ -140,8 +141,8 @@ export function taxLine(component: string, label: string, amountCents: number) {
 
 /** Types the quartet a save needs, at the real Heidi slip's figures. */
 export async function fillQuartet(user: User, gross = '5495.50') {
-  await user.type(screen.getByLabelText('Gross'), gross)
-  await user.type(screen.getByLabelText('Tax withheld'), '1850')
-  await user.type(screen.getByLabelText('Super'), '600')
-  await user.type(screen.getByLabelText('Net'), '3645.50')
+  await enter(user, screen.getByLabelText('Gross'), gross)
+  await enter(user, screen.getByLabelText('Tax withheld'), '1850')
+  await enter(user, screen.getByLabelText('Super'), '600')
+  await enter(user, screen.getByLabelText('Net'), '3645.50')
 }

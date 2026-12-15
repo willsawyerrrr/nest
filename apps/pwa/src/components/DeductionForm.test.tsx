@@ -13,6 +13,7 @@ import {
 } from '../lib/deductionExtraction'
 import { FILE_TOO_LARGE_MESSAGE, MAX_UPLOAD_BYTES } from '../lib/uploadFile'
 import { fireEvent, render, screen, waitFor } from '../test/render'
+import { enter } from '../test/userInput'
 import { DeductionForm } from './DeductionForm'
 
 const member = { id: 'm1', name: 'Will' }
@@ -111,8 +112,8 @@ describe('DeductionForm', () => {
     )
     await user.click(screen.getByRole('button', { name: /enter details manually/i }))
 
-    await user.type(screen.getByLabelText(/description/i), 'Tools')
-    await user.type(screen.getByLabelText(/amount/i), '350')
+    await enter(user, screen.getByLabelText(/description/i), 'Tools')
+    await enter(user, screen.getByLabelText(/amount/i), '350')
     await user.click(screen.getByRole('button', { name: /add deduction/i }))
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
@@ -140,8 +141,8 @@ describe('DeductionForm', () => {
     )
     await user.click(screen.getByRole('button', { name: /enter details manually/i }))
 
-    await user.type(screen.getByLabelText(/description/i), 'Tools')
-    await user.type(screen.getByLabelText(/amount/i), '10')
+    await enter(user, screen.getByLabelText(/description/i), 'Tools')
+    await enter(user, screen.getByLabelText(/amount/i), '10')
     await user.click(screen.getByRole('button', { name: /add deduction/i }))
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()
@@ -316,9 +317,9 @@ describe('DeductionForm', () => {
     )
     await user.click(screen.getByRole('button', { name: /enter details manually/i }))
 
-    await user.type(screen.getByLabelText(/description/i), 'Client visits')
+    await enter(user, screen.getByLabelText(/description/i), 'Client visits')
     await user.click(screen.getByText('Distance (km)'))
-    await user.type(screen.getByLabelText(/kilometres/i), '100')
+    await enter(user, screen.getByLabelText(/kilometres/i), '100')
 
     expect(screen.getByText(/at FY2027's 91c\/km ATO rate/)).toBeInTheDocument()
     // FY2027's published rate is 91c/km: 100km = $91.00.
@@ -348,11 +349,11 @@ describe('DeductionForm', () => {
     )
     await user.click(screen.getByRole('button', { name: /enter details manually/i }))
 
-    await user.type(screen.getByLabelText(/description/i), 'Home office')
+    await enter(user, screen.getByLabelText(/description/i), 'Home office')
     await user.click(screen.getByText('Hours at home'))
     expect(screen.getByText(/keep a timesheet/i)).toBeInTheDocument()
     expect(screen.queryByLabelText(/work use/i)).not.toBeInTheDocument()
-    await user.type(screen.getByLabelText(/hours worked from home/i), '120')
+    await enter(user, screen.getByLabelText(/hours worked from home/i), '120')
 
     // FY2027's rate is 70c/hour: 120 hours = $84.00.
     expect(await screen.findByText('$84.00')).toBeInTheDocument()
@@ -382,7 +383,7 @@ describe('DeductionForm', () => {
       />,
     )
     await user.click(screen.getByRole('button', { name: /enter details manually/i }))
-    await user.type(screen.getByLabelText(/description/i), 'Home office')
+    await enter(user, screen.getByLabelText(/description/i), 'Home office')
     await user.click(screen.getByText('Hours at home'))
 
     expect(screen.getByRole('button', { name: /add deduction/i })).toBeDisabled()
@@ -412,7 +413,7 @@ describe('DeductionForm', () => {
 
     const hours = screen.getByLabelText(/hours worked from home/i)
     await user.clear(hours)
-    await user.type(hours, '200')
+    await enter(user, hours, '200')
     await user.click(screen.getByRole('button', { name: /save/i }))
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
@@ -436,7 +437,7 @@ describe('DeductionForm', () => {
     await user.click(screen.getByRole('button', { name: /enter details manually/i }))
 
     await user.click(screen.getByText('Distance (km)'))
-    await user.type(screen.getByLabelText(/kilometres/i), '6000')
+    await enter(user, screen.getByLabelText(/kilometres/i), '6000')
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/5,000km cap/i)
   })
@@ -590,7 +591,7 @@ describe('DeductionForm receipt extraction', () => {
     )
     await user.click(screen.getByRole('button', { name: /enter details manually/i }))
 
-    await user.type(screen.getByLabelText(/description/i), 'My own label')
+    await enter(user, screen.getByLabelText(/description/i), 'My own label')
     await attach(user)
 
     expect(screen.getByLabelText(/description/i)).toHaveValue('My own label')
@@ -670,8 +671,8 @@ describe('DeductionForm receipt extraction', () => {
       />,
     )
     await user.click(screen.getByRole('button', { name: /enter details manually/i }))
-    await user.type(screen.getByLabelText(/description/i), 'Tools')
-    await user.type(screen.getByLabelText(/amount/i), '10')
+    await enter(user, screen.getByLabelText(/description/i), 'Tools')
+    await enter(user, screen.getByLabelText(/amount/i), '10')
     await user.click(screen.getByRole('button', { name: /add deduction/i }))
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
     expect(submitted(onSubmit).input).not.toHaveProperty('transaction_id')
@@ -958,8 +959,8 @@ describe('DeductionForm receipt extraction', () => {
     )
     await user.click(screen.getByRole('button', { name: /enter details manually/i }))
 
-    await user.type(screen.getByLabelText(/description/i), 'Tools')
-    await user.type(screen.getByLabelText(/amount/i), '10')
+    await enter(user, screen.getByLabelText(/description/i), 'Tools')
+    await enter(user, screen.getByLabelText(/amount/i), '10')
     await user.upload(filePicker(), new File(['x'], 'receipt.pdf', { type: 'application/pdf' }))
 
     const submit = await screen.findByRole('button', { name: /add deduction/i })
@@ -986,8 +987,8 @@ describe('DeductionForm work-use apportioning', () => {
     )
     await user.click(screen.getByRole('button', { name: /enter details manually/i }))
 
-    await user.type(screen.getByLabelText(/description/i), 'Union fees')
-    await user.type(screen.getByLabelText(/^amount/i), '500')
+    await enter(user, screen.getByLabelText(/description/i), 'Union fees')
+    await enter(user, screen.getByLabelText(/^amount/i), '500')
     await user.click(screen.getByRole('button', { name: /add deduction/i }))
 
     await waitFor(() =>
@@ -1018,10 +1019,10 @@ describe('DeductionForm work-use apportioning', () => {
     )
     await user.click(screen.getByRole('button', { name: /enter details manually/i }))
 
-    await user.type(screen.getByLabelText(/description/i), 'Phone plan')
-    await user.type(screen.getByLabelText(/^amount/i), '100')
+    await enter(user, screen.getByLabelText(/description/i), 'Phone plan')
+    await enter(user, screen.getByLabelText(/^amount/i), '100')
     await user.clear(screen.getByLabelText(/work use/i))
-    await user.type(screen.getByLabelText(/work use/i), '60')
+    await enter(user, screen.getByLabelText(/work use/i), '60')
 
     expect(await screen.findByText('$60.00')).toBeInTheDocument()
 
@@ -1053,8 +1054,8 @@ describe('DeductionForm work-use apportioning', () => {
     )
     await user.click(screen.getByRole('button', { name: /enter details manually/i }))
 
-    await user.type(screen.getByLabelText(/description/i), 'Phone plan')
-    await user.type(screen.getByLabelText(/^amount/i), '100')
+    await enter(user, screen.getByLabelText(/description/i), 'Phone plan')
+    await enter(user, screen.getByLabelText(/^amount/i), '100')
     await user.clear(screen.getByLabelText(/work use/i))
     await user.click(screen.getByRole('button', { name: /add deduction/i }))
 
@@ -1094,12 +1095,12 @@ describe('DeductionForm work-use apportioning', () => {
     )
     await user.click(screen.getByRole('button', { name: /enter details manually/i }))
 
-    await user.type(screen.getByLabelText(/description/i), 'Client visits')
+    await enter(user, screen.getByLabelText(/description/i), 'Client visits')
     // Set a part-private percentage on the amount basis, then switch to distance.
     await user.clear(screen.getByLabelText(/work use/i))
-    await user.type(screen.getByLabelText(/work use/i), '60')
+    await enter(user, screen.getByLabelText(/work use/i), '60')
     await user.click(screen.getByText('Distance (km)'))
-    await user.type(screen.getByLabelText(/kilometres/i), '100')
+    await enter(user, screen.getByLabelText(/kilometres/i), '100')
 
     // The work-use field disappears with the amount basis it belongs to.
     expect(screen.queryByLabelText(/work use/i)).not.toBeInTheDocument()
@@ -1149,8 +1150,8 @@ describe('DeductionForm category', () => {
     // A non-sequitur on a donation: it's claimed in full or not at all.
     expect(screen.queryByLabelText(/work use/i)).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText(/description/i), 'Red Cross')
-    await user.type(screen.getByLabelText(/^amount/i), '250')
+    await enter(user, screen.getByLabelText(/description/i), 'Red Cross')
+    await enter(user, screen.getByLabelText(/^amount/i), '250')
     await user.click(screen.getByRole('button', { name: /add deduction/i }))
 
     await waitFor(() =>
@@ -1183,8 +1184,8 @@ describe('DeductionForm category', () => {
     await user.click(screen.getByText('Tax agent fee'))
     expect(screen.queryByLabelText(/work use/i)).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText(/description/i), 'Accountant')
-    await user.type(screen.getByLabelText(/^amount/i), '400')
+    await enter(user, screen.getByLabelText(/description/i), 'Accountant')
+    await enter(user, screen.getByLabelText(/^amount/i), '400')
     await user.click(screen.getByRole('button', { name: /add deduction/i }))
 
     await waitFor(() =>
@@ -1272,8 +1273,8 @@ describe('DeductionForm category', () => {
     await user.click(screen.getByRole('button', { name: /enter details manually/i }))
 
     await user.click(screen.getByText('Donation'))
-    await user.type(screen.getByLabelText(/description/i), 'Red Cross')
-    await user.type(screen.getByLabelText(/^amount/i), '250')
+    await enter(user, screen.getByLabelText(/description/i), 'Red Cross')
+    await enter(user, screen.getByLabelText(/^amount/i), '250')
     await user.click(screen.getByRole('button', { name: /add deduction/i }))
 
     await waitFor(() =>
@@ -1412,14 +1413,14 @@ describe('DeductionForm category', () => {
     await user.click(screen.getByRole('button', { name: /enter details manually/i }))
 
     await user.click(screen.getByText('Distance (km)'))
-    await user.type(screen.getByLabelText(/kilometres/i), '100')
+    await enter(user, screen.getByLabelText(/kilometres/i), '100')
     await user.click(screen.getByText('Donation'))
 
     // The distance field is gone with the basis it belonged to; a plain dollar
     // amount takes its place.
     expect(screen.queryByLabelText(/kilometres/i)).not.toBeInTheDocument()
-    await user.type(screen.getByLabelText(/description/i), 'Red Cross')
-    await user.type(screen.getByLabelText(/^amount/i), '250')
+    await enter(user, screen.getByLabelText(/description/i), 'Red Cross')
+    await enter(user, screen.getByLabelText(/^amount/i), '250')
     await user.click(screen.getByRole('button', { name: /add deduction/i }))
 
     await waitFor(() =>

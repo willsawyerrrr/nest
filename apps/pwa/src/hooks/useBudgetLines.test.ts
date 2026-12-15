@@ -50,6 +50,17 @@ describe('useBudgetLines', () => {
     expect(builder.eq).toHaveBeenCalledWith('id', 'b1')
   })
 
+  it("leaves a foreign-priced line's AUD amount to the database on an update", async () => {
+    const { result } = renderHook(() => useBudgetLines(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.lines).not.toBeNull())
+    const foreign = { ...input, foreign_currency: 'USD', foreign_amount_cents: 27_50 }
+
+    await act(() => result.current.update('b1', foreign))
+
+    const { amount_cents: _converted, ...written } = foreign
+    expect(builder.update).toHaveBeenCalledWith(written)
+  })
+
   describe("on a Brisbane household's own day", () => {
     afterEach(() => vi.useRealTimers())
 

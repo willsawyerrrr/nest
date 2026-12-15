@@ -8,6 +8,7 @@ import { useBudgetLineLifespans } from '../hooks/useBudgetLineLifespans'
 import { useBudgetLines } from '../hooks/useBudgetLines'
 import { useCurrentMember } from '../hooks/useCurrentMember'
 import { useDerivedLineEditor } from '../hooks/useDerivedLineEditor'
+import { useExchangeRates } from '../hooks/useExchangeRates'
 import { useGifts } from '../hooks/useGifts'
 import { useGoals } from '../hooks/useGoals'
 import { useMemberAllowances } from '../hooks/useMemberAllowances'
@@ -25,6 +26,7 @@ export function BudgetSection() {
   const lifespans = useBudgetLineLifespans()
   const temporaryItems = useTemporaryItems()
   const goals = useGoals()
+  const exchangeRates = useExchangeRates()
   const gifts = useGifts()
   const breakdowns = useBreakdowns()
   const accounts = useAccountDirectory()
@@ -97,6 +99,7 @@ export function BudgetSection() {
       accounts={(accounts.accounts ?? [])
         .filter((account) => !superIds.has(account.id))
         .map((account) => ({ id: account.id, name: account.name }))}
+      exchangeRates={exchangeRates}
       breakdowns={breakdownRows.map((breakdown) => ({
         id: breakdown.id,
         name: breakdown.name,

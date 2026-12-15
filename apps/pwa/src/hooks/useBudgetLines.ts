@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { activeBudgetLineRows } from '@nest/household'
 import { localIsoDate } from '@nest/plan'
 import { useHouseholdTimeZone } from '../components/HouseholdProvider'
+import { usePlanningMode } from '../components/PlanningModeProvider'
 import { liveBudgetLines } from '../lib/budgetLineLifespan'
 import type { Tables } from '../lib/database.types'
 import type { BudgetGroup, Frequency } from '../lib/domain'
@@ -31,6 +32,13 @@ export interface BudgetLineInput {
   allowance_member_id: string | null
   /** Optional http(s) URL of the subscription's management page, or null. */
   management_url: string | null
+  /**
+   * The currency a manual line is priced in, with its price in that currency's
+   * hundredths; the database converts it into `amount_cents`. Both `null` price
+   * the line in AUD; both absent leave its pricing as it is.
+   */
+  foreign_currency?: string | null
+  foreign_amount_cents?: number | null
   /** The first local day the line applies, written only when stated: a new line without one starts today, an edit without one keeps its own. */
   starts_on?: string
 }
@@ -64,12 +72,27 @@ export interface UseBudgetLinesResult {
 export function useBudgetLines(): UseBudgetLinesResult {
   const { rows, baselineRows, loading, reload, create, update, remove } = useHouseholdCollection<
     'budget_line',
-    BudgetLineInput
+    BudgetLineInput,
+    Omit<BudgetLineInput, 'amount_cents'> & { amount_cents?: number }
   >({
     table: 'budget_line',
     orderBy: 'name',
     alsoInvalidate: ['household_default_budget_line', ...SPEND_READS],
   })
+  const { active: planning } = usePlanningMode()
+  // A foreign-priced line leaves `amount_cents` to the database's conversion, so
+  // a figure from a stale rate never reads as a typed Australian amount. The
+  // sandbox keeps the form's conversion, which a commit replaces.
+  const updateLine = useCallback(
+    (id: string, input: BudgetLineInput) => {
+      if (planning || input.foreign_currency == null) {
+        return update(id, input)
+      }
+      const { amount_cents: _converted, ...foreign } = input
+      return update(id, foreign)
+    },
+    [planning, update],
+  )
   const timeZone = useHouseholdTimeZone()
   const [now] = useState(() => new Date())
   const today = localIsoDate(now, timeZone)
@@ -89,7 +112,7 @@ export function useBudgetLines(): UseBudgetLinesResult {
     loading,
     reload,
     create,
-    update,
+    update: updateLine,
     remove,
   }
 }

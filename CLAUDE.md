@@ -1090,8 +1090,9 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   run every six hours by `pg_cron`, fetches the ECB's daily rates from
   Frankfurter and calls `apply_exchange_rates`, which stores them and reprices
   every live foreign line (one its allowance cannot cover keeps its last
-  figure). The native budget line form takes a Currency before the Amount and
-  notes the AUD figure and the rate's day; the PWA shows the AUD amount only.
+  figure). The native and PWA budget line forms take a Currency before the
+  Amount and note the AUD figure and the rate's day; a foreign line's row shows
+  its price as charged, and an update of one omits `amount_cents`.
   A line can also be **routed** to the account that funds it via
   `budget_line.destination_account_id` (Savings/Investments route through their
   goal's linked saver instead); the Pay splits tab sums each account's routed lines

@@ -151,7 +151,7 @@ describe('HouseholdScreen', () => {
     expect(onLeave).not.toHaveBeenCalled()
   })
 
-  it('reports a failed leave', async () => {
+  it('reports a failed leave until dismissed', async () => {
     const onLeave = vi.fn(() => Promise.reject(new Error('leave_failed')))
     renderHousehold({ canLeave: true, onLeave })
 
@@ -161,5 +161,8 @@ describe('HouseholdScreen', () => {
 
     expect(await screen.findByText('Couldn’t leave the household')).toBeInTheDocument()
     expect(screen.getByText('Something went wrong. Please try again.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByText('Couldn’t leave the household')).not.toBeInTheDocument()
   })
 })

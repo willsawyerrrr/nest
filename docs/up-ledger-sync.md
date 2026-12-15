@@ -309,7 +309,9 @@ rows and review form appear on the [transactions list](#transactions-list-transa
 which shows every transaction rather than only those awaiting review.
 
 Each row (`components/TransactionRow.tsx`, shared with the transactions list)
-shows the description, signed amount, account, date, a `Pending` pill while Up
+shows the description, signed amount, account, `Covered from <saver>` for a
+purchase Up covered from a saver (`Covered from a saver` where the member cannot
+see it), date, a `Pending` pill while Up
 holds it, a `Transfer` pill for a transfer, a `Wrong category` pill while a
 member's flag from the review notification awaits a fix (changing the category,
 or Looks right, clears it), its Up category (`Parent › Child` from `up_category`), and
@@ -335,8 +337,8 @@ A transaction that has a deduction shows a `Deduction` pill and no button, and
 the database refuses a second deduction on it. The deduction shows
 `From <description> · <date>` beneath its row.
 
-Every row with a `deep_link_url` also carries **Open in Up**: Up's API exposes
-no cover data, so fixing a cover happens in Up. A refused category change leaves
+Every row with a `deep_link_url` also carries **Open in Up**: Nest cannot change
+a cover, so fixing one happens in Up. A refused category change leaves
 the transaction unreviewed and renders Nest's own copy per `up-categorise` code
 (`up_not_connected` and `up_auth_failed` link to Connections). That includes
 `save_failed`: Up took the category but Nest's copy did not, so the transaction

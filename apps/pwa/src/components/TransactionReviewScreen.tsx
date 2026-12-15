@@ -141,7 +141,7 @@ export function TransactionReviewScreen({
             transaction={transaction}
             categories={categories}
             groups={groups}
-            accountName={accountNames[transaction.account_id] ?? null}
+            accountNames={accountNames}
             focused={transaction.id === focused?.id}
             deducted={deductedIds?.has(transaction.id) ?? false}
             countsToward={countsToward?.get(transaction.id)}

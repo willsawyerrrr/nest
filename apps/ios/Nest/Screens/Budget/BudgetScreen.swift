@@ -306,7 +306,7 @@ struct BudgetGroupCard<Header: View, Lines: View>: View {
     }
 }
 
-/// One budget line: name (with its management link), cadence, route and any
+/// One budget line: name (followed by its management link), cadence, route and any
 /// start day, the amount and its fortnightly figure, then its controls — its
 /// spend rules (when offered), edit and delete (or stop budgeting, once spending has counted
 /// toward it) for a manual line, edit (when offered) and a chevron to its source
@@ -331,22 +331,31 @@ struct BudgetLineRowView: View {
 
     private var controls: some View {
         HStack(spacing: NestSpacing.xs) {
-            NestListRow(title: row.name, subtitle: row.subtitle) {
+            HStack(spacing: NestSpacing.sm) {
+                VStack(alignment: .leading, spacing: NestSpacing.xxs) {
+                    HStack(spacing: NestSpacing.xxs) {
+                        Text(row.name).font(NestFont.body).foregroundStyle(NestColor.text)
+                        if let url = row.managementURL {
+                            Link(destination: url) {
+                                Image(systemName: "arrow.up.right.square").font(.system(size: 14))
+                                    .foregroundStyle(NestColor.dimmedText).frame(width: 28, height: 28)
+                            }
+                            .padding(.vertical, -6)
+                            .accessibilityLabel("Manage \(row.name) subscription")
+                        }
+                    }
+                    Text(row.subtitle).font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
+                }
+                Spacer(minLength: NestSpacing.sm)
                 VStack(alignment: .trailing, spacing: NestSpacing.xxs) {
                     MoneyText(cents: row.amountCents, colouring: false).font(NestFont.body)
                     Text(MoneyFormat.perFortnight(Int(row.fortnightlyCents)))
                         .font(NestFont.caption).monospacedDigit()
                         .foregroundStyle(NestColor.dimmedText)
                 }
+                .accessibilityElement(children: .combine)
             }
-            .accessibilityElement(children: .combine)
-            if let url = row.managementURL {
-                Link(destination: url) {
-                    Image(systemName: "arrow.up.right.square").font(.system(size: 14))
-                        .foregroundStyle(NestColor.dimmedText).frame(width: 28, height: 28)
-                }
-                .accessibilityLabel("Manage \(row.name) subscription")
-            }
+            .padding(.vertical, NestSpacing.xs)
             if let onRules {
                 RulesButton(label: "Rules for \(row.name)", action: onRules)
             }

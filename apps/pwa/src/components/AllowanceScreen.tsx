@@ -13,6 +13,7 @@ import {
   type BudgetLineRetirement,
 } from '../lib/budgetLineLifespan'
 import { resolveRoute } from '../lib/budgetLineRoute'
+import type { ExchangeRate } from '../lib/foreignPrice'
 import { formatFrequency } from '../lib/frequency'
 import { formatPerFortnight } from '../lib/money'
 import { allowanceSpend, lineSpend, type BudgetSpendContext } from '../lib/spend'
@@ -42,6 +43,8 @@ interface AllowanceScreenProps {
   countedSpendIds?: ReadonlySet<string> | undefined
   goals: { id: string; name: string; linkedAccountId?: string | null }[]
   accounts: { id: string; name: string }[]
+  /** The rates a manual line may be priced in another currency at. */
+  exchangeRates?: readonly ExchangeRate[] | undefined
   onCreate: (input: BudgetLineInput) => Promise<void>
   onUpdate: (id: string, input: BudgetLineInput) => Promise<void>
   onDelete: (id: string) => Promise<void>
@@ -74,6 +77,7 @@ export function AllowanceScreen({
   countedSpendIds = new Set(),
   goals,
   accounts,
+  exchangeRates,
   onCreate,
   onUpdate,
   onDelete,
@@ -181,6 +185,7 @@ export function AllowanceScreen({
                 goals={goals}
                 accounts={accounts}
                 allowances={choices}
+                exchangeRates={exchangeRates}
                 today={today}
                 onSubmit={async (input) => {
                   await onUpdate(line.id, input)
@@ -259,6 +264,7 @@ export function AllowanceScreen({
             goals={goals}
             accounts={accounts}
             allowances={choices}
+            exchangeRates={exchangeRates}
             today={today}
             onSubmit={async (input) => {
               await onCreate(input)

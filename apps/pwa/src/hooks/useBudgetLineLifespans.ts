@@ -85,6 +85,11 @@ export function useBudgetLineLifespans(): UseBudgetLineLifespansResult {
           destination_account_id: input.destination_account_id,
           allowance_member_id: input.allowance_member_id,
           management_url: input.management_url,
+          // Stated together, or both absent to carry the old line's while its amount is unchanged.
+          ...(input.foreign_currency !== undefined && {
+            foreign_currency: input.foreign_currency,
+            foreign_amount_cents: input.foreign_amount_cents ?? null,
+          }),
         },
       })
       if (error) {

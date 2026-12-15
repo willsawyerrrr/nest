@@ -182,11 +182,12 @@ pay splits, spend rules and allowances read.
   amount while leaving the foreign price as it was makes the item an AUD one.
   Changing an item from a date carries its foreign price to the replacement
   unless the amount changes.
-- **Apps.** The native item form has a **Currency** choice (AUD first, then each
-  currency with a rate) before the amount, whose prefix shows the currency code;
-  under it a note gives the converted amount and the rate's day ("About $42.41,
-  at the rate on 15 Dec 2026."). The item's row leads with the foreign price. The
-  PWA shows the AUD amount only. The MCP `add_budget_line` and
+- **Apps.** The native and PWA item forms have a **Currency** choice (AUD
+  first, then each currency with a rate) before the amount, whose prefix shows
+  the currency code; under it a note gives the converted amount and the rate's
+  day ("About $42.41, at the rate on 15 Dec 2026."). Editing a foreign item keeps
+  its foreign price; choosing AUD clears it. The item's row shows the foreign
+  price (`USD 27.50`) beside its AUD amount. The MCP `add_budget_line` and
   `update_budget_line` take a foreign price and `list_budget_lines` reports it.
 
 Derived (breakdown and gift) lines are always in AUD.

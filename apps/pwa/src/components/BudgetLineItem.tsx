@@ -11,6 +11,7 @@ import type { BudgetLine } from '../hooks/useBudgetLines'
 import { useIsWide } from '../hooks/useIsWide'
 import { startsLabel } from '../lib/budgetLineLifespan'
 import type { LineRoute } from '../lib/budgetLineRoute'
+import { foreignPriceLabel } from '../lib/foreignPrice'
 import { formatFrequency } from '../lib/frequency'
 import type { ItemSpend } from '../lib/spend'
 import { AccountIcon } from './AccountIcon'
@@ -26,11 +27,22 @@ import { RulesAction } from './RulesAction'
 /** What a derived line links through to: a gift line to the Gifts tab, a generic line to its breakdown. */
 export type DerivedSource = { isGift: true } | { isGift: false; breakdownId: string }
 
-/** The fields of a budget line a row or card displays. */
+/** The fields of a budget line a row or card displays, with any foreign price. */
 export type DisplayedBudgetLine = Pick<
   BudgetLine,
   'name' | 'amount_cents' | 'frequency' | 'interval_count' | 'management_url'
->
+> &
+  Partial<Pick<BudgetLine, 'foreign_currency' | 'foreign_amount_cents'>>
+
+/** A foreign-priced line's price as charged, `USD 27.50`, beside its AUD amount. */
+function ForeignPrice({ line }: { line: DisplayedBudgetLine }) {
+  const label = foreignPriceLabel(line)
+  return label ? (
+    <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
+      {label}
+    </Text>
+  ) : null
+}
 
 /**
  * A chevron control linking a derived line through to its source. A gift line goes
@@ -190,6 +202,7 @@ function BudgetLineRow({
         <ManagementLink line={line} />
         <StartsBadge startsOn={startsOn} />
         {route && <RouteBadge route={route} />}
+        <ForeignPrice line={line} />
       </Group>
       <MoneyText
         cents={line.amount_cents}
@@ -270,6 +283,7 @@ function BudgetLineCard({
             {route && <RouteBadge route={route} />}
           </Group>
           <Group gap={6} wrap="nowrap">
+            <ForeignPrice line={line} />
             <MoneyText cents={line.amount_cents} size="xs" c="dimmed" />
             <Badge size="xs" variant="default">
               {formatFrequency(line.frequency, line.interval_count)}

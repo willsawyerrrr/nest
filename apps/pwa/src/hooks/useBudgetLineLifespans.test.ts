@@ -85,6 +85,34 @@ describe('useBudgetLineLifespans', () => {
     })
   })
 
+  it("prices the replacement in the line's currency, or in AUD with both cleared", async () => {
+    const { result } = renderHook(() => useBudgetLineLifespans(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    await act(() =>
+      result.current.changeFrom('l1', '2026-06-01', {
+        ...input,
+        foreign_currency: 'USD',
+        foreign_amount_cents: 27_50,
+      }),
+    )
+    await act(() =>
+      result.current.changeFrom('l1', '2026-06-01', { ...input, foreign_currency: null }),
+    )
+
+    for (const [foreign_currency, foreign_amount_cents] of [
+      ['USD', 27_50],
+      [null, null],
+    ]) {
+      expect(rpcMock).toHaveBeenCalledWith(
+        'change_budget_line_from',
+        expect.objectContaining({
+          p_details: expect.objectContaining({ foreign_currency, foreign_amount_cents }),
+        }),
+      )
+    }
+  })
+
   it('throws a refusal', async () => {
     const { result } = renderHook(() => useBudgetLineLifespans(), { wrapper: makeWrapper() })
     await waitFor(() => expect(result.current.loading).toBe(false))

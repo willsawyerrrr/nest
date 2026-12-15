@@ -9,6 +9,7 @@ import { useActualSpend } from '../hooks/useActualSpend'
 import { useBudgetLineLifespans } from '../hooks/useBudgetLineLifespans'
 import { useBudgetLines } from '../hooks/useBudgetLines'
 import { useCurrentMember } from '../hooks/useCurrentMember'
+import { useExchangeRates } from '../hooks/useExchangeRates'
 import { useGoals } from '../hooks/useGoals'
 import { useMemberAllowances } from '../hooks/useMemberAllowances'
 import { useSuperProfiles } from '../hooks/useSuperProfiles'
@@ -21,6 +22,7 @@ export function AllowanceSection() {
   // planning mode offers neither.
   const { active: planning } = usePlanningMode()
   const goals = useGoals()
+  const exchangeRates = useExchangeRates()
   const accounts = useAccountDirectory()
   const superProfiles = useSuperProfiles()
   const memberAllowances = useMemberAllowances()
@@ -65,6 +67,7 @@ export function AllowanceSection() {
         accounts={(accounts.accounts ?? [])
           .filter((account) => !superIds.has(account.id))
           .map((account) => ({ id: account.id, name: account.name }))}
+        exchangeRates={exchangeRates}
         onCreate={budgetLines.create}
         onUpdate={budgetLines.update}
         onDelete={budgetLines.remove}

@@ -2,6 +2,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ITEM_OVERDRAWS_ALLOWANCE, SOLE_MEMBER_ALLOWANCE } from '../lib/allowances'
 import { LIFESPAN_COPY } from '../lib/budgetLineLifespan'
+import type { ExchangeRate } from '../lib/foreignPrice'
 import { makeBudgetLine } from '../test/fixtures'
 import { render, screen, waitFor } from '../test/render'
 import { BudgetLineForm } from './BudgetLineForm'
@@ -760,6 +761,133 @@ describe('BudgetLineForm', () => {
     it('offers no Change from a date on a new line', () => {
       render(<BudgetLineForm today={TODAY} onSubmit={vi.fn()} onChangeFrom={vi.fn()} />)
       expect(screen.queryByRole('switch', { name: /change from a date/i })).toBeNull()
+    })
+  })
+
+  describe('foreign price', () => {
+    const rates: ExchangeRate[] = [
+      { currency: 'USD', units_per_aud: 0.65, rate_on: '2026-12-15' },
+      { currency: 'EUR', units_per_aud: 0.6, rate_on: '2026-12-15' },
+    ]
+
+    it('offers no currency before any rate is known', () => {
+      render(<BudgetLineForm today={TODAY} onSubmit={vi.fn()} />)
+      expect(screen.queryByRole('combobox', { name: /currency/i })).toBeNull()
+    })
+
+    it('prices a new line in another currency, showing its conversion', async () => {
+      const user = userEvent.setup()
+      const onSubmit = vi.fn()
+      render(
+        <BudgetLineForm
+          today={TODAY}
+          defaultGroup="wants"
+          exchangeRates={rates}
+          onSubmit={onSubmit}
+        />,
+      )
+
+      expect(screen.getByRole('combobox', { name: /currency/i })).toHaveValue(
+        'AUD · Australian Dollar',
+      )
+      await selectOption(user, /currency/i, 'USD · US Dollar')
+      await user.type(screen.getByLabelText(/name/i), 'Supabase')
+      await user.type(screen.getByLabelText(/amount/i), '27.50')
+      expect(screen.getByText('About $42.31, at the rate on 15 Dec 2026.')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: /add item/i }))
+
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({
+            amount_cents: 42_31,
+            foreign_currency: 'USD',
+            foreign_amount_cents: 27_50,
+          }),
+        ),
+      )
+    })
+
+    it('states no foreign price on an AUD line', async () => {
+      const user = userEvent.setup()
+      const onSubmit = vi.fn()
+      render(<BudgetLineForm today={TODAY} exchangeRates={rates} onSubmit={onSubmit} />)
+
+      await user.type(screen.getByLabelText(/name/i), 'Rent')
+      await user.type(screen.getByLabelText(/amount/i), '100')
+      await user.click(screen.getByRole('button', { name: /add item/i }))
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+      expect(onSubmit.mock.calls[0]?.[0]).not.toHaveProperty('foreign_currency')
+    })
+
+    it("keeps a foreign line's price when editing", async () => {
+      const user = userEvent.setup()
+      const onSubmit = vi.fn()
+      const line = makeBudgetLine({
+        name: 'Supabase',
+        amount_cents: 42_31,
+        foreign_currency: 'USD',
+        foreign_amount_cents: 27_50,
+      })
+      render(
+        <BudgetLineForm today={TODAY} initial={line} exchangeRates={rates} onSubmit={onSubmit} />,
+      )
+
+      expect(screen.getByRole('combobox', { name: /currency/i })).toHaveValue('USD · US Dollar')
+      expect(screen.getByLabelText(/amount/i)).toHaveValue('USD 27.50')
+      await user.click(screen.getByRole('button', { name: /save changes/i }))
+
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({ foreign_currency: 'USD', foreign_amount_cents: 27_50 }),
+        ),
+      )
+    })
+
+    it('clears a foreign price when switched to AUD', async () => {
+      const user = userEvent.setup()
+      const onSubmit = vi.fn()
+      const line = makeBudgetLine({
+        amount_cents: 42_31,
+        foreign_currency: 'USD',
+        foreign_amount_cents: 27_50,
+      })
+      render(
+        <BudgetLineForm today={TODAY} initial={line} exchangeRates={rates} onSubmit={onSubmit} />,
+      )
+
+      await selectOption(user, /currency/i, 'AUD · Australian Dollar')
+      await user.click(screen.getByRole('button', { name: /save changes/i }))
+
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({
+            amount_cents: 27_50,
+            foreign_currency: null,
+            foreign_amount_cents: null,
+          }),
+        ),
+      )
+    })
+
+    it("keeps the line's AUD figure when its currency has no rate", async () => {
+      const user = userEvent.setup()
+      const onSubmit = vi.fn()
+      const line = makeBudgetLine({
+        amount_cents: 10_00,
+        foreign_currency: 'JPY',
+        foreign_amount_cents: 1_000_00,
+      })
+      render(<BudgetLineForm today={TODAY} initial={line} onSubmit={onSubmit} />)
+
+      expect(screen.getByRole('combobox', { name: /currency/i })).toHaveValue('JPY · Japanese Yen')
+      await user.click(screen.getByRole('button', { name: /save changes/i }))
+
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({ amount_cents: 10_00, foreign_amount_cents: 1_000_00 }),
+        ),
+      )
     })
   })
 })

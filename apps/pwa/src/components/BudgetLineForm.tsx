@@ -14,6 +14,13 @@ import {
 import { BUDGET_GROUPS } from '../lib/budgetGroups'
 import { LIFESPAN_COPY, refusal } from '../lib/budgetLineLifespan'
 import type { BudgetGroup, Frequency } from '../lib/domain'
+import {
+  AUD,
+  audCents,
+  conversionNote,
+  currencyOptions,
+  type ExchangeRate,
+} from '../lib/foreignPrice'
 import { FREQUENCY_OPTIONS } from '../lib/frequency'
 import { isManagementUrlValid, normaliseManagementUrl } from '../lib/managementUrl'
 import { centsToDollars, dollarsToCents } from '../lib/money'
@@ -34,6 +41,8 @@ interface BudgetLineFormProps {
   accounts?: { id: string; name: string }[]
   /** The members who have a spending allowance, offered as a source on Discretionary lines. */
   allowances?: AllowanceChoice[]
+  /** The rates a line may be priced in another currency at; none offers AUD alone. */
+  exchangeRates?: readonly ExchangeRate[] | undefined
   /** The household's local day: a new line's default start and the default change day. */
   today: string
   onSubmit: (input: BudgetLineInput) => void | Promise<void>
@@ -69,8 +78,9 @@ function groupLinksGoal(group: BudgetGroup): boolean {
 
 /**
  * Presentational add/edit form for a single manual budget line, with its start
- * date and, on an edit with `onChangeFrom`, "Change from a date". Persistence
- * lives in the caller.
+ * date and, on an edit with `onChangeFrom`, "Change from a date". Once rates are
+ * known, the amount may be priced in another currency, shown converted at the
+ * latest rate. Persistence lives in the caller.
  */
 export function BudgetLineForm({
   initial,
@@ -80,6 +90,7 @@ export function BudgetLineForm({
   goals = [],
   accounts = [],
   allowances = [],
+  exchangeRates = [],
   today,
   onSubmit,
   onChangeFrom,
@@ -89,8 +100,10 @@ export function BudgetLineForm({
   const [name, setName] = useState(initial?.name ?? draft?.name ?? '')
   const [frequency, setFrequency] = useState<Frequency>(initial?.frequency ?? 'fortnightly')
   const [interval, setInterval] = useState<number | string>(initial?.interval_count ?? '')
+  // The currency the amount is typed in, or null for Australian dollars.
+  const [currency, setCurrency] = useState<string | null>(initial?.foreign_currency ?? null)
   const [amount, setAmount] = useState<number | string>(
-    centsToDollars(initial?.amount_cents ?? draft?.amountCents),
+    centsToDollars(initial?.foreign_amount_cents ?? initial?.amount_cents ?? draft?.amountCents),
   )
   const [goalId, setGoalId] = useState<string | null>(initial?.goal_id ?? null)
   const [destinationAccountId, setDestinationAccountId] = useState<string | null>(
@@ -139,7 +152,15 @@ export function BudgetLineForm({
   const managementUrlValid = isManagementUrlValid(managementUrl)
   // An item cannot draw more over a year than its allowance has left, counting
   // back what this item already draws when editing; the database enforces the same.
-  const amountCents = dollarsToCents(amount) ?? 0
+  const typedCents = dollarsToCents(amount) ?? 0
+  const rate = currency ? exchangeRates.find((candidate) => candidate.currency === currency) : null
+  // Typed, or converted at the latest rate, or the line's own figure when no rate
+  // is known for its currency.
+  const amountCents = !currency
+    ? typedCents
+    : rate
+      ? audCents(typedCents, rate)
+      : (initial?.amount_cents ?? 0)
   const itemAnnualCents = annualCents(
     amountCents,
     frequency,
@@ -176,6 +197,11 @@ export function BudgetLineForm({
       gift_recipient_member_id: null,
       is_gift_line: false,
       management_url: normaliseManagementUrl(managementUrl),
+      // Stated only for a line priced, or once priced, in another currency.
+      ...((currency || initial?.foreign_currency) && {
+        foreign_currency: currency,
+        foreign_amount_cents: currency ? typedCents : null,
+      }),
       // Written only when moved: a new line starts today and an edit keeps its own start by default.
       ...(startsOn && startsOn !== (initial?.starts_on ?? today) && { starts_on: startsOn }),
     }),
@@ -232,13 +258,29 @@ export function BudgetLineForm({
         />
       )}
 
+      {(exchangeRates.length > 0 || initial?.foreign_currency) && (
+        <Select
+          label="Currency"
+          size="sm"
+          description="A foreign price is converted to Australian dollars at the latest rate."
+          data={currencyOptions(exchangeRates, initial?.foreign_currency ?? null)}
+          value={currency ?? AUD}
+          onChange={(value) => setCurrency(value && value !== AUD ? value : null)}
+          allowDeselect={false}
+          searchable
+        />
+      )}
+
       <MoneyInput
         label="Amount"
         size="sm"
         min={0}
         hideControls
+        prefix={currency ? `${currency} ` : '$'}
         value={amount}
         onChange={setAmount}
+        description={rate && amount !== '' ? conversionNote(amountCents, rate) : undefined}
+        inputWrapperOrder={['label', 'input', 'description', 'error']}
         error={overdraws ? ITEM_OVERDRAWS_ALLOWANCE : undefined}
       />
 

@@ -15,6 +15,7 @@ import {
 import { resolveRoute } from '../lib/budgetLineRoute'
 import { visibleBudgetLines } from '../lib/budgetLineSort'
 import type { BudgetGroup } from '../lib/domain'
+import type { ExchangeRate } from '../lib/foreignPrice'
 import { AddButton } from './AddButton'
 import { BudgetLineFilters, useBudgetLineFilters } from './BudgetLineFilters'
 import { BudgetLineForm } from './BudgetLineForm'
@@ -36,6 +37,8 @@ interface BudgetLineListProps {
   goals: { id: string; name: string; linkedAccountId?: string | null }[]
   /** The household's accounts, offered as the funding destination on non-savings/investments lines. */
   accounts?: { id: string; name: string }[]
+  /** The rates a manual line may be priced in another currency at. */
+  exchangeRates?: readonly ExchangeRate[] | undefined
   /**
    * The members who have a spending allowance, with its plan shape: offered as a
    * source on Discretionary lines, and counted into the Discretionary subtotal in
@@ -88,6 +91,7 @@ export function BudgetLineList({
   isDefaultFrom = () => false,
   goals,
   accounts = [],
+  exchangeRates = [],
   allowances = [],
   ownAllowanceMemberId = null,
   discretionaryHeader,
@@ -206,6 +210,7 @@ export function BudgetLineList({
           goals={goals}
           accounts={accounts}
           allowances={drawChoices}
+          exchangeRates={exchangeRates}
           today={today}
           onSubmit={async (input) => {
             await onUpdate(line.id, input)
@@ -273,6 +278,7 @@ export function BudgetLineList({
           goals={goals}
           accounts={accounts}
           allowances={drawChoices}
+          exchangeRates={exchangeRates}
           today={today}
           onSubmit={async (input) => {
             await onCreate(input)
@@ -306,6 +312,7 @@ export function BudgetLineList({
                   goals={goals}
                   accounts={accounts}
                   allowances={drawChoices}
+                  exchangeRates={exchangeRates}
                   today={today}
                   onSubmit={async (input) => {
                     await onCreate(input)

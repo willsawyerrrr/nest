@@ -5,6 +5,7 @@ import type { TemporaryItem, TemporaryItemInput } from '../hooks/useTemporaryIte
 import { allowanceChoices, allowanceName, toPlanAllowance } from '../lib/allowances'
 import { activeBudgetLines, type BudgetLineRetirement } from '../lib/budgetLineLifespan'
 import type { BudgetGroup } from '../lib/domain'
+import type { ExchangeRate } from '../lib/foreignPrice'
 import type { PromoteDraft } from '../lib/promoteDraft'
 import { BudgetLineForm } from './BudgetLineForm'
 import { BudgetLineList } from './BudgetLineList'
@@ -24,6 +25,8 @@ interface BudgetScreenProps {
   isDefaultFrom?: ((id: string, day: string) => boolean) | undefined
   goals: { id: string; name: string; linkedAccountId?: string | null }[]
   accounts: { id: string; name: string }[]
+  /** The rates a manual line may be priced in another currency at. */
+  exchangeRates?: readonly ExchangeRate[] | undefined
   /** The household's generic breakdowns, naming the tap-through link on each derived line and seeding its editor. */
   breakdowns: { id: string; name: string; line_group: BudgetGroup }[]
   temporaryItems: TemporaryItem[]
@@ -67,6 +70,7 @@ export function BudgetScreen({
   isDefaultFrom,
   goals,
   accounts,
+  exchangeRates,
   breakdowns,
   temporaryItems,
   members,
@@ -108,6 +112,7 @@ export function BudgetScreen({
             goals={goals}
             accounts={accounts}
             allowances={choices}
+            exchangeRates={exchangeRates}
             today={today}
             onSubmit={async (input) => {
               await onCreateLine(input)
@@ -124,6 +129,7 @@ export function BudgetScreen({
         isDefaultFrom={isDefaultFrom}
         goals={goals}
         accounts={accounts}
+        exchangeRates={exchangeRates}
         allowances={drawable}
         ownAllowanceMemberId={currentMemberId}
         discretionaryHeader={

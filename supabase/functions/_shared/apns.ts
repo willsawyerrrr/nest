@@ -17,6 +17,7 @@
 import { type SupabaseClient } from '@supabase/supabase-js'
 import { decodeBase64, encodeBase64Url } from '@std/encoding'
 import type { DeliveryOutcome, PushPayload } from './webpush.ts'
+import { log } from './telemetry.ts'
 
 export interface ApnsKeys {
   /** The 10-character id of the APNs auth key, the provider token's `kid`. */
@@ -201,7 +202,7 @@ export async function createApnsSender(
         return { delivered: true }
       }
       const reason = await responseReason(response)
-      console.error(
+      log.error(
         JSON.stringify({
           event: 'apns_failure',
           status: response.status,
@@ -215,7 +216,7 @@ export async function createApnsSender(
         reason: reason ?? `HTTP ${response.status}`,
       }
     } catch (error) {
-      console.error(
+      log.error(
         JSON.stringify({
           event: 'apns_error',
           environment: device.environment,

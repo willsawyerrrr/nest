@@ -9,8 +9,9 @@
 
 import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import { runChangelog } from './changelog.ts'
+import { withTelemetry } from '../_shared/telemetry.ts'
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('changelog', async (request) => {
   const preflight = handlePreflight(request)
   if (preflight) return preflight
   const methodError = requirePost(request)
@@ -23,4 +24,4 @@ Deno.serve(async (request) => {
 
   const result = await runChangelog(Deno.env.get('GITHUB_CHANGELOG_TOKEN'), buildSha)
   return json(result.body, result.status)
-})
+}))

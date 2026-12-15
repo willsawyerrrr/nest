@@ -11,8 +11,9 @@ import { type ApnsDevice, createApnsSender, loadApnsKeys } from '../_shared/apns
 import { loadVapidKeys } from '../_shared/vapid.ts'
 import { createPushSender } from '../_shared/webpush.ts'
 import { type PushDevice, runPushTest } from './send.ts'
+import { withTelemetry } from '../_shared/telemetry.ts'
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('push-test', async (request) => {
   const preflight = handlePreflight(request)
   if (preflight) return preflight
   const methodError = requirePost(request)
@@ -68,4 +69,4 @@ Deno.serve(async (request) => {
   })
 
   return json(result.body, result.status)
-})
+}))

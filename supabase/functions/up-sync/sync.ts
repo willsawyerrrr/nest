@@ -39,6 +39,7 @@ import {
   type SyncedAccount,
   type TransactionUpsert,
 } from './map.ts'
+import { log } from '../_shared/telemetry.ts'
 
 /**
  * The Up category the gift rescan polls. Up files gifts and charity donations
@@ -528,7 +529,7 @@ export async function runSync(
   try {
     withWebhook = new Set(await deps.listMembersWithWebhook())
   } catch (error) {
-    console.error('Listing members with a webhook failed:', error)
+    log.error('Listing members with a webhook failed:', error)
   }
 
   // Per household in scope: how many connected members it has, how many of them
@@ -556,12 +557,12 @@ export async function runSync(
     try {
       upAccounts = await deps.listAccounts(token)
     } catch (error) {
-      console.error(`Account listing failed for member ${member.memberId}:`, error)
+      log.error(`Account listing failed for member ${member.memberId}:`, error)
       if (isUpAuthError(error)) {
         try {
           await deps.disconnectMember(member.memberId)
         } catch (disconnectError) {
-          console.error(`Disconnecting member ${member.memberId} failed:`, disconnectError)
+          log.error(`Disconnecting member ${member.memberId} failed:`, disconnectError)
         }
       }
       continue
@@ -572,7 +573,7 @@ export async function runSync(
         await deps.syncCategories((await deps.listCategories(token)).map(mapCategory))
         categoriesRefreshed = true
       } catch (error) {
-        console.error(`Category refresh failed for member ${member.memberId}:`, error)
+        log.error(`Category refresh failed for member ${member.memberId}:`, error)
       }
     }
 
@@ -580,7 +581,7 @@ export async function runSync(
       try {
         await deps.registerWebhook(member.memberId, token)
       } catch (error) {
-        console.error(`Webhook registration failed for member ${member.memberId}:`, error)
+        log.error(`Webhook registration failed for member ${member.memberId}:`, error)
       }
     }
 
@@ -610,7 +611,7 @@ export async function runSync(
         presentExternalIds: externalIds,
       })
     } catch (error) {
-      console.error(`Account reconcile failed for member ${member.memberId}:`, error)
+      log.error(`Account reconcile failed for member ${member.memberId}:`, error)
     }
 
     let synced: Map<string, LedgerAccount>
@@ -618,7 +619,7 @@ export async function runSync(
       const rows = await deps.listSyncedAccounts(externalIds)
       synced = new Map(rows.map((account) => [account.external_id, account]))
     } catch (error) {
-      console.error(`Resolving synced accounts failed for member ${member.memberId}:`, error)
+      log.error(`Resolving synced accounts failed for member ${member.memberId}:`, error)
       continue
     }
 
@@ -633,7 +634,7 @@ export async function runSync(
         household.inserted,
       )
     } catch (error) {
-      console.error(`Transaction sync failed for member ${member.memberId}:`, error)
+      log.error(`Transaction sync failed for member ${member.memberId}:`, error)
     }
 
     try {
@@ -646,7 +647,7 @@ export async function runSync(
         household.inserted,
       )
     } catch (error) {
-      console.error(`Gift transaction rescan failed for member ${member.memberId}:`, error)
+      log.error(`Gift transaction rescan failed for member ${member.memberId}:`, error)
     }
   }
 
@@ -663,7 +664,7 @@ export async function runSync(
         presentExternalIds: [...household.presentExternalIds],
       })
     } catch (error) {
-      console.error(`Joint account reconcile failed for household ${householdId}:`, error)
+      log.error(`Joint account reconcile failed for household ${householdId}:`, error)
     }
   }
 

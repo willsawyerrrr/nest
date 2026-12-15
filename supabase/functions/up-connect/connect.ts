@@ -6,6 +6,8 @@
  * security-relevant part.
  */
 
+import { log } from '../_shared/telemetry.ts'
+
 export interface FlowResult {
   status: number
   body: Record<string, unknown>
@@ -65,7 +67,7 @@ export async function runConnect(rawToken: unknown, deps: ConnectDeps): Promise<
   try {
     await deps.registerWebhook(outcome.memberId, token)
   } catch (error) {
-    console.error(`Up webhook registration failed for member ${outcome.memberId}:`, error)
+    log.error(`Up webhook registration failed for member ${outcome.memberId}:`, error)
   }
 
   return { status: 200, body: { connected: true } }

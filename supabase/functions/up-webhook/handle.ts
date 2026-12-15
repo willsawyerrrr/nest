@@ -14,6 +14,7 @@ import {
 } from '../up-sync/map.ts'
 import type { SyncedTransaction } from '../up-sync/sync.ts'
 import { isSignatureValid } from './signature.ts'
+import { log } from '../_shared/telemetry.ts'
 
 /** The webhook event types Up delivers. */
 type UpEventType = 'PING' | 'TRANSACTION_CREATED' | 'TRANSACTION_SETTLED' | 'TRANSACTION_DELETED'
@@ -104,7 +105,7 @@ export async function handleDelivery(
   try {
     secret = await deps.secretFor(memberId)
   } catch (error) {
-    console.error(`Reading the webhook secret for member ${memberId} failed:`, error)
+    log.error(`Reading the webhook secret for member ${memberId} failed:`, error)
     return result(500, 'Error')
   }
   if (!secret || !(await isSignatureValid(rawBody, signature, secret))) {
@@ -159,7 +160,7 @@ export async function handleDelivery(
     await deps.promptReview(householdId, insertedIds)
     return result(200, 'OK', insertedIds)
   } catch (error) {
-    console.error(`Handling ${eventType} for member ${memberId} failed:`, error)
+    log.error(`Handling ${eventType} for member ${memberId} failed:`, error)
     return isUpAuthError(error) ? result(200, 'Ignored') : result(500, 'Error')
   }
 }

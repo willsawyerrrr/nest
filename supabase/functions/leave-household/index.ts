@@ -9,8 +9,9 @@
 import { resolveCaller } from '../_shared/caller.ts'
 import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import { type LeaveResult, runLeave } from './leave.ts'
+import { log, withTelemetry } from '../_shared/telemetry.ts'
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('leave-household', async (request) => {
   const preflight = handlePreflight(request)
   if (preflight) return preflight
   const methodError = requirePost(request)
@@ -29,15 +30,15 @@ Deno.serve(async (request) => {
       if (error.message === 'household_sole_member' || error.message === 'not_a_member') {
         return { code: error.message }
       }
-      console.error('leave_household failed:', error.message)
+      log.error('leave_household failed:', error.message)
       return { code: 'leave_failed' }
     },
     move: async (file) => {
       const { error } = await admin.storage.from(file.bucket).move(file.from, file.to)
-      if (error) console.error(`Storage move failed: ${error.message}`)
+      if (error) log.error(`Storage move failed: ${error.message}`)
       return !error
     },
   })
 
   return json(result.body, result.status)
-})
+}))

@@ -16,8 +16,9 @@ import { MAX_RATE_LIMIT_RETRIES, UpClient } from '../_shared/up.ts'
 import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import { resolveCaller, type ResolvedCaller } from '../_shared/caller.ts'
 import { runCategorise } from './categorise.ts'
+import { log, withTelemetry } from '../_shared/telemetry.ts'
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('up-categorise', async (request) => {
   const preflight = handlePreflight(request)
   if (preflight) return preflight
   const methodError = requirePost(request)
@@ -75,10 +76,10 @@ Deno.serve(async (request) => {
         p_transaction_id: transactionId,
         p_category: categoryId,
       })
-      if (error) console.error('Recording the category failed:', error)
+      if (error) log.error('Recording the category failed:', error)
       return !error && data === true
     },
   })
 
   return json(result.body, result.status)
-})
+}))

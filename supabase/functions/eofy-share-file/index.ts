@@ -20,8 +20,9 @@ import {
   SHARE_FILE_SIGNED_URL_TTL_SECONDS,
   type ShareFileBucket,
 } from './file.ts'
+import { withTelemetry } from '../_shared/telemetry.ts'
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('eofy-share-file', async (request) => {
   const preflight = handlePreflight(request)
   if (preflight) return preflight
   const methodError = requirePost(request)
@@ -48,7 +49,7 @@ Deno.serve(async (request) => {
   })
 
   return json(result.body, result.status)
-})
+}))
 
 /**
  * Whether `path` is a legitimate object under `bucket` for `grant`'s household

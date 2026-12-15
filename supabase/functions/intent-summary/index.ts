@@ -16,8 +16,9 @@ import { resolveCaller } from '../_shared/caller.ts'
 import { loadBudgetSummaryBundle } from '../_shared/householdBuffer.ts'
 import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import { runIntentSummary } from './run.ts'
+import { withTelemetry } from '../_shared/telemetry.ts'
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('intent-summary', async (request) => {
   const preflight = handlePreflight(request)
   if (preflight) return preflight
   const methodError = requirePost(request)
@@ -51,4 +52,4 @@ Deno.serve(async (request) => {
   })
 
   return json(result.body, result.status)
-})
+}))

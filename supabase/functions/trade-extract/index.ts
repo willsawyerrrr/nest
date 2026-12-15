@@ -23,8 +23,9 @@ import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import { resolveCaller } from '../_shared/caller.ts'
 import { anthropicExtractor } from './model.ts'
 import { DOCUMENTS_BUCKET, type DownloadedObject, runExtract } from './extract.ts'
+import { withTelemetry } from '../_shared/telemetry.ts'
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('trade-extract', async (request) => {
   const preflight = handlePreflight(request)
   if (preflight) return preflight
   const methodError = requirePost(request)
@@ -72,4 +73,4 @@ Deno.serve(async (request) => {
   })
 
   return json(result.body, result.status)
-})
+}))

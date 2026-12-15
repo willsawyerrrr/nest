@@ -4,6 +4,8 @@
  */
 
 /** A stored file whose key moved to the new household's prefix. */
+import { log } from '../_shared/telemetry.ts'
+
 export interface FileMove {
   bucket: string
   from: string
@@ -61,7 +63,7 @@ export async function runLeave(deps: LeaveDeps): Promise<LeaveResponse> {
     }
     if (!moved) {
       unmoved++
-      console.error(`Could not move ${file.bucket}/${file.from} to ${file.to}`)
+      log.error(`Could not move ${file.bucket}/${file.from} to ${file.to}`)
     }
   }
 

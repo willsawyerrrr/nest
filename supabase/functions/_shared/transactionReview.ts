@@ -23,6 +23,7 @@ import {
   type Firing,
   formatCents,
 } from './notify.ts'
+import { log } from './telemetry.ts'
 
 /**
  * A transaction is announced only when Up dated it within this many hours of
@@ -184,7 +185,7 @@ export function reviewFirings(
     const memberId = account.owner_member_id ??
       resolvePurchaser(transaction.performing_customer_name, context.members, context.handles)
     if (memberId == null) {
-      console.warn(
+      log.warn(
         `No confident purchaser for joint transaction ${transaction.id}; not prompting review`,
       )
       continue

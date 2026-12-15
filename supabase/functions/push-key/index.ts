@@ -12,8 +12,9 @@ import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import { resolveMemberWithAdmin } from '../_shared/caller.ts'
 import { loadVapidKeys } from '../_shared/vapid.ts'
 import { runPushKey } from './key.ts'
+import { withTelemetry } from '../_shared/telemetry.ts'
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('push-key', async (request) => {
   const preflight = handlePreflight(request)
   if (preflight) return preflight
   const methodError = requirePost(request)
@@ -28,4 +29,4 @@ Deno.serve(async (request) => {
   })
 
   return json(result.body, result.status)
-})
+}))

@@ -1,4 +1,5 @@
 import { RedbarkApiError } from './redbark.ts'
+import { log } from './telemetry.ts'
 
 /** The stable error codes a failed Redbark call is reported to clients as. */
 export type RedbarkFailureCode =
@@ -40,7 +41,7 @@ export function redbarkFailure(
   error: unknown,
   action: string,
 ): { status: number; body: { code: RedbarkFailureCode; error: string } } {
-  console.error(`Redbark ${action} failed:`, error)
+  log.error(`Redbark ${action} failed:`, error)
   const code = redbarkFailureCode(error)
   const { status, error: message } = FAILURES[code]
   return { status, body: { code, error: message } }

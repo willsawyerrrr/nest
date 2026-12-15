@@ -14,8 +14,9 @@ import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import { resolveMemberWithAdmin } from '../_shared/caller.ts'
 import { registerWithUp } from '../_shared/upWebhook.ts'
 import { runConnect } from './connect.ts'
+import { log, withTelemetry } from '../_shared/telemetry.ts'
 
-Deno.serve(async (request) => {
+Deno.serve(withTelemetry('up-connect', async (request) => {
   const preflight = handlePreflight(request)
   if (preflight) return preflight
   const methodError = requirePost(request)
@@ -44,10 +45,10 @@ Deno.serve(async (request) => {
     registerWebhook: async (memberId, token) => {
       const outcome = await registerWithUp(admin(), Deno.env.get('SUPABASE_URL')!, memberId, token)
       if (outcome === 'cap_reached') {
-        console.error(`Up webhook cap reached for member ${memberId}; none registered`)
+        log.error(`Up webhook cap reached for member ${memberId}; none registered`)
       }
     },
   })
 
   return json(result.body, result.status)
-})
+}))

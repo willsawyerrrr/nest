@@ -20,6 +20,7 @@
  */
 
 import { redbarkFailure } from '../_shared/redbarkFailure.ts'
+import { log } from '../_shared/telemetry.ts'
 
 export interface FlowResult {
   status: number
@@ -93,7 +94,7 @@ export async function runComplete(
   }
 
   if (session.status !== 'completed' || !session.connection) {
-    console.error(
+    log.error(
       `Redbark link session ${linkSessionId} did not complete: ${session.status} (${session.failure_reason})`,
     )
     return { status: 200, body: { connected: false, status: 'failed' } }

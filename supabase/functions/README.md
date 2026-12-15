@@ -31,6 +31,14 @@ no net, file, or subprocess access. CI runs the same task, so local and CI
 permissions are one definition and widening the list takes a deliberate change
 here.
 
+Every `index.ts` wraps its handler in `withTelemetry('<function>', …)` and logs
+through `log` from `_shared/telemetry.ts`, never `console` directly: each line
+still reaches the console (and Supabase's function logs) and, with
+`OTEL_EXPORTER_OTLP_ENDPOINT` set, is exported to Grafana Cloud with the
+request's span (see
+[`docs/operations.md`](../../docs/operations.md#edge-function-telemetry)).
+`log` reads no environment, so the tests need no extra permission.
+
 Pure logic sits in server-free sibling modules so tests never import an
 `index.ts` (which would start `Deno.serve`): `_shared/up.ts`'s `UpClient` takes an
 injectable `fetch` for stubbing HTTP, `up-sync/map.ts` holds the ledger mappers,

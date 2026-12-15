@@ -1,4 +1,6 @@
+import { waitUntil } from '@vercel/functions'
 import { createHandler } from './http.ts'
+import { instrument, setUpTelemetry } from './telemetry.ts'
 
 function required(name: string): string {
   const value = process.env[name]?.trim()
@@ -15,4 +17,6 @@ const handler = createHandler({
   origin: process.env.MCP_ORIGIN?.trim() || 'https://mcp.nest.willsawyerrrr.dev',
 })
 
-export default { fetch: handler }
+const flush = setUpTelemetry(process.env)
+
+export default { fetch: flush ? instrument(handler, flush, waitUntil) : handler }

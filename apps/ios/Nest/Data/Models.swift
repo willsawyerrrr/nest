@@ -240,6 +240,10 @@ struct BudgetLine: NestRow {
     let breakdownId: String?
     let createdAt: String
     let destinationAccountId: String?
+    /// The price in hundredths of a unit of `foreignCurrency`; `amountCents` is its AUD conversion.
+    var foreignAmountCents: Int?
+    /// The currency the line is priced in, when not AUD.
+    var foreignCurrency: String?
     let frequency: Frequency
     let giftRecipientMemberId: String?
     let goalId: String?
@@ -262,6 +266,8 @@ struct BudgetLine: NestRow {
         case breakdownId = "breakdown_id"
         case createdAt = "created_at"
         case destinationAccountId = "destination_account_id"
+        case foreignAmountCents = "foreign_amount_cents"
+        case foreignCurrency = "foreign_currency"
         case frequency
         case giftRecipientMemberId = "gift_recipient_member_id"
         case goalId = "goal_id"
@@ -295,6 +301,27 @@ extension BudgetLine {
 extension [BudgetLine] {
     /// The lines in the plan on the local day `today`.
     func active(on today: String) -> [BudgetLine] { filter { $0.isActive(on: today) } }
+}
+
+/// Row of `exchange_rate`: the latest daily rate for a currency a budget line can be priced in.
+struct ExchangeRate: NestRow {
+    static let table = "exchange_rate"
+
+    let currency: String
+    /// The day the rate was published for.
+    let rateOn: String
+    let unitsPerAud: Double
+
+    var id: String { currency }
+
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case currency
+        case rateOn = "rate_on"
+        case unitsPerAud = "units_per_aud"
+    }
+
+    /// `amountCents`, in hundredths of a unit of the currency, as AUD cents.
+    func audCents(_ amountCents: Int) -> Int { Int((Double(amountCents) / unitsPerAud).rounded()) }
 }
 
 /// Row of `household_default_budget_line`: the household default item from

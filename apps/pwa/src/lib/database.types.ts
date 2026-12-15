@@ -299,6 +299,8 @@ export type Database = {
           breakdown_id: string | null
           created_at: string
           destination_account_id: string | null
+          foreign_amount_cents: number | null
+          foreign_currency: string | null
           frequency: Database['public']['Enums']['frequency']
           gift_recipient_member_id: string | null
           goal_id: string | null
@@ -320,6 +322,8 @@ export type Database = {
           breakdown_id?: string | null
           created_at?: string
           destination_account_id?: string | null
+          foreign_amount_cents?: number | null
+          foreign_currency?: string | null
           frequency: Database['public']['Enums']['frequency']
           gift_recipient_member_id?: string | null
           goal_id?: string | null
@@ -340,6 +344,8 @@ export type Database = {
           breakdown_id?: string | null
           created_at?: string
           destination_account_id?: string | null
+          foreign_amount_cents?: number | null
+          foreign_currency?: string | null
           frequency?: Database['public']['Enums']['frequency']
           gift_recipient_member_id?: string | null
           goal_id?: string | null
@@ -389,6 +395,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: 'accounts_with_balance'
             referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'budget_line_foreign_currency_fkey'
+            columns: ['foreign_currency']
+            isOneToOne: false
+            referencedRelation: 'exchange_rate'
+            referencedColumns: ['currency']
           },
           {
             foreignKeyName: 'budget_line_gift_recipient_member_id_household_id_fkey'
@@ -861,6 +874,25 @@ export type Database = {
             referencedColumns: ['id', 'household_id']
           },
         ]
+      }
+      exchange_rate: {
+        Row: {
+          currency: string
+          rate_on: string
+          units_per_aud: number
+        }
+        ComputedFields: never
+        Insert: {
+          currency: string
+          rate_on: string
+          units_per_aud: number
+        }
+        Update: {
+          currency?: string
+          rate_on?: string
+          units_per_aud?: number
+        }
+        Relationships: []
       }
       gift_budget: {
         Row: {
@@ -3183,6 +3215,7 @@ export type Database = {
           team_id: string
         }[]
       }
+      apply_exchange_rates: { Args: { p_rate_on: string; p_rates: Json }; Returns: number }
       assert_budget_line_active: {
         Args: { p_budget_line_id: string; p_on: string; p_require_started: boolean }
         Returns: undefined
@@ -3334,6 +3367,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      foreign_to_aud_cents: {
+        Args: { p_amount_cents: number; p_currency: string }
+        Returns: number
       }
       hidden_gift_budget_ids_for_current_member: {
         Args: Record<PropertyKey, never>
@@ -3493,6 +3530,8 @@ export type Database = {
           breakdown_id: string | null
           created_at: string
           destination_account_id: string | null
+          foreign_amount_cents: number | null
+          foreign_currency: string | null
           frequency: Database['public']['Enums']['frequency']
           gift_recipient_member_id: string | null
           goal_id: string | null

@@ -112,7 +112,8 @@ final class BudgetViewModel {
             planning.update(.budgetLine, id: id, patch: PlanningLayer.json(of: input) ?? [:])
         } else {
             try await data.update(
-                BudgetLine.self, values: input, filters: [.eq("id", id)], also: SpendReads.lineWrites)
+                BudgetLine.self, values: input.updateValues, filters: [.eq("id", id)],
+                also: SpendReads.lineWrites)
         }
         await load()
     }
@@ -263,6 +264,8 @@ struct BudgetLineChangeParams: Encodable, Sendable {
         case destinationAccountId = "destination_account_id"
         case allowanceMemberId = "allowance_member_id"
         case managementUrl = "management_url"
+        case foreignCurrency = "foreign_currency"
+        case foreignAmountCents = "foreign_amount_cents"
     }
 
     func encode(to encoder: Encoder) throws {
@@ -279,6 +282,8 @@ struct BudgetLineChangeParams: Encodable, Sendable {
         try details.encode(input.destinationAccountId, forKey: .destinationAccountId)
         try details.encode(input.allowanceMemberId, forKey: .allowanceMemberId)
         try details.encode(input.managementUrl, forKey: .managementUrl)
+        try details.encode(input.foreignCurrency, forKey: .foreignCurrency)
+        try details.encode(input.foreignAmountCents, forKey: .foreignAmountCents)
     }
 }
 

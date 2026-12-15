@@ -67,6 +67,8 @@ const line = (overrides: Partial<Tables<'budget_line'>>): Tables<'budget_line'> 
   goal_id: null,
   is_gift_line: false,
   management_url: null,
+  foreign_currency: null,
+  foreign_amount_cents: null,
   ...overrides,
 })
 

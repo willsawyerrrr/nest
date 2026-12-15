@@ -133,6 +133,14 @@ instance and can also be run locally.
   http(s) URL with a host and at most 2048 characters; blank, padded,
   whitespace-bearing, non-http(s), host-less, bare-domain, and over-long values
   are refused on insert and update.
+- `budget_line_foreign_price.sql` — the assertions for a budget line priced in
+  another currency: the price converts to `amount_cents` at the stored rate when
+  set or changed, a typed AUD amount makes the line an AUD one, a half-set or
+  negative price, a currency with no rate, and a derived line are refused, and
+  members read the rates but never write them; `change_budget_line_from` and
+  `commit_planning_changes` carry the price; and `apply_exchange_rates` reprices
+  live lines, leaves retired ones, keeps the last figure of a line its allowance
+  cannot cover, and never replaces a newer day's rate with an older one.
 - `member_allowance.sql` — the assertions for the per-member spending allowance:
   the permanent allowance (created with each member, zero until set; insert and
   delete refused for members and the owner role, member and household immutable,

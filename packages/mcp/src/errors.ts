@@ -33,6 +33,7 @@ export const ERROR_CODES = [
   'allowance_overdrawn',
   'allowance_sole_member',
   'invalid_account',
+  'unknown_currency',
   'automatic_group',
   'not_categorisable',
   'invalid_category',
@@ -71,6 +72,8 @@ export const FIXED_MESSAGES = {
   allowance_overdrawn: 'The allowance cannot cover what is drawn from it.',
   allowance_sole_member: 'A household with one member budgets with plain items, not an allowance.',
   invalid_account: 'That account cannot be used here.',
+  unknown_currency:
+    'Nest holds no exchange rate for that currency, so nothing can be priced in it.',
 } as const satisfies Partial<Record<ErrorCode, string>>
 
 /** A failure with the fixed copy for `code`. */
@@ -164,7 +167,8 @@ export function spendError(error: unknown): ToolError {
 /**
  * The failure for a rejected write: the allowance guards' and the lifespan
  * guards' refusals by name (raised as the message, or a check constraint named
- * in it), anything else a plain save failure.
+ * in it), a currency with no exchange rate (its foreign key refusing), anything
+ * else a plain save failure.
  */
 export function writeError(error: unknown): ToolError {
   const message =
@@ -177,6 +181,9 @@ export function writeError(error: unknown): ToolError {
   }
   if (message === 'allowance_overdrawn' || message === 'allowance_sole_member') {
     return fixedError(message)
+  }
+  if (typeof message === 'string' && message.includes('budget_line_foreign_currency_fkey')) {
+    return fixedError('unknown_currency')
   }
   return fixedError('save_failed')
 }

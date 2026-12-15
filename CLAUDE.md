@@ -72,7 +72,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   rotating session kept in a `0600` file) and reaches data only through
   PostgREST, RPC, Storage, and edge functions under RLS — never a service-role
   key. Read tools: `list_budget_lines` (including the `allowance_member_id` a line
-  is drawn from, each line's lifespan and whether spending has counted toward it,
+  is drawn from, a foreign price, each line's lifespan and whether spending has counted toward it,
   retired lines on request; a co-member's allowance lines are not readable), `get_fortnightly_buffer` (the shared
   `summariseHouseholdFromRows`, reporting each member's allowance, and for the member's own, drawn and
   remaining), `list_savings_goals`, `list_wishlist`, `list_accounts` (balances only for
@@ -81,7 +81,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   `list_gift_candidates` (a budget for the member's own gift reports no spend, as
   RLS hides its purchases), and `list_up_categories` (Up's taxonomy). Write
   tools: `set_account_net_worth_exclusion`, `set_member_date_of_birth`, `rename_household`, `set_pay_account`, `set_transaction_note` (also marks the transaction reviewed, via `review_transaction`), `add_budget_line` and `update_budget_line` (manual lines only; derived
-  lines are refused; they also set a line's goal, funding account, own-allowance draw, and start date, and `update_budget_line`'s `change_from` changes a line from a date through `change_budget_line_from`), `delete_budget_line` (only a line no spending has counted toward; `has_counted_spend` otherwise), `retire_budget_line`,
+  lines are refused; they also set a line's goal, funding account, own-allowance draw, foreign price, and start date, and `update_budget_line`'s `change_from` changes a line from a date through `change_budget_line_from`), `delete_budget_line` (only a line no spending has counted toward; `has_counted_spend` otherwise), `retire_budget_line`,
   `add_spend_rule` / `update_spend_rule` / `delete_spend_rule` / `reorder_spend_rules` (from now or a backdated day), `set_transaction_spend_target` / `clear_transaction_spend_target` (a budget item, the member's own allowance, or Not budgeted; a co-member's allowance rules and choices stay private to them), `set_default_budget_line`,
   breakdown and breakdown-item CRUD (generic only), `update_member_allowance`
   (an overdraw surfaces as `allowance_overdrawn`), savings-goal CRUD and queue
@@ -1080,6 +1080,18 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   domain (stored as `https://…`) and rejects other schemes, a CHECK holds the
   stored value to a trimmed http(s) URL, and the row shows a "Manage <name>
   subscription" icon link opening it in a new tab with `rel="noopener noreferrer"`.
+  A manual line can be **priced in another currency** (US$27.50 monthly):
+  `budget_line.foreign_currency` and `foreign_amount_cents` (hundredths of a unit
+  for every currency) hold the price as charged, and the
+  `budget_line_price_foreign` trigger converts it into `amount_cents`, the AUD
+  figure every reader (buffer, pay splits, spend rules, allowances) uses, at the
+  latest rate in `exchange_rate`. Typing a different AUD amount with the foreign
+  price unchanged makes the line AUD. The `exchange-rate-sync` edge function,
+  run every six hours by `pg_cron`, fetches the ECB's daily rates from
+  Frankfurter and calls `apply_exchange_rates`, which stores them and reprices
+  every live foreign line (one its allowance cannot cover keeps its last
+  figure). The native budget line form takes a Currency before the Amount and
+  notes the AUD figure and the rate's day; the PWA shows the AUD amount only.
   A line can also be **routed** to the account that funds it via
   `budget_line.destination_account_id` (Savings/Investments route through their
   goal's linked saver instead); the Pay splits tab sums each account's routed lines

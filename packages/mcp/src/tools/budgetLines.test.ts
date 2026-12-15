@@ -107,6 +107,8 @@ describe('updateBudgetLine', () => {
           goal_id: null,
           destination_account_id: null,
           allowance_member_id: null,
+          foreign_currency: null,
+          foreign_amount_cents: null,
         },
         filters: [
           ['id', ID],
@@ -197,6 +199,8 @@ describe('budget line lifespan', () => {
             destination_account_id: ACCOUNT,
             allowance_member_id: null,
             management_url: null,
+            foreign_currency: null,
+            foreign_amount_cents: null,
           },
         },
       },
@@ -335,5 +339,157 @@ describe('budget line lifespan', () => {
     })
     expect((await failure(retireBudgetLine(ctx, { id: ID }))).code).toBe('derived_line')
     expect(state.rpcCalls).toEqual([])
+  })
+})
+
+describe('foreign prices', () => {
+  const foreignLine = {
+    ...line,
+    amount_cents: 41_25,
+    foreign_currency: 'USD',
+    foreign_amount_cents: 27_50,
+  }
+  const FK_FAILURE =
+    'insert or update on table "budget_line" violates foreign key constraint "budget_line_foreign_currency_fkey"'
+
+  it('adds a line priced in another currency without an AUD amount', async () => {
+    const { ctx, state } = fakeContext()
+    const result = await addBudgetLine(ctx, {
+      name: 'Claude',
+      group: 'wants',
+      foreign_currency: 'USD',
+      foreign_amount_cents: 27_50,
+      frequency: 'monthly',
+    })
+    expect(state.inserts[0]?.row).toMatchObject({
+      foreign_currency: 'USD',
+      foreign_amount_cents: 27_50,
+    })
+    expect(state.inserts[0]?.row).not.toHaveProperty('amount_cents')
+    expect(result).toMatchObject({ foreign_currency: 'USD', foreign_amount_cents: 27_50 })
+  })
+
+  it('requires exactly one way of pricing a new line', async () => {
+    const { ctx, state } = fakeContext()
+    const base = { name: 'Claude', group: 'wants', frequency: 'monthly' } as const
+    for (const pricing of [
+      {},
+      { amount_cents: 41_25, foreign_currency: 'USD', foreign_amount_cents: 27_50 },
+      { foreign_currency: 'USD' },
+      { foreign_amount_cents: 27_50 },
+    ]) {
+      expect((await failure(addBudgetLine(ctx, { ...base, ...pricing }))).code).toBe(
+        'invalid_details',
+      )
+    }
+    expect(state.inserts).toEqual([])
+  })
+
+  it('reports a currency with no rate as unknown_currency with fixed copy', async () => {
+    const { ctx } = fakeContext({ insertError: true, failureMessage: FK_FAILURE })
+    const error = await failure(
+      addBudgetLine(ctx, {
+        name: 'Claude',
+        group: 'wants',
+        foreign_currency: 'XYZ',
+        foreign_amount_cents: 1_00,
+        frequency: 'monthly',
+      }),
+    )
+    expect(error.code).toBe('unknown_currency')
+    expect(error.message).not.toContain('fkey')
+  })
+
+  it('reprices a foreign line without writing a stale AUD amount', async () => {
+    const { ctx, state } = fakeContext({ tables: { budget_line: [foreignLine] } })
+    const result = await updateBudgetLine(ctx, {
+      id: ID,
+      foreign_currency: 'EUR',
+      foreign_amount_cents: 25_00,
+    })
+    expect(state.updates[0]?.row).toMatchObject({
+      foreign_currency: 'EUR',
+      foreign_amount_cents: 25_00,
+    })
+    expect(state.updates[0]?.row).not.toHaveProperty('amount_cents')
+    expect(result.amount_cents).toBe(41_25)
+  })
+
+  it('keeps the foreign price when other fields change', async () => {
+    const { ctx, state } = fakeContext({ tables: { budget_line: [foreignLine] } })
+    await updateBudgetLine(ctx, { id: ID, name: 'Claude Pro' })
+    expect(state.updates[0]?.row).toMatchObject({
+      name: 'Claude Pro',
+      foreign_currency: 'USD',
+      foreign_amount_cents: 27_50,
+    })
+    expect(state.updates[0]?.row).not.toHaveProperty('amount_cents')
+  })
+
+  it('prices a foreign line in AUD from amount_cents alone', async () => {
+    const { ctx, state } = fakeContext({ tables: { budget_line: [foreignLine] } })
+    await updateBudgetLine(ctx, { id: ID, amount_cents: 40_00 })
+    expect(state.updates[0]?.row).toMatchObject({
+      amount_cents: 40_00,
+      foreign_currency: null,
+      foreign_amount_cents: null,
+    })
+  })
+
+  it('prices a foreign line in AUD at its converted figure when the price is nulled', async () => {
+    const { ctx, state } = fakeContext({ tables: { budget_line: [foreignLine] } })
+    await updateBudgetLine(ctx, { id: ID, foreign_currency: null, foreign_amount_cents: null })
+    expect(state.updates[0]?.row).toMatchObject({
+      amount_cents: 41_25,
+      foreign_currency: null,
+      foreign_amount_cents: null,
+    })
+  })
+
+  it('refuses an AUD amount with a foreign price, or half a foreign price', async () => {
+    const { ctx, state } = fakeContext({ tables: { budget_line: [line] } })
+    for (const pricing of [
+      { amount_cents: 40_00, foreign_currency: 'USD', foreign_amount_cents: 27_50 },
+      { foreign_currency: 'USD' },
+      { foreign_currency: null, foreign_amount_cents: 27_50 },
+    ]) {
+      expect((await failure(updateBudgetLine(ctx, { id: ID, ...pricing }))).code).toBe(
+        'invalid_details',
+      )
+    }
+    expect(state.updates).toEqual([])
+  })
+
+  it('carries the foreign price into a change from a date', async () => {
+    const { ctx, state } = fakeContext({
+      tables: { budget_line: [foreignLine] },
+      rpcResults: { change_budget_line_from: 'replacement-id' },
+    })
+    await updateBudgetLine(ctx, {
+      id: ID,
+      foreign_amount_cents: 30_00,
+      foreign_currency: 'USD',
+      change_from: '2026-11-01',
+    })
+    expect(state.rpcCalls[0]?.args).toMatchObject({
+      p_details: { foreign_currency: 'USD', foreign_amount_cents: 30_00 },
+    })
+  })
+
+  it('reports an unknown currency in a change from a date', async () => {
+    const { ctx } = fakeContext({
+      tables: { budget_line: [line] },
+      rpcError: true,
+      failureMessage: FK_FAILURE,
+    })
+    const error = await failure(
+      updateBudgetLine(ctx, {
+        id: ID,
+        foreign_currency: 'XYZ',
+        foreign_amount_cents: 1_00,
+        change_from: '2026-11-01',
+      }),
+    )
+    expect(error.code).toBe('unknown_currency')
   })
 })

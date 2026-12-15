@@ -42,6 +42,8 @@ const line = (overrides: Partial<BudgetLine>): BudgetLine => ({
   goal_id: null,
   is_gift_line: false,
   management_url: null,
+  foreign_currency: null,
+  foreign_amount_cents: null,
   ...overrides,
 })
 

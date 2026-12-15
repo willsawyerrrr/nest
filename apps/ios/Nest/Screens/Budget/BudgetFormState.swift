@@ -97,6 +97,10 @@ struct BudgetLineInput: Codable, Equatable, Sendable {
     var giftRecipientMemberId: String?
     var isGiftLine: Bool
     var managementUrl: String?
+    /// The currency a foreign-priced line is budgeted in, with its price in that
+    /// currency's hundredths; the database converts it into `amountCents`.
+    var foreignCurrency: String?
+    var foreignAmountCents: Int?
     /// The first local day the line applies, written only when stated: a new
     /// line without one starts today, an edit without one keeps its own.
     var startsOn: String?
@@ -113,14 +117,20 @@ struct BudgetLineInput: Codable, Equatable, Sendable {
         case giftRecipientMemberId = "gift_recipient_member_id"
         case isGiftLine = "is_gift_line"
         case managementUrl = "management_url"
+        case foreignCurrency = "foreign_currency"
+        case foreignAmountCents = "foreign_amount_cents"
         case startsOn = "starts_on"
     }
 
     func encode(to encoder: Encoder) throws {
+        try encode(to: encoder, statingAmount: true)
+    }
+
+    fileprivate func encode(to encoder: Encoder, statingAmount: Bool) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(lineGroup, forKey: .lineGroup)
         try c.encode(name, forKey: .name)
-        try c.encode(amountCents, forKey: .amountCents)
+        if statingAmount { try c.encode(amountCents, forKey: .amountCents) }
         try c.encode(frequency, forKey: .frequency)
         try c.encode(intervalCount, forKey: .intervalCount)
         try c.encode(goalId, forKey: .goalId)
@@ -130,6 +140,8 @@ struct BudgetLineInput: Codable, Equatable, Sendable {
         try c.encode(giftRecipientMemberId, forKey: .giftRecipientMemberId)
         try c.encode(isGiftLine, forKey: .isGiftLine)
         try c.encode(managementUrl, forKey: .managementUrl)
+        try c.encode(foreignCurrency, forKey: .foreignCurrency)
+        try c.encode(foreignAmountCents, forKey: .foreignAmountCents)
         try c.encodeIfPresent(startsOn, forKey: .startsOn)
     }
 
@@ -147,12 +159,15 @@ struct BudgetLineInput: Codable, Equatable, Sendable {
         giftRecipientMemberId = line.giftRecipientMemberId
         isGiftLine = line.isGiftLine
         managementUrl = line.managementUrl
+        foreignCurrency = line.foreignCurrency
+        foreignAmountCents = line.foreignAmountCents
     }
 
     init(
         lineGroup: BudgetGroup, name: String, amountCents: Int, frequency: Frequency,
         intervalCount: Int?, goalId: String?, destinationAccountId: String?,
-        allowanceMemberId: String?, managementUrl: String?, startsOn: String? = nil
+        allowanceMemberId: String?, managementUrl: String?, foreignCurrency: String? = nil,
+        foreignAmountCents: Int? = nil, startsOn: String? = nil
     ) {
         self.lineGroup = lineGroup
         self.name = name
@@ -166,7 +181,22 @@ struct BudgetLineInput: Codable, Equatable, Sendable {
         giftRecipientMemberId = nil
         isGiftLine = false
         self.managementUrl = managementUrl
+        self.foreignCurrency = foreignCurrency
+        self.foreignAmountCents = foreignAmountCents
         self.startsOn = startsOn
+    }
+
+    /// The columns an update writes. A foreign-priced line leaves `amount_cents`
+    /// to the database's conversion, so a figure from a stale rate never reads as
+    /// a typed Australian amount.
+    var updateValues: UpdateValues { UpdateValues(input: self) }
+
+    struct UpdateValues: Encodable, Sendable {
+        let input: BudgetLineInput
+
+        func encode(to encoder: Encoder) throws {
+            try input.encode(to: encoder, statingAmount: input.foreignCurrency == nil)
+        }
     }
 
     /// The row a create writes: the columns plus the household.
@@ -215,23 +245,30 @@ struct BudgetLineFormState: Codable, Equatable, Sendable {
     var initial: BudgetLine?
     /// The allowances a Discretionary line may draw from: the member's own.
     var allowances: [AllowanceChoice]
+    /// The currency the amount is typed in, or `nil` for Australian dollars.
+    var currency: String?
+    /// The rates a foreign amount converts at.
+    var rates: [ExchangeRate]
 
     /// A new line (seeded from `draft`, in `defaultGroup`, drawn from
     /// `defaultAllowanceMemberId`), or the form for `initial`.
     init(
         initial: BudgetLine? = nil, draft: PromoteDraft? = nil,
         defaultGroup: BudgetGroup? = nil, defaultAllowanceMemberId: String? = nil,
-        allowances: [AllowanceChoice] = [], today: String? = nil
+        allowances: [AllowanceChoice] = [], today: String? = nil, rates: [ExchangeRate] = []
     ) {
         self.initial = initial
         self.allowances = allowances
+        self.rates = rates
+        currency = initial?.foreignCurrency
         self.today = today
         startsOn = initial.map(\.startsOn) ?? today
         group = initial?.lineGroup ?? defaultGroup ?? .needs
         name = initial?.name ?? draft?.name ?? ""
         frequency = initial?.frequency ?? .fortnightly
         interval = initial?.intervalCount.map(String.init) ?? ""
-        amount = InflowFormState.dollars(initial?.amountCents ?? draft?.amountCents)
+        amount = InflowFormState.dollars(
+            initial?.foreignAmountCents ?? initial?.amountCents ?? draft?.amountCents)
         goalId = initial?.goalId
         destinationAccountId = initial?.destinationAccountId
         allowanceMemberId = initial?.allowanceMemberId ?? defaultAllowanceMemberId
@@ -282,7 +319,42 @@ struct BudgetLineFormState: Codable, Equatable, Sendable {
         guard let changeFrom else { return true }
         return initial?.startsOn.map { changeFrom > $0 } ?? true
     }
-    var amountCents: Int { InflowFormState.cents(amount) ?? 0 }
+    /// The amount as typed, in the form's currency.
+    var typedCents: Int { InflowFormState.cents(amount) ?? 0 }
+
+    /// Whether the form offers a currency: a manual line, once rates are known.
+    var showsCurrencyPicker: Bool { !rates.isEmpty || currency != nil }
+
+    /// The currencies offered, Australian dollars (`nil`) first.
+    var currencyOptions: [(String?, String)] {
+        let names = Locale(identifier: "en_AU")
+        return [(nil, "AUD · Australian Dollar")]
+            + rates.map { rate in
+                let name = names.localizedString(forCurrencyCode: rate.currency) ?? rate.currency
+                return (rate.currency, "\(rate.currency) · \(name)")
+            }
+    }
+
+    /// The rate the typed amount converts at, when it is foreign.
+    var rate: ExchangeRate? {
+        guard let currency else { return nil }
+        return rates.first { $0.currency == currency }
+    }
+
+    /// The amount in Australian cents: typed, or converted at today's rate, or the
+    /// line's own figure when no rate is known for its currency.
+    var amountCents: Int {
+        guard currency != nil else { return typedCents }
+        if let rate { return rate.audCents(typedCents) }
+        return initial?.amountCents ?? 0
+    }
+
+    /// `About $42.41, at the rate on 15 Dec 2026.`, under a foreign amount.
+    var conversionNote: String? {
+        guard let rate, isAmountValid else { return nil }
+        let day = BudgetPresentation.date(rate.rateOn)
+        return "About \(MoneyFormat.cents(amountCents)), at the rate on \(day)."
+    }
     /// Whether the amount is a number of at least zero, as the PWA's `min={0}` input holds it.
     var isAmountValid: Bool { InflowFormState.cents(amount).map { $0 >= 0 } ?? false }
 
@@ -325,6 +397,7 @@ struct BudgetLineFormState: Codable, Equatable, Sendable {
             destinationAccountId: showsAccountPicker ? destinationAccountId : nil,
             allowanceMemberId: drawnFrom?.memberId,
             managementUrl: ManagementURL.normalise(managementUrl),
+            foreignCurrency: currency, foreignAmountCents: currency == nil ? nil : typedCents,
             startsOn: startsOn == initial?.startsOn ? nil : startsOn)
     }
 

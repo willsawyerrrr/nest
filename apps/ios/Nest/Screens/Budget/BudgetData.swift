@@ -20,6 +20,8 @@ struct BudgetRows: Codable, Sendable, Equatable {
     var countedSpendLineIDs: [String] = []
     /// The household row, whose timezone decides which budget lines apply today.
     var households: [Household] = []
+    /// The rates a line priced in another currency converts at.
+    var exchangeRates: [ExchangeRate] = []
 
     /// The tables, with super profiles scoped to `financialYear` as the PWA reads them.
     static func sources(financialYear: Int) -> [TableSource<BudgetRows>] {
@@ -37,6 +39,7 @@ struct BudgetRows: Codable, Sendable, Equatable {
             .table(HouseholdDefaultBudgetLine.self) { $0.defaultLines = $1 },
             .rpc(Self.countedSpendFunction, as: String.self) { $0.countedSpendLineIDs = $1 },
             .table(Household.self) { $0.households = $1 },
+            .table(ExchangeRate.self, order: [Order(column: "currency")]) { $0.exchangeRates = $1 },
         ]
     }
 
@@ -94,9 +97,10 @@ extension BudgetRows {
     private enum CodingKeys: String, CodingKey {
         case budgetLines, memberAllowances, members, accounts, savingsGoals, temporaryItems
         case breakdowns, superProfiles, defaultLines, countedSpendLineIDs, households
+        case exchangeRates
     }
 
-    /// Decodes the rows, reading an absent lifespan, counted-spend or household list as empty.
+    /// Decodes the rows, reading an absent lifespan, counted-spend, household or exchange-rate list as empty.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
@@ -112,7 +116,8 @@ extension BudgetRows {
                 [HouseholdDefaultBudgetLine].self, forKey: .defaultLines) ?? [],
             countedSpendLineIDs: try c.decodeIfPresent([String].self, forKey: .countedSpendLineIDs)
                 ?? [],
-            households: try c.decodeIfPresent([Household].self, forKey: .households) ?? [])
+            households: try c.decodeIfPresent([Household].self, forKey: .households) ?? [],
+            exchangeRates: try c.decodeIfPresent([ExchangeRate].self, forKey: .exchangeRates) ?? [])
     }
 }
 

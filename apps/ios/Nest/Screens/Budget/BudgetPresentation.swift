@@ -67,9 +67,12 @@ struct BudgetLineRow: Equatable, Identifiable, Sendable {
     /// Whether the line is still live today, so its spend rules can be edited.
     var isLive = true
 
-    /// The cadence, route and any start or stop day, as the row's subtitle reads them.
+    /// The price as charged, for a line in another currency: `US$27.50`.
+    var foreignPrice: String?
+
+    /// Any foreign price, the cadence, route and any start or stop day, as the row's subtitle reads them.
     var subtitle: String {
-        [cadence, route, lifespanNote].compactMap { $0 }.joined(separator: " · ")
+        [foreignPrice, cadence, route, lifespanNote].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// Any start or stop day alone: `Starts 10 Dec 2026`; `nil` with none.
@@ -197,7 +200,10 @@ struct BudgetPresentation: Sendable {
             stoppedOn: viewing.flatMap { period in
                 line.retiredOn.flatMap { $0 <= period.periodEnd ? $0 : nil }
             },
-            isLive: !line.isRetired(on: today))
+            isLive: !line.isRetired(on: today),
+            foreignPrice: line.foreignCurrency.flatMap { currency in
+                line.foreignAmountCents.map { MoneyFormat.foreign($0, currency: currency) }
+            })
     }
 
     /// Whether the line `id` is the household default on `day` or later.
@@ -251,6 +257,9 @@ struct BudgetPresentation: Sendable {
 
     /// The goals a Savings/Investments line may link, as the form offers them.
     var goalOptions: [(id: String, name: String)] { rows.savingsGoals.map { ($0.id, $0.name) } }
+
+    /// The rates for the currencies a line may be priced in.
+    var exchangeRates: [ExchangeRate] { rows.exchangeRates }
 
     /// The accounts a line or allowance may be funded from.
     var accountOptions: [(id: String, name: String)] { rows.fundingAccounts }

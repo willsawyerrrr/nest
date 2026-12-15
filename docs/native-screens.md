@@ -196,6 +196,15 @@ Both screens edit as the PWA does, inline in place of the row
   overdraw copy and cannot be saved; a database `allowance_overdrawn` refusal
   (`NestError.refusal`) shows the same copy. Edit and delete (behind "Delete budget
   item?") sit on each manual line; a line with a management link opens it.
+  A manual line can be priced in another currency: once `exchange_rate` holds a
+  rate, a **Currency** picker (AUD first, then each rate's currency) sits before
+  the amount, whose prefix becomes the currency code, and a note under it gives
+  the converted figure and the rate's day ("About $42.41, at the rate on 15 Dec
+  2026."). A foreign line's row subtitle leads with its price
+  (`USD 27.50`). Writes carry `foreign_currency` and
+  `foreign_amount_cents`; an update of a foreign line omits `amount_cents`,
+  leaving the conversion to the database, and choosing AUD clears the foreign
+  price.
   As the PWA's, the form also takes **Starts** (default today; backdated or future) and,
   on an edit, a **Change from a date** switch with its day: saving then calls
   `change_budget_line_from`, stopping the item that day and starting a replacement

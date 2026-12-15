@@ -109,7 +109,7 @@ private enum BudgetFixtures {
             Set(server.paths) == [
                 "budget_line", "member_allowance", "members", "account_directory", "savings_goal",
                 "temporary_item", "breakdown", "super_profile", "household_default_budget_line",
-                "budget_lines_with_counted_spend", "households",
+                "budget_lines_with_counted_spend", "households", "exchange_rate",
             ])
     }
 
@@ -183,6 +183,25 @@ private enum BudgetFixtures {
         // A savings line routes through its goal, so the funding account is cleared.
         #expect(try object(patch.body)["destination_account_id"] is NSNull)
         #expect(server.requests.contains { $0.method == "DELETE" && $0.path == "budget_line" })
+    }
+
+    @Test func aForeignPricedUpdateLeavesTheAmountToTheDatabase() async throws {
+        let server = Server()
+        server.bodies["budget_line"] = Self.lineJSON
+        let model = model(makeData(server, directory: directory()))
+        await model.load()
+        let line = try #require(model.state.value?.rows.budgetLines.first)
+        var foreign = BudgetLineInput(line)
+        foreign.foreignCurrency = "USD"
+        foreign.foreignAmountCents = 27_50
+        try await model.updateLine(id: "b1", foreign)
+        try await model.updateLine(id: "b1", BudgetLineInput(line))
+        let patches = try server.requests.filter { $0.method == "PATCH" }.map { try object($0.body) }
+        #expect(patches[0]["amount_cents"] == nil)
+        #expect(patches[0]["foreign_currency"] as? String == "USD")
+        #expect(patches[0]["foreign_amount_cents"] as? Int == 27_50)
+        #expect(patches[1]["amount_cents"] as? Int == line.amountCents)
+        #expect(patches[1]["foreign_currency"] is NSNull)
     }
 
     @Test func aGenericDerivedLineEditWritesItsBreakdownThenTheLine() async throws {

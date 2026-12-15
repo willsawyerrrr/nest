@@ -204,7 +204,7 @@ off in its settings.
     returned, so anything behind there is behind for good.
 - **Cron drift** is caught by `.github/workflows/check-cron-drift.yml`, which
   fails when a `pg_cron` job a migration schedules (`up-sync-hourly`,
-  `notify-eval-daily`) is not registered and active in prod. Unlike the two
+  `notify-eval-daily`, `exchange-rate-sync`) is not registered and active in prod. Unlike the two
   checks above, it runs on no post-deploy trigger — `cron.schedule` is called
   from inside a migration's one-time `do $$ ... end $$` block, guarded so a
   missing Vault secret (`up_sync_cron_url`/`up_sync_cron_key`,
@@ -282,7 +282,9 @@ nor `up_category` carries a `service_role` write grant (`up_webhook` holds only
 the transaction-review prompt's category name,
 `20261121000000_transaction_review_notification.sql`) and the sync can delete a stale
 `accounts` row through `reconcile_source_accounts` despite holding no `delete`
-on the table itself. Any future server-side code
+on the table itself. `exchange-rate-sync` likewise writes `exchange_rate` and
+reprices `budget_line` only through the SECURITY DEFINER `apply_exchange_rates`.
+Any future server-side code
 touching other public tables must add its own grants deliberately — the
 stance is surgical, per-feature.
 
@@ -582,6 +584,26 @@ the same skip-if-absent guard as the up-sync cron. Bring it up the same way:
 This is independent of `REDBARK_API_KEY` (below): the cron secrets authorise
 *invoking* the function, while `REDBARK_API_KEY` is what the function itself
 uses to call Redbark once invoked.
+
+## exchange-rate-sync cron (prod only)
+
+Migration `20261215010000_budget_line_foreign_price.sql` schedules
+`exchange-rate-sync` (`25 */6 * * *`, every six hours, catching each working
+day's ECB rates within hours of publication) on the same `pg_cron` + `pg_net`
+pattern and skip-if-absent guard as the up-sync cron. It needs no secrets of its
+own: it POSTs with `up_sync_cron_key` to the URL derived from `up_sync_cron_url`
+(its `/up-sync` suffix swapped for `/exchange-rate-sync`), so it schedules once
+the up-sync secrets exist. Where they were created after the migration applied,
+replay its schedule block in the dashboard's SQL editor (it unschedules any
+prior `exchange-rate-sync` first). Verify with:
+
+```sql
+select * from cron.job where jobname = 'exchange-rate-sync';
+```
+
+The run reports `{ date, currencies, repriced }`; a Frankfurter or RPC failure
+answers `502` with `code: 'rates_unavailable'`, leaving the last rates and
+figures in place until the next run.
 
 ## notify-eval daily cron (prod only)
 

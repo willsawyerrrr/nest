@@ -42,10 +42,17 @@ const managementUrlSchema = z
 
 export const intervalSchema = z.number().int().min(1).max(1_000)
 
+const currencySchema = z.string().regex(/^[A-Z]{3}$/, 'Expected a three-letter currency code')
+
+/** An amount in hundredths of a currency's unit, whether or not the currency has a minor unit. */
+const foreignAmountSchema = z.number().int().min(0)
+
 export const addBudgetLineInput = z.object({
   name: z.string().trim().min(1),
   group: z.enum(BUDGET_GROUPS),
-  amount_cents: centsSchema,
+  amount_cents: centsSchema.optional(),
+  foreign_currency: currencySchema.optional(),
+  foreign_amount_cents: foreignAmountSchema.optional(),
   frequency: z.enum(FREQUENCIES),
   interval_count: intervalSchema.optional(),
   management_url: managementUrlSchema.optional(),
@@ -60,6 +67,8 @@ export const updateBudgetLineInput = z.object({
   name: z.string().trim().min(1).optional(),
   group: z.enum(BUDGET_GROUPS).optional(),
   amount_cents: centsSchema.optional(),
+  foreign_currency: currencySchema.nullable().optional(),
+  foreign_amount_cents: foreignAmountSchema.nullable().optional(),
   frequency: z.enum(FREQUENCIES).optional(),
   interval_count: intervalSchema.optional(),
   management_url: managementUrlSchema.nullable().optional(),
@@ -97,6 +106,35 @@ export function intervalFor(frequency: string, count: number | null | undefined)
   }
   return count
 }
+
+interface ForeignPrice {
+  foreign_currency: string | null
+  foreign_amount_cents: number | null
+}
+
+/**
+ * The foreign price `input` states: both fields or neither (`undefined`), and
+ * both null for an AUD price.
+ */
+function statedForeignPrice(input: {
+  foreign_currency?: string | null | undefined
+  foreign_amount_cents?: number | null | undefined
+}): ForeignPrice | undefined {
+  const { foreign_currency: currency, foreign_amount_cents: amount } = input
+  if (currency === undefined && amount === undefined) return undefined
+  if ((currency === null || currency === undefined) !== (amount === null || amount === undefined)) {
+    throw new ToolError(
+      'invalid_details',
+      'foreign_currency and foreign_amount_cents are given together.',
+    )
+  }
+  return { foreign_currency: currency ?? null, foreign_amount_cents: amount ?? null }
+}
+
+const BOTH_PRICES = new ToolError(
+  'invalid_details',
+  'Price a line either in AUD with amount_cents or in another currency with foreign_currency and foreign_amount_cents, not both.',
+)
 
 type Group = (typeof BUDGET_GROUPS)[number]
 
@@ -181,8 +219,20 @@ async function resolveLinks(
   return { goal_id: goal, destination_account_id: destination, allowance_member_id: allowance }
 }
 
-/** Adds a manual budget line to the household. */
+/**
+ * Adds a manual budget line to the household, priced in AUD with `amount_cents`
+ * or in another currency with `foreign_currency` and `foreign_amount_cents`,
+ * which the database converts to `amount_cents` at the latest rate.
+ */
 export async function addBudgetLine(ctx: NestContext, input: z.infer<typeof addBudgetLineInput>) {
+  const foreign = statedForeignPrice(input)
+  if (foreign !== undefined && input.amount_cents !== undefined) throw BOTH_PRICES
+  if (foreign === undefined && input.amount_cents === undefined) {
+    throw new ToolError(
+      'invalid_details',
+      'Give amount_cents, or foreign_currency and foreign_amount_cents.',
+    )
+  }
   const intervalCount = intervalFor(input.frequency, input.interval_count)
   const managementUrl =
     input.management_url === undefined ? null : normaliseManagementUrl(input.management_url)
@@ -198,25 +248,27 @@ export async function addBudgetLine(ctx: NestContext, input: z.infer<typeof addB
       household_id: ctx.householdId,
       name: input.name,
       line_group: input.group,
-      amount_cents: input.amount_cents,
+      ...(foreign === undefined ? { amount_cents: input.amount_cents } : foreign),
       frequency: input.frequency,
       interval_count: intervalCount,
       management_url: managementUrl,
       ...links,
       ...(input.starts_on !== undefined && { starts_on: input.starts_on }),
     })
-    .select('id, starts_on')
+    .select('id, starts_on, amount_cents')
     .single()
   if (error || !data) {
     throw writeError(error)
   }
-  const created = data as { id: string; starts_on?: string }
+  const created = data as { id: string; starts_on?: string; amount_cents?: number }
   return {
     id: created.id,
     starts_on: created.starts_on ?? input.starts_on ?? (await householdToday(ctx)),
     name: input.name,
     group: input.group,
-    amount_cents: input.amount_cents,
+    amount_cents: created.amount_cents ?? input.amount_cents ?? null,
+    foreign_currency: foreign?.foreign_currency ?? null,
+    foreign_amount_cents: foreign?.foreign_amount_cents ?? null,
     frequency: input.frequency,
     interval_count: intervalCount,
     management_url: managementUrl,
@@ -229,6 +281,8 @@ interface ExistingLine {
   name: string
   line_group: (typeof BUDGET_GROUPS)[number]
   amount_cents: number
+  foreign_currency?: string | null
+  foreign_amount_cents?: number | null
   frequency: string
   interval_count: number | null
   management_url: string | null
@@ -264,7 +318,12 @@ async function manualLine(ctx: NestContext, id: string, verb: string): Promise<E
   return line
 }
 
-/** `line`'s columns with `input`'s given fields over them, held to the rules of the resulting group. */
+/**
+ * `line`'s columns with `input`'s given fields over them, held to the rules of
+ * the resulting group. A stated foreign price (both null: none) sets the line's
+ * currency; `amount_cents` alone prices it in AUD; with neither, its price stays
+ * as it is.
+ */
 async function mergedFields(
   ctx: NestContext,
   line: ExistingLine,
@@ -283,6 +342,16 @@ async function mergedFields(
       : input.management_url === null
         ? null
         : normaliseManagementUrl(input.management_url)
+  const stated = statedForeignPrice(input)
+  if (stated?.foreign_currency && input.amount_cents !== undefined) throw BOTH_PRICES
+  const foreign: ForeignPrice =
+    stated ??
+    (input.amount_cents === undefined
+      ? {
+          foreign_currency: line.foreign_currency ?? null,
+          foreign_amount_cents: line.foreign_amount_cents ?? null,
+        }
+      : { foreign_currency: null, foreign_amount_cents: null })
   const group = input.group ?? line.line_group
   const links = await resolveLinks(
     ctx,
@@ -298,6 +367,7 @@ async function mergedFields(
     name: input.name ?? line.name,
     line_group: group,
     amount_cents: input.amount_cents ?? line.amount_cents,
+    ...foreign,
     frequency,
     interval_count: intervalCount,
     management_url: managementUrl,
@@ -310,7 +380,9 @@ async function mergedFields(
  * from a breakdown or gifts takes its figures from its roll-up and is refused.
  * With `change_from`, the change applies from that day instead: the line
  * retires then and a replacement carrying its rules starts with the merged
- * fields, so spending before the day stays on the old line.
+ * fields, so spending before the day stays on the old line. A line priced in
+ * another currency is written without `amount_cents`, which the database
+ * converts from the foreign price; the result carries the converted figure.
  */
 export async function updateBudgetLine(
   ctx: NestContext,
@@ -321,8 +393,10 @@ export async function updateBudgetLine(
     return changeBudgetLineFrom(ctx, line, { ...input, change_from: input.change_from })
   }
 
+  const { amount_cents: amountCents, ...merged } = await mergedFields(ctx, line, input)
   const next = {
-    ...(await mergedFields(ctx, line, input)),
+    ...merged,
+    ...(merged.foreign_currency === null && { amount_cents: amountCents }),
     ...(input.starts_on !== undefined && { starts_on: input.starts_on }),
   }
 
@@ -331,11 +405,12 @@ export async function updateBudgetLine(
     .update(next)
     .eq('id', input.id)
     .eq('household_id', ctx.householdId)
-    .select('id')
+    .select('id, amount_cents')
   if (error || !data || data.length === 0) {
     throw writeError(error)
   }
-  return { id: input.id, ...next }
+  const [written] = data as { amount_cents?: number }[]
+  return { id: input.id, ...next, amount_cents: written?.amount_cents ?? amountCents }
 }
 
 /** Retires `line` from `change_from` and starts its replacement with the merged fields. */
@@ -364,12 +439,32 @@ async function changeBudgetLineFrom(
       destination_account_id: next.destination_account_id,
       allowance_member_id: next.allowance_member_id,
       management_url: next.management_url,
+      foreign_currency: next.foreign_currency,
+      foreign_amount_cents: next.foreign_amount_cents,
     },
   })
   if (error || typeof data !== 'string') {
     throw writeError(error)
   }
-  return { id: data, replaces: line.id, starts_on: input.change_from, ...next }
+  const amountCents =
+    next.foreign_currency === null ? next.amount_cents : await convertedAmount(ctx, data)
+  return {
+    id: data,
+    replaces: line.id,
+    starts_on: input.change_from,
+    ...next,
+    amount_cents: amountCents ?? next.amount_cents,
+  }
+}
+
+/** The AUD figure the database holds for line `id`, or `null` when it cannot be read. */
+async function convertedAmount(ctx: NestContext, id: string): Promise<number | null> {
+  const { data } = await ctx.supabase
+    .from('budget_line')
+    .select('amount_cents')
+    .eq('id', id)
+    .maybeSingle()
+  return (data as { amount_cents?: number } | null)?.amount_cents ?? null
 }
 
 /**

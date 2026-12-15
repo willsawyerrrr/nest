@@ -106,6 +106,8 @@ private func save(
 /// The manual budget line add/edit form, mirroring the PWA's `BudgetLineForm`
 /// field for field: group, name, frequency (with its interval), amount, then the
 /// goal, allowance or funding account the group offers, and the management link.
+/// Natively the amount may be priced in another currency, shown converted at the
+/// latest rate.
 /// Natively it also takes the line's start date and, on an edit with
 /// `onChangeFrom`, "Change from a date": the save then stops the line on that
 /// day and starts a replacement with every field the form shows.
@@ -157,9 +159,24 @@ struct BudgetLineFormView: View {
                 frequency: $form.frequency, interval: $form.interval,
                 intervalLabel: { "\(BudgetFormOptions.intervalUnit($0).title) between allocations" },
                 intervalDescription: { BudgetFormOptions.intervalDescription($0, noun: "allocation") })
+            if form.showsCurrencyPicker {
+                InflowField(
+                    label: "Currency",
+                    description: "A foreign price is converted to Australian dollars at the latest rate."
+                ) {
+                    InflowSelect(options: form.currencyOptions, selection: $form.currency)
+                        .accessibilityIdentifier("budget-line-currency")
+                }
+            }
             InflowField(label: "Amount") {
                 InflowTextInput(
-                    text: $form.amount, prefix: "$", numeric: true, identifier: "budget-line-amount")
+                    text: $form.amount, prefix: form.currency ?? "$", numeric: true,
+                    identifier: "budget-line-amount")
+                if let note = form.conversionNote {
+                    Text(note)
+                        .font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
+                        .accessibilityIdentifier("budget-line-conversion")
+                }
                 FieldError(message: form.overdraws ? AllowanceCopy.itemOverdraws : nil)
             }
             if form.showsGoalPicker {

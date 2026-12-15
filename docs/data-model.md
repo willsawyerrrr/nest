@@ -712,6 +712,7 @@ Discretionary lines may be drawn from.
     `goal_id` (nullable), `breakdown_id` (nullable), `is_gift_line` (bool),
     `gift_recipient_member_id` (nullable), `destination_account_id`
     (nullable), `management_url` (nullable), `allowance_member_id` (nullable),
+    `foreign_currency` (nullable), `foreign_amount_cents` (nullable),
     `starts_on` (date), `retired_on` (date, nullable), `created_at`, `updated_at`.
   - **Lifespan.** A line is active on the local days (household timezone)
     `[starts_on, retired_on)`: `starts_on` is its first day, `retired_on` the
@@ -769,6 +770,22 @@ Discretionary lines may be drawn from.
     `https://` and rejects any other scheme; a line that has one shows a "Manage
     <name> subscription" icon link opening it in a new tab. `commit_planning_changes`
     carries it on budget-line creates and updates.
+  - `foreign_currency` and `foreign_amount_cents` price a manual line in another
+    currency as charged (US$27.50 is `'USD'` and `2750`; every currency is held
+    in hundredths of its unit, whether or not it has a minor unit).
+    `foreign_currency` references [`exchange_rate`](#planning--goals). A CHECK
+    (`budget_line_foreign_price`) sets both or neither, holds the amount `>= 0`,
+    and allows them only on a manual line (no `breakdown_id`, `is_gift_line`
+    false). `amount_cents` stays the AUD figure every reader uses: the
+    `budget_line_price_foreign` trigger (BEFORE INSERT/UPDATE, SECURITY DEFINER,
+    firing before `prevent_allowance_overdraw` so the guard reads the converted
+    figure) sets it to `foreign_to_aud_cents` on insert or when the foreign price
+    changes; an update writing a different `amount_cents` with the foreign price
+    unchanged clears the foreign price, making the line AUD.
+    `apply_exchange_rates` reconverts live lines when the rates refresh.
+    `commit_planning_changes` carries both on budget-line creates and updates; a
+    patch carrying `foreign_currency` ignores its `amount_cents`, which the
+    trigger sets.
   - `allowance_member_id` draws the line from a member's spending allowance — see
     [`member_allowance`](#planning--goals). Nullable composite FK
     `(allowance_member_id, household_id)` → `member_allowance (member_id,
@@ -785,13 +802,21 @@ Discretionary lines may be drawn from.
     same policy applies to it. `service_role` bypasses RLS and reads every line.
   - An allowance is never overdrawn: the `prevent_allowance_overdraw` trigger
     (`before insert or update of amount_cents, frequency, interval_count,
-    allowance_member_id`, SECURITY DEFINER, locking the allowance row) raises a
+    allowance_member_id, foreign_currency, foreign_amount_cents`, SECURITY DEFINER, locking the allowance row) raises a
     `check_violation` with the fixed message `allowance_overdrawn` when the
     annualised amounts (`reconcile_annual_cents`) of the allowance's unretired
     lines would exceed the allowance's annual amount. An update that keeps the
     same allowance without raising the line's annual amount, or touches a retired
     line, is allowed (`20261018010000_prevent_allowance_overdraw.sql`,
     `20261125010000_budget_line_lifespan.sql`).
+- **exchange_rate** — the latest daily reference rate for each currency a budget
+  line can be priced in, shared by every household.
+  - `currency` (PK, three upper-case letters, never `AUD`), `units_per_aud`
+    (numeric `> 0`; how many units one Australian dollar buys), `rate_on` (the
+    day the rate was published for).
+  - Members read every row (`members read exchange rates`, `authenticated`);
+    only `apply_exchange_rates` writes, fed by the `exchange-rate-sync` edge
+    function (the ECB's rates via Frankfurter, every six hours).
 - **member_allowance** — a member's permanent discretionary spending allowance.
   - `id`, `household_id`, `member_id`, `amount_cents` (`>= 0`; zero until set), `frequency` (the
     shared enum), `interval_count` (the same non-null-iff-every-N rule as
@@ -1718,7 +1743,10 @@ that live in Vault:
   `goal_id`, `destination_account_id`, `allowance_member_id` and
   `management_url` by key, JSON null clearing one; an absent key keeps the old
   line's value where the new group allows it (a funding account only on a line
-  not drawn from an allowance), and any other key raises
+  not drawn from an allowance). `foreign_currency` and `foreign_amount_cents`,
+  given together, price the replacement in another currency (both null: in
+  AUD); with neither given, the old line's foreign price carries over only when
+  `p_amount_cents` is unchanged. Any other key raises
   `budget_line_change_details_invalid`. A given value the group cannot carry
   fails the `budget_line` checks, and the composite foreign keys hold each to
   the household. SECURITY DEFINER, so it holds the allowance policy itself: a
@@ -1735,6 +1763,17 @@ that live in Vault:
   household-wide, resolving the household's spend once; the lines
   `budget_line_has_counted_spend` holds for): these can be retired but not
   deleted.
+- `apply_exchange_rates(p_rates jsonb, p_rate_on date)` → `integer` —
+  `service_role` only (called by `exchange-rate-sync`). Upserts a day's rates
+  (currency code to units per AUD) into `exchange_rate`, never replacing a newer
+  day's rate with an older one, then reconverts every budget line in another
+  currency that has not retired, returning how many moved. A line whose
+  allowance cannot cover its new figure keeps its last one (the overdraw guard's
+  refusal is caught per line and raised as a warning).
+- `foreign_to_aud_cents(p_amount_cents bigint, p_currency text)` → `bigint` —
+  an amount in hundredths of a currency's unit as AUD cents at the latest rate,
+  rounded; null for a currency with no rate. No client grant; used by the
+  `budget_line_price_foreign` trigger and `apply_exchange_rates`.
 - `set_transaction_spend_target(p_transaction_id, p_target_kind, p_budget_line_id default null, p_allowance_member_id default null)`
   — sends the whole of a spend transaction the caller can see to a target as
   their `member_choice`, replacing any choice or suggestion; a joint-account

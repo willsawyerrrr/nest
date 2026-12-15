@@ -1,7 +1,7 @@
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { makeMember } from '../test/fixtures'
-import { fireEvent, render, screen, within } from '../test/render'
+import { render, screen, within } from '../test/render'
 import { ConnectionsScreen } from './ConnectionsScreen'
 
 const members = [
@@ -64,7 +64,8 @@ describe('ConnectionsScreen', () => {
     expect(onConnectUp).toHaveBeenCalledWith('up:yeah:secret')
   })
 
-  it('shows Connected and a disconnect action when the signed-in member is connected', () => {
+  it('shows the signed-in member once, with a confirmed disconnect on their own row', async () => {
+    const user = userEvent.setup()
     const onDisconnectUp = vi.fn()
     const connectedMembers = members.map((member) =>
       member.user_id === 'u1' ? { ...member, up_connected_at: new Date().toISOString() } : member,
@@ -74,12 +75,38 @@ describe('ConnectionsScreen', () => {
     const card = screen
       .getByRole('heading', { name: /Connect Up/ })
       .closest('.mantine-Card-root') as HTMLElement
-    // The status badge, plus Will's own row in the per-member list.
-    expect(within(card).getAllByText('Connected')).toHaveLength(2)
+    expect(within(card).getAllByText('Connected')).toHaveLength(1)
     expect(screen.queryByLabelText(/Up personal access token/i)).not.toBeInTheDocument()
+    // Only the signed-in member's row offers Disconnect.
+    expect(within(card).getAllByRole('button', { name: 'Disconnect Up' })).toHaveLength(1)
 
-    fireEvent.click(screen.getByRole('button', { name: /disconnect/i }))
+    await user.click(within(card).getByRole('button', { name: 'Disconnect Up' }))
+    expect(onDisconnectUp).not.toHaveBeenCalled()
+    expect(await screen.findByText('Disconnect Up?')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^disconnect$/i }))
     expect(onDisconnectUp).toHaveBeenCalledOnce()
+  })
+
+  it('keeps Up connected when the disconnect is cancelled', async () => {
+    const user = userEvent.setup()
+    const onDisconnectUp = vi.fn()
+    const connectedMembers = members.map((member) =>
+      member.user_id === 'u1' ? { ...member, up_connected_at: new Date().toISOString() } : member,
+    )
+    renderConnections({ members: connectedMembers, onDisconnectUp })
+
+    await user.click(screen.getByRole('button', { name: 'Disconnect Up' }))
+    await user.click(await screen.findByRole('button', { name: /cancel/i }))
+    expect(onDisconnectUp).not.toHaveBeenCalled()
+  })
+
+  it('offers no Up disconnect while the signed-in member is not connected', () => {
+    const connectedMembers = members.map((member) =>
+      member.user_id === 'u2' ? { ...member, up_connected_at: new Date().toISOString() } : member,
+    )
+    renderConnections({ members: connectedMembers })
+
+    expect(screen.queryByRole('button', { name: 'Disconnect Up' })).not.toBeInTheDocument()
   })
 
   it('lists each member connection status', () => {

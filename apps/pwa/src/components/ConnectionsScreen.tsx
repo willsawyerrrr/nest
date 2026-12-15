@@ -5,7 +5,6 @@ import {
   Anchor,
   Badge,
   Button,
-  Group,
   PasswordInput,
   Stack,
   Text,
@@ -61,7 +60,10 @@ function upConnectionStatus(member: Member): {
   return { label: 'Not connected', color: 'gray' }
 }
 
-/** The Up-connection card: connect/disconnect for the signed-in member, plus each member's status. */
+/**
+ * The Up-connection card: connect for the signed-in member, plus one status row per member;
+ * the signed-in member's own row carries a confirmed Disconnect action while connected.
+ */
 function ConnectUpCard({
   currentUserId,
   members,
@@ -73,6 +75,7 @@ function ConnectUpCard({
   'currentUserId' | 'members' | 'onConnectUp' | 'onDisconnectUp' | 'upBusy'
 >) {
   const [token, setToken] = useState('')
+  const [confirmingDisconnect, setConfirmingDisconnect] = useState(false)
   const me = members.find((member) => member.user_id === currentUserId)
   const connected = me?.up_connected_at != null
   const needsReconnecting = me?.up_sync_failed_at != null
@@ -90,22 +93,7 @@ function ConnectUpCard({
           </Alert>
         )}
 
-        {connected ? (
-          <Group justify="space-between">
-            <Badge size="sm" color="green" variant="light">
-              Connected
-            </Badge>
-            <Button
-              size="xs"
-              variant="subtle"
-              color="red"
-              loading={upBusy}
-              onClick={() => void onDisconnectUp()}
-            >
-              Disconnect
-            </Button>
-          </Group>
-        ) : (
+        {!connected && (
           <Stack gap="xs">
             <Text size="sm" c="dimmed">
               Paste your Up personal access token to connect your accounts. It is stored securely
@@ -140,11 +128,45 @@ function ConnectUpCard({
                   {member.name}
                 </Text>
                 <StatusBadge label={status.label} color={status.color} />
+                {connected && (
+                  <div style={{ width: 28, flexShrink: 0 }}>
+                    {member.id === me?.id && (
+                      <ActionIcon
+                        variant="subtle"
+                        color="red"
+                        aria-label="Disconnect Up"
+                        loading={upBusy}
+                        onClick={() => setConfirmingDisconnect(true)}
+                      >
+                        <IconPlugConnectedX size={16} />
+                      </ActionIcon>
+                    )}
+                  </div>
+                )}
               </ListRow>
             )
           })}
         </Stack>
       </Stack>
+      <ConfirmDeleteModal
+        target={
+          confirmingDisconnect
+            ? {
+                title: 'Disconnect Up?',
+                itemLabel: 'Up',
+                confirmLabel: 'Disconnect',
+                description: 'Your Up accounts stop syncing.',
+                onConfirm: onDisconnectUp,
+              }
+            : null
+        }
+        deleting={upBusy}
+        onConfirm={() => {
+          void onDisconnectUp()
+          setConfirmingDisconnect(false)
+        }}
+        onCancel={() => setConfirmingDisconnect(false)}
+      />
     </AppCard>
   )
 }

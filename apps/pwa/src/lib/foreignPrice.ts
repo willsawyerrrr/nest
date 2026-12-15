@@ -51,7 +51,8 @@ export function currencyOptions(
   }
   return [
     { value: AUD, label: 'AUD · Australian Dollar' },
-    ...codes.map((code) => ({ value: code, label: `${code} · ${currencyNames.of(code) ?? code}` })),
+    // `of` falls back to the code itself for a currency it has no name for.
+    ...codes.map((code) => ({ value: code, label: `${code} · ${currencyNames.of(code)}` })),
   ]
 }
 

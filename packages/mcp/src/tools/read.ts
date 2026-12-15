@@ -25,6 +25,8 @@ interface BudgetLineRecord {
   name: string
   line_group: string
   amount_cents: number
+  foreign_currency: string | null
+  foreign_amount_cents: number | null
   frequency: Frequency
   interval_count: number | null
   management_url: string | null
@@ -47,7 +49,7 @@ function lifespanStatus(row: BudgetLineRecord, today: string): 'active' | 'upcom
 /**
  * The household's budget lines, optionally narrowed to those whose name contains
  * `name` (case-insensitive), each with its amount normalised to a fortnight and
- * a year, its lifespan and where it stands today, and whether spending has ever
+ * a year, the foreign price it is converted from (null for an AUD line), its lifespan and where it stands today, and whether spending has ever
  * counted toward it (such a line can be retired but not deleted). Retired lines
  * are listed only with `include_retired`.
  */
@@ -76,6 +78,8 @@ export async function listBudgetLines(
         name: row.name,
         group: row.line_group,
         amount_cents: row.amount_cents,
+        foreign_currency: row.foreign_currency ?? null,
+        foreign_amount_cents: row.foreign_amount_cents ?? null,
         frequency: row.frequency,
         interval_count: row.interval_count,
         fortnightly_cents: fortnightlyCents(row.amount_cents, row.frequency, interval),

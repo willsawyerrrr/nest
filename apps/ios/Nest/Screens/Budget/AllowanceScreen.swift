@@ -83,7 +83,8 @@ struct AllowanceContentView: View {
                             if editingID == row.id, let line = presentation.line(id: row.id) {
                                 form(
                                     BudgetLineFormState(
-                                        initial: line, allowances: choices, today: model.today),
+                                        initial: line, allowances: choices, today: model.today,
+                                        rates: presentation.exchangeRates),
                                     onChangeFrom: model.isPlanning
                                         ? nil : { try await model.changeLine(id: row.id, from: $0, $1) }
                                 ) { try await model.updateLine(id: row.id, $0) }
@@ -125,7 +126,8 @@ struct AllowanceContentView: View {
                                 BudgetLineFormState(
                                     defaultGroup: .discretionary,
                                     defaultAllowanceMemberId: allowance.memberID,
-                                    allowances: choices, today: model.today)
+                                    allowances: choices, today: model.today,
+                                    rates: presentation.exchangeRates)
                             ) { try await model.createLine($0) }
                         } else {
                             InflowAddButton(label: "Add allowance item") {

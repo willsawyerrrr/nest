@@ -202,7 +202,9 @@
           "gift_recipient_member_id": null,
           "goal_id": null,
           "is_gift_line": false,
-          "management_url": null
+          "management_url": null,
+          "foreign_currency": null,
+          "foreign_amount_cents": null
         },
         {
           "household_id": "h1",
@@ -222,7 +224,9 @@
           "gift_recipient_member_id": null,
           "goal_id": null,
           "is_gift_line": false,
-          "management_url": null
+          "management_url": null,
+          "foreign_currency": null,
+          "foreign_amount_cents": null
         },
         {
           "household_id": "h1",
@@ -242,7 +246,9 @@
           "gift_recipient_member_id": null,
           "goal_id": null,
           "is_gift_line": false,
-          "management_url": null
+          "management_url": null,
+          "foreign_currency": null,
+          "foreign_amount_cents": null
         },
         {
           "household_id": "h1",
@@ -262,7 +268,9 @@
           "gift_recipient_member_id": null,
           "goal_id": null,
           "is_gift_line": false,
-          "management_url": null
+          "management_url": null,
+          "foreign_currency": null,
+          "foreign_amount_cents": null
         },
         {
           "household_id": "h1",
@@ -282,7 +290,9 @@
           "gift_recipient_member_id": null,
           "goal_id": "g1",
           "is_gift_line": false,
-          "management_url": null
+          "management_url": null,
+          "foreign_currency": null,
+          "foreign_amount_cents": null
         },
         {
           "household_id": "h1",
@@ -302,7 +312,9 @@
           "gift_recipient_member_id": null,
           "goal_id": null,
           "is_gift_line": false,
-          "management_url": null
+          "management_url": null,
+          "foreign_currency": null,
+          "foreign_amount_cents": null
         }
       ],
       "memberAllowances": [
@@ -2781,7 +2793,9 @@
           "gift_recipient_member_id": null,
           "goal_id": null,
           "is_gift_line": false,
-          "management_url": null
+          "management_url": null,
+          "foreign_currency": null,
+          "foreign_amount_cents": null
         },
         {
           "household_id": "h1",
@@ -2801,7 +2815,9 @@
           "gift_recipient_member_id": null,
           "goal_id": null,
           "is_gift_line": false,
-          "management_url": null
+          "management_url": null,
+          "foreign_currency": null,
+          "foreign_amount_cents": null
         },
         {
           "household_id": "h1",
@@ -2821,7 +2837,9 @@
           "gift_recipient_member_id": null,
           "goal_id": null,
           "is_gift_line": false,
-          "management_url": null
+          "management_url": null,
+          "foreign_currency": null,
+          "foreign_amount_cents": null
         },
         {
           "household_id": "h1",
@@ -2841,7 +2859,9 @@
           "gift_recipient_member_id": null,
           "goal_id": null,
           "is_gift_line": false,
-          "management_url": null
+          "management_url": null,
+          "foreign_currency": null,
+          "foreign_amount_cents": null
         },
         {
           "household_id": "h1",
@@ -2861,7 +2881,9 @@
           "gift_recipient_member_id": null,
           "goal_id": "g1",
           "is_gift_line": false,
-          "management_url": null
+          "management_url": null,
+          "foreign_currency": null,
+          "foreign_amount_cents": null
         },
         {
           "household_id": "h1",
@@ -2881,7 +2903,9 @@
           "gift_recipient_member_id": null,
           "goal_id": null,
           "is_gift_line": false,
-          "management_url": null
+          "management_url": null,
+          "foreign_currency": null,
+          "foreign_amount_cents": null
         },
         {
           "household_id": "h1",
@@ -2901,7 +2925,9 @@
           "gift_recipient_member_id": null,
           "goal_id": null,
           "is_gift_line": false,
-          "management_url": null
+          "management_url": null,
+          "foreign_currency": null,
+          "foreign_amount_cents": null
         }
       ],
       "memberAllowances": [

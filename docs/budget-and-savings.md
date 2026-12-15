@@ -167,6 +167,31 @@ Planning mode sandboxes edits in place; stopping an item and changing it from a
 date are real, dated changes and are not offered while planning, nor is delete
 on an item spending has counted toward.
 
+### Foreign prices
+
+A manual item can be priced in another currency, as charged: US$27.50 monthly
+for Supabase. The item keeps the foreign price and an AUD amount converted from
+it at the latest daily rate, and the AUD amount is the one the plan, the buffer,
+pay splits, spend rules and allowances read.
+
+- **Rates.** The European Central Bank's daily reference rates, read from
+  Frankfurter every six hours and shared by every household. Each refresh
+  reconverts every item in another currency that has not retired, so its AUD
+  amount follows the rate. An item drawn from an allowance that cannot cover
+  its new amount keeps its last one.
+- **Editing.** Changing the foreign price reconverts it; typing a different AUD
+  amount while leaving the foreign price as it was makes the item an AUD one.
+  Changing an item from a date carries its foreign price to the replacement
+  unless the amount changes.
+- **Apps.** The native item form has a **Currency** choice (AUD first, then each
+  currency with a rate) before the amount, whose prefix shows the currency code;
+  under it a note gives the converted amount and the rate's day ("About $42.41,
+  at the rate on 15 Dec 2026."). The item's row leads with the foreign price. The
+  PWA shows the AUD amount only. The MCP `add_budget_line` and
+  `update_budget_line` take a foreign price and `list_budget_lines` reports it.
+
+Derived (breakdown and gift) lines are always in AUD.
+
 ### Actual spend
 
 Every spend transaction counts toward a **target**: a budget item, a member's
@@ -608,7 +633,9 @@ income tables.
     `destination_account_id` (nullable; the Up account funding the line, for the
     Pay splits tab), `management_url` (nullable; http(s) link to the
     subscription's management page, shown as an icon link on the line's row),
-    `starts_on` (its first day), `retired_on` (nullable; the first day it no
+    `foreign_currency` and `foreign_amount_cents` (nullable, set together on a
+    manual line priced in another currency — see
+    [Foreign prices](#foreign-prices)), `starts_on` (its first day), `retired_on` (nullable; the first day it no
     longer applies — see [Item lifespan](#item-lifespan)).
   - Temporary is a Summary group derived from the `temporary_item` table, not a
     `budget_group` value: a budget line is never authored as temporary.

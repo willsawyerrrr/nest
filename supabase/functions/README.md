@@ -169,14 +169,14 @@ directory.
 The per-function JWT posture lives in `config.toml`, so the "deploy all" is safe:
 `up-connect`, `up-disconnect`, `leave-household`, `up-sync`, `up-categorise`, `changelog`, `push-key`, `push-test`,
 `payslip-extract`, `deduction-extract`, `trade-extract`, `share-create`, `intent-summary`,
-`goal-progress`, `pay-split`, `notify-eval`, `redbark-connect`, `redbark-connect-complete`,
+`goal-progress`, `pay-split`, `notify-eval`, `exchange-rate-sync`, `redbark-connect`, `redbark-connect-complete`,
 `redbark-disconnect`, and `redbark-sync` are JWT-verified (the default, so they
 carry no `config.toml` entry) — the caller is resolved from their JWT, so a
 member can only touch their own token, their own devices, files in their own household,
 their own household's share, and their own household's buffer and goals;
 `up-sync`'s and `redbark-sync`'s PWA Refresh actions carry the member's JWT
-while their hourly crons present the service-role key, and `notify-eval` is
-cron-only — the gateway verifies the
+while their hourly crons present the service-role key, and `notify-eval` and
+`exchange-rate-sync` are cron-only — the gateway verifies the
 bearer and the handler admits nothing but a `service_role` one. `up-webhook`,
 `eofy-share`, `eofy-share-file`, and `calendar-ics` are the `config.toml` entries
 setting `verify_jwt = false`: Up calls the first unauthenticated (its HMAC
@@ -212,6 +212,7 @@ supabase functions serve redbark-connect
 supabase functions serve redbark-connect-complete
 supabase functions serve redbark-disconnect
 supabase functions serve redbark-sync
+supabase functions serve exchange-rate-sync
 
 supabase functions deploy up-connect --project-ref dgfeittjtxjtgbretdkj
 ```
@@ -259,6 +260,14 @@ select vault.create_secret('<service-role-key>', 'notify_cron_key');
 The job (`notify-eval-daily`) unschedules any prior job first and is skipped
 when the secrets are absent. Verify with
 `select * from cron.job where jobname = 'notify-eval-daily';`.
+
+### Exchange rate schedule (prod)
+
+`exchange-rate-sync` runs every six hours (`25 */6 * * *`), scheduled by
+`20261215010000_budget_line_foreign_price.sql` on the same pattern and guard. It
+reuses the up-sync secrets: the `up_sync_cron_key` bearer, and `up_sync_cron_url`
+with its `/up-sync` suffix swapped for `/exchange-rate-sync`. Verify with
+`select * from cron.job where jobname = 'exchange-rate-sync';`.
 
 ## Redbark bank sync
 
@@ -689,6 +698,21 @@ at once. There is no store RPC: the operator sets and rotates them by hand.
 Generation, the exact `vault.create_secret` calls, rotation, and the iOS
 install/version requirements are in
 [`docs/operations.md`](../../docs/operations.md#web-push-vapid-keypair-setup).
+
+## Exchange rates
+
+A manual budget line priced in another currency converts to AUD at the latest
+rate in `exchange_rate` (see
+[`../../docs/budget-and-savings.md`](../../docs/budget-and-savings.md#foreign-prices)).
+
+- **`exchange-rate-sync`** — POST, cron-only (a `service_role` bearer; anything
+  else gets `403`). Fetches the European Central Bank's daily reference rates
+  from Frankfurter (`api.frankfurter.dev/v1/latest?base=AUD`, no key) and passes
+  them to the `apply_exchange_rates` RPC, which stores them and reprices every
+  live foreign line, answering `{ date, currencies, repriced }`. A fetch, parse
+  or RPC failure answers `502` with `code: 'rates_unavailable'`. `rates.ts`
+  (`fetchRates` / `parseRates`, the response validated before anything is
+  written) is unit-tested against a stubbed `fetch`.
 
 ## Household buffer
 

@@ -68,7 +68,10 @@ import Testing
         let details = try #require(json["p_details"] as? [String: Any])
         #expect(details["destination_account_id"] as? String == "essentials")
         #expect(Set(details.keys)
-            == ["goal_id", "destination_account_id", "allowance_member_id", "management_url"])
+            == [
+                "goal_id", "destination_account_id", "allowance_member_id", "management_url",
+                "foreign_currency", "foreign_amount_cents",
+            ])
         #expect(details["goal_id"] is NSNull)
         #expect(details["allowance_member_id"] is NSNull)
         #expect(details["management_url"] is NSNull)

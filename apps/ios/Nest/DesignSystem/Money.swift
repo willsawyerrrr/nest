@@ -26,6 +26,15 @@ enum MoneyFormat {
         (Decimal(cents) / 100).formatted(.currency(code: "AUD").locale(Locale(identifier: "en_AU")))
     }
 
+    /// Hundredths of a unit of `currency` behind its code: `USD 27.50`, `JPY 1,000`
+    /// (cents shown only when the amount has them).
+    static func foreign(_ cents: Int, currency: String) -> String {
+        let digits = cents % 100 == 0 ? 0 : 2
+        let amount = (Decimal(cents) / 100).formatted(
+            .number.precision(.fractionLength(digits)).locale(Locale(identifier: "en_AU")))
+        return "\(currency) \(amount)"
+    }
+
     /// Abbreviated whole dollars for dense labels: `$0`, `$500`, `$50k`,
     /// `$1.2M`, `-$50k`. At most one decimal, with a trailing `.0` trimmed.
     static func compact(cents: Int) -> String {

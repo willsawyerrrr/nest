@@ -45,7 +45,9 @@ Clients talk to the database in the way that fits each job:
   list at it — that commit and older are `implemented` (so a stale/cached PWA
   never shows changes newer than its build), while the commits newer than it are
   returned as `available` so the tab can offer a one-tap reload to the latest
-  deployed version), `push-key` / `push-test` (see *Push notifications*), and
+  deployed version), `push-key` / `push-test` (see *Push notifications*),
+  `exchange-rate-sync` (refresh the ECB's daily rates from Frankfurter every six
+  hours and reprice budget lines priced in another currency), and
   `payslip-extract`, `deduction-extract`, and `trade-extract` (read the figures
   off an uploaded payslip, deduction receipt, or broker trade document with
   Claude Haiku 4.5 so the member can confirm them — `trade-extract` returns a

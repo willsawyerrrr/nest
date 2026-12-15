@@ -81,6 +81,22 @@ describe('listBudgetLines', () => {
     ])
   })
 
+  it('reports the foreign price a line is converted from', async () => {
+    const { ctx } = fakeContext({
+      tables: {
+        budget_line: [
+          line({ name: 'Claude', foreign_currency: 'USD', foreign_amount_cents: 27_50 }),
+          line({ name: 'Rent' }),
+        ],
+      },
+    })
+    const { lines } = await listBudgetLines(ctx, {})
+    expect(lines.map((l) => [l.name, l.foreign_currency, l.foreign_amount_cents])).toEqual([
+      ['Claude', 'USD', 27_50],
+      ['Rent', null, null],
+    ])
+  })
+
   it('filters by a case-insensitive part of the name', async () => {
     const { ctx } = fakeContext({ tables })
     const { lines } = await listBudgetLines(ctx, { name: ' FLIX ' })

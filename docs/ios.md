@@ -601,6 +601,12 @@ error's type, domain and code, never its message, and logs never carry tokens,
 amounts, merchants, account names, transaction descriptions, file names, Storage
 object paths or query filters.
 
+`Telemetry.bootstrap` also subscribes the apps (not the extensions) to MetricKit
+(`CrashReporting.swift`): each crash, hang, CPU or disk-write exception and slow
+launch becomes one log record in scope `metrickit` (crashes as `app.crash`,
+`FATAL`), usually reported at the next launch, once per diagnostic. Find them
+with `{service_namespace="nest", scope_name="metrickit"}`.
+
 View the data in Grafana: logs in Explore → Loki
 (`{service_namespace="nest", service_name=~"ios.*|macos.*"}`) and traces in
 Explore → Tempo (`{resource.service.namespace="nest" && resource.service.name=~"ios.*|macos.*"}`).

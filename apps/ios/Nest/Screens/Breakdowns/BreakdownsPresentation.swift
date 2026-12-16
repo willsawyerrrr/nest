@@ -19,10 +19,16 @@ struct BreakdownItemRow: Equatable, Identifiable, Sendable {
     let fortnightlyCents: Int64
 }
 
-/// A breakdown's detail: its items and the totals they roll up to.
+/// A breakdown's detail: its items and the totals they roll up to, with the rows
+/// its forms seed from.
 struct BreakdownDetail: Equatable, Sendable {
     let row: BreakdownRow
     let items: [BreakdownItemRow]
+    let breakdown: Breakdown
+    let sourceItems: [BreakdownItem]
+
+    /// The stored item `id`, which its edit form opens on.
+    func item(id: String) -> BreakdownItem? { sourceItems.first { $0.id == id } }
 }
 
 /// The Breakdowns screens' derived figures and labels, mirroring the PWA's
@@ -44,13 +50,20 @@ struct BreakdownsPresentation: Sendable {
         let fortnightly = Dictionary(
             content.rollups.items.map { ($0.itemId, $0.fortnightlyCents) },
             uniquingKeysWith: { first, _ in first })
-        let items = content.rows.items.filter { $0.breakdownId == id }.map { item in
+        let sourceItems = content.rows.items.filter { $0.breakdownId == id }
+        let items = sourceItems.map { item in
             BreakdownItemRow(
                 id: item.id, name: item.name, amountCents: item.amountCents,
                 frequencyLabel: Self.frequencyLabel(item.frequency, interval: item.intervalCount),
                 fortnightlyCents: fortnightly[item.id] ?? 0)
         }
-        return BreakdownDetail(row: row(breakdown), items: items)
+        return BreakdownDetail(
+            row: row(breakdown), items: items, breakdown: breakdown, sourceItems: sourceItems)
+    }
+
+    /// The stored breakdown `id`, which its edit form opens on.
+    func breakdown(id: String) -> Breakdown? {
+        content.rows.breakdowns.first { $0.id == id }
     }
 
     private func row(_ breakdown: Breakdown) -> BreakdownRow {

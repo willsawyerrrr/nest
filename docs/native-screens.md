@@ -130,9 +130,29 @@ engine and asserts identical graphs, screen-reader lines and geometry.
 with its group and rolled-up fortnightly and annual totals, pushing a detail screen
 with the breakdown's items (amount, cadence, fortnightly figure) and its totals.
 The list and the detail share one `BreakdownsViewModel` (`breakdown` and
-`breakdown_item`, each ordered by name as the PWA reads them), so opening a detail
-loads nothing more and shows the same snapshot, cached then fresh. Both are
-read-only for now; creating, editing and deleting still happen in the web app.
+`breakdown_item`, each ordered by name as the PWA reads them, plus `members` for the
+household a new breakdown joins), so opening a detail loads nothing more and shows
+the same snapshot, cached then fresh.
+
+Both levels write, mirroring the PWA's `BreakdownsScreen` and `BreakdownDetail`:
+
+- **List** — "Add breakdown" opens `BreakdownFormView` (name, and the group its
+  rolled-up item belongs to, Needs by default), inserting a `generic` breakdown.
+  Each row carries an edit pencil, opening the same form in its place, and a
+  delete control behind the PWA's "Delete breakdown?" confirmation.
+- **Detail** — the toolbar's Edit toggle shows `BreakdownSettingsView` (name and
+  group with Save changes, enabled once something changed, and Delete breakdown,
+  which pops back to the list once confirmed). "Add item" and each item's pencil
+  open `BreakdownItemFormView` (`BreakdownItemForm`: name, frequency with its
+  whole-number interval for an every-N cadence, amount of at least zero, a new
+  item fortnightly); each item's delete asks "Delete item?" first.
+
+`BreakdownFormState` and `BreakdownItemFormState` hold the rules and the columns a
+save writes (an item's `interval_count` always stated, so a fixed cadence clears
+it). Every write invalidates `budget_line` and the spend reads, since the
+`budget_line` reconcile trigger rewrites the breakdown's derived line; deleting a
+breakdown also drops its cascaded items. Breakdowns are never sandboxed by planning
+mode, so their writes are always real.
 
 Totals come from the engine's `summariseBreakdowns` (in `packages/js-core`), which
 annualises every item with `@nest/plan`'s `annualCents`, sums per breakdown, and

@@ -283,11 +283,11 @@ function BudgetLineCard({
             {route && <RouteBadge route={route} />}
           </Group>
           <Group gap={6} wrap="nowrap">
-            <ForeignPrice line={line} />
             <MoneyText cents={line.amount_cents} size="xs" c="dimmed" />
             <Badge size="xs" variant="default">
               {formatFrequency(line.frequency, line.interval_count)}
             </Badge>
+            <ForeignPrice line={line} />
             <StartsBadge startsOn={startsOn} />
           </Group>
         </Stack>

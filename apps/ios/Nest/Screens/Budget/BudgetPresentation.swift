@@ -70,9 +70,9 @@ struct BudgetLineRow: Equatable, Identifiable, Sendable {
     /// The price as charged, for a line in another currency: `US$27.50`.
     var foreignPrice: String?
 
-    /// Any foreign price, the cadence, route and any start or stop day, as the row's subtitle reads them.
+    /// The cadence, route, any foreign price and any start or stop day, as the row's subtitle reads them.
     var subtitle: String {
-        [foreignPrice, cadence, route, lifespanNote].compactMap { $0 }.joined(separator: " · ")
+        [cadence, route, foreignPrice, lifespanNote].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// Any start or stop day alone: `Starts 10 Dec 2026`; `nil` with none.

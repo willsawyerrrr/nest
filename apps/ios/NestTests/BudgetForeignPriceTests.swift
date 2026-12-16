@@ -67,4 +67,13 @@ import Testing
         #expect(MoneyFormat.foreign(27_50, currency: "USD") == "USD 27.50")
         #expect(MoneyFormat.foreign(1_000_00, currency: "JPY") == "JPY 1,000")
     }
+
+    @Test func aForeignPriceFollowsTheCadenceAndRoute() {
+        var row = BudgetLineRow(
+            id: "l", name: "Claude", amountCents: 42_41, cadence: "Monthly", fortnightlyCents: 19_57,
+            route: "Joint")
+        row.foreignPrice = "USD 27.50"
+        row.startsOn = "2026-12-20"
+        #expect(row.subtitle == "Monthly · Joint · USD 27.50 · Starts 20 Dec 2026")
+    }
 }

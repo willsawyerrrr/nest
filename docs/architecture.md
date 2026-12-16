@@ -661,13 +661,16 @@ the workflow token is scoped `contents: read`:
   silence — on a PR that leaves `apps/ios/` untouched; `ci-status` treats that
   `skipped` as a pass for these two jobs only. See
   [`ios.md`](ios.md#ci).
+- **grafana** — platform's reusable `terraform-grafana.yml` over `grafana/`:
+  `fmt` and `validate`, then `plan` on pull requests and `apply` on pushes to
+  `main`. See [`operations.md`](operations.md#grafana-dashboards-and-alerts).
 
 A `ci-status` job `needs` every other job (`check`, `test-shard`, `test`,
-`functions`, `rls`, `changes`, `build-ios`, `build-macos`) and is the single
+`functions`, `grafana`, `rls`, `changes`, `build-ios`, `build-macos`) and is the single
 check the `Protect main` ruleset requires (the ruleset also requires a pull
 request, squash merges only, and blocks force pushes and deletion; admins
 bypass); it fails on any non-`success` result from
-`check` / `test-shard` / `test` / `functions` / `rls` / `changes`, and on any
+`check` / `test-shard` / `test` / `functions` / `grafana` / `rls` / `changes`, and on any
 result from `build-ios` / `build-macos` other than `success` or `skipped`.
 Unlike the four Linux jobs, `build-ios` and `build-macos` run on macOS
 runners several minutes slower than the rest of the pipeline; there is no fixed

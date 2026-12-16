@@ -227,6 +227,14 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             test
 
+  # Plans `grafana/` on pull requests and applies it on pushes to `main`.
+  grafana:
+    uses: willsawyerrrr/platform/.github/workflows/terraform-grafana.yml@main
+    with:
+      workspace: nest-grafana
+    secrets:
+      OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+
   rls:
     runs-on: ubuntu-latest
     services:
@@ -314,7 +322,7 @@ jobs:
   ci-status:
     name: CI Status
     if: ${{ always() }}
-    needs: [check, test-shard, test, functions, rls, changes, build-ios, build-macos]
+    needs: [check, test-shard, test, functions, grafana, rls, changes, build-ios, build-macos]
     runs-on: ubuntu-latest
     steps:
       # `build-ios` / `build-macos` are gated on `changes.outputs.ios`
@@ -338,6 +346,7 @@ jobs:
           require_success test-shard "${{ needs.test-shard.result }}"
           require_success test "${{ needs.test.result }}"
           require_success functions "${{ needs.functions.result }}"
+          require_success grafana "${{ needs.grafana.result }}"
           require_success rls "${{ needs.rls.result }}"
           require_success changes "${{ needs.changes.result }}"
           require_success_or_skipped build-ios "${{ needs.build-ios.result }}"

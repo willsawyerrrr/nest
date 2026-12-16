@@ -902,11 +902,13 @@ in Vercel: a CNAME to `dgfeittjtxjtgbretdkj.supabase.co` and the
 ## Hosting
 
 The remote MCP server is a second Vercel project, `nest-mcp`, Root Directory
-`packages/mcp`, custom domain `mcp.nest.willsawyerrrr.dev`, env `SUPABASE_URL`,
+`packages/mcp`, functions in `syd1` next to the Supabase database, custom
+domain `mcp.nest.willsawyerrrr.dev`, env `SUPABASE_URL`,
 `SUPABASE_ALTERNATE_URL`, and `SUPABASE_ANON_KEY` (see [`mcp.md`](mcp.md#remote-server)). The PWA project
 below is unaffected.
 
-Vercel project `nest` on the Pro plan, Root Directory `apps/pwa` (Vite preset).
+Vercel project `nest` on the Pro plan, Root Directory `apps/pwa` (Vite preset),
+region `syd1` next to the Supabase database.
 Prod deploys via the GitHub integration on merge to `main`; each PR gets a
 preview deployment. Custom domain `nest.willsawyerrrr.dev`.
 `apps/pwa/vercel.json` supplies the SPA fallback rewrite. Env vars:

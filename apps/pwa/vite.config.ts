@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
+import { faroSourcemaps } from './sourcemaps.ts'
 
 const underTest = Boolean(process.env.VITEST)
 
@@ -22,9 +23,13 @@ function commitSha(): string {
   }
 }
 
+const sha = commitSha()
+const faro = faroSourcemaps(process.env, 'nest-pwa', sha)
+
 export default defineConfig({
+  build: { sourcemap: faro.sourcemap },
   define: {
-    'import.meta.env.VITE_COMMIT_SHA': JSON.stringify(commitSha()),
+    'import.meta.env.VITE_COMMIT_SHA': JSON.stringify(sha),
     // Vercel's `production` / `preview` / `development`, for Faro's app environment.
     'import.meta.env.VITE_DEPLOYMENT_ENVIRONMENT': JSON.stringify(
       process.env.VERCEL_ENV ?? 'development',
@@ -43,6 +48,8 @@ export default defineConfig({
             strategies: 'injectManifest',
             srcDir: 'src',
             filename: 'sw.ts',
+            // Faro does not run in the worker, so it ships no source map.
+            injectManifest: { sourcemap: false },
             includeAssets: ['icon.svg', 'icon-app.svg', 'favicon-32.png', 'apple-touch-icon.png'],
             manifest: {
               name: 'nest',
@@ -65,6 +72,7 @@ export default defineConfig({
               ],
             },
           }),
+          ...faro.plugins,
         ]),
   ],
   test: {

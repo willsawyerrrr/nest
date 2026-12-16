@@ -925,3 +925,19 @@ navigation and fetch traces, versioned by `VITE_COMMIT_SHA` and tagged with
 the EOFY share token and auth tokens or codes in URLs are redacted before
 sending, and `traceparent` is sent only to `<VITE_SUPABASE_URL>/functions/v1/`,
 whose CORS allows it, so a PWA request and its edge function share one trace.
+
+Production builds upload the PWA's source maps to Faro so Frontend
+Observability shows stack traces against the original source
+(`apps/pwa/sourcemaps.ts`, `@grafana/faro-rollup-plugin`). It runs only when
+`VERCEL_ENV` is `production` and both `GRAFANA_SOURCEMAP_TOKEN` (a grafana.com
+access policy token with `sourcemaps:read`, `sourcemaps:write` and
+`sourcemaps:delete` on the stack) and `FARO_APP_ID` (the `nest-pwa` app's ID,
+under Frontend Observability → the app → Settings → Source Maps) are set, both
+Production-only Vercel env vars; otherwise the build emits no maps. The stack
+ID (`1964423`) and the `au-southeast-1` source map API are fixed in the module.
+Vite emits hidden maps (no `sourceMappingURL`), the plugin prefixes each chunk
+with a bundle ID global that the Web SDK sends as `app.bundleId` and uploads
+the maps under that ID, and every `.map` is then deleted from `dist`, so none
+is deployed. A failed upload is logged and never
+fails the deploy; a successful one logs `[Faro] Uploaded sourcemaps: ...`.
+Uploaded bundles are listed under the app's Settings → Source Maps.

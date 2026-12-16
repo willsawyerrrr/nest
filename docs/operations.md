@@ -253,7 +253,9 @@ off in its settings.
   manually with `gh workflow run "Deploy iOS"`.
   - The build embeds the share extension (`dev.willsawyerrrr.nest.share-extension`,
     App Group `group.dev.willsawyerrrr.nest`); the export's automatic signing
-    registers both with the same API key, so nothing is set up by hand.
+    registers both with the same API key. The notification content extension's
+    App ID (`dev.willsawyerrrr.nest.notification-content`) has the same App Group
+    assigned in the developer portal, which automatic signing cannot do.
   - The archive is unsigned and only `xcodebuild -exportArchive` signs, using
     the team's one cloud-managed Apple Distribution certificate. Archiving under
     automatic signing needs an Apple Development certificate, which each

@@ -415,8 +415,9 @@ a draft deduction to review.
   same activation rule, inbox copy, and result messages, offered in the macOS
   share menu. Once a file is saved it opens the containing app
   (`NSWorkspace.openApplication`), which takes the files as it becomes active.
-- **App Group.** `group.dev.willsawyerrrr.nest`, in `Nest.entitlements` and
-  `ShareExtension.entitlements`. The native Mac app uses the team-prefixed
+- **App Group.** `group.dev.willsawyerrrr.nest`, in `Nest.entitlements`,
+  `ShareExtension.entitlements` and `NotificationContent.entitlements` (the last
+  for [telemetry](#telemetry) only). The native Mac app uses the team-prefixed
   `8558CXPT9G.dev.willsawyerrrr.nest` in `NestMac/Nest.entitlements` and
   `ShareExtensionMac/ShareExtension.entitlements`, authorised by its Developer ID
   profiles.
@@ -530,11 +531,12 @@ compiles only the data-layer files it needs (`SupabaseConfig`, `Data/Models`,
 `Data/TaxModels`, `Data/NestError`, `Data/Logging`, `Data/SupabaseAPI`), the
 review files and `Telemetry/`, listed in `project.yml`.
 
-**Session.** The app stays the single session owner. The extension's only
-entitlement is `keychain-access-groups` holding the app's default group
+**Session.** The app stays the single session owner. The extension's
+`keychain-access-groups` entitlement holds the app's default group
 (`$(AppIdentifierPrefix)dev.willsawyerrrr.nest`), so its default
-`KeychainLocalStorage` reads, and updates in place, the item the app writes; it
-needs no App Group. Its `AuthClient` (`NotificationContent/SharedSession.swift`)
+`KeychainLocalStorage` reads, and updates in place, the item the app writes. Its
+App Group (`group.dev.willsawyerrrr.nest`) carries only its buffered
+[telemetry](#telemetry). Its `AuthClient` (`NotificationContent/SharedSession.swift`)
 runs no auto-refresh loop and refreshes only when a request finds the access
 token expired. Its storage, `SharedSessionStorage`, passes reads and writes
 through and drops deletes. Why this shape:
@@ -578,16 +580,10 @@ configuration. An empty `TelemetryEndpoint` Info.plist property turns export off
 | `NestMac`             | `macos`                    | `NestApp.init`, uploading the App Group buffer             |
 | `ShareExtension`      | `ios-share`                | `ShareViewController.viewDidLoad`, buffering to the group  |
 | `ShareExtensionMac`   | `macos-share`              | `ShareViewController.viewDidLoad`, buffering to the group  |
-| `NotificationContent` | `ios-notification-content` | `NotificationViewController.didReceive`, inert (see below) |
+| `NotificationContent` | `ios-notification-content` | `NotificationViewController.didReceive`, buffering         |
 
 Extensions buffer records in the App Group (`ShareInbox.appGroupIdentifier`);
 the app uploads the buffer at launch and on every return to the foreground. The
-notification content extension holds no App Group, so its bootstrap finds no
-container and records nothing: the export's automatic signing with the App Store
-Connect API key cannot assign an App Group to its App ID. Assigning
-`group.dev.willsawyerrrr.nest` to `dev.willsawyerrrr.nest.notification-content`
-in the developer portal and adding the group to `NotificationContent.entitlements`
-turns it on. The
 resource also carries `service.namespace=nest`, `deployment.environment`
 (`development` in Debug, else `production`) and `service.version`
 (`CFBundleShortVersionString (CFBundleVersion)`).
@@ -616,10 +612,9 @@ use this app on either platform. Per Apple's App Intents documentation, an
 `AppShortcutsProvider` needs no entitlement: a free personal team covers
 compile, Simulator, on-device install (7-day provisioning), a local `NestMac`
 build, and the App Shortcut reaching the Shortcuts app and Spotlight
-on both platforms. (The share extension is the exception: its App Group
-needs the paid team to register, so sharing into Nest runs on TestFlight builds.
-The notification content extension needs no App Group: its only entitlement is
-the keychain access group the app already holds.)
+on both platforms. (The share and notification content extensions are the
+exception: their App Group needs the paid team to register, so they run on
+TestFlight builds.)
 `com.apple.developer.siri` is the legacy SiriKit /
 Apple-Intelligence-schema entitlement, which this app uses neither of.
 
@@ -770,4 +765,4 @@ as a pass rather than waiting forever on a check that never ran. See
 
 ## Deployment
 
-`.github/workflows/deploy-ios.yml` archives the `Nest` scheme unsigned, signs it at export with the team's cloud-managed distribution certificate, and uploads it to TestFlight on every merge to `main` that touches `apps/ios/**`. The archive embeds the share extension and the notification content extension, so the export's automatic signing (`-allowProvisioningUpdates`, with the App Store Connect API key) also registers their App IDs, the `group.dev.willsawyerrrr.nest` App Group, and their profiles. See [`operations.md`](operations.md#deployment).
+`.github/workflows/deploy-ios.yml` archives the `Nest` scheme unsigned, signs it at export with the team's cloud-managed distribution certificate, and uploads it to TestFlight on every merge to `main` that touches `apps/ios/**`. The archive embeds the share extension and the notification content extension, so the export's automatic signing (`-allowProvisioningUpdates`, with the App Store Connect API key) also registers their App IDs, the `group.dev.willsawyerrrr.nest` App Group, and their profiles. It cannot assign the group to an existing App ID, so `dev.willsawyerrrr.nest.notification-content` has it assigned in the developer portal. See [`operations.md`](operations.md#deployment).

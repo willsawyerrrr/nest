@@ -38,6 +38,7 @@ export function setUpTelemetry(env: NodeJS.ProcessEnv): (() => Promise<void>) | 
     'service.namespace': 'nest',
     'service.name': 'mcp-server',
     'deployment.environment': env.VERCEL_ENV ?? 'development',
+    'deployment.environment.name': env.VERCEL_ENV ?? 'development',
     ...(env.VERCEL_GIT_COMMIT_SHA ? { 'service.version': env.VERCEL_GIT_COMMIT_SHA } : {}),
   })
   context.setGlobalContextManager(new AsyncLocalStorageContextManager())
@@ -76,6 +77,31 @@ export const log = {
   error: (message: string, attributes?: Attributes) => emit('error', message, attributes),
 }
 
+/**
+ * Exports, without writing to the console, one `request completed` record for a
+ * request: method, path (the route; every reachable path is fixed), status and
+ * duration, never the query, headers or body.
+ */
+function logRequest(method: string, path: string, status: number, durationMs: number): void {
+  const [severityNumber, severityText] =
+    status >= 500
+      ? [SeverityNumber.ERROR, 'ERROR']
+      : status >= 400
+        ? [SeverityNumber.WARN, 'WARN']
+        : [SeverityNumber.INFO, 'INFO']
+  logs.getLogger('nest-mcp').emit({
+    severityNumber,
+    severityText,
+    body: 'request completed',
+    attributes: {
+      'http.request.method': method,
+      'http.route': path,
+      'http.response.status_code': status,
+      duration_ms: Math.round(durationMs),
+    },
+  })
+}
+
 /** The JSON-RPC method and tool a request calls, read from a copy of its body. */
 async function rpcAttributes(request: Request): Promise<Attributes> {
   if (request.method !== 'POST') return {}
@@ -92,9 +118,9 @@ async function rpcAttributes(request: Request): Promise<Attributes> {
 
 /**
  * Wraps `handler` in a server span per request, continuing an incoming
- * `traceparent`, and hands the flush of that request's spans and logs to
- * `waitUntil` once the response is ready. A thrown error is recorded, logged
- * and rethrown.
+ * `traceparent`, logs one `request completed` record per request, and hands the
+ * flush of that request's spans and logs to `waitUntil` once the response is
+ * ready. A thrown error is recorded, logged and rethrown.
  */
 export function instrument(
   handler: Handler,
@@ -102,6 +128,7 @@ export function instrument(
   waitUntil: (promise: Promise<unknown>) => void,
 ): Handler {
   return async (request) => {
+    const start = performance.now()
     const { pathname } = new URL(request.url)
     const parent = propagation.extract(context.active(), Object.fromEntries(request.headers))
     const span = tracer().startSpan(
@@ -116,21 +143,27 @@ export function instrument(
       },
       parent,
     )
+    const active = trace.setSpan(parent, span)
+    let status = 500
     try {
-      const response = await context.with(trace.setSpan(parent, span), () => handler(request))
+      const response = await context.with(active, () => handler(request))
+      status = response.status
       span.setAttribute('http.response.status_code', response.status)
       if (response.status >= 500) span.setStatus({ code: SpanStatusCode.ERROR })
       return response
     } catch (error) {
       span.recordException(error as Error)
       span.setStatus({ code: SpanStatusCode.ERROR })
-      context.with(trace.setSpan(parent, span), () =>
+      context.with(active, () =>
         log.error('Request failed', {
           'exception.message': error instanceof Error ? error.message : String(error),
         }),
       )
       throw error
     } finally {
+      context.with(active, () =>
+        logRequest(request.method, pathname, status, performance.now() - start),
+      )
       span.end()
       waitUntil(flush())
     }

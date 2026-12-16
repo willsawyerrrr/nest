@@ -134,7 +134,8 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   system (custom brand/semantic colour scales, shared primitives, tokenised
   charts — see [`docs/design-system.md`](docs/design-system.md)). The primary
   device is the native iPhone app.
-- Frontend hosting: Vercel (Root Directory `apps/pwa`, Vite preset); auto-deploy
+- Frontend hosting: Vercel (Root Directory `apps/pwa`, Vite preset, region
+  `syd1` next to the Supabase database); auto-deploy
   on merge to `main`, preview deploys per PR.
 - Auth: Supabase Auth via Google OAuth (consent screen published).
 - Language: Swift for the native app; TypeScript across PWA and edge functions; tax engine is a shared

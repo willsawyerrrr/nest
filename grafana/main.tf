@@ -45,3 +45,13 @@ module "service" {
   kind              = each.value
   folder_uid        = "services"
 }
+
+module "app" {
+  source = "git::https://github.com/willsawyerrrr/platform.git//terraform/modules/grafana-app?ref=main"
+
+  service_namespace = "nest"
+  title             = "Nest"
+  services          = local.services
+  faro_app          = { name = "nest-pwa", id = "741" }
+  folder_uid        = "services"
+}

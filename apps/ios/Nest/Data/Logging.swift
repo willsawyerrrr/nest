@@ -20,7 +20,7 @@ extension Log {
         if let error = error as? NestError { return error.logAttributes }
         let bridged = error as NSError
         return [
-            "exception.type": .string(String(reflecting: type(of: error))),
+            "exception.type": .string(error.exportType),
             "error.domain": .string(bridged.domain),
             "error.code": .int(bridged.code),
         ]

@@ -1,3 +1,4 @@
+import CloudKit
 import Foundation
 import OpenTelemetryApi
 import os
@@ -35,7 +36,8 @@ public struct Log: Sendable {
     emit(message, attributes, .error, .warn)
   }
 
-  /// Logs at error severity, adding `exception.type` and `exception.message` when `error` is given.
+  /// Logs at error severity, adding `exception.type` and `exception.message` (`exportDescription`) when `error`
+  /// is given.
   public func error(_ message: String, error: (any Error)? = nil, attributes: Attributes = [:]) {
     emit(message, attributes.merging(Self.exceptionAttributes(error)) { current, _ in current }, .error, .error)
   }
@@ -71,8 +73,8 @@ public struct Log: Sendable {
   static func exceptionAttributes(_ error: (any Error)?) -> Attributes {
     guard let error else { return [:] }
     return [
-      "exception.type": .string(String(reflecting: type(of: error))),
-      "exception.message": .string(String(describing: error)),
+      "exception.type": .string(error.exportType),
+      "exception.message": .string(error.exportDescription),
     ]
   }
 
@@ -87,5 +89,79 @@ public struct Log: Sendable {
       _ = builder.setSpanContext(context)
     }
     builder.emit()
+  }
+}
+
+/// An error whose `safeDescription` telemetry exports in place of its domain and code.
+public protocol SafelyDescribedError: Error {
+  /// Text safe to export: never personal data, identifiers, URLs, tokens or server messages.
+  var safeDescription: String { get }
+}
+
+extension Error {
+  /// The error's type name, e.g. `MyApp.SyncError`.
+  var exportType: String {
+    String(reflecting: type(of: self))
+  }
+
+  /// What telemetry exports for this error, never its description or `userInfo`: `safeDescription` for a
+  /// `SafelyDescribedError`; for a `CKError`, its code and partial errors' codes counted, never their item IDs
+  /// (e.g. `CKError 2 partialFailure {CKError 11 unknownItem ×2}`); else `<domain> <code>`.
+  var exportDescription: String {
+    if let error = self as? any SafelyDescribedError { return error.safeDescription }
+    guard let error = self as? CKError else {
+      let error = self as NSError
+      return "\(error.domain) \(error.code)"
+    }
+    var text = "CKError \(error.code.rawValue) \(error.code.exportName)"
+    if let retryAfter = error.retryAfterSeconds { text += " retry after \(Int(retryAfter))s" }
+    if error.code == .partialFailure, let failures = error.partialErrorsByItemID {
+      let counts = Dictionary(grouping: failures.values.map(\.exportDescription), by: \.self)
+      text += " {" + counts.keys.sorted().map { "\($0) ×\(counts[$0]!.count)" }.joined(separator: "; ") + "}"
+    }
+    return text
+  }
+}
+
+extension CKError.Code {
+  fileprivate var exportName: String {
+    switch self {
+    case .internalError: "internalError"
+    case .partialFailure: "partialFailure"
+    case .networkUnavailable: "networkUnavailable"
+    case .networkFailure: "networkFailure"
+    case .badContainer: "badContainer"
+    case .serviceUnavailable: "serviceUnavailable"
+    case .requestRateLimited: "requestRateLimited"
+    case .missingEntitlement: "missingEntitlement"
+    case .notAuthenticated: "notAuthenticated"
+    case .permissionFailure: "permissionFailure"
+    case .unknownItem: "unknownItem"
+    case .invalidArguments: "invalidArguments"
+    case .serverRecordChanged: "serverRecordChanged"
+    case .serverRejectedRequest: "serverRejectedRequest"
+    case .assetFileNotFound: "assetFileNotFound"
+    case .assetFileModified: "assetFileModified"
+    case .incompatibleVersion: "incompatibleVersion"
+    case .constraintViolation: "constraintViolation"
+    case .operationCancelled: "operationCancelled"
+    case .changeTokenExpired: "changeTokenExpired"
+    case .batchRequestFailed: "batchRequestFailed"
+    case .zoneBusy: "zoneBusy"
+    case .badDatabase: "badDatabase"
+    case .quotaExceeded: "quotaExceeded"
+    case .zoneNotFound: "zoneNotFound"
+    case .limitExceeded: "limitExceeded"
+    case .userDeletedZone: "userDeletedZone"
+    case .tooManyParticipants: "tooManyParticipants"
+    case .alreadyShared: "alreadyShared"
+    case .referenceViolation: "referenceViolation"
+    case .managedAccountRestricted: "managedAccountRestricted"
+    case .participantMayNeedVerification: "participantMayNeedVerification"
+    case .serverResponseLost: "serverResponseLost"
+    case .assetNotAvailable: "assetNotAvailable"
+    case .accountTemporarilyUnavailable: "accountTemporarilyUnavailable"
+    default: "code\(rawValue)"
+    }
   }
 }

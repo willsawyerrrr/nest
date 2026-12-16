@@ -35,7 +35,8 @@ public enum Telemetry {
   /// Starts exporting from the app, and uploads records buffered by its extensions when `appGroup` is set.
   ///
   /// Flushes when the app enters the background (iOS, inside a background task) or terminates
-  /// (macOS), and uploads the extension buffer at launch and on every return to the foreground.
+  /// (macOS), uploads the extension buffer at launch and on every return to the foreground, and reports MetricKit
+  /// diagnostics (`CrashReporting`).
   /// - Parameters:
   ///   - namespace: The repo name, e.g. `nest`; the relay rejects namespaces it does not allow-list.
   ///   - service: The component, e.g. `ios` or `macos`.
@@ -56,6 +57,9 @@ public enum Telemetry {
     guard installed else { return }
     observeLifecycle()
     uploadBuffer()
+    #if canImport(MetricKit)
+      CrashReporting.start()
+    #endif
   }
 
   /// Starts appending the extension's records to its App Group buffer, for the host app to upload.

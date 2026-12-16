@@ -55,7 +55,8 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   app's next foreground, deleting each file only once it is queued.
   See [`docs/ios.md`](docs/ios.md#share-extension). The native apps and their
   extensions export logs and traces (namespace `nest`) to Grafana Cloud through
-  the telemetry relay, extensions via the App Group; see
+  the telemetry relay, extensions via the App Group, and the apps report
+  MetricKit crashes and hangs; see
   [`docs/ios.md`](docs/ios.md#telemetry). The PWA (installed via
   Safari on iOS, or the browser on web) stays in service alongside it, serving
   every screen. The native Mac app ships

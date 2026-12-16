@@ -177,7 +177,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.willsawyerrrr.nest.notification-content
         PRODUCT_NAME: NotificationContent
-        # Holds only the app's keychain group, to read and update its session.
+        # The app's keychain group, to read and update its session, and its App
+        # Group, to buffer telemetry for the app to upload.
         CODE_SIGN_ENTITLEMENTS: NotificationContent/NotificationContent.entitlements
         DEVELOPMENT_TEAM: 8558CXPT9G
         APPLICATION_EXTENSION_API_ONLY: true

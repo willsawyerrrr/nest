@@ -91,6 +91,7 @@ describe('instrument', () => {
     expect(server.attributes['mcp.tool.name']).toBe('list_members')
     expect(client.spanContext().traceId).toBe(TRACE_ID)
     expect(client.attributes['url.path']).toBe('/rest/v1/members')
+    expect(client.attributes['peer.service']).toBe('db.example')
     expect(sent[0]).toBe(`00-${TRACE_ID}-${client.spanContext().spanId}-01`)
   })
 

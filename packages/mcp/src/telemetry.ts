@@ -180,8 +180,9 @@ export function instrument(
 
 /**
  * `fetch` that records a client span and sends its `traceparent`, so the
- * Supabase API and edge function spans join the request's trace. Without a
- * registered tracer and propagator it is plain `fetch`.
+ * Supabase API and edge function spans join the request's trace. The span's
+ * `peer.service` (the host) names the dependency on Grafana's service map.
+ * Without a registered tracer and propagator it is plain `fetch`.
  */
 export const tracedFetch: typeof fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : input)
@@ -191,6 +192,7 @@ export const tracedFetch: typeof fetch = async (input, init) => {
     attributes: {
       'http.request.method': method,
       'server.address': url.hostname,
+      'peer.service': url.hostname,
       'url.path': url.pathname,
     },
   })

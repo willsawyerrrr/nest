@@ -27,6 +27,20 @@ const SEVERITY: Record<Level, SeverityNumber> = {
 const tracer = () => trace.getTracer('nest-mcp')
 
 /**
+ * Resource attributes identifying this process. On Vercel, `cloud.platform` is
+ * `aws_lambda`, the platform Vercel Functions run on, so Grafana Application
+ * Observability recognises the service as serverless.
+ */
+export const resourceAttributes = (env: NodeJS.ProcessEnv): Attributes => ({
+  'service.namespace': 'nest',
+  'service.name': 'mcp-server',
+  'deployment.environment': env.VERCEL_ENV ?? 'development',
+  'deployment.environment.name': env.VERCEL_ENV ?? 'development',
+  ...(env.VERCEL_GIT_COMMIT_SHA ? { 'service.version': env.VERCEL_GIT_COMMIT_SHA } : {}),
+  ...(env.VERCEL ? { 'cloud.platform': 'aws_lambda' } : {}),
+})
+
+/**
  * Sets up OpenTelemetry logs and traces exported over OTLP/HTTP protobuf to
  * `OTEL_EXPORTER_OTLP_ENDPOINT` (with `OTEL_EXPORTER_OTLP_HEADERS`, which the
  * exporters read themselves), and returns a function that flushes both.
@@ -34,13 +48,7 @@ const tracer = () => trace.getTracer('nest-mcp')
  */
 export function setUpTelemetry(env: NodeJS.ProcessEnv): (() => Promise<void>) | null {
   if (!env.OTEL_EXPORTER_OTLP_ENDPOINT?.trim()) return null
-  const resource = resourceFromAttributes({
-    'service.namespace': 'nest',
-    'service.name': 'mcp-server',
-    'deployment.environment': env.VERCEL_ENV ?? 'development',
-    'deployment.environment.name': env.VERCEL_ENV ?? 'development',
-    ...(env.VERCEL_GIT_COMMIT_SHA ? { 'service.version': env.VERCEL_GIT_COMMIT_SHA } : {}),
-  })
+  const resource = resourceFromAttributes(resourceAttributes(env))
   context.setGlobalContextManager(new AsyncLocalStorageContextManager())
   propagation.setGlobalPropagator(new W3CTraceContextPropagator())
   const tracerProvider = new TracerProvider({

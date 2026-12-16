@@ -48,7 +48,9 @@ registration); the MCP server is only a resource server.
   (`apps/pwa/src/routes/OAuthConsentSection.tsx`) to approve or deny the app;
   signing in to Nest first returns there.
 - Deploy: Vercel project with Root Directory `packages/mcp`, entry
-  `src/vercel.ts` bundled over the `api/index.ts` stub by `pnpm run build:vercel`, rewrites in `vercel.json`, custom domain
+  `src/vercel.ts` bundled over the `api/index.ts` stub by `pnpm run build:vercel`
+  (`api/tsconfig.json` drops the package's Node types for Vercel's transpile of the
+  bundle, which can't resolve `@types/node` from its temporary config), rewrites in `vercel.json`, custom domain
   `mcp.nest.willsawyerrrr.dev`. Env: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and
   optionally `SUPABASE_ALTERNATE_URL` (another URL serving the same project,
   whose issuer is trusted too) and `MCP_ORIGIN` (defaults to the custom domain; set it on previews).

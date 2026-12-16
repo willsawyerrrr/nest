@@ -178,22 +178,61 @@ export function instrument(
   }
 }
 
+/** Supabase prefixes whose paths are fixed: table, RPC, auth endpoint and function names. */
+const FIXED_PREFIXES = ['/rest/v1/', '/auth/v1/', '/functions/v1/']
+
+/** Storage action segments that precede an object's bucket. */
+const STORAGE_ACTIONS = new Set([
+  'sign',
+  'public',
+  'authenticated',
+  'info',
+  'list',
+  'upload',
+  'move',
+  'copy',
+])
+
+/**
+ * The route template of a Supabase request path: fixed paths as they are, a
+ * Storage object path up to its bucket with the object path as `{path}`
+ * (object paths hold household and record IDs), and `null` for any other path,
+ * which may hold IDs.
+ */
+export function routeTemplate(pathname: string): string | null {
+  if (FIXED_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return pathname
+  const storage = '/storage/v1/object'
+  if (pathname !== storage && !pathname.startsWith(`${storage}/`)) return null
+  const segments = pathname
+    .slice(storage.length + 1)
+    .split('/')
+    .filter(Boolean)
+  const kept: string[] = []
+  while (segments.length > 0 && STORAGE_ACTIONS.has(segments[0]!)) kept.push(segments.shift()!)
+  if (segments.length > 0) kept.push(segments.shift()!)
+  if (segments.length > 0) kept.push('{path}')
+  return [storage, ...kept].join('/')
+}
+
 /**
  * `fetch` that records a client span and sends its `traceparent`, so the
- * Supabase API and edge function spans join the request's trace. The span's
- * `peer.service` (the host) names the dependency on Grafana's service map.
- * Without a registered tracer and propagator it is plain `fetch`.
+ * Supabase API and edge function spans join the request's trace. The span is
+ * named `<METHOD> <route template>` (see `routeTemplate`), else `<METHOD> <host>`,
+ * never the raw path or query string, so span metrics get one series per
+ * route; its `peer.service` (the host) names the dependency on Grafana's
+ * service map. Without a registered tracer and propagator it is plain `fetch`.
  */
 export const tracedFetch: typeof fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : input)
   const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
-  const span = tracer().startSpan(`${method} ${url.pathname}`, {
+  const template = routeTemplate(url.pathname)
+  const span = tracer().startSpan(`${method} ${template ?? url.hostname}`, {
     kind: SpanKind.CLIENT,
     attributes: {
       'http.request.method': method,
       'server.address': url.hostname,
       'peer.service': url.hostname,
-      'url.path': url.pathname,
+      ...(template ? { 'url.template': template } : {}),
     },
   })
   const headers = new Headers(

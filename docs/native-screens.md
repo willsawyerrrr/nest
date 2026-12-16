@@ -201,8 +201,8 @@ Both screens edit as the PWA does, inline in place of the row
   rate, a **Currency** picker (AUD first, then each rate's currency) sits before
   the amount, whose prefix becomes the currency code, and a note under it gives
   the converted figure and the rate's day ("About $42.41, at the rate on 15 Dec
-  2026."). A foreign line's row subtitle leads with its price
-  (`USD 27.50`). Writes carry `foreign_currency` and
+  2026."). A foreign line's row subtitle shows its price (`USD 27.50`) after
+  its cadence and route, so the details every line has stay aligned. Writes carry `foreign_currency` and
   `foreign_amount_cents`; an update of a foreign line omits `amount_cents`,
   leaving the conversion to the database, and choosing AUD clears the foreign
   price.

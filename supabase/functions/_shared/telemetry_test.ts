@@ -1,4 +1,5 @@
 import { assertEquals } from '@std/assert'
+import { SeverityNumber } from '@opentelemetry/api'
 import { ExportResultCode } from '@opentelemetry/core'
 import {
   BatchLogRecordProcessor,
@@ -11,6 +12,7 @@ import {
   createProviders,
   log,
   parseHeaders,
+  requestCompleted,
   SerialFlushLogRecordProcessor,
   withTelemetry,
 } from './telemetry.ts'
@@ -48,9 +50,13 @@ Deno.test('withTelemetry exports the span and its log records through its own pr
   const [span] = spans.getFinishedSpans()
   assertEquals(span.name, 'probe')
   assertEquals(span.attributes['http.response.status_code'], 204)
-  const [record] = logs.getFinishedLogRecords()
-  assertEquals(record.body, 'handled')
-  assertEquals(record.spanContext?.traceId, span.spanContext().traceId)
+  const [handled, completed] = logs.getFinishedLogRecords()
+  assertEquals(handled.body, 'handled')
+  assertEquals(handled.spanContext?.traceId, span.spanContext().traceId)
+  assertEquals(completed.body, 'request completed')
+  assertEquals(completed.spanContext?.spanId, span.spanContext().spanId)
+  assertEquals(completed.attributes['http.route'], '/probe')
+  assertEquals(completed.attributes['http.response.status_code'], 204)
 })
 
 Deno.test('withTelemetry warns when an export fails and still responds', async () => {
@@ -102,4 +108,23 @@ Deno.test('SerialFlushLogRecordProcessor exports records emitted during an in-fl
   await Promise.all([first, second])
   assertEquals(exported, ['first', 'second'])
   await provider.shutdown()
+})
+
+Deno.test('requestCompleted grades severity by status and rounds the duration', () => {
+  assertEquals(requestCompleted('POST', '/changelog', 200, 12.6), {
+    severityNumber: SeverityNumber.INFO,
+    severityText: 'INFO',
+    body: 'request completed',
+    attributes: {
+      'http.request.method': 'POST',
+      'http.route': '/changelog',
+      'http.response.status_code': 200,
+      duration_ms: 13,
+    },
+  })
+  assertEquals(requestCompleted('GET', '/x', 404, 1).severityText, 'WARN')
+  assertEquals(requestCompleted('GET', '/x', 503, 1).severityText, 'ERROR')
+  const thrown = requestCompleted('GET', '/x', undefined, 1)
+  assertEquals(thrown.severityText, 'ERROR')
+  assertEquals('http.response.status_code' in thrown.attributes!, false)
 })

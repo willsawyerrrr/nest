@@ -10,6 +10,7 @@ import {
   type Attributes,
   type Context,
   context,
+  type LogRecord,
   propagation,
   SeverityNumber,
   SpanKind,
@@ -154,6 +155,35 @@ export class SerialFlushLogRecordProcessor implements LogRecordProcessor {
   }
 }
 
+/**
+ * The `request completed` log record for a request to `route`: `INFO`, `WARN`
+ * for a 4xx `status`, `ERROR` for a 5xx one or none (a thrown error). It never
+ * carries the query string, headers or body.
+ */
+export function requestCompleted(
+  method: string,
+  route: string,
+  status: number | undefined,
+  durationMs: number,
+): LogRecord {
+  const level: Level = status === undefined || status >= 500
+    ? 'error'
+    : status >= 400
+    ? 'warn'
+    : 'info'
+  return {
+    severityNumber: SEVERITY[level],
+    severityText: level.toUpperCase(),
+    body: 'request completed',
+    attributes: {
+      'http.request.method': method,
+      'http.route': route,
+      ...(status === undefined ? {} : { 'http.response.status_code': status }),
+      duration_ms: Math.round(durationMs),
+    },
+  }
+}
+
 /** An error's message; the SDK's providers reject with an array of their processors' errors. */
 function errorMessage(error: unknown): string {
   if (Array.isArray(error)) return error.map(errorMessage).join('; ')
@@ -204,7 +234,8 @@ export const log = {
 
 /**
  * Wrap a `Deno.serve` handler in a server span named `name`, continuing the
- * caller's `traceparent`. The span and any logs are flushed after the response
+ * caller's `traceparent`, and export a `request completed` log record in that
+ * span (see `requestCompleted`). The span and any logs are flushed after the response
  * through `EdgeRuntime.waitUntil`, or awaited outside the Edge Runtime; a failed
  * flush logs one `console.warn`. A thrown error is recorded on the span and
  * rethrown. `providers` defaults to those configured by the environment.
@@ -217,6 +248,7 @@ export function withTelemetry(
   return async (request) => {
     const telemetry = (active = providers())
     if (!telemetry) return await handler(request)
+    const started = performance.now()
     const parent = propagation.extract(context.active(), Object.fromEntries(request.headers))
     const span = telemetry.tracer.getTracer('nest').startSpan(name, {
       kind: SpanKind.SERVER,
@@ -226,19 +258,23 @@ export function withTelemetry(
         'url.path': new URL(request.url).pathname,
       },
     }, parent)
+    const spanContext = trace.setSpan(parent, span)
+    let status: number | undefined
     try {
-      const response = await context.with(
-        trace.setSpan(parent, span),
-        () => Promise.resolve(handler(request)),
-      )
-      span.setAttribute('http.response.status_code', response.status)
-      if (response.status >= 500) span.setStatus({ code: SpanStatusCode.ERROR })
+      const response = await context.with(spanContext, () => Promise.resolve(handler(request)))
+      status = response.status
+      span.setAttribute('http.response.status_code', status)
+      if (status >= 500) span.setStatus({ code: SpanStatusCode.ERROR })
       return response
     } catch (error) {
       span.recordException(error as Error)
       span.setStatus({ code: SpanStatusCode.ERROR })
       throw error
     } finally {
+      telemetry.logger.getLogger('nest').emit({
+        ...requestCompleted(request.method, `/${name}`, status, performance.now() - started),
+        context: spanContext,
+      })
       span.end()
       const flush = Promise.all([telemetry.tracer.forceFlush(), telemetry.logger.forceFlush()])
         .catch((error) => console.warn('Telemetry flush failed:', errorMessage(error)))

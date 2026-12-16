@@ -827,7 +827,12 @@ request, continuing an incoming `traceparent` (the PWA's and the MCP server's
 calls), and exports it with the request's `log` lines to Grafana Cloud over
 OTLP/HTTP protobuf, flushed after the response through `EdgeRuntime.waitUntil`.
 Each log line carries its request's trace and span IDs and is also written to
-the console, so Supabase's own function logs keep every line. The resource is
+the console, so Supabase's own function logs keep every line. Every request
+also exports one `request completed` record (platform `docs/telemetry.md`):
+`INFO`, `WARN` for a 4xx status, `ERROR` for a 5xx or thrown error, with
+`http.request.method`, `http.route` (`/<function>`),
+`http.response.status_code` and `duration_ms`; it goes to Grafana only, not
+the console. The resource is
 `service.namespace=nest`, `service.name=edge-functions`, and
 `deployment.environment` `production` for the hosted project, else
 `development`. Hosted Supabase gives no way to configure Deno's built-in
@@ -854,8 +859,8 @@ emitted during another request's flush still leaves with its own.
 View the data in Grafana: traces in Explore → Tempo
 (`{resource.service.namespace="nest" && resource.service.name="edge-functions"}`,
 one span per request named after its function), and logs in Explore → Loki
-(`{service_namespace="nest", service_name="edge-functions"}`), each linking to
-its trace.
+(`{service_namespace="nest", service_name="edge-functions"}`, or
+`|= "request completed"` for the per-request lines), each linking to its trace.
 
 ## Grafana dashboards and alerts
 

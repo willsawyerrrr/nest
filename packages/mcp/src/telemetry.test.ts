@@ -1,27 +1,40 @@
-import { context, propagation, trace } from '@opentelemetry/api'
+import { context, logs, propagation, SeverityNumber, trace } from '@opentelemetry/api'
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
 import { W3CTraceContextPropagator } from '@opentelemetry/core'
+import {
+  InMemoryLogRecordExporter,
+  LoggerProvider,
+  SimpleLogRecordProcessor,
+} from '@opentelemetry/sdk-logs'
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { instrument, setUpTelemetry, tracedFetch } from './telemetry.ts'
 
 const exporter = new InMemorySpanExporter()
+const logExporter = new InMemoryLogRecordExporter()
 
 beforeAll(() => {
   context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable())
   propagation.setGlobalPropagator(new W3CTraceContextPropagator())
+  logs.setGlobalLoggerProvider(
+    new LoggerProvider({ processors: [new SimpleLogRecordProcessor({ exporter: logExporter })] }),
+  )
   trace.setGlobalTracerProvider(
     new TracerProvider({ spanProcessors: [new SimpleSpanProcessor({ exporter })] }),
   )
 })
 
 afterAll(() => {
+  logs.disable()
   trace.disable()
   propagation.disable()
   context.disable()
 })
 
-beforeEach(() => exporter.reset())
+beforeEach(() => {
+  exporter.reset()
+  logExporter.reset()
+})
 
 const TRACE_ID = '0af7651916cd43dd8448eb211c80319c'
 
@@ -66,5 +79,42 @@ describe('instrument', () => {
     expect(client.spanContext().traceId).toBe(TRACE_ID)
     expect(client.attributes['url.path']).toBe('/rest/v1/members')
     expect(sent[0]).toBe(`00-${TRACE_ID}-${client.spanContext().spanId}-01`)
+  })
+
+  it('logs each request in its span without the query string', async () => {
+    const handler = instrument(
+      async () => new Response('missing', { status: 404 }),
+      async () => {},
+      (promise) => void promise,
+    )
+    await handler(new Request('https://mcp.example/mcp?token=secret'))
+
+    const [record] = logExporter.getFinishedLogRecords()
+    const [server] = exporter.getFinishedSpans()
+    expect(record!.body).toBe('request completed')
+    expect(record!.severityNumber).toBe(SeverityNumber.WARN)
+    expect(record!.attributes).toMatchObject({
+      'http.request.method': 'GET',
+      'http.route': '/mcp',
+      'http.response.status_code': 404,
+    })
+    expect(record!.attributes['duration_ms']).toBeTypeOf('number')
+    expect(JSON.stringify(record!.attributes)).not.toContain('secret')
+    expect(record!.spanContext?.spanId).toBe(server!.spanContext().spanId)
+  })
+
+  it('logs a thrown error as a failed request', async () => {
+    const handler = instrument(
+      async () => {
+        throw new Error('boom')
+      },
+      async () => {},
+      (promise) => void promise,
+    )
+    await expect(handler(new Request('https://mcp.example/mcp'))).rejects.toThrow('boom')
+
+    const record = logExporter.getFinishedLogRecords().find((r) => r.body === 'request completed')
+    expect(record!.severityNumber).toBe(SeverityNumber.ERROR)
+    expect(record!.attributes['http.response.status_code']).toBe(500)
   })
 })

@@ -62,13 +62,19 @@ registration); the MCP server is only a resource server.
   incoming `traceparent` (with the JSON-RPC method and tool name), every Supabase
   call is a client span that sends its `traceparent` on so edge function spans
   join the trace, and tool failures are log records carrying the trace and span
-  IDs (an error's code and message, never household data). Both go to Grafana
+  IDs (an error's code and message, never household data). Every request also
+  logs one `request completed` record in its span: `http.request.method`,
+  `http.route` (the path; every reachable path is fixed), `http.response.status_code`
+  and `duration_ms`, at `INFO`, `WARN` for 4xx or `ERROR` for 5xx and thrown
+  errors, never the query, headers or body. Both go to Grafana
   Cloud over OTLP/HTTP protobuf as `service.namespace=nest`,
-  `service.name=mcp-server`, `deployment.environment` from `VERCEL_ENV` and
+  `service.name=mcp-server`, `deployment.environment` and
+  `deployment.environment.name` from `VERCEL_ENV` and
   `service.version` from `VERCEL_GIT_COMMIT_SHA`, flushed after the response with
   `waitUntil`. Unset, nothing is exported. View them in Grafana Explore: Tempo
   `{resource.service.name="mcp-server"}`, Loki
-  `{service_namespace="nest", service_name="mcp-server"}`. The `build:vercel`
+  `{service_namespace="nest", service_name="mcp-server"}` (requests:
+  `|= "request completed"`). The `build:vercel`
   banner defines `require`, which the bundled CommonJS dependencies call for
   Node built-ins.
 - Static files in `packages/mcp/public/` are served before the rewrites with no

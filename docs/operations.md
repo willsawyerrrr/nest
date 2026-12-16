@@ -842,6 +842,15 @@ log to the console:
 - **Local dev:** add both to `supabase/functions/.env` to export from
   `supabase functions serve`.
 
+Each isolate writes one console line naming the endpoint's host it exports to
+(`Telemetry exporting to <host>`), or, on the hosted project, a warning that
+telemetry is disabled. A failed export or flush writes one `console.warn` with
+the error message (`Telemetry export failed: …`, `Telemetry flush failed: …`),
+so query Supabase's function logs for `Telemetry` when Grafana shows nothing.
+Spans come from the module's own `TracerProvider`, not the global one, and log
+flushes run one after another (`SerialFlushLogRecordProcessor`), so a record
+emitted during another request's flush still leaves with its own.
+
 View the data in Grafana: traces in Explore → Tempo
 (`{resource.service.namespace="nest" && resource.service.name="edge-functions"}`,
 one span per request named after its function), and logs in Explore → Loki

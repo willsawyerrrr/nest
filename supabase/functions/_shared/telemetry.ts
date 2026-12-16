@@ -8,6 +8,7 @@
 
 import {
   type Attributes,
+  type Context,
   context,
   propagation,
   SeverityNumber,
@@ -16,12 +17,18 @@ import {
   trace,
 } from '@opentelemetry/api'
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
-import { W3CTraceContextPropagator } from '@opentelemetry/core'
+import { setGlobalErrorHandler, W3CTraceContextPropagator } from '@opentelemetry/core'
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-proto'
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto'
 import { resourceFromAttributes } from '@opentelemetry/resources'
-import { BatchLogRecordProcessor, LoggerProvider } from '@opentelemetry/sdk-logs'
-import { BatchSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
+import {
+  BatchLogRecordProcessor,
+  LoggerProvider,
+  type LogRecordExporter,
+  type LogRecordProcessor,
+  type ReadWriteLogRecord,
+} from '@opentelemetry/sdk-logs'
+import { BatchSpanProcessor, type SpanExporter, TracerProvider } from '@opentelemetry/sdk-trace'
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined
 
@@ -34,47 +41,123 @@ const SEVERITY: Record<Level, SeverityNumber> = {
   error: SeverityNumber.ERROR,
 }
 
-interface Providers {
+export interface Providers {
   tracer: TracerProvider
   logger: LoggerProvider
 }
 
-let providers: Providers | null | undefined
+/** The providers built from the environment; `null` when no endpoint is configured. */
+let configured: Providers | null | undefined
+/** The providers of the request being served, which `log` exports through. */
+let active: Providers | null = null
+let globalsRegistered = false
 
-/** The SDK providers, built on first use; `null` when no endpoint is configured. */
-function setUp(): Providers | null {
-  if (providers !== undefined) return providers
-  const endpoint = Deno.env.get('OTEL_EXPORTER_OTLP_ENDPOINT')
-  if (!endpoint) return (providers = null)
-  const base = endpoint.replace(/\/$/, '')
-  const headers = parseHeaders(Deno.env.get('OTEL_EXPORTER_OTLP_HEADERS') ?? '')
+/**
+ * Register the context manager, propagator and export error handler globally,
+ * once per isolate, warning when another context manager already holds the
+ * slot. Export failures surface as one `console.warn` with the error message.
+ */
+function registerGlobals(): void {
+  if (globalsRegistered) return
+  globalsRegistered = true
+  if (!context.setGlobalContextManager(new AsyncLocalStorageContextManager())) {
+    console.warn(
+      'Telemetry: a context manager is already registered; log records may lack trace IDs',
+    )
+  }
+  propagation.setGlobalPropagator(new W3CTraceContextPropagator())
+  setGlobalErrorHandler((error) => console.warn('Telemetry export failed:', errorMessage(error)))
+}
+
+/**
+ * Build the trace and log providers exporting to `spans` and `logs`. Spans come
+ * from these providers directly, never the global tracer provider, so a
+ * provider the runtime registered first cannot divert them.
+ */
+export function createProviders(
+  exporters: { spans: SpanExporter; logs: LogRecordExporter },
+  environment: string,
+): Providers {
+  registerGlobals()
   const resource = resourceFromAttributes({
     'service.namespace': 'nest',
     'service.name': 'edge-functions',
-    'deployment.environment': Deno.env.get('SUPABASE_URL')?.endsWith('.supabase.co')
-      ? 'production'
-      : 'development',
+    'deployment.environment': environment,
   })
-  context.setGlobalContextManager(new AsyncLocalStorageContextManager())
-  propagation.setGlobalPropagator(new W3CTraceContextPropagator())
-  const tracer = new TracerProvider({
-    resource,
-    spanProcessors: [
-      new BatchSpanProcessor({
-        exporter: new OTLPTraceExporter({ url: `${base}/v1/traces`, headers }),
-      }),
-    ],
-  })
-  trace.setGlobalTracerProvider(tracer)
-  const logger = new LoggerProvider({
-    resource,
-    processors: [
-      new BatchLogRecordProcessor({
-        exporter: new OTLPLogExporter({ url: `${base}/v1/logs`, headers }),
-      }),
-    ],
-  })
-  return (providers = { tracer, logger })
+  return {
+    tracer: new TracerProvider({
+      resource,
+      spanProcessors: [new BatchSpanProcessor({ exporter: exporters.spans })],
+    }),
+    logger: new LoggerProvider({
+      resource,
+      processors: [
+        new SerialFlushLogRecordProcessor(
+          new BatchLogRecordProcessor({ exporter: exporters.logs }),
+        ),
+      ],
+    }),
+  }
+}
+
+/**
+ * The providers configured by `OTEL_EXPORTER_OTLP_ENDPOINT` and
+ * `OTEL_EXPORTER_OTLP_HEADERS`, built on first use and reporting the endpoint's
+ * host once. `null`, with a warning on the hosted project, when the endpoint is
+ * unset or not a URL.
+ */
+function fromEnv(): Providers | null {
+  if (configured !== undefined) return configured
+  const hosted = Deno.env.get('SUPABASE_URL')?.endsWith('.supabase.co') ?? false
+  const endpoint = Deno.env.get('OTEL_EXPORTER_OTLP_ENDPOINT')
+  if (!endpoint) {
+    if (hosted) console.warn('Telemetry disabled: OTEL_EXPORTER_OTLP_ENDPOINT is unset')
+    return (configured = null)
+  }
+  const base = endpoint.replace(/\/$/, '')
+  if (!URL.canParse(base)) {
+    console.warn('Telemetry disabled: OTEL_EXPORTER_OTLP_ENDPOINT is not a URL')
+    return (configured = null)
+  }
+  console.info(`Telemetry exporting to ${new URL(base).host}`)
+  const headers = parseHeaders(Deno.env.get('OTEL_EXPORTER_OTLP_HEADERS') ?? '')
+  return (configured = createProviders({
+    spans: new OTLPTraceExporter({ url: `${base}/v1/traces`, headers }),
+    logs: new OTLPLogExporter({ url: `${base}/v1/logs`, headers }),
+  }, hosted ? 'production' : 'development'))
+}
+
+/**
+ * Wraps a log record processor so flushes run one after another.
+ * `BatchLogRecordProcessor` returns at once from a `forceFlush` called while
+ * another is in flight, leaving records emitted since that flush began
+ * unexported until a timer the frozen isolate never fires.
+ */
+export class SerialFlushLogRecordProcessor implements LogRecordProcessor {
+  private flushed: Promise<void> = Promise.resolve()
+
+  constructor(private readonly processor: LogRecordProcessor) {}
+
+  onEmit(logRecord: ReadWriteLogRecord, context?: Context): void {
+    this.processor.onEmit(logRecord, context)
+  }
+
+  /** Flushes the wrapped processor once every earlier flush has settled, exporting every record emitted before now. */
+  forceFlush(): Promise<void> {
+    const flush = this.flushed.then(() => this.processor.forceFlush())
+    this.flushed = flush.catch(() => {})
+    return flush
+  }
+
+  shutdown(): Promise<void> {
+    return this.processor.shutdown()
+  }
+}
+
+/** An error's message; the SDK's providers reject with an array of their processors' errors. */
+function errorMessage(error: unknown): string {
+  if (Array.isArray(error)) return error.map(errorMessage).join('; ')
+  return error instanceof Error ? error.message : String(error)
 }
 
 /** Parse the `key=value,key=value` form of `OTEL_EXPORTER_OTLP_HEADERS`. */
@@ -90,7 +173,7 @@ export function parseHeaders(raw: string): Record<string, string> {
 function emit(level: Level, message: string, detail?: unknown): void {
   if (detail === undefined) console[level](message)
   else console[level](message, detail)
-  providers?.logger.getLogger('nest').emit({
+  active?.logger.getLogger('nest').emit({
     severityNumber: SEVERITY[level],
     severityText: level.toUpperCase(),
     body: message,
@@ -122,18 +205,20 @@ export const log = {
 /**
  * Wrap a `Deno.serve` handler in a server span named `name`, continuing the
  * caller's `traceparent`. The span and any logs are flushed after the response
- * through `EdgeRuntime.waitUntil`. A thrown error is recorded on the span and
- * rethrown.
+ * through `EdgeRuntime.waitUntil`, or awaited outside the Edge Runtime; a failed
+ * flush logs one `console.warn`. A thrown error is recorded on the span and
+ * rethrown. `providers` defaults to those configured by the environment.
  */
 export function withTelemetry(
   name: string,
   handler: (request: Request) => Response | Promise<Response>,
+  providers: () => Providers | null = fromEnv,
 ): (request: Request) => Promise<Response> {
   return async (request) => {
-    const telemetry = setUp()
+    const telemetry = (active = providers())
     if (!telemetry) return await handler(request)
     const parent = propagation.extract(context.active(), Object.fromEntries(request.headers))
-    const span = trace.getTracer('nest').startSpan(name, {
+    const span = telemetry.tracer.getTracer('nest').startSpan(name, {
       kind: SpanKind.SERVER,
       attributes: {
         'faas.name': name,
@@ -156,7 +241,7 @@ export function withTelemetry(
     } finally {
       span.end()
       const flush = Promise.all([telemetry.tracer.forceFlush(), telemetry.logger.forceFlush()])
-        .catch(() => {})
+        .catch((error) => console.warn('Telemetry flush failed:', errorMessage(error)))
       if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(flush)
       else await flush
     }

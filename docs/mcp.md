@@ -70,7 +70,8 @@ registration); the MCP server is only a resource server.
   Cloud over OTLP/HTTP protobuf as `service.namespace=nest`,
   `service.name=mcp-server`, `deployment.environment` and
   `deployment.environment.name` from `VERCEL_ENV` and
-  `service.version` from `VERCEL_GIT_COMMIT_SHA`, flushed after the response with
+  `service.version` from `VERCEL_GIT_COMMIT_SHA` and, on Vercel,
+  `cloud.platform=aws_lambda` (Grafana's host identification), flushed after the response with
   `waitUntil`. Unset, nothing is exported. View them in Grafana Explore: Tempo
   `{resource.service.name="mcp-server"}`, Loki
   `{service_namespace="nest", service_name="mcp-server"}` (requests:

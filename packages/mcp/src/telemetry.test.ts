@@ -8,7 +8,7 @@ import {
 } from '@opentelemetry/sdk-logs'
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { instrument, setUpTelemetry, tracedFetch } from './telemetry.ts'
+import { instrument, resourceAttributes, setUpTelemetry, tracedFetch } from './telemetry.ts'
 
 const exporter = new InMemorySpanExporter()
 const logExporter = new InMemoryLogRecordExporter()
@@ -41,6 +41,19 @@ const TRACE_ID = '0af7651916cd43dd8448eb211c80319c'
 describe('setUpTelemetry', () => {
   it('registers nothing without an endpoint', () => {
     expect(setUpTelemetry({})).toBeNull()
+  })
+})
+
+describe('resourceAttributes', () => {
+  it('identifies Vercel as serverless', () => {
+    expect(resourceAttributes({ VERCEL: '1', VERCEL_ENV: 'production' })).toMatchObject({
+      'deployment.environment.name': 'production',
+      'cloud.platform': 'aws_lambda',
+    })
+  })
+
+  it('claims no platform off Vercel', () => {
+    expect(resourceAttributes({})).not.toHaveProperty('cloud.platform')
   })
 })
 

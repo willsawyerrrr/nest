@@ -1444,8 +1444,9 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   reducing its time takes priority over other work. `build-ios` /
   `build-macos` (`xcode-27` runners, gated to PRs touching `apps/ios/**`) are the
   exception: an Xcode build and test run is inherently several minutes, and
-  there is no fixed time budget for them. All six are aggregated by a
-  `ci-status` job that is the single required `CI Status` check, so overall
+  there is no fixed time budget for them. All six, plus the `grafana` Terraform
+  job (see [`docs/operations.md`](docs/operations.md#grafana-dashboards-and-alerts)),
+  are aggregated by a `ci-status` job that is the single required `CI Status` check, so overall
   wall-clock is the slowest single job, not the sum; the job/coverage/shard
   specifics are canonical in [`docs/architecture.md`](docs/architecture.md#ci).
   Steps WITHIN a job stay sequential: on a single 2-vCPU runner, running

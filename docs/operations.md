@@ -848,6 +848,25 @@ one span per request named after its function), and logs in Explore → Loki
 (`{service_namespace="nest", service_name="edge-functions"}`), each linking to
 its trace.
 
+## Grafana dashboards and alerts
+
+`grafana/main.tf` calls platform's `grafana-service` module (platform
+`docs/terraform.md`) once per `service.name` in namespace `nest`, each a
+dashboard `nest / <name>` in the `Services` folder: `mcp-server` and
+`edge-functions` as `server` (with production error-ratio and p95-latency alert
+rules), and `ios`, `macos`, `ios-share`, `macos-share` and
+`ios-notification-content` as `native`. The PWA's Faro app lives in platform's
+own root. State is in HCP Terraform workspace `nest-grafana`; CI's `grafana` job
+plans on pull requests and applies on merge, so never apply locally. A new
+`service.name` gets its entry in `local.services`.
+
+Plan locally from the repo root:
+
+```sh
+~/willsawyerrrr.dev/platform/main/scripts/load-env ~/willsawyerrrr.dev/.env -- terraform -chdir=grafana init
+~/willsawyerrrr.dev/platform/main/scripts/load-env ~/willsawyerrrr.dev/.env -- terraform -chdir=grafana plan
+```
+
 ## `REDBARK_API_KEY` setup
 
 `redbark-connect`, `redbark-connect-complete`, `redbark-disconnect`, and

@@ -55,3 +55,6 @@ CLAUDE.local.md
 evals/out/
 evals/local/
 evals/foundation-models/.build/
+
+# Terraform
+.terraform/

@@ -4,7 +4,8 @@ import OpenTelemetryApi
 extension Telemetry {
   /// Runs `operation` inside a span that is current for its logs, child spans and `injectTraceContext()`.
   ///
-  /// Ends the span when `operation` returns, recording a thrown error and setting the error status.
+  /// Ends the span when `operation` returns, recording a thrown error and setting the error status, both as the
+  /// error's `exportDescription` only.
   public nonisolated(nonsending) static func withSpan<T>(
     _ name: String,
     kind: SpanKind = .internal,
@@ -52,9 +53,18 @@ extension Telemetry {
     return builder.startSpan()
   }
 
+  /// Records `error` on `span` as an exception event and the error status, carrying only its `exportType` and
+  /// `exportDescription`.
   static func record(_ error: any Error, on span: any Span) {
-    span.recordException(error as NSError)
-    span.status = .error(description: String(describing: error))
+    let description = error.exportDescription
+    span.recordException(ExportedException(type: error.exportType, message: description))
+    span.status = .error(description: description)
+  }
+
+  private struct ExportedException: SpanException {
+    let type: String
+    let message: String?
+    var stackTrace: [String]? { nil }
   }
 }
 

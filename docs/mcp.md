@@ -60,8 +60,9 @@ registration); the MCP server is only a resource server.
   `OTEL_EXPORTER_OTLP_HEADERS` (`Authorization=Basic%20<base64 instanceId:token>`)
   set on the Vercel project, each request is a server span continuing any
   incoming `traceparent` (with the JSON-RPC method and tool name), every Supabase
-  call is a client span that sends its `traceparent` on so edge function spans
-  join the trace, and tool failures are log records carrying the trace and span
+  call is a client span (`peer.service` the host, which names it on Grafana's
+  service map) that sends its `traceparent` on so edge function spans join the
+  trace, and tool failures are log records carrying the trace and span
   IDs (an error's code and message, never household data). Every request also
   logs one `request completed` record in its span: `http.request.method`,
   `http.route` (the path; every reachable path is fixed), `http.response.status_code`

@@ -4,8 +4,8 @@ import OpenTelemetryApi
 extension Telemetry {
   /// Runs `operation` inside a span that is current for its logs, child spans and `injectTraceContext()`.
   ///
-  /// Ends the span when `operation` returns, recording a thrown error and setting the error status, both as the
-  /// error's `exportDescription` only.
+  /// Ends the span when `operation` returns, recording a thrown error as an exception event, the error status and
+  /// `error.type`, from the error's `exportType`, `exportDescription` and `exportErrorType` only.
   public nonisolated(nonsending) static func withSpan<T>(
     _ name: String,
     kind: SpanKind = .internal,
@@ -53,11 +53,12 @@ extension Telemetry {
     return builder.startSpan()
   }
 
-  /// Records `error` on `span` as an exception event and the error status, carrying only its `exportType` and
-  /// `exportDescription`.
+  /// Records `error` on `span` as an exception event, the error status and `error.type`, carrying only its
+  /// `exportType`, `exportDescription` and `exportErrorType`.
   static func record(_ error: any Error, on span: any Span) {
     let description = error.exportDescription
     span.recordException(ExportedException(type: error.exportType, message: description))
+    span.setAttribute(key: "error.type", value: error.exportErrorType)
     span.status = .error(description: description)
   }
 
@@ -87,7 +88,8 @@ extension URLRequest {
 }
 
 extension URLSession {
-  /// `data(for:)` inside a client span whose `traceparent` the request carries.
+  /// `data(for:)` inside a client span whose `traceparent` the request carries; a 5xx status sets the error status
+  /// and `error.type` to the status code.
   public func tracedData(for request: URLRequest) async throws -> (Data, URLResponse) {
     let method = request.httpMethod ?? "GET"
     var attributes: Log.Attributes = ["http.request.method": .string(method)]
@@ -101,6 +103,7 @@ extension URLSession {
       if let status = (response as? HTTPURLResponse)?.statusCode {
         span.setAttribute(key: "http.response.status_code", value: status)
         if status >= 500 {
+          span.setAttribute(key: "error.type", value: String(status))
           span.status = .error(description: "HTTP \(status)")
         }
       }

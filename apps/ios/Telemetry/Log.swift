@@ -99,9 +99,24 @@ public protocol SafelyDescribedError: Error {
 }
 
 extension Error {
-  /// The error's type name, e.g. `MyApp.SyncError`.
+  /// The error's type, also for an error bridged to `NSError`: the Swift type for a known Apple domain (e.g.
+  /// `CKError`, `URLError`), the domain for any other `NSError`, else the Swift type name (e.g. `MyApp.SyncError`).
   var exportType: String {
-    String(reflecting: type(of: self))
+    let error = self as NSError
+    if let type = knownDomainTypes[error.domain] { return type }
+    if Self.self is NSError.Type { return error.domain }
+    return String(reflecting: type(of: self))
+  }
+
+  /// The OpenTelemetry `error.type`, low-cardinality and never the description: `CKError.<code name>` for a
+  /// `CKError`; `<exportType> <code>` for an `NSError` or a known Apple domain (e.g. `URLError -1009`); else
+  /// `exportType`.
+  var exportErrorType: String {
+    if let error = self as? CKError { return "CKError.\(error.code.exportName)" }
+    if self is any SafelyDescribedError { return exportType }
+    let error = self as NSError
+    guard knownDomainTypes[error.domain] != nil || Self.self is NSError.Type else { return exportType }
+    return "\(exportType) \(error.code)"
   }
 
   /// What telemetry exports for this error, never its description or `userInfo`: `safeDescription` for a
@@ -122,6 +137,17 @@ extension Error {
     return text
   }
 }
+
+/// Swift types of Apple error domains, which `NSError` bridging otherwise hides.
+private let knownDomainTypes = [
+  CKErrorDomain: "CKError",
+  NSURLErrorDomain: "URLError",
+  NSCocoaErrorDomain: "CocoaError",
+  NSPOSIXErrorDomain: "POSIXError",
+  "com.apple.healthkit": "HKError",
+  "CBErrorDomain": "CBError",
+  "CBATTErrorDomain": "CBATTError",
+]
 
 extension CKError.Code {
   fileprivate var exportName: String {

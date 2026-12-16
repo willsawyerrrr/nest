@@ -596,8 +596,10 @@ App Intent runs, Spotlight indexing, shared-file imports and every failure path.
 through `URLSession.tracedData(for:)` inside a span named for its method and
 endpoint, so each carries `traceparent` and its edge function's span joins the
 app's trace; a refused or failed request is logged with its status and
-`NestError` code. `Log.failure` logs a `NestError`'s `logAttributes` or an
-error's type, domain and code, never its message, and logs never carry tokens,
+`NestError` code. A failed span sets `error.type` to the error's type and code
+(`CKError.<code>`, `URLError -1009`; a 5xx's status code). `Log.failure` logs a
+`NestError`'s `logAttributes` or an error's type, domain and code, never its
+message, and logs never carry tokens,
 amounts, merchants, account names, transaction descriptions, file names, Storage
 object paths or query filters.
 

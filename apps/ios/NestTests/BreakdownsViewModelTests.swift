@@ -211,14 +211,14 @@ private enum Rollups {
     @Test func labelsTheGroupAndTotals() throws {
         let row = try #require(BreakdownsPresentation(content: content()).rows.first)
         #expect(row.groupLabel == "Needs")
-        #expect(row.annualCents == 5_200_00 && row.fortnightlyCents == 200_00)
+        #expect(row.annualCents == 5_200_00 && row.periodCents == 200_00)
     }
 
     @Test func detailListsTheBreakdownsItemsWithTheirFortnightlyFigure() throws {
         let detail = try #require(BreakdownsPresentation(content: content()).detail(id: "b1"))
         #expect(detail.items.map(\.name) == ["Power"])
         #expect(detail.items.first?.frequencyLabel == "Monthly")
-        #expect(detail.items.first?.fortnightlyCents == 150_00)
+        #expect(detail.items.first?.periodCents == 150_00)
     }
 
     @Test func aMissingBreakdownHasNoDetail() throws {

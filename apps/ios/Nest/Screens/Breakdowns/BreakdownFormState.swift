@@ -152,7 +152,7 @@ enum BreakdownCopy {
     static let itemSaveFailed = "Could not save this item. Please try again."
     static let deleteFailed = "Could not delete. Please try again."
     static let groupDescription = "The budget group the rolled-up item belongs to."
-    static let frequencyDescription = "The app converts every amount to fortnightly and annual."
+    static let frequencyDescription = "Enter it however you pay it. Nest works out the other periods."
     static let deleteBreakdownDescription =
         "This removes its items and the budget item they roll up into. This cannot be undone."
 }

@@ -4,6 +4,7 @@ import SwiftUI
 /// totals, each pushing its detail. Both levels read and write through one view model.
 struct BreakdownsScreen: View {
     @State private var model: BreakdownsViewModel
+    private let periods = ViewPeriodStore.shared
 
     init(model: BreakdownsViewModel = BreakdownsViewModel()) {
         _model = State(initialValue: model)
@@ -11,7 +12,9 @@ struct BreakdownsScreen: View {
 
     var body: some View {
         ScreenStateView(state: model.state, retry: { Task { await model.retry() } }) { content in
-            BreakdownsListView(model: model, presentation: BreakdownsPresentation(content: content))
+            BreakdownsListView(
+                model: model,
+                presentation: BreakdownsPresentation(content: content, period: periods.period))
         }
         .task { await model.load() }
     }
@@ -54,6 +57,7 @@ struct BreakdownsListView: View {
                     .accessibilityIdentifier("add-breakdown")
             }
             if deleteFailed { FormError(message: BreakdownCopy.deleteFailed) }
+            if !presentation.rows.isEmpty { PeriodSwitch() }
             if presentation.rows.isEmpty && editing != .add {
                 NestEmptyState(text: "No breakdowns yet.")
             } else {
@@ -132,9 +136,11 @@ private struct BreakdownCard: View {
                         NestPill(text: row.groupLabel)
                     }
                 }
-                Spacer(minLength: NestSpacing.sm)
+                Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: NestSpacing.xxs) {
-                    MoneyText(cents: Int(row.fortnightlyCents), colouring: false)
+                    MoneyText(cents: Int(row.periodCents), colouring: false)
+                        .accessibilityLabel(
+                            "\(MoneyFormat.cents(Int(row.periodCents))) a \(row.period.noun)")
                         .font(NestFont.body).fontWeight(.semibold)
                     Text(MoneyFormat.perYear(Int(row.annualCents)))
                         .font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
@@ -152,7 +158,7 @@ private enum BreakdownItemEditing: Equatable {
     case item(String)
 }
 
-/// One breakdown: its items and the fortnightly and annual totals they roll up to,
+/// One breakdown: its items and the period and annual totals they roll up to,
 /// with the PWA's Edit toggle over the breakdown's settings and each item's edit
 /// and delete controls.
 struct BreakdownDetailView: View {
@@ -180,11 +186,12 @@ struct BreakdownDetailView: View {
                             onDelete: { deletingBreakdown = true })
                     }
                     if deleteFailed { FormError(message: BreakdownCopy.deleteFailed) }
+                    PeriodSwitch()
                     NestSectionHeader(title: "Items") {
-                        Text(MoneyFormat.perFortnight(Int(detail.row.fortnightlyCents)))
+                        Text(MoneyFormat.per(detail.row.period, Int(detail.row.periodCents)))
                             .fontWeight(.bold).monospacedDigit()
                             .foregroundStyle(NestColor.text)
-                            .accessibilityLabel("Breakdown fortnightly total")
+                            .accessibilityLabel("Breakdown \(detail.row.period.adjective) total")
                     }
                     Text("Rolls up to \(MoneyFormat.perYear(Int(detail.row.annualCents))).")
                         .font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
@@ -301,7 +308,7 @@ private struct ItemCard: View {
                     }
                 }
                 Spacer(minLength: NestSpacing.sm)
-                NestFortnightlyAmount(cents: Int(item.fortnightlyCents))
+                NestPeriodAmount(cents: Int(item.periodCents), period: item.period)
             }
         }
         .accessibilityElement(children: .combine)

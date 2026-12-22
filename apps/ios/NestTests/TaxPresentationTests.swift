@@ -14,7 +14,8 @@ import Testing
     @Test func roundsHalvesTowardPositiveInfinityLikeMathRound() {
         #expect(TaxPresentation.jsRound(2.5) == 3)
         #expect(TaxPresentation.jsRound(-2.5) == -2)
-        #expect(BreakdownLine(label: "x", annualCents: 130, subtract: true).fortnightlyCents == -5)
+        let line = BreakdownLine(label: "x", annualCents: 1300, subtract: true)
+        #expect(PlanPeriod.allCases.map(line.cents) == [-25, -50, -108])
     }
 
     @Test func formatsRatesAndCentsRates() {

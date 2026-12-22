@@ -7,16 +7,19 @@ struct BreakdownRow: Equatable, Identifiable, Sendable {
     let groupLabel: String
     let color: ChartColorKey
     let annualCents: Int64
-    let fortnightlyCents: Int64
+    /// The total in `period`.
+    let periodCents: Int64
+    let period: PlanPeriod
 }
 
-/// One item in a breakdown's detail: its amount, cadence and fortnightly figure.
+/// One item in a breakdown's detail: its amount, cadence and figure in `period`.
 struct BreakdownItemRow: Equatable, Identifiable, Sendable {
     let id: String
     let name: String
     let amountCents: Int
     let frequencyLabel: String
-    let fortnightlyCents: Int64
+    let periodCents: Int64
+    let period: PlanPeriod
 }
 
 /// A breakdown's detail: its items and the totals they roll up to, with the rows
@@ -36,6 +39,8 @@ struct BreakdownDetail: Equatable, Sendable {
 /// identically. Totals come from the engine; this only looks them up and labels them.
 struct BreakdownsPresentation: Sendable {
     let content: BreakdownsContent
+    /// The period the figures are shown in.
+    var period = PlanPeriod.fortnightly
 
     /// The household's breakdowns in stored order, each with its rolled-up totals.
     var rows: [BreakdownRow] {
@@ -47,15 +52,15 @@ struct BreakdownsPresentation: Sendable {
         guard let breakdown = content.rows.breakdowns.first(where: { $0.id == id }) else {
             return nil
         }
-        let fortnightly = Dictionary(
-            content.rollups.items.map { ($0.itemId, $0.fortnightlyCents) },
+        let figures = Dictionary(
+            content.rollups.items.map { ($0.itemId, $0.cents(in: period)) },
             uniquingKeysWith: { first, _ in first })
         let sourceItems = content.rows.items.filter { $0.breakdownId == id }
         let items = sourceItems.map { item in
             BreakdownItemRow(
                 id: item.id, name: item.name, amountCents: item.amountCents,
                 frequencyLabel: Self.frequencyLabel(item.frequency, interval: item.intervalCount),
-                fortnightlyCents: fortnightly[item.id] ?? 0)
+                periodCents: figures[item.id] ?? 0, period: period)
         }
         return BreakdownDetail(
             row: row(breakdown), items: items, breakdown: breakdown, sourceItems: sourceItems)
@@ -72,7 +77,8 @@ struct BreakdownsPresentation: Sendable {
             id: breakdown.id, name: breakdown.name,
             groupLabel: Self.groupLabel(breakdown.lineGroup),
             color: Self.color(breakdown.lineGroup),
-            annualCents: total?.annualCents ?? 0, fortnightlyCents: total?.fortnightlyCents ?? 0)
+            annualCents: total?.annualCents ?? 0, periodCents: total?.cents(in: period) ?? 0,
+            period: period)
     }
 
     static func groupLabel(_ group: BudgetGroup) -> String {

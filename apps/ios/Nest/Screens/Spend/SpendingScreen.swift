@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// The native Spending route: actual spend against the plan for the pay-cycle
-/// fortnight shown. Each group shows its spend that fortnight, each item and
+/// fortnight or calendar month shown. Each group shows its spend over it, each item and
 /// allowance its spend over its own cadence and the year to date, beside Not
-/// budgeted's total and each target's spend rules. An earlier fortnight lists
+/// budgeted's total and each target's spend rules. An earlier span lists
 /// the items in the plan then. The plan itself is edited on Budget.
 struct SpendingScreen: View {
     @State private var model: BudgetViewModel
@@ -22,7 +22,9 @@ struct SpendingScreen: View {
         ScreenStateView(state: model.state, retry: { Task { await model.retry() } }) { content in
             SpendingContentView(
                 model: model, spend: spend,
-                presentation: BudgetPresentation(content: content, viewing: spend.viewing))
+                presentation: BudgetPresentation(
+                    content: content, period: spend.planPeriod, range: spend.range,
+                    viewing: spend.viewing))
         }
         .task(id: planning.revision) { await model.load() }
         .task(id: spend.request) { await spend.load() }

@@ -21,7 +21,7 @@ struct LedgerRow: Equatable, Identifiable, Sendable {
     var id: String { label }
 }
 
-/// A donut slice: its label, fortnightly amount, colour and share of the basis.
+/// A donut slice: its label, amount in the period shown, colour and share of the basis.
 struct AllocationSegment: Equatable, Identifiable, Sendable {
     let name: String
     let cents: Int64
@@ -35,6 +35,8 @@ struct AllocationSegment: Equatable, Identifiable, Sendable {
 /// surfaces label and divide the engine's figures identically.
 struct SummaryPresentation: Sendable {
     let summary: BudgetSummary
+    /// The period the figures are shown in.
+    var period = PlanPeriod.fortnightly
 
     private typealias GroupPath = KeyPath<BudgetSummary.Groups, BudgetSummary.Group>
 
@@ -61,34 +63,38 @@ struct SummaryPresentation: Sendable {
                 + summary.salarySacrifice.annualCents)
     }
 
-    /// The fortnightly amount the basis's shares divide against.
+    /// The fortnightly amount the basis's shares divide against. Shares are the
+    /// same in every period, so they are drawn from one.
     func basisCents(_ basis: IncomeBasis) -> Int64 {
         basis == .gross ? gross.fortnightlyCents : summary.available.fortnightlyCents
     }
 
-    func portion(of cents: Int64, basis: IncomeBasis) -> Double {
+    /// The basis's share `fortnightlyCents` is.
+    func portion(of fortnightlyCents: Int64, basis: IncomeBasis) -> Double {
         let total = basisCents(basis)
-        return total == 0 ? 0 : Double(cents) / Double(total)
+        return total == 0 ? 0 : Double(fortnightlyCents) / Double(total)
     }
 
     /// Each non-empty group, then a Buffer slice for a positive After Saving
     /// remainder; the gross basis prepends positive Tax and Salary sacrifice slices.
     func segments(_ basis: IncomeBasis) -> [AllocationSegment] {
         var result: [AllocationSegment] = []
-        func add(_ name: String, _ cents: Int64, _ color: ChartColorKey) {
-            if cents > 0 {
+        func add(_ name: String, _ amounts: BudgetSummary.Amounts, _ color: ChartColorKey) {
+            if amounts.fortnightlyCents > 0 {
                 result.append(
-                    .init(name: name, cents: cents, color: color, portion: portion(of: cents, basis: basis)))
+                    .init(
+                        name: name, cents: amounts.cents(in: period), color: color,
+                        portion: portion(of: amounts.fortnightlyCents, basis: basis)))
             }
         }
         if basis == .gross {
-            add("Tax", summary.tax.fortnightlyCents, .tax)
-            add("Salary sacrifice", summary.salarySacrifice.fortnightlyCents, .sacrifice)
+            add("Tax", summary.tax, .tax)
+            add("Salary sacrifice", summary.salarySacrifice, .sacrifice)
         }
         for group in Self.groups {
-            add(group.label, summary.groups[keyPath: group.path].fortnightlyCents, group.color)
+            add(group.label, summary.groups[keyPath: group.path].amounts, group.color)
         }
-        add("Buffer", summary.afterSaving.fortnightlyCents, .buffer)
+        add("Buffer", summary.afterSaving, .buffer)
         return result
     }
 
@@ -98,12 +104,8 @@ struct SummaryPresentation: Sendable {
     func ledger(_ basis: IncomeBasis) -> [LedgerRow] {
         func rows(outgoing: Bool) -> [LedgerRow] {
             Self.groups.filter { Self.outgoing.contains($0.label) == outgoing }.map {
-                let group = summary.groups[keyPath: $0.path]
-                return LedgerRow(
-                    label: $0.label,
-                    amounts: .init(
-                        weeklyCents: group.weeklyCents, fortnightlyCents: group.fortnightlyCents,
-                        monthlyCents: group.monthlyCents, annualCents: group.annualCents),
+                LedgerRow(
+                    label: $0.label, amounts: summary.groups[keyPath: $0.path].amounts,
                     running: false)
             }
         }

@@ -7,8 +7,8 @@ struct SummaryContent: Equatable, Sendable {
     let members: [Member]
     /// The Summary of the real rows while planning mode is on, to compare against.
     var baseline: BudgetSummary?
-    /// The cash-flow Sankey's graphs, from the same rows as `summary`.
-    var cashFlow: CashFlowGraphs?
+    /// The cash-flow Sankey's graphs in each period, from the same rows as `summary`.
+    var cashFlow: [PlanPeriod: CashFlowGraphs] = [:]
 }
 
 /// Loads the household's rows through the cache, runs the reconciliation in the
@@ -29,7 +29,7 @@ final class SummaryViewModel {
 
     private let data: NestData
     private let summarise: @Sendable (SummaryInput) async throws -> BudgetSummary
-    private let cashFlow: @Sendable (SummaryInput) async throws -> CashFlowGraphs
+    private let cashFlow: @Sendable (SummaryInput, PlanPeriod) async throws -> CashFlowGraphs
     private let now: @Sendable () -> Date
     private let defaults: UserDefaults
     private let planning: PlanningStore
@@ -38,7 +38,7 @@ final class SummaryViewModel {
         data: NestData = .live,
         summarise: @escaping @Sendable (SummaryInput) async throws -> BudgetSummary =
             ScreenEngine.summarise,
-        cashFlow: @escaping @Sendable (SummaryInput) async throws -> CashFlowGraphs =
+        cashFlow: @escaping @Sendable (SummaryInput, PlanPeriod) async throws -> CashFlowGraphs =
             ScreenEngine.cashFlow,
         now: @escaping @Sendable () -> Date = Date.init,
         defaults: UserDefaults = .standard,
@@ -75,7 +75,10 @@ final class SummaryViewModel {
                 let input = (sandbox.active ? snapshot.rows.sandboxed(by: sandbox) : snapshot.rows)
                     .input(now: instant)
                 let summary = try await summarise(input)
-                let graphs = try await cashFlow(input)
+                var graphs: [PlanPeriod: CashFlowGraphs] = [:]
+                for period in PlanPeriod.allCases {
+                    graphs[period] = try await cashFlow(input, period)
+                }
                 let baseline =
                     sandbox.active ? try await summarise(snapshot.rows.input(now: instant)) : nil
                 state = .loaded(

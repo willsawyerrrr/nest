@@ -34,6 +34,7 @@ targets:
     sources:
       - path: Nest
         excludes:
+          - AbsenceObserver+macOS.swift
           - Auth+macOS.swift
           - ContentView+macOS.swift
           - NestAppDelegate+macOS.swift

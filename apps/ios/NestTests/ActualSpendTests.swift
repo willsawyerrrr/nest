@@ -95,9 +95,10 @@ private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-
     /// 2026-11-23T01:00:00Z, the 23rd in Australia and in UTC.
     nonisolated private static let now = Date(timeIntervalSince1970: 1_795_395_600)
 
-    private func model(_ server: Server, data: NestData? = nil, offsets: OffsetLog = OffsetLog())
-        -> ActualSpendViewModel
-    {
+    private func model(
+        _ server: Server, data: NestData? = nil, offsets: OffsetLog = OffsetLog(),
+        now: Date = Self.now
+    ) -> ActualSpendViewModel {
         ActualSpendViewModel(
             data: data ?? server.data(),
             fortnight: { input in
@@ -105,7 +106,7 @@ private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-
                 return input.offset == 0
                     ? fortnight : SpendPeriod(periodStart: "2026-10-29", periodEnd: "2026-11-11")
             },
-            now: { Self.now })
+            now: { now }, periods: ViewPeriodStore())
     }
 
     final class OffsetLog: @unchecked Sendable {
@@ -171,6 +172,42 @@ private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-
         #expect(model.offset == 0)
     }
 
+    @Test func aCalendarMonthRunsFirstToLastAndStepsByMonth() async {
+        let server = Server()
+        let offsets = OffsetLog()
+        // 2027-01-30T01:00:00Z.
+        let model = model(server, offsets: offsets, now: Date(timeIntervalSince1970: 1_801_270_800))
+        model.range = .calendarMonth
+        #expect(model.planPeriod == .monthly)
+        await model.load()
+        #expect(offsets.last == nil)
+        #expect(model.period == SpendPeriod(periodStart: "2027-01-01", periodEnd: "2027-01-31"))
+        #expect(model.viewing == nil)
+        #expect(model.spend?.periods.yearToDate.periodEnd == "2027-01-30")
+
+        model.previous()
+        await model.load()
+        #expect(model.viewing == SpendPeriod(periodStart: "2026-12-01", periodEnd: "2026-12-31"))
+        #expect(model.spend?.periods.quarter.periodStart == "2026-10-01")
+        model.previous()
+        await model.load()
+        #expect(model.period == SpendPeriod(periodStart: "2026-11-01", periodEnd: "2026-11-30"))
+    }
+
+    @Test func eachRangeKeepsItsPlaceAndNeverShowsTheOthersSpend() async {
+        let model = model(Server())
+        model.previous()
+        await model.load()
+        let before = model.request
+        model.range = .calendarMonth
+        #expect(model.request != before)
+        #expect(model.isCurrent)
+        #expect(model.spend == nil && model.period == nil)
+        model.range = .payCycle
+        #expect(model.offset == -1)
+        #expect(model.period?.periodStart == "2026-10-29")
+    }
+
     @Test func aFailedSpendReadReportsTheErrorAndKeepsThePeriod() async {
         let server = Server()
         server.failing = [SpendReads.byTarget]
@@ -220,6 +257,14 @@ private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-
         #expect(SpendWindow(.everyNMonths, interval: 6) == .year)
     }
 
+    @Test func aCalendarMonthComparesShorterCadencesOverTheMonth() {
+        #expect(SpendWindow.fortnight.within(.calendarMonth) == .month)
+        #expect(SpendWindow.fortnight.within(.payCycle) == .fortnight)
+        for window in [SpendWindow.month, .quarter, .year] {
+            #expect(window.within(.calendarMonth) == window)
+        }
+    }
+
     @Test func plansTheFortnightlyFigureOrAShareOfTheYear() {
         let amounts = BudgetSummary.Amounts(fortnightlyCents: 230_77, annualCents: 6000_00)
         #expect(SpendWindow.fortnight.plannedCents(amounts) == 230_77)
@@ -230,7 +275,7 @@ private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-
 }
 
 @Suite struct BudgetSpendPeriodsTests {
-    private let periods = BudgetSpendPeriods(fortnight: fortnight, today: "2026-11-23")
+    private let periods = BudgetSpendPeriods(.payCycle, shown: fortnight, today: "2026-11-23")
 
     @Test func placesTheMonthQuarterAndFinancialYearHoldingToday() {
         #expect(periods.reference == "2026-11-23")
@@ -242,11 +287,23 @@ private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-
         #expect(periods.all.count == 5)
     }
 
+    @Test func calendarMonthsCoverMonthEndsLeapDaysAndYearBoundaries() {
+        func month(_ today: String, _ offset: Int) -> [String] {
+            let period = BudgetSpendPeriods.calendarMonth(today: today, offset: offset)
+            return [period.periodStart, period.periodEnd]
+        }
+        #expect(month("2026-12-31", 0) == ["2026-12-01", "2026-12-31"])
+        #expect(month("2027-01-31", -1) == ["2026-12-01", "2026-12-31"])
+        #expect(month("2027-03-31", -1) == ["2027-02-01", "2027-02-28"])
+        #expect(month("2028-03-31", -1) == ["2028-02-01", "2028-02-29"])
+        #expect(month("2027-01-15", -13) == ["2025-12-01", "2025-12-31"])
+    }
+
     @Test func aFinancialYearRunsJulyToJune() {
         #expect(BudgetSpendPeriods.financialYearStart(of: "2026-06-30") == "2025-07-01")
         #expect(BudgetSpendPeriods.financialYearStart(of: "2026-07-01") == "2026-07-01")
         let february = BudgetSpendPeriods(
-            fortnight: SpendPeriod(periodStart: "2028-02-17", periodEnd: "2028-03-01"), today: "2028-03-10")
+            .payCycle, shown: SpendPeriod(periodStart: "2028-02-17", periodEnd: "2028-03-01"), today: "2028-03-10")
         #expect(february.month == SpendPeriod(periodStart: "2028-03-01", periodEnd: "2028-03-31"))
         #expect(february.quarter == SpendPeriod(periodStart: "2028-01-01", periodEnd: "2028-03-31"))
     }
@@ -316,7 +373,7 @@ private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-
     }()
 
     private static func spend() -> BudgetSpend {
-        let periods = BudgetSpendPeriods(fortnight: fortnight, today: "2026-11-23")
+        let periods = BudgetSpendPeriods(.payCycle, shown: fortnight, today: "2026-11-23")
         func target(_ pairs: [(SpendTarget, Int64, Int64)]) -> TargetSpend {
             TargetSpend(
                 rows: pairs.flatMap { target, settled, pending in
@@ -329,7 +386,7 @@ private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-
                 })
         }
         var spend = BudgetSpend(periods: periods)
-        spend.byPeriod[periods.fortnight] = target([
+        spend.byPeriod[periods.shown] = target([
             (.budgetLine("g"), 200_00, 15_00), (.budgetLine("r"), 0, 0), (.budgetLine("c"), 20_00, 0),
             (.allowance("m1"), 30_00, 0), (.notBudgeted, 45_10, 0),
         ])
@@ -379,6 +436,34 @@ private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-
         let discretionary = try #require(
             presentation.group(BudgetGroupSection(group: .discretionary, subtotalCents: 100_00, lines: [])))
         #expect(discretionary.spent == "$50.00 spent")
+    }
+
+    @Test func aCalendarMonthComparesEveryShorterItemAtItsMonthlyPlan() throws {
+        let month = SpendPeriod(periodStart: "2026-11-01", periodEnd: "2026-11-30")
+        var spend = BudgetSpend(
+            periods: BudgetSpendPeriods(.calendarMonth, shown: month, today: "2026-11-23"))
+        spend.byPeriod[month] = TargetSpend(rows: [
+            TargetSpendRow(
+                targetKind: SpendTarget.budgetLine("g").kind, budgetLineId: "g",
+                allowanceMemberId: nil, status: "settled", spentCents: 500_00, transactionCount: 1)
+        ])
+        let monthly = BudgetSpendPresentation(
+            presentation: Self.presentation, spend: spend, isCurrent: true)
+        #expect(try #require(monthly.line(id: "g")).period == "Nov 2026 · $500.00 of $650.00")
+        #expect(monthly.notBudgeted == "$0.00 not budgeted")
+        let needs = try #require(
+            monthly.group(
+                BudgetGroupSection(group: .needs, subtotalCents: 850_00, period: .monthly, lines: [])))
+        #expect(needs.remaining == "$350.00 left")
+    }
+
+    @Test func headingsNameTheSpanShown() {
+        #expect(ActualSpendPresentation.heading(.payCycle, isCurrent: true) == "Spent this fortnight")
+        #expect(ActualSpendPresentation.heading(.payCycle, isCurrent: false) == "Spent that fortnight")
+        #expect(
+            ActualSpendPresentation.heading(.calendarMonth, isCurrent: true)
+                == "Spent this calendar month")
+        #expect(SpendingRange.allCases.map(\.label) == ["Pay cycle", "Calendar month"])
     }
 
     @Test func totalsNotBudgeted() {

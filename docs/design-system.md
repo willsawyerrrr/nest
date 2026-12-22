@@ -229,7 +229,8 @@ updates both.
   | `ListRow`                        | `NestListRow`                                                       |
   | `GroupSection` header            | `NestSectionHeader` — title with a bold trailing figure             |
   | `MoneyText`                      | `MoneyText`                                                         |
-  | `FortnightlyAmount`              | `NestFortnightlyAmount` — bold figure, dimmed `/ fn`                |
+  | `FortnightlyAmount`              | `NestPeriodAmount` — bold figure, dimmed `/ wk`, `/ fn` or `/ mo`   |
+  | `SegmentedControl`               | `SegmentedInput`; `PeriodSwitch` and `SpendingRangeSwitch` over it  |
   | `ComparedAmount`                 | `ComparedAmount`                                                    |
   | `EmptyState`                     | `NestEmptyState`                                                    |
   | `Badge`                          | `NestPill`                                                          |

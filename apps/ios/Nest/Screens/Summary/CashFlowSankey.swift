@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// The Summary's fortnightly cash-flow card: a Sankey of how income flows to the
+/// The Summary's cash-flow card in the period shown: a Sankey of how income flows to the
 /// groups and the leftover buffer on the allocation's income basis, with a switch
 /// drilling each group into its budget lines and, once drilled, a picker ordering
 /// them.
 struct CashFlowSankeyCard: View {
     let graphs: CashFlowGraphs
     let basis: IncomeBasis
+    let period: PlanPeriod
     @State private var drilled = false
     @State private var order = SankeyOrder.input
 
@@ -15,7 +16,7 @@ struct CashFlowSankeyCard: View {
         if !graph.links.isEmpty {
             NestCard(padding: NestSpacing.md) {
                 VStack(alignment: .leading, spacing: NestSpacing.md) {
-                    Text("Fortnightly cash flow").font(NestFont.heading).foregroundStyle(NestColor.text)
+                    Text("\(period.title) cash flow").font(NestFont.heading).foregroundStyle(NestColor.text)
                     Text("Follows the income basis chosen above.")
                         .font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
                     if graphs.hasLines {
@@ -179,7 +180,7 @@ struct SankeyCanvas: View {
         graphs: .init(
             takeHome: .init(grouped: graph, drilled: graph), gross: .init(grouped: graph, drilled: graph),
             hasLines: true),
-        basis: .takeHome
+        basis: .takeHome, period: .fortnightly
     )
     .padding()
     .background(NestColor.background)

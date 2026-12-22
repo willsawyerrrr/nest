@@ -3,10 +3,15 @@ import SwiftUI
 import OpenTelemetryApi
 import UserNotifications
 
-/// Receives the member's taps on notifications, which SwiftUI's `App`
-/// lifecycle has no hook for. No push is registered on macOS.
+/// Receives the member's taps on notifications and watches for their absences,
+/// which SwiftUI's `App` lifecycle has no hooks for. No push is registered on macOS.
 final class NestAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    private var absences: AbsenceObserver?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let absences = AbsenceObserver()
+        absences.start()
+        self.absences = absences
         UNUserNotificationCenter.current().delegate = self
     }
 

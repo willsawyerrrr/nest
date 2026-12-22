@@ -26,6 +26,7 @@ struct InflowsListView: View {
     @State private var adding = false
     @State private var deleting: InflowListRow?
     @Environment(\.horizontalSizeClass) private var sizeClass
+    private let periods = ViewPeriodStore.shared
 
     private var isWide: Bool {
         #if os(macOS)
@@ -37,7 +38,8 @@ struct InflowsListView: View {
 
     private var presentation: InflowsPresentation {
         InflowsPresentation(
-            rows: content.rows, fortnightlies: content.fortnightlies, now: model.instant)
+            rows: content.rows, fortnightlies: content.fortnightlies, now: model.instant,
+            period: periods.period)
     }
 
     var body: some View {
@@ -45,6 +47,7 @@ struct InflowsListView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: NestSpacing.sm) {
                 PlanningBanner()
+                if !list.isEmpty { PeriodSwitch() }
                 if list.isEmpty && !adding {
                     Text("No inflows yet. Add one to get started.")
                         .font(.system(size: 14)).foregroundStyle(NestColor.dimmedText)
@@ -132,20 +135,19 @@ private struct InflowActions: View {
     }
 }
 
-/// The fortnightly figure with a dimmed `/ fn`, or a note that a one-off has none.
-private struct InflowFortnightlyView: View {
-    let cents: Int64?
-    var alignment: HorizontalAlignment = .trailing
+/// The figure in the period shown with its dimmed suffix, or a note that a one-off has none.
+private struct InflowPeriodView: View {
+    let row: InflowListRow
 
     var body: some View {
-        if let cents {
+        if let cents = row.periodCents {
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 MoneyText(cents: Int(cents), colouring: false)
                     .font(.system(size: 14, weight: .bold))
-                Text("/ fn").font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
+                Text(row.period.suffix).font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
             }
         } else {
-            Text("Not fortnightly").font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
+            Text("Not \(row.period.adjective)").font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
         }
     }
 }
@@ -184,7 +186,7 @@ private struct InflowCardRow: View {
                 }
             }
             Spacer(minLength: 0)
-            InflowFortnightlyView(cents: row.fortnightlyCents)
+            InflowPeriodView(row: row)
             InflowActions(onEdit: onEdit, onDelete: onDelete)
         }
         .padding(NestSpacing.xs)
@@ -223,7 +225,7 @@ private struct InflowDenseRow: View {
                 Text(row.amount).font(.system(size: 14)).foregroundStyle(NestColor.dimmedText)
                     .lineLimit(1).frame(width: 112, alignment: .trailing)
                 InflowBadge(text: row.cadence).frame(width: 128, alignment: .trailing)
-                InflowFortnightlyView(cents: row.fortnightlyCents)
+                InflowPeriodView(row: row)
                     .frame(width: 112, alignment: .trailing)
                 InflowActions(onEdit: onEdit, onDelete: onDelete)
             }

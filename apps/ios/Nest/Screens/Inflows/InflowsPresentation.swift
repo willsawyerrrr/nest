@@ -13,8 +13,9 @@ struct InflowListRow: Equatable, Identifiable, Sendable {
     let amount: String
     /// The cadence badge: the amount's period, or `One-off`.
     let cadence: String
-    /// The fortnightly figure; `nil` for a one-off, which has none.
-    let fortnightlyCents: Int64?
+    /// The figure in `period`; `nil` for a one-off, which has none.
+    let periodCents: Int64?
+    let period: PlanPeriod
     /// The dimmed qualification line, or `nil` when none applies.
     let caption: String?
     /// Whether all the inflow's money is behind it.
@@ -22,22 +23,24 @@ struct InflowListRow: Equatable, Identifiable, Sendable {
 }
 
 /// The Inflows screen's derived figures and labels, mirroring the PWA's `InflowList`
-/// so both surfaces label and order identically. Fortnightly figures come from the
+/// so both surfaces label and order identically. Period figures come from the
 /// engine; this only looks them up and labels them.
 struct InflowsPresentation: Sendable {
     let rows: InflowsRows
     let fortnightlies: InflowFortnightlies
     let now: Date
+    /// The period the figures are shown in.
+    var period = PlanPeriod.fortnightly
 
     /// The inflows with ended ones sunk to the bottom, otherwise in stored order.
     var list: [InflowListRow] {
-        let fortnightly = Dictionary(
-            fortnightlies.items.map { ($0.inflowId, $0.fortnightlyCents) },
+        let figures = Dictionary(
+            fortnightlies.items.map { ($0.inflowId, $0.cents(in: period)) },
             uniquingKeysWith: { first, _ in first })
         let built = rows.inflows.map { inflow in
             Self.row(
-                inflow, memberName: memberName(inflow.memberId), fortnightlyCents: fortnightly[inflow.id] ?? nil,
-                now: now, timeZone: rows.timeZone)
+                inflow, memberName: memberName(inflow.memberId), periodCents: figures[inflow.id] ?? nil,
+                period: period, now: now, timeZone: rows.timeZone)
         }
         return built.filter { !$0.isEnded } + built.filter(\.isEnded)
     }
@@ -49,14 +52,15 @@ struct InflowsPresentation: Sendable {
     }
 
     static func row(
-        _ inflow: Inflow, memberName: String?, fortnightlyCents: Int64?, now: Date, timeZone: TimeZone
+        _ inflow: Inflow, memberName: String?, periodCents: Int64?, period: PlanPeriod, now: Date,
+        timeZone: TimeZone
     ) -> InflowListRow {
         InflowListRow(
             id: inflow.id, name: inflow.name,
             subtitle: subtitle(inflow, memberName: memberName),
             typeLabel: typeLabel(inflow.type), memberName: memberName,
             isTaxable: inflow.taxable, amount: describeAmount(inflow),
-            cadence: cadenceLabel(inflow), fortnightlyCents: fortnightlyCents,
+            cadence: cadenceLabel(inflow), periodCents: periodCents, period: period,
             caption: caption(inflow), isEnded: isEnded(inflow, now: now, in: timeZone))
     }
 

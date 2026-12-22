@@ -26,8 +26,12 @@ struct NestApp: App {
                 }
                 .onChange(of: auth.state) { _, state in
                     refreshSystemSurfaces(for: state)
+                    if state == .signedOut { ViewPeriodStore.shared.reset() }
                 }
                 .onChange(of: scenePhase) { _, phase in
+                    #if os(iOS)
+                        noteAbsence(phase)
+                    #endif
                     if phase == .active { refreshSystemSurfaces(for: auth.state) }
                 }
                 .onOpenURL { url in
@@ -35,6 +39,17 @@ struct NestApp: App {
                 }
         }
     }
+
+    #if os(iOS)
+        /// Times the member's absence from backgrounding to the next activation.
+        private func noteAbsence(_ phase: ScenePhase) {
+            switch phase {
+            case .background: ViewPeriodStore.shared.left(.inactive, at: Date())
+            case .active: ViewPeriodStore.shared.returned(from: .inactive, at: Date())
+            default: break
+            }
+        }
+    #endif
 
     /// The App Shortcut phrases and the Spotlight index name the household's
     /// budget lines and routed accounts, so they refresh once a session exists

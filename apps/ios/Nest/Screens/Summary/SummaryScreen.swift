@@ -25,24 +25,30 @@ struct SummaryContentView: View {
     /// How many transactions await the member's review; nil hides the prompt.
     var toReview: Int?
 
-    private var presentation: SummaryPresentation { .init(summary: content.summary) }
+    private let periods = ViewPeriodStore.shared
+
+    private var period: PlanPeriod { periods.period }
+    private var presentation: SummaryPresentation { .init(summary: content.summary, period: period) }
 
     var body: some View {
         NestPageSection(title: "Summary") {
             if let toReview { TransactionReviewCard(count: toReview) }
             PlanningBanner()
             if presentation.hasData {
+                PeriodSwitch()
                 AllocationCard(presentation: presentation, basis: $basis)
-                AllowanceCard(summary: content.summary, members: content.members)
-                if let graphs = content.cashFlow {
-                    CashFlowSankeyCard(graphs: graphs, basis: basis)
+                AllowanceCard(summary: content.summary, members: content.members, period: period)
+                if let graphs = content.cashFlow[period] {
+                    CashFlowSankeyCard(graphs: graphs, basis: basis, period: period)
                 }
                 LedgerCard(
-                    presentation: presentation, baseline: content.baseline.map(SummaryPresentation.init),
+                    presentation: presentation, baseline: content.baseline.map {
+                        SummaryPresentation(summary: $0, period: period)
+                    },
                     basis: basis)
                 if content.summary.oneOffCents != 0 {
                     Text(
-                        "\(MoneyFormat.cents(Int(content.summary.oneOffCents))) of one-off money lands this financial year — severance, a bonus, a gift. It is left out of every figure above, because money that arrives once has no fortnightly share to plan against."
+                        "\(MoneyFormat.cents(Int(content.summary.oneOffCents))) of one-off money lands this financial year — severance, a bonus, a gift. It is left out of every figure above, because money that arrives once has no \(period.adjective) share to plan against."
                     )
                     .font(NestFont.caption)
                     .foregroundStyle(NestColor.dimmedText)
@@ -98,11 +104,12 @@ private struct AllocationCard: View {
     var body: some View {
         let segments = presentation.segments(basis)
         let summary = presentation.summary
+        let period = presentation.period
         if !segments.isEmpty {
             NestCard(padding: NestSpacing.md) {
                 VStack(spacing: NestSpacing.md) {
                     HStack {
-                        Text("Fortnightly allocation").font(NestFont.heading)
+                        Text("\(presentation.period.title) allocation").font(NestFont.heading)
                             .foregroundStyle(NestColor.text)
                         Spacer()
                         Picker("Income basis", selection: $basis) {
@@ -123,7 +130,7 @@ private struct AllocationCard: View {
                     .frame(width: 180, height: 180)
                     .overlay {
                         VStack(spacing: 0) {
-                            MoneyText(cents: Int(summary.afterSaving.fortnightlyCents))
+                            MoneyText(cents: Int(summary.afterSaving.cents(in: period)))
                                 .font(NestFont.heading)
                             Text("buffer").font(NestFont.caption)
                                 .foregroundStyle(NestColor.dimmedText)
@@ -131,17 +138,17 @@ private struct AllocationCard: View {
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(
-                        "Allocation, \(MoneyFormat.cents(Int(summary.afterSaving.fortnightlyCents))) buffer")
+                        "\(period.title) allocation, \(MoneyFormat.cents(Int(summary.afterSaving.cents(in: period)))) buffer")
 
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: NestSpacing.xs) {
                         if basis == .gross {
-                            tile("Gross", presentation.gross.fortnightlyCents)
-                            tile("Tax", summary.tax.fortnightlyCents)
-                            tile("Salary sacrifice", summary.salarySacrifice.fortnightlyCents)
+                            tile("Gross", presentation.gross.cents(in: period))
+                            tile("Tax", summary.tax.cents(in: period))
+                            tile("Salary sacrifice", summary.salarySacrifice.cents(in: period))
                         }
-                        tile("Income", summary.available.fortnightlyCents)
-                        tile("Outgoing", summary.outgoings.fortnightlyCents)
-                        tile("Remaining", summary.afterSaving.fortnightlyCents, signed: true)
+                        tile("Income", summary.available.cents(in: period))
+                        tile("Outgoing", summary.outgoings.cents(in: period))
+                        tile("Remaining", summary.afterSaving.cents(in: period), signed: true)
                     }
 
                     VStack(spacing: NestSpacing.xxs) {
@@ -173,6 +180,7 @@ private struct AllocationCard: View {
 private struct AllowanceCard: View {
     let summary: BudgetSummary
     let members: [Member]
+    let period: PlanPeriod
 
     var body: some View {
         if !summary.allowances.isEmpty {
@@ -181,20 +189,20 @@ private struct AllowanceCard: View {
                     Text("Allowances").font(NestFont.heading).foregroundStyle(NestColor.text)
                     ForEach(summary.allowances, id: \.memberId) { allowance in
                         let name = members.first { $0.id == allowance.memberId }?.name ?? "Member"
-                        let total = Double(allowance.allowance.fortnightlyCents)
-                        let drawn = Double(allowance.drawn.fortnightlyCents)
+                        let total = Double(allowance.allowance.cents(in: period))
+                        let drawn = Double(allowance.drawn.cents(in: period))
                         VStack(alignment: .leading, spacing: NestSpacing.xxs) {
                             HStack {
                                 Text("\(name)’s allowance").font(NestFont.body)
                                     .foregroundStyle(NestColor.text)
                                 Spacer()
-                                MoneyText(cents: Int(allowance.remaining.fortnightlyCents))
+                                MoneyText(cents: Int(allowance.remaining.cents(in: period)))
                                     .font(NestFont.body)
                             }
                             ProgressView(value: total > 0 ? min(drawn / total, 1) : 0)
-                                .tint(allowance.remaining.fortnightlyCents < 0 ? NestColor.negative : NestColor.brand)
+                                .tint(allowance.remaining.cents(in: period) < 0 ? NestColor.negative : NestColor.brand)
                             Text(
-                                "\(MoneyFormat.perFortnight(Int(allowance.drawn.fortnightlyCents))) drawn of \(MoneyFormat.perFortnight(Int(allowance.allowance.fortnightlyCents)))"
+                                "\(MoneyFormat.per(period, Int(allowance.drawn.cents(in: period)))) drawn of \(MoneyFormat.per(period, Int(allowance.allowance.cents(in: period))))"
                             )
                             .font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
                         }
@@ -212,7 +220,9 @@ private struct LedgerCard: View {
     let basis: IncomeBasis
 
     private func baselineCents(_ row: LedgerRow) -> Int? {
-        baseline?.ledger(basis).first { $0.id == row.id }.map { Int($0.amounts.fortnightlyCents) }
+        baseline?.ledger(basis).first { $0.id == row.id }.map {
+            Int($0.amounts.cents(in: presentation.period))
+        }
     }
 
     var body: some View {
@@ -226,7 +236,8 @@ private struct LedgerCard: View {
                         Spacer(minLength: NestSpacing.sm)
                         ComparedAmount(
                             baselineCents: baselineCents(row),
-                            proposedCents: Int(row.amounts.fortnightlyCents), colouring: row.signed
+                            proposedCents: Int(row.amounts.cents(in: presentation.period)),
+                            colouring: row.signed
                         )
                         .font(NestFont.small.weight(.bold))
                         Text(
@@ -235,7 +246,8 @@ private struct LedgerCard: View {
                         )
                         .font(.system(size: 12, weight: .bold)).monospacedDigit()
                         .foregroundStyle(NestColor.dimmedText)
-                        .frame(width: 48, alignment: .trailing)
+                        .lineLimit(1)
+                        .frame(minWidth: 48, alignment: .trailing)
                     }
                     .padding(NestSpacing.xs)
                     .background(

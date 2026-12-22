@@ -83,6 +83,19 @@ struct SummaryInput: Encodable, Sendable {
     let now: String
 }
 
+/// The engine's `CashFlowInput`: the Summary's rows and the period its graphs are in.
+struct CashFlowInput: Encodable, Sendable {
+    let bundle: SummaryBundle
+    let now: String
+    let period: PlanPeriod
+
+    init(_ input: SummaryInput, period: PlanPeriod) {
+        bundle = input.bundle
+        now = input.now
+        self.period = period
+    }
+}
+
 /// The engine's `BudgetSummaryBundle`, keyed as `@nest/household` reads it. Rows
 /// encode with their column names.
 struct SummaryBundle: Encodable, Sendable {

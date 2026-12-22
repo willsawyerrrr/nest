@@ -83,16 +83,17 @@ extension NestSectionHeader where Trailing == EmptyView {
     }
 }
 
-/// The emphasised fortnightly figure with a dimmed `/ fn` suffix, baseline-aligned.
-struct NestFortnightlyAmount: View {
+/// The emphasised figure for a period with its dimmed suffix (`/ fn`), baseline-aligned.
+struct NestPeriodAmount: View {
     let cents: Int
+    var period = PlanPeriod.fortnightly
     var baselineCents: Int?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 2) {
             ComparedAmount(baselineCents: baselineCents, proposedCents: cents, colouring: false)
                 .font(NestFont.small.weight(.bold))
-            Text("/ fn").font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
+            Text(period.suffix).font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
         }
     }
 }

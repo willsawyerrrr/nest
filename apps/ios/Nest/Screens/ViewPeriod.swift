@@ -73,6 +73,14 @@ enum SpendingRange: CaseIterable, Identifiable, Sendable {
 final class ViewPeriodStore {
     static let shared = ViewPeriodStore()
 
+    /// A way the member can be away from the app; several can overlap.
+    enum Absence {
+        /// The app is in the background on iOS, or another app is in front on the Mac.
+        case inactive
+        case asleep
+        case locked
+    }
+
     /// How long an absence returns the member to the pay cycle.
     static let awayLimit: TimeInterval = 30 * 60
 
@@ -81,6 +89,7 @@ final class ViewPeriodStore {
 
     @ObservationIgnored private let payCyclePeriod: @MainActor () -> PlanPeriod
     @ObservationIgnored private var leftAt: Date?
+    @ObservationIgnored private var absences: Set<Absence> = []
     private var chosen: PlanPeriod?
 
     /// `payCycle` supplies the household's pay cycle, read each time it is needed.
@@ -104,12 +113,18 @@ final class ViewPeriodStore {
         leftAt = nil
     }
 
-    /// Notes that the member left the app at `instant`; the first of several counts.
-    func left(at instant: Date) { leftAt = leftAt ?? instant }
+    /// Notes that `absence` began at `instant`. Overlapping absences are one, timed
+    /// from the first.
+    func left(_ absence: Absence, at instant: Date) {
+        absences.insert(absence)
+        leftAt = leftAt ?? instant
+    }
 
-    /// Notes that the member is back at `instant`, resetting after `awayLimit` or longer.
-    func returned(at instant: Date) {
-        guard let leftAt else { return }
+    /// Notes that `absence` ended at `instant`. The member is back once no other is
+    /// under way, which resets after `awayLimit` or longer.
+    func returned(from absence: Absence, at instant: Date) {
+        absences.remove(absence)
+        guard absences.isEmpty, let leftAt else { return }
         self.leftAt = nil
         if instant.timeIntervalSince(leftAt) >= Self.awayLimit { reset() }
     }

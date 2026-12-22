@@ -44,8 +44,8 @@ struct NestApp: App {
         /// Times the member's absence from backgrounding to the next activation.
         private func noteAbsence(_ phase: ScenePhase) {
             switch phase {
-            case .background: ViewPeriodStore.shared.left(at: Date())
-            case .active: ViewPeriodStore.shared.returned(at: Date())
+            case .background: ViewPeriodStore.shared.left(.inactive, at: Date())
+            case .active: ViewPeriodStore.shared.returned(from: .inactive, at: Date())
             default: break
             }
         }

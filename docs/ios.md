@@ -63,8 +63,8 @@ notification names (see [Push notifications](#push-notifications)).
 
 The period the plan's figures show in lives outside the screens, in
 `ViewPeriodStore.shared`, since the stack is recreated per route. `NestApp` resets it
-on sign-out and times time away from `scenePhase` on iOS; `NestAppDelegate` times it
-from app activation on macOS. See [`native-screens.md`](native-screens.md#view-period).
+on sign-out and times time away from `scenePhase` on iOS; `AbsenceObserver` times it
+from app activation, sleep and screen lock on macOS. See [`native-screens.md`](native-screens.md#view-period).
 
 ### Native design system
 

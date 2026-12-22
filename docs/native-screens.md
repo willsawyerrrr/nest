@@ -66,8 +66,10 @@ between members:
 Both start on the household's pay cycle, which the store reads through its `payCycle`
 closure (`.fortnightly` for every household). `reset()` returns both there: on a fresh
 launch, on sign-out, and on coming back after 30 minutes or more away
-(`left(at:)` / `returned(at:)`). Away is time in the background on iOS, and time with
-another app in front on the Mac, where moving between Nest's own windows does not count.
+(`left(_:at:)` / `returned(from:at:)`). Away is time in the background on iOS. On the
+Mac (`AbsenceObserver`) it is time with another app in front, asleep, or with the screen
+locked; moving between Nest's own windows does not count. Overlapping absences are one,
+from the first to begin until the last to end.
 
 The engine returns every period's figure, so presentations take a `period` and pick
 one; switching runs no engine call. Annual companions, shares of income and the

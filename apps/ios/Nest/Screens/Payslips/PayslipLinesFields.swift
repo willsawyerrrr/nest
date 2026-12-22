@@ -9,13 +9,16 @@ private struct LineFields<Picker: View>: View {
     let kindLabel: String
     @ViewBuilder let picker: Picker
 
+    private var namePlaceholder: String { line.kind == .tax ? "e.g. PAYG" : "e.g. Ordinary Hours" }
+
     var body: some View {
         HStack(alignment: .top, spacing: NestSpacing.xs) {
             VStack(alignment: .leading, spacing: NestSpacing.xxs) {
                 TextField(
-                    line.kind == .tax ? "e.g. PAYG" : "e.g. Ordinary Hours",
+                    namePlaceholder,
                     text: Binding(
-                        get: { line.label }, set: { value in draft.change(line.id) { $0.label = value } })
+                        get: { line.label }, set: { value in draft.change(line.id) { $0.label = value } }),
+                    prompt: .placeholder(namePlaceholder)
                 )
                 .textFieldStyle(.plain).modifier(FieldChrome())
                 .accessibilityLabel("\(kindLabel) \(position) name")
@@ -28,7 +31,8 @@ private struct LineFields<Picker: View>: View {
                                 get: { line.amount },
                                 set: { value in
                                     draft.change(line.id) { $0.amount = Self.sanitised(value) }
-                                })
+                                }),
+                            prompt: .placeholder("Amount")
                         )
                         .textFieldStyle(.plain)
                         #if os(iOS)

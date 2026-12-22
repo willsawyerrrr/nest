@@ -52,6 +52,7 @@ private struct SharedReceiptsHandoff: ViewModifier {
             .sheet(isPresented: $presented, onDismiss: { DeductionsRevision.shared.bump() }) {
                 NavigationStack {
                     DeductionsScreen(consumesSharedFiles: true)
+                        .nestControlStyles()
                         .navigationTitle("Deductions")
                         #if os(iOS)
                             .navigationBarTitleDisplayMode(.inline)

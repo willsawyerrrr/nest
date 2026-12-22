@@ -241,6 +241,12 @@ updates both.
   `ErrorView` is the full-screen failure state (strings only, never an upstream
   body).
 
+  On the Mac, `nestControlStyles()` strips the system's own chrome from fields,
+  menus and buttons, so each shows only the outline the design system draws.
+  `RouteScreen` applies it to every screen's content; a toolbar button declared
+  inside a screen restores the system style with `.buttonStyle(.automatic)`.
+  Field placeholders use `Text.placeholder(_:)`, dimmed on both platforms.
+
 - **Page layout** — a page title is the display `Title` (38pt bold rounded,
   `-0.76` tracking) with the optional intro in 14pt dimmed text beneath, both
   inside `NestPageSection`; the page body is spaced `md`. Card titles use

@@ -87,7 +87,7 @@ private struct UpCard: View {
                                 .foregroundStyle(NestColor.text)
                             SecureField(
                                 "", text: $token,
-                                prompt: Text(ConnectionsPresentation.upTokenPlaceholder)
+                                prompt: .placeholder(ConnectionsPresentation.upTokenPlaceholder)
                             )
                             .textContentType(.password)
                             .autocorrectionDisabled()

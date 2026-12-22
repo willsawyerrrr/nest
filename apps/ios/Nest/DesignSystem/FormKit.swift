@@ -125,7 +125,7 @@ struct TextInput: View {
         LabelledField(label: label, description: description) {
             HStack(spacing: 4) {
                 if let prefix { Text(prefix).foregroundStyle(NestColor.dimmedText) }
-                TextField(placeholder, text: $text)
+                TextField(placeholder, text: $text, prompt: .placeholder(placeholder))
                     #if os(iOS)
                     .keyboardType(decimal ? .decimalPad : .default)
                     #endif

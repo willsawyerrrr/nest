@@ -337,7 +337,7 @@ struct ReviewForm: View {
                 CountsTowardPicker(countsToward: countsToward, onAction: onChooseTarget)
             }
             LabelledField(label: "Nest note") {
-                TextField("Only your household sees this", text: $note, axis: .vertical)
+                TextField("Only your household sees this", text: $note, prompt: .placeholder("Only your household sees this"), axis: .vertical)
                     .lineLimit(2...6)
                     .font(.system(size: 14)).foregroundStyle(NestColor.text)
                     .padding(.horizontal, FormMetric.sm).padding(.vertical, 8)

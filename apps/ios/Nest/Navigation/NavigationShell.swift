@@ -220,6 +220,7 @@ struct RouteScreen: View {
                 WebRouteView(path: path)
             }
         }
+        .nestControlStyles()
         .navigationTitle(route.title)
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

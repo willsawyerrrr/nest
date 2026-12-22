@@ -208,7 +208,7 @@ struct NestField: View {
             Text(label)
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(NestColor.text)
-            TextField(prompt, text: $text)
+            TextField(prompt, text: $text, prompt: .placeholder(prompt))
                 .textFieldStyle(NestTextFieldStyle())
         }
     }
@@ -305,7 +305,62 @@ struct ErrorView: View {
     }
 }
 
+#if os(macOS)
+    /// A menu drawn as its label alone, without the Mac's bezel and indicator.
+    private struct NestMenuStyle: MenuStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            Menu(configuration)
+                .menuStyle(.button)
+                .menuIndicator(.hidden)
+                .buttonStyle(.plain)
+        }
+    }
+
+    /// A button drawn as its label alone in the accent colour, or red when
+    /// destructive, as iOS draws one with no style of its own.
+    private struct NestTextButtonStyle: ButtonStyle {
+        @Environment(\.isEnabled) private var isEnabled
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .foregroundStyle(
+                    !isEnabled
+                        ? AnyShapeStyle(.tertiary)
+                        : configuration.role == .destructive ? AnyShapeStyle(.red) : AnyShapeStyle(.tint)
+                )
+                .contentShape(Rectangle())
+                .opacity(configuration.isPressed ? 0.5 : 1)
+        }
+    }
+#endif
+
+extension Text {
+    /// A text field's placeholder, dimmed on the Mac, where a plain field draws its
+    /// prompt in the colour of typed text.
+    static func placeholder(_ text: String) -> Text {
+        #if os(macOS)
+            Text(verbatim: text).foregroundStyle(NestColor.dimmedText)
+        #else
+            Text(verbatim: text)
+        #endif
+    }
+}
+
 extension View {
+    /// Fields, menus and buttons with no chrome of the system's own on the Mac, as
+    /// on iOS, so each shows only the outline the design system draws. Apply to a
+    /// screen's content, inside its navigation stack: toolbar buttons need the
+    /// system's style.
+    func nestControlStyles() -> some View {
+        #if os(macOS)
+            textFieldStyle(.plain)
+                .menuStyle(NestMenuStyle())
+                .buttonStyle(NestTextButtonStyle())
+        #else
+            self
+        #endif
+    }
+
     /// A bordered rounded outline on the elevated surface, as a default input or button.
     func outlined() -> some View {
         background(

@@ -155,7 +155,7 @@ function renderApp(initialEntries: string[] = ['/summary']) {
       </MantineProvider>
     )
   }
-  return rtlRender(<App />, { wrapper: Providers })
+  return { ...rtlRender(<App />, { wrapper: Providers }), queryClient }
 }
 
 beforeEach(() => {
@@ -303,6 +303,20 @@ describe('App', () => {
     mocks.getSession.mockResolvedValue({ data: { session } })
     renderApp(['/settings/partner'])
     expect(await screen.findByText('HouseholdSection')).toBeInTheDocument()
+  })
+
+  it('follows the session to another signed-in user', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session } })
+    const { queryClient } = renderApp()
+    await screen.findByText('SummarySection')
+
+    act(() =>
+      mocks.authCallback.current!('SIGNED_IN', { ...session, user: { id: 'u2' } } as Session),
+    )
+    expect(queryClient.getQueryData(['auth', 'user'])).toBe('u2')
+
+    act(() => mocks.authCallback.current!('SIGNED_OUT', null))
+    expect(queryClient.getQueryData(['auth', 'user'])).toBeNull()
   })
 
   it('shows the Planning nav entry only while planning mode is active', async () => {

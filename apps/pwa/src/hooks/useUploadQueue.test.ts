@@ -2,7 +2,8 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAX_BATCH_FILES, READ_CONCURRENCY, type ReadResult } from '../lib/bulkUpload'
 import { FILE_TOO_LARGE_MESSAGE, MAX_UPLOAD_BYTES } from '../lib/uploadFile'
-import { QUEUE_UPLOAD_FAILED_MESSAGE, useUploadQueue } from './useUploadQueue'
+import { QUEUE_UPLOAD_FAILED_MESSAGE } from '../lib/uploadQueue'
+import { useUploadQueue } from './useUploadQueue'
 
 const upload = vi.fn()
 const discard = vi.fn()
@@ -24,8 +25,8 @@ function renderQueue() {
   )
 }
 
-function statuses(items: { file: File; status: string }[]) {
-  return items.map((item) => `${item.file.name}:${item.status}`)
+function statuses(items: { name: string; status: string }[]) {
+  return items.map((item) => `${item.name}:${item.status}`)
 }
 
 /** A read the test settles by hand. */
@@ -57,15 +58,13 @@ describe('useUploadQueue', () => {
     const [first] = result.current.items
     expect(first).toMatchObject({ value: 'read', meta: 'meta', kept: false })
     expect(upload).toHaveBeenCalledWith(first!.id, expect.any(File))
-    expect(read).toHaveBeenCalledWith(first!.path, expect.any(File), 'meta')
+    expect(read).toHaveBeenCalledWith(first!.path, 'a.pdf', 'meta')
     expect(result.current.working).toBe(false)
   })
 
   it('reads at most three files at a time and starts the next as one finishes', async () => {
     const gates = Array.from({ length: 4 }, () => deferred<ReadResult<string>>())
-    read.mockImplementation(
-      (_path: string, file: File) => gates[Number(file.name.charAt(0))]!.promise,
-    )
+    read.mockImplementation((_path: string, name: string) => gates[Number(name.charAt(0))]!.promise)
     const { result } = renderQueue()
     act(
       () =>
@@ -90,8 +89,8 @@ describe('useUploadQueue', () => {
   })
 
   it('lets one file fail without stopping the others', async () => {
-    read.mockImplementation(async (_path: string, file: File) =>
-      file.name === 'bad.pdf'
+    read.mockImplementation(async (_path: string, name: string) =>
+      name === 'bad.pdf'
         ? { status: 'failed', message: 'not a receipt' }
         : { status: 'read', value: 'v' },
     )

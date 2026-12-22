@@ -13,13 +13,9 @@ import {
   Text,
 } from '@mantine/core'
 import { IconX } from '@tabler/icons-react'
-import {
-  DRAFT_STATUSES,
-  type QueueItem,
-  type QueueStatus,
-  type UploadQueue,
-} from '../hooks/useUploadQueue'
+import type { UploadQueue } from '../hooks/useUploadQueue'
 import { batchLimitMessage } from '../lib/bulkUpload'
+import { DRAFT_STATUSES, type QueueItem, type QueueStatus } from '../lib/uploadQueue'
 
 /** How a draft's form reports back to the queue it was opened from. */
 export interface DraftControls {
@@ -75,13 +71,13 @@ function ItemHeader<T, M>({
           {draft && (
             <Checkbox
               size="xs"
-              aria-label={`Select ${item.file.name}`}
+              aria-label={`Select ${item.name}`}
               checked={selected}
               onChange={(event) => onSelect(event.currentTarget.checked)}
             />
           )}
           <Text size="sm" fw={500} truncate>
-            {item.file.name}
+            {item.name}
           </Text>
         </Group>
         <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
@@ -94,7 +90,7 @@ function ItemHeader<T, M>({
               variant="subtle"
               size="sm"
               color="gray"
-              aria-label={`Remove ${item.file.name}`}
+              aria-label={`Remove ${item.name}`}
               onClick={() => queue.remove(item.id)}
             >
               <IconX size={14} />
@@ -112,7 +108,7 @@ function ItemHeader<T, M>({
               <Button
                 size="compact-xs"
                 variant="default"
-                aria-label={`Try ${item.file.name} again`}
+                aria-label={`Try ${item.name} again`}
                 onClick={() => queue.retry(item.id)}
               >
                 Try again
@@ -122,7 +118,7 @@ function ItemHeader<T, M>({
               <Button
                 size="compact-xs"
                 variant="default"
-                aria-label={`Enter ${item.file.name} by hand`}
+                aria-label={`Enter ${item.name} by hand`}
                 onClick={() => queue.enterByHand(item.id)}
               >
                 Enter by hand
@@ -148,7 +144,8 @@ function ItemHeader<T, M>({
  * Each draft is confirmed, edited, or discarded on its own; **Save selected**
  * submits every selected draft's own form in turn, so a draft that is not valid
  * yet is reported rather than saved, and one that fails does not stop the rest.
- * Closing the panel deletes the stored files of drafts that were not saved.
+ * What leaving the panel does to unsaved drafts is the queue's own: see
+ * `useUploadQueue` and `useDeductionReceiptQueue`.
  */
 export function BulkUploadPanel<T, M>({ queue, renderDraft }: BulkUploadPanelProps<T, M>) {
   const [deselected, setDeselected] = useState<ReadonlySet<string>>(new Set())
@@ -229,7 +226,7 @@ export function BulkUploadPanel<T, M>({ queue, renderDraft }: BulkUploadPanelPro
           withBorder
           p="xs"
           radius="md"
-          aria-label={item.file.name}
+          aria-label={item.name}
           data-draft={item.id}
         >
           <Stack gap="xs">

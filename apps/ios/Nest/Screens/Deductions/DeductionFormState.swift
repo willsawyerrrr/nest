@@ -37,7 +37,7 @@ final class DeductionFormState {
         memberID: String, financialYear: Int, initial: Deduction? = nil,
         openedFrom: DeductionGroup? = nil, groups: [DeductionGroup] = [],
         category: DeductionCategory? = nil, extraction: DeductionExtraction? = nil,
-        transaction: TransactionDeductionDraft? = nil,
+        transaction: TransactionDeductionDraft? = nil, groupID: String? = nil,
         today: String = DeductionFormState.todayISO()
     ) {
         self.memberID = memberID
@@ -58,10 +58,12 @@ final class DeductionFormState {
         distance = initial?.distanceKm.map(DeductionsPresentation.number) ?? ""
         hours = initial?.workFromHomeHours.map(DeductionsPresentation.number) ?? ""
         workUse = DeductionsPresentation.number(initial?.workUsePercent ?? 100)
-        let start = openedFrom?.id ?? initial?.groupId
+        let start = openedFrom?.id ?? initial?.groupId ?? groupID
         pickedGroupID = groups.contains { $0.kind == "standard" && $0.id == start } ? start : nil
         // A receipt read never overwrites what the transaction supplied.
         if transaction != nil { claimed = [.description, .amount, .date] }
+        // Nor does its suggestion replace the group a draft was being added to.
+        if groupID != nil, pickedGroupID == groupID { claimed.insert(.group) }
         if let extraction { suggestGroup(extraction.groupID) }
     }
 

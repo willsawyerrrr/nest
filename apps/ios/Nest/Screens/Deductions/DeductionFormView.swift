@@ -103,7 +103,8 @@ struct DeductionFormView: View {
             FormFooter(
                 submitLabel: form.adding ? "Add \(addLabel)" : "Save changes",
                 cancelLabel: cancelLabel, canSubmit: canSubmit, submitting: submitting,
-                onSubmit: { Task { try? await submit() } }, onCancel: onCancel)
+                onSubmit: { Task { try? await submit() } },
+                onCancel: onCancel.map { cancel in { attachment?.abandon(); cancel() } })
         }
         .task(id: form.figuresInput) { form.figures = await figures(form.figuresInput) }
         .onChange(of: receiptSettled) { _, settled in if settled { revealed = true } }
@@ -115,7 +116,11 @@ struct DeductionFormView: View {
                 } catch { return .needsAttention }
             }
         }
-        .onDisappear { attachment?.abandon() }
+        .onDisappear {
+            attachment?.leave(
+                category: form.category,
+                groupID: form.openedFrom?.id ?? (form.groupSuggested ? nil : form.pickedGroupID))
+        }
     }
 
     static func categoryLabel(_ category: DeductionCategory) -> String {
@@ -162,6 +167,7 @@ struct DeductionFormView: View {
     private func handleFiles(_ files: [UploadRules.PickedFile]) {
         guard !receiptBusy else { return }
         if let onAddFiles, files.count > 1 {
+            attachment?.abandon()
             onAddFiles(files, form.category)
             onCancel?()
             return
@@ -308,6 +314,8 @@ struct DeductionFormView: View {
         submitting = true
         error = nil
         defer { submitting = false }
+        let attachment = attachment
+        attachment?.beginSave()
         let id = form.initial?.id ?? draft?.id ?? attachment?.deductionID ?? UUID().uuidString.lowercased()
         let path = form.adding ? (draft?.path ?? attachment?.path) : nil
         do {
@@ -318,8 +326,9 @@ struct DeductionFormView: View {
             } else {
                 try await onSubmit(DeductionSubmission(id: id, write: form.write(), receiptPath: path))
             }
-            if form.adding { attachment?.keep() }
+            attachment?.keep()
         } catch {
+            attachment?.saveFailed()
             self.error = "Could not save this deduction. Please try again."
             throw error
         }

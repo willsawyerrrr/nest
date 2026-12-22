@@ -105,9 +105,22 @@ struct DeductionsService: Sendable {
         return path
     }
 
-    /// Deletes an uploaded object no deduction references. Best effort.
+    /// Deletes an object known to be unreferenced. Best effort.
     func discard(path: String) async {
         try? await data.api.remove(bucket: Self.bucket, paths: [path])
+    }
+
+    /// Deletes an uploaded object unless a deduction references it, as one does after a save
+    /// whose reply was lost or that the app closed before recording. An object whose references
+    /// cannot be read is left.
+    func discardUnreferenced(path: String) async {
+        let stream = data.rows(
+            DeductionReceipt.self, filters: [.eq("storage_path", path)], cached: false)
+        do {
+            for try await snapshot in stream where !snapshot.rows.isEmpty { return }
+        } catch { return }
+        guard !Task.isCancelled else { return }
+        await discard(path: path)
     }
 
     /// Attaches `file` as a deduction's receipt: stores it and records a receipt row, or

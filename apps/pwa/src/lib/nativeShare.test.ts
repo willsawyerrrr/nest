@@ -4,8 +4,9 @@ import {
   installNativeShareBridge,
   pendingSharedFileCount,
   resetNativeShare,
+  sharedFileArrivals,
   subscribeSharedFiles,
-  takeSharedFiles,
+  waitingSharedFiles,
   type SharedFile,
 } from './nativeShare'
 
@@ -37,12 +38,15 @@ describe('installNativeShareBridge', () => {
     share.finish('a')
 
     expect(pendingSharedFileCount()).toBe(1)
-    const [shared] = takeSharedFiles() as [SharedFile]
+    const [shared] = waitingSharedFiles() as [SharedFile]
     expect(shared.id).toBe('a')
     expect(shared.file.name).toBe('receipt.pdf')
     expect(shared.file.type).toBe('application/pdf')
     expect(await shared.file.text()).toBe('hello')
+
+    acknowledgeSharedFiles(['a'])
     expect(pendingSharedFileCount()).toBe(0)
+    expect(sharedFileArrivals()).toBe(1)
   })
 
   it('ignores chunks and finishes for a file that never began', () => {
@@ -54,7 +58,7 @@ describe('installNativeShareBridge', () => {
     expect(pendingSharedFileCount()).toBe(0)
   })
 
-  it('ignores a file handed over twice, even after it was taken', () => {
+  it('ignores a file handed over twice, even after it was queued', () => {
     const share = install()
     const send = () => {
       share.begin('a', 'a.png', 'image/png')
@@ -64,7 +68,8 @@ describe('installNativeShareBridge', () => {
 
     send()
     send()
-    expect(takeSharedFiles()).toHaveLength(1)
+    expect(waitingSharedFiles()).toHaveLength(1)
+    acknowledgeSharedFiles(['a'])
     send()
     expect(pendingSharedFileCount()).toBe(0)
   })

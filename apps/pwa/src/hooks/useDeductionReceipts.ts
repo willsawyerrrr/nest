@@ -50,9 +50,10 @@ export interface UseDeductionReceiptsResult {
    */
   uploadPending: (deductionId: string, file: File) => Promise<string>
   /**
-   * Deletes an uploaded object no deduction references — one the member
-   * removed, or walked away from before saving the deduction. Best effort: a
-   * failure is swallowed, not surfaced to the form.
+   * Deletes an uploaded object the member removed or gave up on before saving,
+   * once a lookup has found no receipt pointing at it: a save can land without
+   * its reply. A failed lookup leaves the object, since litter is better than a
+   * deduction whose receipt is gone. Failures are swallowed, not surfaced.
    */
   discardPending: (path: string) => Promise<void>
   /**
@@ -115,7 +116,7 @@ export function useDeductionReceipts(financialYearArg?: number): UseDeductionRec
     [householdId],
   )
 
-  const discardPending = useCallback(async (path: string) => {
+  const removeObject = useCallback(async (path: string) => {
     try {
       const { error } = await supabase.storage.from(RECEIPTS_BUCKET).remove([path])
       if (error) {
@@ -127,6 +128,24 @@ export function useDeductionReceipts(financialYearArg?: number): UseDeductionRec
     }
   }, [])
 
+  const discardPending = useCallback(
+    async (path: string) => {
+      try {
+        const { data, error } = await supabase
+          .from('deduction_receipt')
+          .select('id')
+          .eq('storage_path', path)
+        if (error || data.length > 0) {
+          return
+        }
+      } catch {
+        return
+      }
+      await removeObject(path)
+    },
+    [removeObject],
+  )
+
   const upload = useCallback(
     async (deductionId: string, file: File, existing?: DeductionReceiptRow) => {
       const storage_path = await uploadFile(deductionId, file)
@@ -135,9 +154,9 @@ export function useDeductionReceipts(financialYearArg?: number): UseDeductionRec
         return
       }
       await update(existing.id, { storage_path })
-      await discardPending(existing.storage_path)
+      await removeObject(existing.storage_path)
     },
-    [uploadFile, create, update, discardPending],
+    [uploadFile, create, update, removeObject],
   )
 
   const uploadPending = uploadFile

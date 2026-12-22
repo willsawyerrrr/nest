@@ -166,7 +166,8 @@ private struct MemberSection: View {
             DeductionFormView(
                 state: DeductionFormState(
                     memberID: member.member.id, financialYear: content.financialYear,
-                    groups: groups, category: category, extraction: item.value?.extraction),
+                    groups: groups, category: category, extraction: item.value?.extraction,
+                    groupID: model.ledger.groupID(forID: item.id)),
                 draft: DeductionFormDraft(
                     id: item.id, path: item.path ?? "", extraction: item.value?.extraction,
                     category: category),
@@ -228,8 +229,7 @@ private struct MemberSection: View {
                 state: DeductionFormState(
                     memberID: member.member.id, financialYear: content.financialYear,
                     openedFrom: entry.group, groups: groups),
-                attachment: ReceiptAttachment(
-                    handlers: model.attachmentHandlers(suggestingFor: nil)),
+                attachment: keptAttachment(suggestingGroup: false),
                 addLabel: "payment", figures: ScreenEngine.figures,
                 onSubmit: { try await model.create($0); addingPaymentIn = nil },
                 onCancel: { addingPaymentIn = nil })
@@ -256,6 +256,7 @@ private struct MemberSection: View {
                         state: DeductionFormState(
                             memberID: member.member.id, financialYear: content.financialYear,
                             groups: groups, transaction: draft),
+                        // Not kept as a draft, which would lose its transaction.
                         attachment: ReceiptAttachment(
                             handlers: model.attachmentHandlers(suggestingFor: member.member.id)),
                         figures: ScreenEngine.figures,
@@ -266,8 +267,7 @@ private struct MemberSection: View {
                         state: DeductionFormState(
                             memberID: member.member.id, financialYear: content.financialYear,
                             groups: groups),
-                        attachment: ReceiptAttachment(
-                            handlers: model.attachmentHandlers(suggestingFor: member.member.id)),
+                        attachment: keptAttachment(suggestingGroup: true),
                         onAddFiles: { files, category in
                             model.addReceipts(files, memberID: member.member.id, category: category)
                         },
@@ -279,6 +279,15 @@ private struct MemberSection: View {
                 }
             }
         }
+    }
+
+    /// An add form's attachment whose receipt stays as a draft when the screen is left.
+    private func keptAttachment(suggestingGroup: Bool) -> ReceiptAttachment {
+        let model = model
+        let memberID = member.member.id
+        return ReceiptAttachment(
+            handlers: model.attachmentHandlers(suggestingFor: suggestingGroup ? memberID : nil),
+            onLeave: { model.adopt($0, memberID: memberID) })
     }
 
     // MARK: Rows

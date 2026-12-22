@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
+import { useQueryClient } from '@tanstack/react-query'
 import { HouseholdProvider } from './components/HouseholdProvider'
 import { LoadingScreen } from './components/LoadingScreen'
 import { OnboardingScreen } from './components/OnboardingScreen'
@@ -148,6 +149,7 @@ export default function App() {
 
 /** The signed-in session gate: sign-in, onboarding, or the authenticated app. */
 function AuthGate() {
+  const queryClient = useQueryClient()
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
   const { pathname } = useLocation()
@@ -161,9 +163,12 @@ function AuthGate() {
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next)
       if (!next) viewPeriod.reset()
+      // Everything scoped to the signed-in user follows the session, so another
+      // user signing in on this page never reads as the one before.
+      queryClient.setQueryData(['auth', 'user'], next?.user?.id ?? null)
     })
     return () => data.subscription.unsubscribe()
-  }, [])
+  }, [queryClient])
 
   if (loading) {
     return <LoadingScreen />

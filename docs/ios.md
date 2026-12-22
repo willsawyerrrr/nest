@@ -442,12 +442,15 @@ a draft deduction to review.
 - **Hand-off.** The native Deductions screen reads the inbox directly
   (`Screens/Deductions/SharedReceipts.swift`). On launch and whenever the app becomes
   active, `ContentView` presents the screen in a sheet when files are waiting (after
-  purging files older than seven days); the sheet's screen copies each file to a
-  temporary file, queues it as a work expense on the signed-in member's receipt queue
-  and only then deletes its inbox copy, so a file shared twice, or handed over twice,
-  makes one draft. Its read suggests one of that member's groups (see
-  [`native-screens.md`](native-screens.md#deductions)). The web view takes no part. A file shared
-  while signed out stays in the inbox until the member signs in. A co-member's list never takes shared files, and
+  purging files older than seven days); the sheet's screen queues each file as a work
+  expense on the signed-in member's receipt queue and deletes its inbox copy only once
+  the queue has kept it on device, so none is lost or queued twice. Its read suggests one
+  of that member's groups (see [`native-screens.md`](native-screens.md#deductions)). A file
+  over the 20-open limit, or that could not be kept, stays in the inbox for the next
+  activation. Closing the sheet loses nothing: the queue is the one the Deductions screen
+  shows, and its drafts wait there until saved or discarded (see
+  [`native-screens.md`](native-screens.md#uploads)). The web view takes no part. A file
+  shared while signed out stays in the inbox until the member signs in. A co-member's list never takes shared files, and
   neither does any other screen (Payslips and the trade documents take none).
 
 ## Push notifications

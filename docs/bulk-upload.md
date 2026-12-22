@@ -46,9 +46,10 @@ draft per file above the list. The kind is work expense, the Add card's default,
 and each draft's category stays editable. Shared files never go to a co-member's
 list, a form inside a group, or the payslip and trade queues. Files over 25 MB, or
 that are neither PDF nor image, are turned away by the share sheet; files past the
-20-open limit are left out with the usual message. A shared file is acknowledged
-to the app once queued, so a file shared twice, or handed over twice, makes one
-draft.
+20-open limit are left out with the usual message, and stay waiting until there is
+room. A shared file is acknowledged only once queued, so a file handed over twice
+makes one draft, and its draft [stays](#unsaved-deduction-receipts) until it is saved
+or discarded.
 
 ## Native app
 
@@ -59,9 +60,34 @@ Add card's form, several are handed to the queue and reviewed as drafts, each pa
 saved through `upsert_payslip_with_lines` under the id minted when the file was added,
 and each trade through `create_trades_with_document` under the id minted for its draft. The limits, statuses, cleanup and retry rules are those below.
 
+## Unsaved deduction receipts
+
+A deduction receipt waits on Tax deductions until it is saved or discarded. Leaving
+the screen or changing the financial year neither deletes it nor stops its reading,
+and it survives a restart. **Discard**, **Remove** and **Discard all** delete it.
+What is kept is the file and its reading: edits typed into a draft last only while the
+screen is open.
+
+- **PWA**: `useDeductionReceiptQueue` keeps one queue per signed-in member and list,
+  in memory for the life of the page. Once a file is stored, its name, path, kind,
+  status, and reading are written to `localStorage` (`lib/pendingReceipts.ts`), and a
+  reload resumes from there, reading an interrupted file again without storing it
+  again. A file whose upload had not finished when the tab closed is lost. The drafts
+  belong to that browser, and one saved or discarded in a tab goes from its others.
+- **Native**: the queue likewise persists on the device, files included, so one not
+  yet stored is stored on the next launch.
+- **A single receipt on an add form**: leaving the screen without **Cancel** or a save
+  hands the receipt, with what was read, to the list as a draft under the same id. A
+  payment's receipt keeps the group it was being added to. **Cancel** deletes it. A
+  save in progress is waited for, and only one that fails leaves a draft.
+- **A form opened from a transaction** deletes its receipt when left: a draft would
+  lose the link to the transaction, inviting a second deduction for it, and the form
+  takes nothing from the reading.
+
 ## The queue
 
-`useUploadQueue` holds every file in a batch and drives it; `BulkUploadPanel` renders
+`createUploadQueue` (`lib/uploadQueue.ts`) holds every file in a batch and drives it,
+`useUploadQueue` ties one to a component, and `BulkUploadPanel` renders
 the review. Each surface supplies its own `upload`, `discard`, `read`, and form
 (`useDeductionReceiptQueue`, `usePayslipQueue`, `useTradeUploadQueue`). For
 deductions and payslips the screen owns the queue, passes its `add` to the Add
@@ -124,6 +150,13 @@ document added twice makes two records, as adding it twice by hand would.
 ## Cleanup
 
 Files are stored before they are read, so a file nobody saves would be litter. A
-draft discarded, a file removed, a batch discarded, or a panel left (navigating away)
-deletes its stored file unless a saved record references it. The delete is best
-effort, and a closed tab runs none of it, as for a single file.
+draft discarded, a file removed, or a batch discarded deletes its stored file unless a
+saved record references it. So does leaving the panel for payslips and trades;
+deduction receipts [stay](#unsaved-deduction-receipts). The delete is best effort, and
+a closed tab runs none of it, as for a single file.
+
+A deduction receipt's file, on a draft or an add form (**Cancel**, **Remove** or picking
+another file), is deleted only once a lookup finds no `deduction_receipt` with that
+`storage_path`, since a save can land in another tab or without its reply. A lookup that
+fails leaves the file; the draft or attachment goes either way. Replacing a saved
+deduction's receipt deletes the old file without a lookup, its row having just moved on.

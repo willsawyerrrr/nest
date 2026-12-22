@@ -80,6 +80,7 @@ describe('DeductionsSection', () => {
     const upload = vi.fn()
     const removeReceipt = vi.fn()
     const signedUrl = vi.fn()
+    const discardPending = vi.fn()
     hooks.useMembers.mockReturnValue({ members: [{ id: 'm1', name: 'Alex' }], loading: false })
     hooks.useDeductions.mockReturnValue({
       loading: false,
@@ -102,6 +103,7 @@ describe('DeductionsSection', () => {
       upload,
       remove: removeReceipt,
       signedUrl,
+      discardPending,
     })
     renderAt()
     expect(screen.getByTestId('deductions-screen')).toBeInTheDocument()
@@ -118,10 +120,18 @@ describe('DeductionsSection', () => {
     expect(hooks.screenProps?.onUploadReceipt).toBe(upload)
     expect(hooks.screenProps?.onRemoveReceipt).toBe(removeReceipt)
     expect(hooks.screenProps?.signedUrl).toBe(signedUrl)
+    expect(hooks.screenProps?.attachments).toMatchObject({ discard: discardPending })
   })
 
-  it('passes no current member until one resolves', () => {
+  it('waits to know whose receipts to show', () => {
+    loadEverything()
     hooks.useCurrentMember.mockReturnValue({ member: null, loading: true })
+    renderAt()
+    expect(screen.getByTestId('loading')).toBeInTheDocument()
+  })
+
+  it('passes no current member for a user without one', () => {
+    hooks.useCurrentMember.mockReturnValue({ member: null, loading: false })
     hooks.useMembers.mockReturnValue({ members: [], loading: false })
     hooks.useDeductions.mockReturnValue({ loading: false, deductions: [] })
     hooks.useDeductionGroups.mockReturnValue({ loading: false, groups: [] })

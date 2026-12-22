@@ -499,6 +499,10 @@ engine reports (`financialYearOptions`), opening on the household's current one.
   content type, key names, HEIC to JPEG), the bulk queue (at most 20 files open, three
   read at once, independent failures, a halt when reading is off) and `BulkUploadPanel`,
   the review with Save selected. Receipts are stored in the private `receipts` bucket.
+  Receipts not yet saved wait on the screen until saved or discarded (`ReceiptReviews`,
+  see [Uploads](#uploads)). Leaving an add form with a receipt attached keeps it as a
+  draft, in its group; Cancel deletes it, as does leaving a form opened from a
+  transaction, which can be opened from that transaction again.
   The queue and review are reusable by any surface that reads uploaded documents.
 - **Shared files.** Files shared from other apps reach the signed-in member's queue as
   described in [`ios.md`](ios.md#share-extension). Only Deductions takes them: a sheet
@@ -918,7 +922,17 @@ the id the form minted, so a retry rewrites the same slip.
   store twice; a discarded, removed or abandoned file is deleted unless a saved record
   references it. Each file's id is minted when it is added and is the id of the record
   it becomes. A surface supplies `upload`, `discard`, `read`, `blank` and its
-  unsupported-type message.
+  unsupported-type message. The payslip and trade queues close with their screen,
+  deleting what was not saved.
+- `ReceiptReviews` — the app-lifetime store of each member's deduction receipt queue,
+  scoped by signed-in user, so every Deductions screen shows the same drafts and closing
+  one, or the app, loses none. Unsaved items are kept in Application Support under
+  `PendingReceipts/<user>/<member>/` (`items.json`, and a copy of each file not yet
+  uploaded); at the next launch a draft returns as it was read and an interrupted upload
+  or read starts again. Only Discard, Remove and Discard all delete a stored receipt,
+  and only once a look-up shows no saved deduction references it.
+  Edits typed into an unsaved draft are not kept, and drafts stay on the device they
+  were added on. A draft saves into the financial year showing.
 - `BulkUploadPanel` — the review: a card per file with its status, the surface's own
   form once read, and **Save selected (n)**, which runs each selected card's own
   validating save in turn with a progress bar and a summary counting records saved. A

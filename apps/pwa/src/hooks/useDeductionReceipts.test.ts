@@ -125,21 +125,50 @@ describe('useDeductionReceipts', () => {
     expect(builder.insert).not.toHaveBeenCalled()
   })
 
-  it('discards a pending upload from Storage', async () => {
+  it('swallows a failure discarding a pending upload', async () => {
+    bucket.remove.mockResolvedValue({ data: null, error: new Error('nope') })
     const { result } = renderHook(() => useDeductionReceipts(), { wrapper: makeWrapper() })
     await waitFor(() => expect(result.current.receipts).not.toBeNull())
+    builder.result = { data: [], error: null }
 
     await expect(result.current.discardPending('h1/d2/uuid-receipt.pdf')).resolves.toBeUndefined()
     expect(bucket.remove).toHaveBeenCalledWith(['h1/d2/uuid-receipt.pdf'])
   })
 
-  it('swallows a failure discarding a pending upload', async () => {
-    bucket.remove.mockResolvedValue({ data: null, error: new Error('nope') })
+  it('discards a file no saved deduction references', async () => {
+    const { result } = renderHook(() => useDeductionReceipts(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.receipts).not.toBeNull())
+    builder.result = { data: [], error: null }
+
+    await result.current.discardPending('h1/d2/uuid-receipt.pdf')
+
+    expect(builder.eq).toHaveBeenCalledWith('storage_path', 'h1/d2/uuid-receipt.pdf')
+    expect(bucket.remove).toHaveBeenCalledWith(['h1/d2/uuid-receipt.pdf'])
+  })
+
+  it.each([
+    ['a saved deduction references it', { data: [receipt], error: null }],
+    ['the lookup fails', { data: null, error: new Error('nope') }],
+  ])('leaves a discarded file when %s', async (_case, lookup) => {
+    const { result } = renderHook(() => useDeductionReceipts(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.receipts).not.toBeNull())
+    builder.result = lookup
+
+    await result.current.discardPending(receipt.storage_path)
+
+    expect(bucket.remove).not.toHaveBeenCalled()
+  })
+
+  it("deletes the old file when a saved deduction's receipt is replaced", async () => {
     const { result } = renderHook(() => useDeductionReceipts(), { wrapper: makeWrapper() })
     await waitFor(() => expect(result.current.receipts).not.toBeNull())
 
-    await expect(result.current.discardPending('h1/d2/uuid-receipt.pdf')).resolves.toBeUndefined()
-    expect(bucket.remove).toHaveBeenCalledWith(['h1/d2/uuid-receipt.pdf'])
+    const file = new File(['x'], 'receipt-new.pdf', { type: 'application/pdf' })
+    await act(() => result.current.upload('d1', file, receipt))
+
+    expect(builder.update).toHaveBeenCalled()
+    expect(builder.eq).not.toHaveBeenCalledWith('storage_path', receipt.storage_path)
+    expect(bucket.remove).toHaveBeenCalledWith([receipt.storage_path])
   })
 
   it('reads an uploaded receipt through deduction-extract', async () => {

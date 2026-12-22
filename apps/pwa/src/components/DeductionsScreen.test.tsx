@@ -2,6 +2,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DeductionAttachments } from '../hooks/useDeductionAttachment'
 import type { DeductionGroupRow } from '../hooks/useDeductionGroups'
+import { resetDeductionReceiptQueues } from '../hooks/useDeductionReceiptQueue'
 import type { DeductionReceiptRow } from '../hooks/useDeductionReceipts'
 import type { DeductionRow } from '../hooks/useDeductions'
 import { installNativeShareBridge, resetNativeShare } from '../lib/nativeShare'
@@ -116,8 +117,8 @@ function renderScreen(overrides: Partial<Parameters<typeof DeductionsScreen>[0]>
     signedUrl: vi.fn().mockResolvedValue('https://signed/url'),
     ...overrides,
   }
-  render(<DeductionsScreen {...props} />)
-  return props
+  const { unmount } = render(<DeductionsScreen {...props} />)
+  return { ...props, unmount }
 }
 
 /** The form's group picker; its label also labels Mantine's listbox. */
@@ -126,6 +127,8 @@ function groupPicker() {
 }
 
 afterEach(() => {
+  resetDeductionReceiptQueues()
+  localStorage.clear()
   resetNativeShare()
   delete window.__NEST_NATIVE_SHELL__
   delete window.__nestShare
@@ -841,5 +844,126 @@ describe('DeductionsScreen shared files', () => {
 
     expect(upload).not.toHaveBeenCalled()
     expect(postMessage).not.toHaveBeenCalled()
+  })
+})
+
+describe('DeductionsScreen unsaved receipts', () => {
+  const pdf = (name: string) => new File(['x'], name, { type: 'application/pdf' })
+
+  function storage() {
+    return {
+      upload: vi.fn(async (id: string, file: File) => `h1/${id}/${file.name}`),
+      discard: vi.fn().mockResolvedValue(undefined),
+      read: vi.fn().mockResolvedValue({
+        status: 'read',
+        extraction: { model: 'x', fields: { description: 'Monitor', amount_cents: 450_00 } },
+      }),
+    }
+  }
+
+  async function attach(user: ReturnType<typeof userEvent.setup>, add: RegExp) {
+    await user.click(screen.getByRole('button', { name: add }))
+    await user.upload(
+      document.querySelector('input[type="file"]') as HTMLInputElement,
+      pdf('a.pdf'),
+    )
+    await waitFor(() => expect(screen.getByLabelText('Description')).toHaveValue('Monitor'))
+  }
+
+  it('turns a receipt on an add form left open into a draft', async () => {
+    const user = userEvent.setup()
+    const files = storage()
+    const props = { members: [will], deductions: [], currentMemberId: 'm1', attachments: files }
+    const { unmount } = renderScreen(props)
+    await attach(user, /add deduction/i)
+
+    unmount()
+    const { onCreate } = renderScreen(props)
+
+    const draft = screen.getByLabelText('a.pdf')
+    expect(within(draft).getByLabelText('Description')).toHaveValue('Monitor')
+    expect(files.discard).not.toHaveBeenCalled()
+    expect(files.read).toHaveBeenCalledTimes(1)
+
+    await user.click(within(draft).getByRole('button', { name: /add deduction/i }))
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1))
+    const [id] = files.upload.mock.calls[0]!
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ id, receiptPath: `h1/${id}/a.pdf` }),
+    )
+  })
+
+  it("keeps the group of a payment's receipt", async () => {
+    const user = userEvent.setup()
+    const props = {
+      members: [will],
+      deductions: [],
+      groups: [makeGroup()],
+      currentMemberId: 'm1',
+      attachments: storage(),
+    }
+    const { unmount } = renderScreen(props)
+    await user.click(screen.getByText('Adobe Creative Cloud'))
+    await attach(user, /add payment/i)
+
+    unmount()
+    renderScreen(props)
+
+    expect(groupPicker()).toHaveValue('Adobe Creative Cloud')
+  })
+
+  it('deletes the receipt when the form is cancelled, leaving no draft', async () => {
+    const user = userEvent.setup()
+    const files = storage()
+    renderScreen({ members: [will], deductions: [], currentMemberId: 'm1', attachments: files })
+    await attach(user, /add deduction/i)
+
+    await user.click(screen.getByRole('button', { name: /cancel/i }))
+
+    expect(files.discard).toHaveBeenCalledTimes(1)
+    expect(screen.queryByLabelText('a.pdf')).toBeNull()
+  })
+
+  it('leaves no draft of a receipt that was saved', async () => {
+    const user = userEvent.setup()
+    const files = storage()
+    const props = { members: [will], deductions: [], currentMemberId: 'm1', attachments: files }
+    const { unmount, onCreate } = renderScreen(props)
+    await attach(user, /add deduction/i)
+    await user.click(screen.getByRole('button', { name: /add deduction/i }))
+    await waitFor(() => expect(onCreate).toHaveBeenCalled())
+
+    unmount()
+    renderScreen(props)
+
+    expect(screen.queryByLabelText('a.pdf')).toBeNull()
+    expect(files.discard).not.toHaveBeenCalled()
+  })
+
+  it('deletes the receipt of a form opened from a transaction', async () => {
+    const user = userEvent.setup()
+    const files = storage()
+    const props = { members: [will], deductions: [], currentMemberId: 'm1', attachments: files }
+    const { unmount } = renderScreen({
+      ...props,
+      fromTransaction: {
+        transactionId: 't1',
+        description: 'Bunnings',
+        amountCents: 120_00,
+        deductionDate: '2026-08-10',
+        financialYear: 2027,
+      },
+    })
+    await user.upload(
+      document.querySelector('input[type="file"]') as HTMLInputElement,
+      pdf('a.pdf'),
+    )
+    await screen.findByText('Receipt attached')
+    await waitFor(() => expect(files.read).toHaveBeenCalled())
+
+    unmount()
+    await waitFor(() => expect(files.discard).toHaveBeenCalledTimes(1))
+    renderScreen(props)
+    expect(screen.queryByLabelText('a.pdf')).toBeNull()
   })
 })

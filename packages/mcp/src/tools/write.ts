@@ -86,13 +86,18 @@ export const createDeductionRemoteInput = deductionDetails.extend({
   content: z.string().min(1).max(MAX_REMOTE_CONTENT_LENGTH),
 })
 
+/** A field the document does not show is reported as null, read as absent. */
+function shown<T extends z.ZodType>(schema: T) {
+  return schema.nullish().transform((value) => value ?? undefined)
+}
+
 const extractionBody = z.object({
   model: z.string(),
   fields: z
     .object({
-      description: z.string().optional(),
-      deduction_date: isoDateSchema.optional(),
-      amount_cents: centsSchema.optional(),
+      description: shown(z.string()),
+      deduction_date: shown(isoDateSchema),
+      amount_cents: shown(centsSchema),
     })
     .partial()
     .default({}),

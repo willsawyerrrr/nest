@@ -271,12 +271,34 @@ describe('createDeductionFromDocument', () => {
     const { ctx, state } = fakeContext({
       tables,
       files: { '/tmp/Receipt 1.pdf': pdf },
-      invoke: { data: { model: 'm', fields: { description: 'Laptop' } } },
+      invoke: {
+        data: {
+          model: 'm',
+          fields: { description: 'Laptop', amount_cents: null, deduction_date: null },
+        },
+      },
     })
     const error = await failure(createDeductionFromDocument(ctx, base))
     expect(error.code).toBe('incomplete_details')
     expect(error.message).toContain('amount_cents, deduction_date')
     expect(state.removed).toHaveLength(1)
+  })
+
+  it('fills a detail the document did not show from the stated value', async () => {
+    const { ctx, state } = fakeContext({
+      tables,
+      files: { '/tmp/Receipt 1.pdf': pdf },
+      invoke: {
+        data: {
+          model: 'm',
+          fields: { description: 'Laptop', amount_cents: 999_99, deduction_date: null },
+        },
+      },
+    })
+    await createDeductionFromDocument(ctx, { ...base, deduction_date: '2026-08-14' })
+    expect(state.rpcCalls[0]?.args).toMatchObject({
+      p_deduction: { description: 'Laptop', amount_cents: 999_99, deduction_date: '2026-08-14' },
+    })
   })
 
   it('deletes the stored file when the save fails', async () => {

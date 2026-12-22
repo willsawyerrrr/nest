@@ -23,6 +23,7 @@ final class DeductionCategoryLedger: @unchecked Sendable {
     private let lock = NSLock()
     private var pending: DeductionCategory = .workExpense
     private var byID: [String: DeductionCategory] = [:]
+    private var groups: [String: String] = [:]
 
     /// Sets the category the next minted ids are recorded under.
     func expect(_ category: DeductionCategory) { lock.withLock { pending = category } }
@@ -32,6 +33,16 @@ final class DeductionCategoryLedger: @unchecked Sendable {
         lock.withLock { byID[id] = pending }
         return id
     }
+
+    /// Records an id minted elsewhere, with the group it was being added to.
+    func record(_ id: String, category: DeductionCategory, groupID: String?) {
+        lock.withLock {
+            byID[id] = category
+            groups[id] = groupID
+        }
+    }
+
+    func groupID(forID id: String) -> String? { lock.withLock { groups[id] } }
 
     func category(forID id: String) -> DeductionCategory {
         lock.withLock { byID[id] } ?? .workExpense
@@ -69,7 +80,7 @@ final class DeductionsContext: @unchecked Sendable {
 
 /// Loads the household's deductions, groups and receipts for a financial year through
 /// the cache, and performs every write the screen makes. Each member's receipt queue
-/// (one per member, as on the web) lives here so a review survives a re-render.
+/// (one per member, as on the web) comes from `ReceiptReviews`, which outlives the screen.
 @MainActor @Observable
 final class DeductionsViewModel {
     private(set) var state: ScreenState<DeductionsContent> = .loading
@@ -80,12 +91,15 @@ final class DeductionsViewModel {
     var moveError: String?
 
     let service: DeductionsService
-    let ledger = DeductionCategoryLedger()
-    private let context = DeductionsContext()
+    private let store: ReceiptReviews
+    /// The signed-in user, known once the screen has loaded.
+    private var userID = ""
+    private var reviews: ReceiptReviews.User { store.user(userID) }
+    var ledger: DeductionCategoryLedger { reviews.ledger }
+    private var context: DeductionsContext { reviews.context }
     private let data: NestData
     private let now: @Sendable () -> Date
     private let options: @Sendable () async throws -> FinancialYearOptions
-    @ObservationIgnored private var queues: [String: UploadQueue<DeductionDraft>] = [:]
     private var available: [Int] = []
     /// The transaction the add form opens prefilled from, for the signed-in member.
     let draft: TransactionDeductionDraft?
@@ -93,13 +107,15 @@ final class DeductionsViewModel {
 
     init(
         draft: TransactionDeductionDraft? = nil,
-        data: NestData = .live, now: @escaping @Sendable () -> Date = { Date() },
+        data: NestData = .live, reviews: ReceiptReviews = .shared,
+        now: @escaping @Sendable () -> Date = { Date() },
         options: @escaping @Sendable () async throws -> FinancialYearOptions =
             ScreenEngine.financialYearOptions
     ) {
         self.draft = draft
         financialYear = draft?.financialYear
         self.data = data
+        store = reviews
         self.now = now
         self.options = options
         service = DeductionsService(data: data)
@@ -119,12 +135,13 @@ final class DeductionsViewModel {
             return
         }
         guard let year = financialYear else { return }
-        let userID = try? await data.userID()
         let calendar = await data.householdCalendar(.current)
         let stream = RowsCombiner.stream(
             initial: DeductionsRows(), sources: DeductionsRows.sources(financialYear: year),
             data: data)
         do {
+            let userID = try await data.userID()
+            self.userID = userID
             for try await snapshot in stream {
                 let household = snapshot.rows.members.first?.householdId
                 context.set(household: household, financialYear: year, rows: snapshot.rows)
@@ -256,7 +273,7 @@ final class DeductionsViewModel {
                 return try await service.uploadPending(
                     householdID: household, deductionID: deductionID, file: file)
             },
-            discard: { await service.discard(path: $0) },
+            discard: { await service.discardUnreferenced(path: $0) },
             read: { path, category in
                 await service.extract(
                     path: path, category: category, financialYear: context.snapshot.financialYear,
@@ -264,31 +281,9 @@ final class DeductionsViewModel {
             })
     }
 
-    /// The member's bulk receipt queue, created on first use.
+    /// The member's receipt queue, shared by every Deductions screen.
     func queue(for memberID: String) -> UploadQueue<DeductionDraft> {
-        if let existing = queues[memberID] { return existing }
-        let service = service
-        let context = context
-        let ledger = ledger
-        let handlers = UploadHandlers<DeductionDraft>(
-            upload: { id, file in
-                guard let household = context.snapshot.household else { throw NestError(.unknown) }
-                return try await service.uploadPending(
-                    householdID: household, deductionID: id, file: file)
-            },
-            discard: { await service.discard(path: $0) },
-            read: { path in
-                DeductionExtractor.readResult(
-                    await service.extract(
-                        path: path, category: ledger.category(forPath: path),
-                        financialYear: context.snapshot.financialYear,
-                        memberID: memberID, groups: context.groups(for: memberID)))
-            },
-            blank: { DeductionDraft(extraction: nil) },
-            unsupportedMessage: DeductionExtractor.unsupportedMessage)
-        let queue = UploadQueue<DeductionDraft>(handlers: handlers, mintID: { ledger.mint() })
-        queues[memberID] = queue
-        return queue
+        reviews.queue(for: memberID, service: service)
     }
 
     /// Adds receipts picked on the Add card to `memberID`'s queue as `category`; returns
@@ -302,20 +297,37 @@ final class DeductionsViewModel {
     }
 
     /// Takes the files shared into the app from other apps into the signed-in member's
-    /// queue as work expenses; returns the ids queued, which the caller removes from the
-    /// inbox. Nothing is taken until the signed-in member is known.
+    /// queue as work expenses; returns the ids of those kept on device, which the caller
+    /// removes from the inbox. Files over the batch limit, or that could not be kept, are
+    /// left there. Nothing is taken until the signed-in member is known.
     func receiveShared(_ items: [ShareInbox.Item]) -> [String] {
         guard let member = state.value?.currentMemberID, !items.isEmpty else { return [] }
-        let files = items.compactMap { item -> (String, UploadRules.PickedFile)? in
+        let queue = queue(for: member)
+        let fitting = items.prefix(queue.room)
+        let files = fitting.compactMap { item -> (String, UploadRules.PickedFile)? in
             guard let copy = Self.copyToTemporary(item.fileURL, name: item.name) else { return nil }
             return (item.id, UploadRules.PickedFile(name: item.name, url: copy))
         }
-        addReceipts(files.map(\.1), memberID: member, category: .workExpense)
-        return files.map(\.0)
+        ledger.expect(.workExpense)
+        queue.add(files.map(\.1), leftOut: items.count - fitting.count)
+        var taken: [String] = []
+        for (file, queued) in zip(files, queue.items.suffix(files.count)) {
+            if reviews.isKept(queued.id, memberID: member) {
+                taken.append(file.0)
+            } else {
+                queue.remove(queued.id)
+            }
+        }
+        return taken
     }
 
-    /// Leaves the screen: deletes every stored file no saved deduction references.
-    func close() { for queue in queues.values { queue.closeOut() } }
+    /// Keeps a receipt left on one of `memberID`'s add forms as a draft in their queue.
+    func adopt(_ left: LeftReceipt, memberID: String) {
+        reviews.adopt(left, memberID: memberID, service: service)
+    }
+
+    /// Leaves the screen: unsaved receipts stay queued, and saved rows are dropped.
+    func close() { reviews.clearSaved() }
 
     /// A copy of a picked or shared file the queue can read after the source goes away.
     nonisolated static func copyToTemporary(_ url: URL, name: String) -> URL? {

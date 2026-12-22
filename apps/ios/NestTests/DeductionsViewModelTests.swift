@@ -54,7 +54,7 @@ private enum Fixtures {
 
     private func model(_ data: NestData) -> DeductionsViewModel {
         DeductionsViewModel(
-            data: data, now: { Date(timeIntervalSince1970: 1_800_000_000) },
+            data: data, reviews: ReceiptReviews(directory: directory()), now: { Date(timeIntervalSince1970: 1_800_000_000) },
             options: { FinancialYearOptions(available: [2027, 2026]) })
     }
 
@@ -184,6 +184,7 @@ private enum Fixtures {
                 transactionID: "t1", description: "Bunnings", amountCents: 4_250,
                 date: "2026-03-01"),
             data: makeData(server, directory: directory()),
+            reviews: ReceiptReviews(directory: directory()),
             now: { Date(timeIntervalSince1970: 1_800_000_000) },
             options: { FinancialYearOptions(available: [2027, 2026]) })
         await model.load()
@@ -473,6 +474,14 @@ private enum Fixtures {
         #expect(try groupedForm(extraction: extraction).pickedGroupID == "g2")
         let donation = try groupedForm(category: .donation, extraction: extraction)
         #expect(donation.pickedGroupID == nil)
+    }
+
+    @Test func aDraftsOwnGroupIsNotReplacedByItsSuggestion() throws {
+        let state = DeductionFormState(
+            memberID: "m1", financialYear: 2027, groups: [try group("g1"), try group("g2")],
+            extraction: DeductionExtraction(groupID: "g2"), groupID: "g1", today: "2026-08-01")
+        #expect(state.pickedGroupID == "g1")
+        #expect(!state.groupSuggested)
     }
 
     @Test func aFormOpenedFromAGroupKeepsIt() throws {

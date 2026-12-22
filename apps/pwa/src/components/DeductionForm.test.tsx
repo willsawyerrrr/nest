@@ -1564,7 +1564,13 @@ describe('DeductionForm receipt-first start', () => {
 
   it('opens a draft read by a bulk upload on its fields', () => {
     renderAdd({
-      draft: { id: 'd9', path: 'p', extraction: extraction(), category: 'work_expense' },
+      draft: {
+        id: 'd9',
+        path: 'p',
+        extraction: extraction(),
+        category: 'work_expense',
+        groupId: null,
+      },
     })
     expect(fieldsShown()).toBe(true)
     expect(filePicker()).toBeNull()
@@ -1773,6 +1779,7 @@ describe('DeductionForm suggested group', () => {
         path: 'h1/d9/r.pdf',
         extraction: { ...extraction(), groupId: 'g2' },
         category: 'work_expense',
+        groupId: null,
       },
     })
 
@@ -1780,5 +1787,21 @@ describe('DeductionForm suggested group', () => {
     expect(screen.getByText(/which also suggested the group/i)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /add deduction/i }))
     await waitFor(() => expect(submitted(onSubmit).input.group_id).toBe('g2'))
+  })
+
+  it('keeps the group a draft was being added to over a suggested one', async () => {
+    const { onSubmit, user } = renderForm({
+      draft: {
+        id: 'd9',
+        path: 'h1/d9/r.pdf',
+        extraction: { ...extraction(), groupId: 'g2' },
+        category: 'work_expense',
+        groupId: 'g1',
+      },
+    })
+
+    expect(screen.queryByText(/suggested the group/i)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /add deduction/i }))
+    await waitFor(() => expect(submitted(onSubmit).input.group_id).toBe('g1'))
   })
 })

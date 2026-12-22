@@ -3,8 +3,6 @@ import {
   ActionIcon,
   Alert,
   Anchor,
-  Button,
-  FileButton,
   FileInput,
   Group,
   NumberInput,
@@ -19,6 +17,7 @@ import {
   UPLOAD_FAILED_MESSAGE,
   useDeductionAttachment,
   type DeductionAttachments,
+  type UnsavedReceipt,
 } from '../hooks/useDeductionAttachment'
 import { useDeductionFields } from '../hooks/useDeductionFields'
 import { useDeductionGroupChoice } from '../hooks/useDeductionGroupChoice'
@@ -43,6 +42,7 @@ import { prepareUpload } from '../lib/uploadFile'
 import { ConditionalDropArea } from './ConditionalDropArea'
 import { ExtractionNote, ReadFromReceipt } from './DeductionExtractionNote'
 import { DeductionGroupPicker } from './DeductionGroupPicker'
+import { EditReceiptControls } from './EditReceiptControls'
 import { EnumSegmentedControl } from './EnumSelect'
 import { FormShell } from './FormShell'
 import { MoneyInput } from './MoneyInput'
@@ -75,7 +75,13 @@ interface DeductionFormProps {
    * was read, attached to that file under its id, with no picker: the bulk
    * upload owns the file's cleanup.
    */
-  draft?: (UploadDraft<DeductionExtraction> & { category: DeductionCategory }) | undefined
+  draft?:
+    | (UploadDraft<DeductionExtraction> & {
+        category: DeductionCategory
+        /** The group the receipt was being added to, which the picker starts on. */
+        groupId: string | null
+      })
+    | undefined
   /**
    * When adding on its own, hands several receipts picked or dropped at once to
    * a bulk upload, as the chosen kind of deduction, and closes the form; one
@@ -84,6 +90,11 @@ interface DeductionFormProps {
    * into the form.
    */
   onAddFiles?: ((files: File[], category: DeductionCategory) => void) | undefined
+  /**
+   * When adding, takes over the attached receipt if the form goes away without
+   * being saved or cancelled. Omitted, the receipt is deleted.
+   */
+  onLeave?: ((receipt: UnsavedReceipt) => void) | undefined
   /**
    * The transaction a new deduction is created from. The form opens on its
    * fields, prefilled from the transaction and linked to it on save; the
@@ -126,7 +137,8 @@ const CATEGORY_OPTIONS: { value: DeductionCategory; label: string }[] = [
  * extraction does. Picking another file replaces the first. Saving writes the
  * deduction and its uploaded receipt together, in one transaction
  * (`create_deduction_with_receipt`). A file the member removes or replaces, or
- * the whole add flow they cancel, is deleted again, best effort.
+ * the whole add flow they cancel, is deleted again, best effort; one still
+ * attached when the form goes away unsaved is handed to `onLeave`.
  *
  * Given a `transaction`, the add form opens on its fields, prefilled from the
  * ledger transaction (description, absolute amount, date) with those three
@@ -210,6 +222,7 @@ export function DeductionForm({
   initial,
   draft,
   onAddFiles,
+  onLeave,
   transaction,
   receipt,
   onUploadReceipt,
@@ -278,7 +291,7 @@ export function DeductionForm({
   // leaving it for another category stands alone).
   const group = useDeductionGroupChoice(
     standardGroups,
-    groupId ?? initial?.group_id ?? draft?.extraction?.groupId,
+    groupId ?? initial?.group_id ?? draft?.groupId ?? draft?.extraction?.groupId,
   )
   const [distanceKm, setDistanceKm] = useState<number | string>(
     toNumericValue(initial?.distance_km),
@@ -313,6 +326,7 @@ export function DeductionForm({
       suggestedGroup:
         groupId === undefined && category !== 'donation' && group.suggest(extraction.groupId),
     }),
+    onLeave,
   })
 
   const { values } = fields
@@ -321,6 +335,12 @@ export function DeductionForm({
     setRevealed(true)
   }
   const showFields = !adding || draft !== undefined || transaction !== undefined || revealed
+  const cancel =
+    onCancel &&
+    (() => {
+      receipts.abandon()
+      onCancel()
+    })
   // One receipt is read into this form; several go to the bulk upload and the
   // form gives way to their review.
   const handleFiles = (files: File[]) => {
@@ -329,7 +349,7 @@ export function DeductionForm({
     }
     if (onAddFiles && files.length > 1) {
       onAddFiles(files, category)
-      onCancel?.()
+      cancel?.()
       return
     }
     if (files[0]) {
@@ -407,10 +427,7 @@ export function DeductionForm({
   const { submitting, error, handleSubmit } = useFormSubmit({
     canSubmit,
     errorMessage: 'Could not save this deduction. Please try again.',
-    onSubmit,
-    // The uploaded receipts belong to the saved row from here on, so they are
-    // no longer cleaned up as objects nothing references.
-    ...(adding && { onSuccess: receipts.keep }),
+    onSubmit: (submission: DeductionSubmission) => receipts.save(async () => onSubmit(submission)),
     buildInput: (): DeductionSubmission => ({
       id: initial?.id ?? draft?.id ?? receipts.deductionId,
       input: {
@@ -445,7 +462,7 @@ export function DeductionForm({
       // Inside a group the row being added is one payment of it, and the
       // button says so.
       addLabel={groupId ? 'payment' : 'deduction'}
-      onCancel={onCancel}
+      onCancel={cancel}
       cancelLabel={cancelLabel}
     >
       {adding && openedFrom?.kind !== 'donations' && (
@@ -470,7 +487,11 @@ export function DeductionForm({
           {draft.extraction !== null && (
             <ReadFromReceipt
               filledNothing={Object.keys(draft.extraction.fields).length === 0}
-              suggestedGroup={!isDonation && group.offers(draft.extraction.groupId)}
+              suggestedGroup={
+                !isDonation &&
+                !group.offers(draft.groupId ?? undefined) &&
+                group.offers(draft.extraction.groupId)
+              }
             />
           )}
         </Stack>
@@ -646,33 +667,11 @@ export function DeductionForm({
           )}
 
           {showDetails && !adding && onUploadReceipt && (
-            <Group gap="xs" wrap="nowrap">
-              <FileButton
-                inputProps={{ 'aria-label': `${receipt ? 'Replace' : 'Add'} receipt` }}
-                onChange={(file) => {
-                  if (file) {
-                    void replaceReceipt(file, onUploadReceipt)
-                  }
-                }}
-              >
-                {(props) => (
-                  <Button {...props} variant="default" size="xs">
-                    {receipt ? 'Replace receipt' : 'Add receipt'}
-                  </Button>
-                )}
-              </FileButton>
-              {receipt && onRemoveReceipt && (
-                <ActionIcon
-                  variant="subtle"
-                  color="red"
-                  size="sm"
-                  aria-label="Delete receipt"
-                  onClick={() => onRemoveReceipt(receipt)}
-                >
-                  <IconTrash size={14} />
-                </ActionIcon>
-              )}
-            </Group>
+            <EditReceiptControls
+              receipt={receipt}
+              onFile={(file) => void replaceReceipt(file, onUploadReceipt)}
+              onRemove={onRemoveReceipt}
+            />
           )}
         </>
       )}

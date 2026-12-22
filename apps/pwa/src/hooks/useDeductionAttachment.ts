@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ReadResult } from '../lib/bulkUpload'
 import {
   EXTRACTION_UNSUPPORTED_MESSAGE,
+  toReadResult,
   type DeductionExtraction,
   type ExtractionFailure,
 } from '../lib/deductionExtraction'
@@ -24,9 +26,10 @@ export interface DeductionAttachments {
   /** Uploads `file` under `deductionId` in Storage, without a `deduction_receipt` row. */
   upload: (deductionId: string, file: File) => Promise<string>
   /**
-   * Deletes an uploaded object no deduction references — one the member
-   * removed or replaced, or walked away from before saving. Best effort: a failure leaves
-   * an unreferenced object behind, which is not worth failing the form over.
+   * Deletes an uploaded object the member removed, replaced or gave up on,
+   * unless a saved deduction references it: a save can land without its reply,
+   * or in another tab. Best effort: a failure leaves an unreferenced object
+   * behind, which is not worth failing the form over.
    */
   discard: (path: string) => Promise<void>
   /**
@@ -40,6 +43,22 @@ export interface DeductionAttachments {
     memberId?: string,
   ) => Promise<{ status: 'read'; extraction: DeductionExtraction } | ExtractionFailure>
 }
+
+/** A receipt left on a form that went away without being saved or cancelled. */
+export interface UnsavedReceipt {
+  /** The id the receipt is filed under. */
+  id: string
+  name: string
+  path: string
+  category: DeductionCategory
+  /** Whether the file is a type the model can read. */
+  readable: boolean
+  /** How reading it ended, or null when it had not. */
+  result: ReadResult<DeductionExtraction> | null
+}
+
+/** The stored receipt no saved deduction references yet. */
+type Pending = Omit<UnsavedReceipt, 'id' | 'category'>
 
 export interface UseDeductionAttachmentResult {
   /**
@@ -57,8 +76,10 @@ export interface UseDeductionAttachmentResult {
   addFile: (file: File) => Promise<void>
   /** Removes the uploaded file, deleting its Storage object. */
   removeFile: () => Promise<void>
-  /** Marks the uploaded file saved, so leaving the form no longer deletes it. */
-  keep: () => void
+  /** Runs the save that writes the receipt with its deduction; once it succeeds the receipt is the deduction's. */
+  save: (run: () => Promise<void>) => Promise<void>
+  /** Gives the receipt up, as Cancel does: it is deleted when the form goes. */
+  abandon: () => void
 }
 
 interface UseDeductionAttachmentOptions {
@@ -74,6 +95,8 @@ interface UseDeductionAttachmentOptions {
   memberId?: string | undefined
   /** Applies a successful read to the form's fields, reporting what it did. */
   onExtracted: (extraction: DeductionExtraction) => PrefillSummary
+  /** Takes over a receipt the form leaves unsaved; without it the receipt is deleted. */
+  onLeave?: ((receipt: UnsavedReceipt) => void) | undefined
 }
 
 /**
@@ -88,9 +111,11 @@ interface UseDeductionAttachmentOptions {
  * is eventually written under. Picking another file replaces the first: the
  * earlier object is deleted and the new one is read.
  *
- * A file the member removes or replaces, or leaves behind when the form is
- * cancelled or closed, is deleted again, best effort — a delete that fails is
- * swallowed, and a closed tab runs no cleanup at all.
+ * A file the member removes or replaces, or gives up by cancelling, is deleted
+ * again, best effort — a delete that fails is swallowed. One still attached when
+ * the form goes away any other way is handed to `onLeave`, once any upload or
+ * save in flight has ended: a save that succeeds keeps it. A closed tab runs none
+ * of this.
  *
  * The read is primed with the deduction's `category`, chosen on the form
  * before the file is picked, so extraction expects the right kind of document
@@ -102,6 +127,7 @@ export function useDeductionAttachment({
   category,
   memberId,
   onExtracted,
+  onLeave,
 }: UseDeductionAttachmentOptions): UseDeductionAttachmentResult {
   const [deductionId] = useState(() => crypto.randomUUID())
   const [path, setPath] = useState<string | null>(null)
@@ -109,10 +135,15 @@ export function useDeductionAttachment({
 
   // The path uploaded but not yet referenced by a saved deduction. Held in a
   // ref so unmount cleanup sees the latest one without re-running on every change.
-  const pending = useRef<string | null>(null)
-  // Set once the form is gone, so an upload that lands afterwards is deleted
-  // rather than left behind: until it resolves there is no path to clean up.
+  const pending = useRef<Pending | null>(null)
+  // Set once the form is gone, so an upload or save that ends afterwards settles
+  // the receipt: until then its fate is not known.
   const gone = useRef(false)
+  const abandoned = useRef(false)
+  const storing = useRef(false)
+  const saving = useRef(false)
+  const leave = useRef(onLeave)
+  leave.current = onLeave
   const discard = useRef(attachments.discard)
   discard.current = attachments.discard
   // Held the same way, so memoising `addFile` is real rather than defeated by a
@@ -124,17 +155,27 @@ export function useDeductionAttachment({
   const categoryRef = useRef(category)
   categoryRef.current = category
 
-  useEffect(
-    () => () => {
+  /** Hands over or deletes the receipt of a form that has gone. */
+  const settle = useCallback(() => {
+    const left = pending.current
+    if (!gone.current || storing.current || saving.current || left === null) {
+      return
+    }
+    pending.current = null
+    if (abandoned.current || !leave.current) {
+      void discard.current(left.path)
+    } else {
+      leave.current({ id: deductionId, category: categoryRef.current, ...left })
+    }
+  }, [deductionId])
+
+  useEffect(() => {
+    gone.current = false
+    return () => {
       gone.current = true
-      const abandoned = pending.current
-      pending.current = null
-      if (abandoned !== null) {
-        void discard.current(abandoned)
-      }
-    },
-    [],
-  )
+      settle()
+    }
+  }, [settle])
 
   const addFile = useCallback(
     async (file: File) => {
@@ -146,24 +187,32 @@ export function useDeductionAttachment({
         return
       }
 
+      storing.current = true
       let stored: string
       try {
         stored = await attachments.upload(deductionId, prepared.file)
       } catch {
+        storing.current = false
         setState({ status: 'failed', message: UPLOAD_FAILED_MESSAGE })
+        settle()
         return
       }
-      if (gone.current) {
-        // The form left while the upload was in flight, so its cleanup found no
-        // path to delete; this one is that object, and nothing will reference it.
-        void discard.current(stored)
-        return
-      }
+      storing.current = false
       const replaced = pending.current
-      pending.current = stored
+      const receipt: Pending = {
+        name: prepared.file.name,
+        path: stored,
+        readable: prepared.readable,
+        result: null,
+      }
+      pending.current = receipt
       setPath(stored)
       if (replaced !== null) {
-        void discard.current(replaced)
+        void discard.current(replaced.path)
+      }
+      if (gone.current) {
+        settle()
+        return
       }
 
       if (!prepared.readable) {
@@ -174,16 +223,17 @@ export function useDeductionAttachment({
 
       setState({ status: 'reading' })
       const outcome = await attachments.read(stored, categoryRef.current, memberId)
-      if (gone.current || pending.current !== stored) {
+      if (gone.current || pending.current !== receipt) {
         return
       }
+      receipt.result = toReadResult(outcome)
       if (outcome.status !== 'read') {
         setState(outcome)
         return
       }
       setState({ status: 'read', ...extracted.current(outcome.extraction) })
     },
-    [attachments, deductionId, memberId],
+    [attachments, deductionId, memberId, settle],
   )
 
   const removeFile = useCallback(async () => {
@@ -192,12 +242,26 @@ export function useDeductionAttachment({
     setPath(null)
     setState({ status: 'idle' })
     if (removed !== null) {
-      await discard.current(removed)
+      await discard.current(removed.path)
     }
   }, [])
 
-  const keep = useCallback(() => {
-    pending.current = null
+  const save = useCallback(
+    async (run: () => Promise<void>) => {
+      saving.current = true
+      try {
+        await run()
+        pending.current = null
+      } finally {
+        saving.current = false
+        settle()
+      }
+    },
+    [settle],
+  )
+
+  const abandon = useCallback(() => {
+    abandoned.current = true
   }, [])
 
   return {
@@ -207,6 +271,7 @@ export function useDeductionAttachment({
     busy: state.status === 'uploading' || state.status === 'reading',
     addFile,
     removeFile,
-    keep,
+    save,
+    abandon,
   }
 }

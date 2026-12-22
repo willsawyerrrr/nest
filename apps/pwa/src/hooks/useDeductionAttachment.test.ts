@@ -10,6 +10,7 @@ import {
   UPLOAD_FAILED_MESSAGE,
   useDeductionAttachment,
   type DeductionAttachments,
+  type UnsavedReceipt,
 } from './useDeductionAttachment'
 import type { PrefillSummary } from './useDeductionFields'
 
@@ -32,8 +33,13 @@ function receipt(name = 'receipt.pdf') {
 
 function renderAttachment(
   category: 'work_expense' | 'donation' | 'tax_agent_fees' = 'work_expense',
+  onLeave?: (receipt: UnsavedReceipt) => void,
+  options: { reactStrictMode?: boolean } = {},
 ) {
-  return renderHook(() => useDeductionAttachment({ attachments, category, onExtracted }))
+  return renderHook(
+    () => useDeductionAttachment({ attachments, category, onExtracted, onLeave }),
+    options,
+  )
 }
 
 beforeEach(() => {
@@ -116,7 +122,7 @@ describe('useDeductionAttachment', () => {
     expect(result.current.state).toEqual({ status: 'idle' })
   })
 
-  it('deletes the file the member walked away from', async () => {
+  it('deletes the file left on a form nothing takes over from', async () => {
     const { result, unmount } = renderAttachment()
 
     await act(async () => await result.current.addFile(receipt()))
@@ -130,7 +136,7 @@ describe('useDeductionAttachment', () => {
     const { result, unmount } = renderAttachment()
 
     await act(async () => await result.current.addFile(receipt()))
-    act(() => result.current.keep())
+    await act(async () => await result.current.save(async () => {}))
     unmount()
 
     expect(discard).not.toHaveBeenCalled()
@@ -248,8 +254,116 @@ describe('useDeductionAttachment', () => {
       expect(result.current.state).toEqual(outcome)
       expect(result.current.path).not.toBeNull()
       expect(onExtracted).not.toHaveBeenCalled()
-      act(() => result.current.keep())
+      await act(async () => await result.current.save(async () => {}))
       unmount()
     }
+  })
+
+  describe('left without being saved or cancelled', () => {
+    const onLeave = vi.fn<(receipt: UnsavedReceipt) => void>()
+
+    /** A promise the test settles by hand. */
+    function deferred<T>() {
+      let resolve!: (value: T) => void
+      let reject!: (error: Error) => void
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res
+        reject = rej
+      })
+      return { promise, resolve, reject }
+    }
+
+    it('hands over the receipt with what was read, once, under StrictMode too', async () => {
+      const { result, unmount } = renderAttachment('donation', onLeave, { reactStrictMode: true })
+      await act(async () => await result.current.addFile(receipt()))
+      const { deductionId, path } = result.current
+      expect(onLeave).not.toHaveBeenCalled()
+      unmount()
+
+      expect(onLeave).toHaveBeenCalledTimes(1)
+      expect(onLeave).toHaveBeenCalledWith({
+        id: deductionId,
+        name: 'receipt.pdf',
+        path,
+        category: 'donation',
+        readable: true,
+        result: { status: 'read', value: extraction },
+      })
+      expect(discard).not.toHaveBeenCalled()
+    })
+
+    it('hands over a receipt still being read with no result', async () => {
+      read.mockReturnValue(new Promise(() => {}))
+      const { result, unmount } = renderAttachment('work_expense', onLeave)
+      act(() => void result.current.addFile(receipt()))
+      await waitFor(() => expect(read).toHaveBeenCalled())
+      unmount()
+
+      expect(onLeave).toHaveBeenCalledWith(expect.objectContaining({ result: null }))
+    })
+
+    it('hands over a receipt still being stored once it lands, replacing the first', async () => {
+      const { result, unmount } = renderAttachment('work_expense', onLeave)
+      await act(async () => await result.current.addFile(receipt('first.pdf')))
+      const first = result.current.path
+      const gate = deferred<string>()
+      upload.mockReturnValueOnce(gate.promise)
+      act(() => void result.current.addFile(receipt('second.pdf')))
+      await waitFor(() => expect(upload).toHaveBeenCalledTimes(2))
+      unmount()
+      expect(onLeave).not.toHaveBeenCalled()
+
+      await act(async () => gate.resolve('h1/second.pdf'))
+      expect(discard).toHaveBeenCalledTimes(1)
+      expect(discard).toHaveBeenCalledWith(first)
+      expect(onLeave).toHaveBeenCalledTimes(1)
+      expect(onLeave).toHaveBeenCalledWith(expect.objectContaining({ path: 'h1/second.pdf' }))
+    })
+
+    it('hands over the receipt it has when its replacement cannot be stored', async () => {
+      const { result, unmount } = renderAttachment('work_expense', onLeave)
+      await act(async () => await result.current.addFile(receipt('first.pdf')))
+      const first = result.current.path
+      const gate = deferred<string>()
+      upload.mockReturnValueOnce(gate.promise)
+      act(() => void result.current.addFile(receipt('second.pdf')))
+      await waitFor(() => expect(upload).toHaveBeenCalledTimes(2))
+      unmount()
+
+      await act(async () => gate.reject(new Error('network')))
+      expect(onLeave).toHaveBeenCalledWith(expect.objectContaining({ path: first }))
+    })
+
+    it('deletes a cancelled receipt', async () => {
+      const { result, unmount } = renderAttachment('work_expense', onLeave)
+      await act(async () => await result.current.addFile(receipt()))
+      const { path } = result.current
+      act(() => result.current.abandon())
+      unmount()
+
+      expect(discard).toHaveBeenCalledWith(path)
+      expect(onLeave).not.toHaveBeenCalled()
+    })
+
+    it('waits for a save in progress, handing over only if it fails', async () => {
+      for (const fails of [false, true]) {
+        vi.clearAllMocks()
+        const { result, unmount } = renderAttachment('work_expense', onLeave)
+        await act(async () => await result.current.addFile(receipt()))
+        const gate = deferred<void>()
+        const saved = result.current.save(() => gate.promise).catch(() => {})
+        unmount()
+        expect(onLeave).not.toHaveBeenCalled()
+
+        if (fails) {
+          gate.reject(new Error('network'))
+        } else {
+          gate.resolve()
+        }
+        await act(async () => await saved)
+        expect(onLeave).toHaveBeenCalledTimes(fails ? 1 : 0)
+        expect(discard).not.toHaveBeenCalled()
+      }
+    })
   })
 })

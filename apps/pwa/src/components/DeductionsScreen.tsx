@@ -11,7 +11,7 @@ import {
 } from '@dnd-kit/core'
 import { Group, Stack, Text } from '@mantine/core'
 import { useConfirmDelete } from '../hooks/useConfirmDelete'
-import type { DeductionAttachments } from '../hooks/useDeductionAttachment'
+import type { DeductionAttachments, UnsavedReceipt } from '../hooks/useDeductionAttachment'
 import type { DeductionGroupInput, DeductionGroupRow } from '../hooks/useDeductionGroups'
 import { useDeductionReceiptQueue } from '../hooks/useDeductionReceiptQueue'
 import type { DeductionReceiptRow } from '../hooks/useDeductionReceipts'
@@ -107,7 +107,7 @@ function MemberDeductions({
   receipts,
   attachments,
   financialYear,
-  receivesSharedFiles,
+  currentMemberId,
   sources,
   fromTransaction,
   onFromTransactionDone,
@@ -127,7 +127,8 @@ function MemberDeductions({
   receipts: DeductionReceiptRow[]
   attachments: DeductionAttachments
   financialYear: number
-  receivesSharedFiles: boolean
+  /** The signed-in member, whose unsaved receipts the list keeps. */
+  currentMemberId: string | null
   sources: Readonly<Record<string, SourceTransaction>>
   fromTransaction: TransactionDeductionDraft | null
   onFromTransactionDone: () => void
@@ -148,10 +149,19 @@ function MemberDeductions({
   // A second confirm dialog for a deduction's receipt; the deduction's own
   // delete is owned by the EditableList. Only one is ever open at a time.
   const { confirm, modal } = useConfirmDelete()
-  const queue = useDeductionReceiptQueue(attachments, member.id)
+  const queue = useDeductionReceiptQueue(attachments, currentMemberId, member.id)
   // A receipt shared from another app is a work expense to start with, as the
   // Add card's kind defaults to; each draft's category stays editable.
-  useSharedFiles(receivesSharedFiles, (files) => queue.add(files, 'work_expense'))
+  useSharedFiles(
+    member.id === currentMemberId,
+    queue.items.filter((item) => item.status !== 'saved').length,
+    (files) => queue.add(files, { category: 'work_expense', groupId: null }),
+  )
+  // A receipt on an add form the member leaves without cancelling becomes a draft.
+  const keepReceipt =
+    (groupId: string | null) =>
+    ({ category, ...receipt }: UnsavedReceipt) =>
+      queue.adopt({ ...receipt, meta: { category, groupId } })
 
   // The member's total counts every deduction, grouped or not — a group is a
   // reading of rows that are each claimed in their own right.
@@ -323,7 +333,7 @@ function MemberDeductions({
                       // where the picker earns its place: that is how one moves to
                       // another group, or out of them all.
                       groups={groups}
-                      {...(!initial && { groupId: group.id })}
+                      {...(!initial && { groupId: group.id, onLeave: keepReceipt(group.id) })}
                       initial={initial}
                       {...(initial && receiptControls(initial))}
                       onSubmit={onSubmit}
@@ -383,7 +393,8 @@ function MemberDeductions({
                     ? receiptControls(initial)
                     : {
                         onAddFiles: (files: File[], category: DeductionCategory) =>
-                          queue.add(files, category),
+                          queue.add(files, { category, groupId: null }),
+                        onLeave: keepReceipt(null),
                       })}
                   onSubmit={onSubmit}
                   onCancel={onCancel}
@@ -460,7 +471,7 @@ export function DeductionsScreen({
           receipts={receipts}
           attachments={attachments}
           financialYear={financialYear}
-          receivesSharedFiles={member.id === currentMemberId}
+          currentMemberId={currentMemberId ?? null}
           sources={sources}
           fromTransaction={member.id === currentMemberId ? fromTransaction : null}
           onFromTransactionDone={onFromTransactionDone}

@@ -1,5 +1,5 @@
-import { MemoryRouter, useLocation } from 'react-router-dom'
-import { act, render, screen } from '@testing-library/react'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { installNativeShareBridge, resetNativeShare } from '../lib/nativeShare'
 import { SharedFilesRedirect } from './SharedFilesRedirect'
@@ -11,7 +11,13 @@ afterEach(() => {
 })
 
 function Where() {
-  return <div data-testid="where">{useLocation().pathname}</div>
+  const navigate = useNavigate()
+  return (
+    <>
+      <div data-testid="where">{useLocation().pathname}</div>
+      <button onClick={() => navigate('/summary')}>Leave</button>
+    </>
+  )
 }
 
 function renderAt(path: string) {
@@ -25,9 +31,9 @@ function renderAt(path: string) {
   )
 }
 
-function share() {
-  window.__nestShare!.begin('a', 'a.pdf', 'application/pdf')
-  window.__nestShare!.finish('a')
+function share(id = 'a') {
+  window.__nestShare!.begin(id, `${id}.pdf`, 'application/pdf')
+  window.__nestShare!.finish(id)
 }
 
 describe('SharedFilesRedirect', () => {
@@ -35,8 +41,19 @@ describe('SharedFilesRedirect', () => {
     renderAt('/summary')
     expect(screen.getByTestId('where')).toHaveTextContent('/summary')
 
-    act(share)
+    act(() => share())
 
+    expect(screen.getByTestId('where')).toHaveTextContent('/deductions')
+  })
+
+  it('lets the member leave while a file still waits, until another arrives', () => {
+    renderAt('/summary')
+    act(() => share())
+
+    fireEvent.click(screen.getByText('Leave'))
+    expect(screen.getByTestId('where')).toHaveTextContent('/summary')
+
+    act(() => share('b'))
     expect(screen.getByTestId('where')).toHaveTextContent('/deductions')
   })
 
@@ -47,7 +64,7 @@ describe('SharedFilesRedirect', () => {
 
   it('stays on the deductions screen', () => {
     renderAt('/deductions')
-    act(share)
+    act(() => share())
     expect(screen.getByTestId('where')).toHaveTextContent('/deductions')
   })
 })

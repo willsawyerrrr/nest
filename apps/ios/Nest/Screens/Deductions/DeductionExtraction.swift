@@ -2,7 +2,7 @@ import Foundation
 
 /// A successful receipt read: the values there is something to fill in for. A
 /// field the receipt does not show is nil and left blank for the member.
-struct DeductionExtraction: Equatable, Sendable {
+struct DeductionExtraction: Codable, Equatable, Sendable {
     var description: String?
     var deductionDate: String?
     var amountCents: Int?

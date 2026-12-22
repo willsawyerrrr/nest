@@ -30,7 +30,7 @@ export function DeductionsSection() {
   const transactionId = requested !== null && UUID.test(requested) ? requested : null
 
   const { members, loading: membersLoading } = useMembers()
-  const { member: currentMember } = useCurrentMember()
+  const { member: currentMember, loading: currentMemberLoading } = useCurrentMember()
   const deductions = useDeductions(financialYear)
   const groups = useDeductionGroups(financialYear)
   const receipts = useDeductionReceipts(financialYear)
@@ -89,6 +89,8 @@ export function DeductionsSection() {
 
   if (
     membersLoading ||
+    // Whose unsaved receipts to show is not known until this resolves.
+    currentMemberLoading ||
     deductions.loading ||
     groups.loading ||
     receipts.loading ||

@@ -27,14 +27,16 @@ function Harness({
   category: DeductionCategory
   onCreate: (submission: DeductionSubmission) => Promise<void>
 }) {
-  const queue = useDeductionReceiptQueue(attachments, member.id)
+  const queue = useDeductionReceiptQueue(attachments, null, member.id)
   return (
     <>
       <input
         type="file"
         multiple
         aria-label={PICKER}
-        onChange={(event) => queue.add([...(event.currentTarget.files ?? [])], category)}
+        onChange={(event) =>
+          queue.add([...(event.currentTarget.files ?? [])], { category, groupId: null })
+        }
       />
       <DeductionReceiptImport
         queue={queue}

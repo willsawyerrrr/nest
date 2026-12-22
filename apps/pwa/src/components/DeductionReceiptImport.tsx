@@ -20,7 +20,7 @@ interface DeductionReceiptImportProps {
  * Reviews the deductions read from the several receipts added at once from the
  * Add deduction card. Each receipt has its own deduction draft — description,
  * amount, and date pre-filled for the member to check — saved, edited, or
- * discarded on its own. The kind chosen on the card primes the reading for that
+ * discarded on its own, and kept until it is. The kind chosen on the card primes the reading for that
  * kind of document and is the draft's starting category.
  */
 export function DeductionReceiptImport({
@@ -44,7 +44,8 @@ export function DeductionReceiptImport({
             id: item.id,
             path: item.path!,
             extraction: item.value,
-            category: item.meta,
+            category: item.meta.category,
+            groupId: item.meta.groupId,
           }}
           cancelLabel="Discard"
           onSubmit={(submission) => controls.save(() => onCreate(submission))}

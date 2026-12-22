@@ -16,6 +16,7 @@ const incoming = new Map<string, Incoming>()
 const seen = new Set<string>()
 const listeners = new Set<() => void>()
 let pending: SharedFile[] = []
+let arrivals = 0
 
 function notify(): void {
   for (const listener of listeners) {
@@ -31,7 +32,7 @@ function decode(base64: string): Uint8Array {
  * Wires the hooks the native shell calls to hand over a file shared into the
  * app from another app (Mail, Files, Photos, Safari). A file arrives as
  * `begin`, any number of base64 `chunk`s, then `finish`, and waits in memory
- * until a screen takes it with {@link takeSharedFiles}. A file whose id has
+ * until a screen queues it and calls {@link acknowledgeSharedFiles}. A file whose id has
  * already arrived is ignored, so a repeated hand-off adds nothing. Outside the
  * shell this is a no-op, and safe to call more than once.
  */
@@ -56,6 +57,7 @@ export function installNativeShareBridge(): void {
       }
       incoming.delete(id)
       seen.add(id)
+      arrivals += 1
       pending.push({
         id,
         file: new File(entry.chunks as BlobPart[], entry.name, { type: entry.type }),
@@ -63,6 +65,11 @@ export function installNativeShareBridge(): void {
       notify()
     },
   }
+}
+
+/** How many files have been shared in, whether or not they still wait. */
+export function sharedFileArrivals(): number {
+  return arrivals
 }
 
 /** How many shared files are waiting for a screen to take them. */
@@ -78,22 +85,20 @@ export function subscribeSharedFiles(listener: () => void): () => void {
   }
 }
 
-/** Takes every waiting shared file, leaving none behind. */
-export function takeSharedFiles(): SharedFile[] {
-  const taken = pending
-  if (taken.length > 0) {
-    pending = []
-    notify()
-  }
-  return taken
+/** The shared files waiting for a screen, which stay until acknowledged. */
+export function waitingSharedFiles(): readonly SharedFile[] {
+  return pending
 }
 
 /**
- * Tells the native side these files are queued, so it deletes its copies. Until
- * it hears, it keeps them and offers them again on the next launch.
+ * Stops these files waiting and tells the native side they are queued, so it
+ * deletes its copies. Until it hears, it keeps them and offers them again on the
+ * next launch.
  */
 export function acknowledgeSharedFiles(ids: string[]): void {
+  pending = pending.filter(({ id }) => !ids.includes(id))
   window.webkit?.messageHandlers.nestShare.postMessage({ type: 'queued', ids })
+  notify()
 }
 
 /** Forgets every file and listener; for tests. */
@@ -102,4 +107,5 @@ export function resetNativeShare(): void {
   seen.clear()
   listeners.clear()
   pending = []
+  arrivals = 0
 }

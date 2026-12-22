@@ -18,7 +18,7 @@ struct MembersPresentation: Equatable, Sendable {
     static let title = "Members & tax profiles"
     static let saveError = "Could not save this tax profile. Please try again."
     static let dateOfBirthHint =
-        "Optional. Used for one thing only: their age when a one-off termination payment lands, which sets the rate its concessional part is taxed at. Left blank, the estimate assumes they are below preservation age — the higher rate."
+        "Optional. Sets their age for the retirement projection, and for the rate a one-off termination payment’s concessional part is taxed at. Left blank, they have no projection and the tax estimate assumes they are below preservation age — the higher rate."
 
     let financialYear: Int
     let rows: [MemberTaxRow]

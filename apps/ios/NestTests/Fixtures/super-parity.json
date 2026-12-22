@@ -9,7 +9,7 @@
           "updated_at": "2026-01-01T00:00:00Z",
           "id": "m1",
           "name": "Ada",
-          "date_of_birth": null,
+          "date_of_birth": "1991-04-02",
           "email": null,
           "up_connected_at": null,
           "up_sync_failed_at": null,
@@ -183,9 +183,6 @@
         }
       ]
     },
-    "ages": {
-      "m1": 35
-    },
     "assumptions": {
       "retirementAge": 67,
       "expectedReturnPct": 7.5,
@@ -252,7 +249,7 @@
           "updated_at": "2026-01-01T00:00:00Z",
           "id": "m1",
           "name": "Ada",
-          "date_of_birth": null,
+          "date_of_birth": "1956-09-15",
           "email": null,
           "up_connected_at": null,
           "up_sync_failed_at": null,
@@ -263,9 +260,6 @@
       "profiles": [],
       "contributions": [],
       "accounts": []
-    },
-    "ages": {
-      "m1": 70
     },
     "assumptions": {
       "retirementAge": 67,

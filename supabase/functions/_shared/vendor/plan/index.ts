@@ -59,6 +59,7 @@ export type {
 
 export {
   accruedBalanceCents,
+  ageOn,
   DEFAULT_ASSUMPTIONS,
   projectSuperBalance,
   toProjectionInput,

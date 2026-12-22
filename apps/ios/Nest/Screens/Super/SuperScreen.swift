@@ -15,7 +15,7 @@ struct SuperScreen: View {
                 SuperContentView(
                     presentation: SuperPresentation(
                         content: content, projections: model.projections,
-                        assumptions: assumptions, ages: model.ages),
+                        assumptions: assumptions),
                     model: model)
             }
         }
@@ -280,8 +280,7 @@ private struct RetirementBlock: View {
                 .foregroundStyle(NestColor.dimmedText)
             AssumptionsCard(assumptions: presentation.assumptions, model: model)
             ForEach(presentation.sections) { section in
-                SuperProjectionPanel(
-                    section: section, age: presentation.ages[section.id], model: model)
+                SuperProjectionPanel(section: section)
             }
         }
     }
@@ -384,23 +383,13 @@ private struct Figure: View {
 
 private struct SuperProjectionPanel: View {
     let section: SuperMemberSection
-    let age: Double?
-    let model: SuperViewModel
 
     var body: some View {
         let card = section.projection
         NestCard(padding: NestSpacing.md) {
             VStack(alignment: .leading, spacing: NestSpacing.sm) {
-                HStack(alignment: .bottom, spacing: NestSpacing.sm) {
-                    Text(section.name).font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(NestColor.text)
-                    Spacer()
-                    NumberField(label: "Current age", value: age) { value in
-                        Task { await model.setAge(value, for: section.id) }
-                    }
-                    .frame(width: 110)
-                    .accessibilityLabel("\(section.name) current age")
-                }
+                Text(section.name).font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(NestColor.text)
                 if let projection = card.projection {
                     HStack(alignment: .bottom) {
                         VStack(alignment: .leading, spacing: 0) {
@@ -423,7 +412,7 @@ private struct SuperProjectionPanel: View {
                             value: MoneyFormat.perYear(card.netAnnualContributionCents))
                     }
                 } else {
-                    Text("Enter \(section.name)’s current age to project their balance at retirement.")
+                    Text(SuperPresentation.dateOfBirthPrompt(name: section.name))
                         .font(.system(size: 14)).foregroundStyle(NestColor.dimmedText)
                 }
             }

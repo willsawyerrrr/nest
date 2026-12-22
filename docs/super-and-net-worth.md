@@ -52,8 +52,10 @@ SG taxed in the fund; non-concessional and co-contribution untaxed) to
 retirement, showing the result in nominal and today's (real) dollars. The
 projection math is pure (`projectSuperBalance` in `@nest/plan` — see
 [`tax.md`](tax.md#retirement-projection)); the shared return / inflation / growth
-and retirement-age assumptions and each member's age are client-side inputs
-persisted in localStorage, not stored in the database.
+and retirement-age assumptions are client-side inputs persisted in localStorage,
+not stored in the database. Each member's age is their age on the household's local
+day from `members.date_of_birth`; a member without one shows a prompt to add it in
+Members & tax profiles.
 
 ## Net worth tab
 
@@ -94,7 +96,7 @@ Expanding reveals a horizon control and the chart. The horizon is chosen with a
 segmented control by the chart: 5, 10, 20, or 30 years, or **To retirement** (the
 default). The fixed options run that many years; **To retirement** tracks the
 household's retirement horizon — the longest span to the retirement-age assumption
-across the members whose age is entered, or 30 years when none is. The choice is
+across the members whose date of birth is recorded, or 30 years when none is. The choice is
 saved in localStorage (a sibling of the retirement assumptions), so the chart
 reopens on the same horizon. Each asset
 component — super, cash and other accounts, and equity — stacks as its own area,
@@ -120,8 +122,8 @@ linked saver's synced balance, or a manual goal's own figure) is already counted
 the account totals, so it is never added twice (`projectGoal` supplies the
 remaining-to-target cap). The projection is a pure function (`projectNetWorth` in
 `@nest/plan`); it reuses the same shared return / contribution-growth and
-retirement-age assumptions and per-member ages as the retirement projection
-(client-side, persisted in localStorage), and reads only existing data — no schema
+retirement-age assumptions (client-side, persisted in localStorage) and per-member
+ages (from their dates of birth) as the retirement projection, and reads only existing data — no schema
 or stored series. Colours come from the shared chart-token palette (cool tones for
 the asset areas, warm debt tones for the liability rows in the tooltip) and money
 is formatted with the app's currency helper.

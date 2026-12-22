@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { grantValueCents } from '@nest/plan'
+import { grantValueCents, localIsoDate } from '@nest/plan'
 import { useHouseholdTimeZone } from '../components/HouseholdProvider'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { NetWorthView } from '../components/NetWorthView'
@@ -23,13 +23,13 @@ import { equityGrantToPlan } from '../lib/equity'
 import { memberName } from '../lib/members'
 import {
   computeNetWorth,
+  memberAges,
   projectionHorizonYears,
   resolveHorizonYears,
   type NetWorthComputeResult,
 } from '../lib/netWorth'
 import {
   readAssumptions,
-  readMemberAges,
   readProjectionHorizon,
   writeProjectionHorizon,
   type ProjectionHorizonOption,
@@ -113,9 +113,8 @@ export function NetWorthSection() {
   }
 
   const assumptions = readAssumptions()
-  const ages = readMemberAges()
   const retirementHorizonYears = projectionHorizonYears(
-    members.map((member) => ages[member.id]).filter((age): age is number => age !== undefined),
+    memberAges(members, localIsoDate(today, timeZone)),
     assumptions.retirementAge,
   )
   const horizonYears = resolveHorizonYears(horizon, retirementHorizonYears)

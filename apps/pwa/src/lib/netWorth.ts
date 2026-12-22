@@ -13,6 +13,7 @@ export {
   combinedHelpCentsByYear,
   computeNetWorth,
   DEFAULT_PROJECTION_HORIZON_YEARS,
+  memberAges,
   netWorthGoals,
   projectionHorizonYears,
   resolveHorizonYears,

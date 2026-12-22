@@ -433,7 +433,6 @@ describe('PlanningSection', () => {
 
   it('formats non-money fields, folds a re-edited new row, and reads the accrual inputs', () => {
     mockLoaded()
-    localStorage.setItem('super-retirement-ages', JSON.stringify({ m1: 40 }))
     hooks.useHelpDebts.mockReturnValue({
       loading: false,
       helpDebts: [{ member_id: 'm1', balance_cents: 30_000_00 }],

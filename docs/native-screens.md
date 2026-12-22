@@ -495,8 +495,8 @@ The projection chart (Swift Charts: stacked areas for super, cash and other, and
 when any vests, with the net worth line) has the horizon control (5y, 10y, 20y, 30y, To
 retirement), persisted in `UserDefaults` under `net-worth-projection-horizon`; touching the
 chart shows that year's itemised assets and liabilities, as the PWA's tooltip does. The
-retirement assumptions and member ages live in the web app's storage, so the screen uses
-the default assumptions and no ages, which makes To retirement 30 years.
+screen uses the default retirement assumptions, and To retirement runs to the retirement age
+of the member furthest from it, by their date of birth (30 years when none is recorded).
 
 In Edit mode an other or excluded account's eye control saves
 `accounts.exclude_from_net_worth` (a household-wide flag). Removing an account its source
@@ -1073,9 +1073,10 @@ rows, editing included, which `EquityLimits` must give word for word.
 `$X confirmed on … + $Y accrued from contributions` caption), the concessional and
 non-concessional cap lines with over-cap warnings and the co-contribution note, and
 the contributions list (kind, cadence, FHSS pill, amount or `N% of salary`,
-contributor); then the retirement projection (assumption inputs, and per member an
-age field, the projected balance in today's dollars and nominal, the growth bar,
-years to retirement and net contribution).
+contributor); then the retirement projection (assumption inputs, and per member the
+projected balance in today's dollars and nominal, the growth bar,
+years to retirement and net contribution, or a prompt to add their date of birth in
+Members & tax profiles).
 
 Rows are `members`, `inflows`, `super_profile` and `super_contribution` (both
 scoped to the current `financial_year`) and `accounts_with_balance`
@@ -1083,13 +1084,13 @@ scoped to the current `financial_year`) and `accounts_with_balance`
 `summariseSuper` (`packages/js-core/src/super.ts`) returns each member's cap
 summary, net annual contribution and effective balance, plus the preservation age
 and default assumptions, from the shared `@nest/household` and `@nest/plan`
-functions at the screen's `now`; `projectSuper` projects each member who has an age.
+functions at the screen's `now`; `projectSuper` projects each member
+whose `date_of_birth` is recorded, at their age on the household's local day.
 `SuperPresentation` only labels the figures.
 
 The assumptions (retirement age, expected return, inflation, contribution growth)
-and each member's age are inputs persisted in `UserDefaults` under
-`super-retirement-assumptions` and `super-retirement-ages`, the PWA's `localStorage`
-keys and shapes; the retirement age defaults to the preservation age until saved.
+are inputs persisted in `UserDefaults` under `super-retirement-assumptions`, the PWA's
+`localStorage` key and shape; the retirement age defaults to the preservation age until saved.
 Editing a field re-runs `projectSuper`.
 
 Profiles and contributions are edited inline, as the PWA's: a profile row's

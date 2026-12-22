@@ -1528,60 +1528,6 @@
           "helpCents": 0,
           "debtCents": 41125000,
           "totalCents": 206506355
-        },
-        {
-          "year": 25,
-          "superCents": 251534739,
-          "otherCents": 3980000,
-          "equityCents": 11003000,
-          "helpCents": 0,
-          "debtCents": 41125000,
-          "totalCents": 225392739
-        },
-        {
-          "year": 26,
-          "superCents": 271743171,
-          "otherCents": 3980000,
-          "equityCents": 11003000,
-          "helpCents": 0,
-          "debtCents": 41125000,
-          "totalCents": 245601171
-        },
-        {
-          "year": 27,
-          "superCents": 293366193,
-          "otherCents": 3980000,
-          "equityCents": 11003000,
-          "helpCents": 0,
-          "debtCents": 41125000,
-          "totalCents": 267224193
-        },
-        {
-          "year": 28,
-          "superCents": 316502827,
-          "otherCents": 3980000,
-          "equityCents": 11003000,
-          "helpCents": 0,
-          "debtCents": 41125000,
-          "totalCents": 290360827
-        },
-        {
-          "year": 29,
-          "superCents": 341259024,
-          "otherCents": 3980000,
-          "equityCents": 11003000,
-          "helpCents": 0,
-          "debtCents": 41125000,
-          "totalCents": 315117024
-        },
-        {
-          "year": 30,
-          "superCents": 367748156,
-          "otherCents": 3980000,
-          "equityCents": 11003000,
-          "helpCents": 0,
-          "debtCents": 41125000,
-          "totalCents": 341606156
         }
       ],
       "projectionBaseYear": 2026

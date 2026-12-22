@@ -12,6 +12,7 @@
 
 import {
   accruedBalanceCents,
+  ageOn,
   DEFAULT_ASSUMPTIONS,
   fortnightlyCents,
   grantValueCents,
@@ -238,6 +239,19 @@ export const DEFAULT_PROJECTION_HORIZON_YEARS = 30
  * to track the retirement-age-derived horizon.
  */
 export type ProjectionHorizonOption = '5y' | '10y' | '20y' | '30y' | 'retirement'
+
+/**
+ * The ages on the local day `today` (ISO `YYYY-MM-DD`) of the members whose date of
+ * birth is recorded, in member order.
+ */
+export function memberAges(
+  members: readonly Pick<MemberRow, 'date_of_birth'>[],
+  today: string,
+): number[] {
+  return members.flatMap(({ date_of_birth }) =>
+    date_of_birth == null ? [] : [ageOn(date_of_birth, today)],
+  )
+}
 
 /**
  * The projection horizon in whole years: the longest span to `retirementAge`
@@ -505,12 +519,10 @@ export interface NetWorthRows<A extends NetWorthAccountRow = NetWorthAccountRow>
   trades: TradeRow[]
   /** The projection horizon option; `retirement` tracks the members' ages to the retirement age. */
   horizon: ProjectionHorizonOption
-  /** Each member's age by member id, when known. */
-  ages?: Record<string, number>
   /** The retirement assumptions; absent reads as `DEFAULT_ASSUMPTIONS`. */
   assumptions?: RetirementAssumptions
   now: Date
-  /** The household's timezone (`households.timezone`), whose local day at `now` decides which budget lines fund the goals. */
+  /** The household's timezone (`households.timezone`), whose local day at `now` decides the members' ages and which budget lines fund the goals. */
   timeZone: string
 }
 
@@ -551,11 +563,10 @@ export function netWorthOfRows<A extends NetWorthAccountRow>(
       .filter((holding) => holding.valueCents > 0),
     ...heldEquity,
   ]
-  const ages = rows.ages ?? {}
   const horizonYears = resolveHorizonYears(
     rows.horizon,
     projectionHorizonYears(
-      members.map((member) => ages[member.id]).filter((age): age is number => age !== undefined),
+      memberAges(members, localIsoDate(now, rows.timeZone)),
       assumptions.retirementAge,
     ),
   )

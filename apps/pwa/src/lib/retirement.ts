@@ -1,7 +1,6 @@
 import { DEFAULT_ASSUMPTIONS, type RetirementAssumptions } from '@nest/plan'
 
 export const ASSUMPTIONS_STORAGE_KEY = 'super-retirement-assumptions'
-export const AGES_STORAGE_KEY = 'super-retirement-ages'
 export const PROJECTION_HORIZON_STORAGE_KEY = 'net-worth-projection-horizon'
 
 /**
@@ -52,9 +51,6 @@ export function writeProjectionOpen(open: boolean): void {
   localStorage.setItem(PROJECTION_OPEN_STORAGE_KEY, open ? 'true' : 'false')
 }
 
-/** A member's current age keyed by member id; missing when not yet entered. */
-export type MemberAges = Record<string, number>
-
 /** Reads the number at `key`, or `fallback` when absent, unparseable, or non-finite. */
 function readNumber(raw: unknown, fallback: number): number {
   const value = typeof raw === 'number' ? raw : Number(raw)
@@ -92,40 +88,4 @@ export function readAssumptions(): RetirementAssumptions {
 /** Persists the household's assumptions. */
 export function writeAssumptions(assumptions: RetirementAssumptions): void {
   localStorage.setItem(ASSUMPTIONS_STORAGE_KEY, JSON.stringify(assumptions))
-}
-
-/** Reads the stored per-member ages, or an empty map when absent or unparseable. */
-export function readMemberAges(): MemberAges {
-  try {
-    const stored = localStorage.getItem(AGES_STORAGE_KEY)
-    if (!stored) {
-      return {}
-    }
-    const parsed = JSON.parse(stored) as Record<string, unknown>
-    const ages: MemberAges = {}
-    for (const [memberId, value] of Object.entries(parsed)) {
-      const age = Number(value)
-      if (Number.isFinite(age)) {
-        ages[memberId] = age
-      }
-    }
-    return ages
-  } catch {
-    return {}
-  }
-}
-
-/**
- * Returns a new ages map with `memberId` set to `age` (or removed when `age` is
- * null), and persists it. The input map is not mutated.
- */
-export function setMemberAge(ages: MemberAges, memberId: string, age: number | null): MemberAges {
-  const next = { ...ages }
-  if (age === null) {
-    delete next[memberId]
-  } else {
-    next[memberId] = age
-  }
-  localStorage.setItem(AGES_STORAGE_KEY, JSON.stringify(next))
-  return next
 }

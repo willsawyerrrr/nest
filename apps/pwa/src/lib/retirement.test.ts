@@ -1,15 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { DEFAULT_ASSUMPTIONS } from '@nest/plan'
 import {
-  AGES_STORAGE_KEY,
   ASSUMPTIONS_STORAGE_KEY,
   DEFAULT_PROJECTION_HORIZON_OPTION,
   PROJECTION_HORIZON_STORAGE_KEY,
   readAssumptions,
-  readMemberAges,
   readProjectionHorizon,
   readProjectionOpen,
-  setMemberAge,
   writeAssumptions,
   writeProjectionHorizon,
   writeProjectionOpen,
@@ -47,33 +44,6 @@ describe('readAssumptions / writeAssumptions', () => {
   it('falls back to the defaults on unparseable storage', () => {
     localStorage.setItem(ASSUMPTIONS_STORAGE_KEY, '{not json')
     expect(readAssumptions()).toEqual(DEFAULT_ASSUMPTIONS)
-  })
-})
-
-describe('member ages', () => {
-  it('starts empty and persists a set age', () => {
-    expect(readMemberAges()).toEqual({})
-    const next = setMemberAge({}, 'm1', 40)
-    expect(next).toEqual({ m1: 40 })
-    expect(readMemberAges()).toEqual({ m1: 40 })
-  })
-
-  it('removes an age when set to null and does not mutate the input', () => {
-    const ages = { m1: 40, m2: 50 }
-    const next = setMemberAge(ages, 'm1', null)
-    expect(next).toEqual({ m2: 50 })
-    expect(ages).toEqual({ m1: 40, m2: 50 })
-    expect(readMemberAges()).toEqual({ m2: 50 })
-  })
-
-  it('ignores non-finite stored ages', () => {
-    localStorage.setItem(AGES_STORAGE_KEY, JSON.stringify({ m1: 40, m2: 'x' }))
-    expect(readMemberAges()).toEqual({ m1: 40 })
-  })
-
-  it('returns an empty map on unparseable storage', () => {
-    localStorage.setItem(AGES_STORAGE_KEY, '{not json')
-    expect(readMemberAges()).toEqual({})
   })
 })
 

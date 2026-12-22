@@ -114,8 +114,8 @@ export function accruedBalanceCents(
 }
 
 /**
- * Household-level retirement-projection assumptions, shared across members. Ages
- * are held separately, per member. Percentages are whole numbers as shown in the
+ * Household-level retirement-projection assumptions, shared across members.
+ * Percentages are whole numbers as shown in the
  * UI (7 = 7%), converted to decimal rates when building the projection input.
  */
 export interface RetirementAssumptions {
@@ -138,6 +138,17 @@ export const DEFAULT_ASSUMPTIONS: RetirementAssumptions = {
   expectedReturnPct: 7,
   inflationPct: 2.5,
   contributionGrowthPct: 0,
+}
+
+/**
+ * The age in whole years, on the local day `today`, of someone born on
+ * `dateOfBirth` (both ISO `YYYY-MM-DD`). A 29 February birthday falls on 1 March
+ * in a common year. Never negative.
+ */
+export function ageOn(dateOfBirth: string, today: string): number {
+  const years = Number(today.slice(0, 4)) - Number(dateOfBirth.slice(0, 4))
+  const hadBirthday = today.slice(5) >= dateOfBirth.slice(5)
+  return Math.max(0, hadBirthday ? years : years - 1)
 }
 
 /** Whole years from `currentAge` to `retirementAge`, never negative. */

@@ -404,7 +404,7 @@ export function createServer(ctx: NestContext, transport: 'stdio' | 'http' = 'st
     'set_member_date_of_birth',
     {
       description:
-        "Record any household member's date of birth (member by name or id, date as YYYY-MM-DD), or clear it with null. It sets the rate a one-off termination payment is taxed at.",
+        "Record any household member's date of birth (member by name or id, date as YYYY-MM-DD), or clear it with null. It sets their age for the retirement projection and the rate a one-off termination payment is taxed at.",
       inputSchema: setMemberDateOfBirthInput.shape,
     },
     (input) => respond(() => setMemberDateOfBirth(ctx, input)),

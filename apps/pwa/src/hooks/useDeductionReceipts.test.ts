@@ -159,6 +159,18 @@ describe('useDeductionReceipts', () => {
     expect(bucket.remove).not.toHaveBeenCalled()
   })
 
+  it('leaves a discarded file when the lookup throws', async () => {
+    const { result } = renderHook(() => useDeductionReceipts(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.receipts).not.toBeNull())
+    builder.eq.mockImplementationOnce(() => {
+      throw new TypeError('Failed to fetch')
+    })
+
+    await expect(result.current.discardPending(receipt.storage_path)).resolves.toBeUndefined()
+
+    expect(bucket.remove).not.toHaveBeenCalled()
+  })
+
   it("deletes the old file when a saved deduction's receipt is replaced", async () => {
     const { result } = renderHook(() => useDeductionReceipts(), { wrapper: makeWrapper() })
     await waitFor(() => expect(result.current.receipts).not.toBeNull())

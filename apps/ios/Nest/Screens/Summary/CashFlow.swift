@@ -61,15 +61,21 @@ enum SankeyOrder: String, CaseIterable, Codable, Identifiable, Sendable {
     }
 }
 
-/// The engine's `sankeyLayout` input: a graph at a chart width, in an order.
+/// The engine's `sankeyLayout` input: a labelled graph at a chart width, in an order.
 struct SankeyLayoutInput: Codable, Equatable, Sendable {
-    let nodeCount: Int
+    /// A node's label: its name over its value.
+    struct Label: Codable, Equatable, Sendable {
+        let name: String
+        let value: String
+    }
+
+    let labels: [Label]
     let links: [SankeyLink]
     let width: Double
     let order: SankeyOrder
 
     init(graph: CashFlowGraph, width: Double, order: SankeyOrder) {
-        nodeCount = graph.nodes.count
+        labels = graph.nodes.map { .init(name: $0.name, value: MoneyFormat.cents($0.valueCents)) }
         links = graph.links
         self.width = width
         self.order = order
@@ -96,6 +102,8 @@ struct SankeyChartLayout: Codable, Equatable, Sendable {
         let width: Double
         let height: Double
         let column: Int
+        /// The label's vertical centre, or nil where no clear spot beside the bar exists.
+        let labelY: Double?
     }
 
     struct Link: Codable, Equatable, Sendable {

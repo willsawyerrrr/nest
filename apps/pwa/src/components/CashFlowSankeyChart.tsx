@@ -29,13 +29,13 @@ function clip(text: string, maxChars: number): string {
  * The cash-flow Sankey, drawn as plain SVG from `sankeyLayout` and isolated behind
  * a lazy boundary. It fills its container's width, reserving a margin either side
  * for the first and last columns' labels so nothing scrolls horizontally at phone
- * width; the height grows with the tallest column so labels stay clear of each
- * other.
+ * width; the height grows with the most crowded column so labels stay clear of each
+ * other. A middle column's label is left out where it has no clear spot.
  */
 export default function CashFlowSankeyChart({ graph, order = 'input' }: CashFlowSankeyChartProps) {
   const { ref, width } = useElementSize()
   const { height, margin, maxChars, options } = sankeyFrame(
-    graph.nodes.length,
+    graph.nodes.map(({ name, valueCents }) => ({ name, value: formatCents(valueCents) })),
     graph.links,
     width,
     order,
@@ -68,38 +68,46 @@ export default function CashFlowSankeyChart({ graph, order = 'input' }: CashFlow
             })}
             {layout.nodes.map((box, index) => {
               const { name, color, valueCents } = graph.nodes[index]!
+              return (
+                <rect
+                  key={index}
+                  x={box.x}
+                  y={box.y}
+                  width={box.width}
+                  height={box.height}
+                  style={{ fill: color, stroke: color, strokeWidth: HAIRLINE }}
+                >
+                  <title>{`${name}: ${formatCents(valueCents)}`}</title>
+                </rect>
+              )
+            })}
+            {/* Labels come last, so no bar cuts through one that runs across it. */}
+            {layout.nodes.map((box, index) => {
+              if (box.labelY === null) return null
+              const { name, valueCents } = graph.nodes[index]!
               const left = box.column === 0
               const x = left ? box.x - LABEL_GAP : box.x + box.width + LABEL_GAP
-              const y = box.y + box.height / 2
               return (
-                <g key={index}>
-                  <rect
-                    x={box.x}
-                    y={box.y}
-                    width={box.width}
-                    height={box.height}
-                    style={{ fill: color, stroke: color, strokeWidth: HAIRLINE }}
-                  />
-                  <text
-                    x={x}
-                    y={y}
-                    textAnchor={left ? 'end' : 'start'}
-                    style={{
-                      fontSize: FONT_SIZE,
-                      paintOrder: 'stroke',
-                      stroke: 'var(--mantine-color-body)',
-                      strokeWidth: 4,
-                    }}
-                  >
-                    <tspan x={x} dy="-0.2em" style={{ fill: 'var(--mantine-color-text)' }}>
-                      {clip(name, maxChars)}
-                    </tspan>
-                    <tspan x={x} dy="1.2em" style={{ fill: 'var(--mantine-color-dimmed)' }}>
-                      {formatCents(valueCents)}
-                    </tspan>
-                    <title>{`${name}: ${formatCents(valueCents)}`}</title>
-                  </text>
-                </g>
+                <text
+                  key={index}
+                  x={x}
+                  y={box.labelY}
+                  textAnchor={left ? 'end' : 'start'}
+                  style={{
+                    fontSize: FONT_SIZE,
+                    paintOrder: 'stroke',
+                    stroke: 'var(--mantine-color-body)',
+                    strokeWidth: 4,
+                  }}
+                >
+                  <tspan x={x} dy="-0.2em" style={{ fill: 'var(--mantine-color-text)' }}>
+                    {clip(name, maxChars)}
+                  </tspan>
+                  <tspan x={x} dy="1.2em" style={{ fill: 'var(--mantine-color-dimmed)' }}>
+                    {formatCents(valueCents)}
+                  </tspan>
+                  <title>{`${name}: ${formatCents(valueCents)}`}</title>
+                </text>
               )
             })}
           </g>

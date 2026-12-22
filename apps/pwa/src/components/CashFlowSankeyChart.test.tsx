@@ -34,4 +34,33 @@ describe('CashFlowSankeyChart', () => {
     render(<CashFlowSankeyChart graph={graph} />)
     expect(screen.getByText('Available to Buffer: $1,000.00')).toBeInTheDocument()
   })
+
+  it('leaves out a middle label with no clear spot, still titling its bar', () => {
+    const node = (name: string, valueCents: number) => ({ name, color: 'red', valueCents })
+    render(
+      <CashFlowSankeyChart
+        graph={{
+          nodes: [
+            node('Salary', 100_000),
+            node('Available', 100_000),
+            node('Needs', 97_000),
+            node('Discretionary', 3000),
+            node('Rent', 97_000),
+            node('Dining', 3000),
+          ],
+          links: [
+            { source: 0, target: 1, value: 100_000 },
+            { source: 1, target: 2, value: 97_000 },
+            { source: 1, target: 3, value: 3000 },
+            { source: 2, target: 4, value: 97_000 },
+            { source: 3, target: 5, value: 3000 },
+          ],
+        }}
+      />,
+    )
+    expect(screen.getByText('Needs')).toBeInTheDocument()
+    expect(screen.getByText('Dining')).toBeInTheDocument()
+    expect(screen.queryByText('Discretionary')).not.toBeInTheDocument()
+    expect(screen.getByText('Discretionary: $30.00')).toBeInTheDocument()
+  })
 })

@@ -635,9 +635,9 @@ outflow (Available fills Needs first, Shortfall tops Needs up and funds the
 rest). Sources sit in the first column and leaves in the last; every node in
 between sits one column before its nearest target, so Needs, Wants and
 Discretionary line up whichever of Available or Shortfall feeds them. The scale
-is the largest that fits the most crowded column; a column of several nodes
-is spread over the full height, so only the gaps between nodes differ and such
-columns share top and bottom edges, while a lone node (Available, when it is
+is the largest that fits the most crowded column with room for every node's label; a column of several nodes
+is spread over the full height, so such columns share top and bottom edges, its
+gaps equal except where small neighbours need a wider one for their labels, while a lone node (Available, when it is
 the only node in its column) top-aligns with the highest node it feeds, so
 Available sits level with Needs. While budget lines are shown, a dropdown orders the budget-line column in its default
 order, largest first or smallest first within each category (Needs, Wants and so on),
@@ -646,10 +646,12 @@ default order, and the control is hidden while budget lines are. Ribbons stack i
 bars, ordered by their far end's position so flows don't cross. Nothing is
 thickened to a minimum, so a tiny flow is a hairline, kept visible by a
 sub-pixel stroke. First-column labels sit left of their bars
-and the rest right, with long names clipped, so no label crosses a ribbon at
-group level. The chart is lazy-loaded, fills the card's width with a reserved
-label margin (no horizontal scroll at phone width), grows with its tallest column
-so labels never collide, and is hidden from assistive tech in favour of a list
+and the rest right, with long names clipped. A middle column's label sits at the
+clear spot beside its bar nearest the bar's centre, and is left out where there
+is none, as for some groups when budget lines are shown at phone width; every
+source, budget line and other end node is always labelled. The chart is lazy-loaded, fills the card's width with a reserved
+label margin (no horizontal scroll at phone width), grows with its most crowded
+column so labels never collide, and is hidden from assistive tech in favour of a list
 stating every flow in formatted cents. The native app draws the same graphs and
 geometry on a `Canvas` (see
 [native-screens.md](native-screens.md#cash-flow-sankey)).

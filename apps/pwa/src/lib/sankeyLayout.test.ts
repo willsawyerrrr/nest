@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { ribbonPath, sankeyLayout, type SankeyLinkInput } from './sankeyLayout'
+import {
+  LABEL_GAP,
+  ribbonPath,
+  sankeyFrame,
+  sankeyLayout,
+  VERTICAL_MARGIN,
+  type SankeyLabel,
+  type SankeyLinkInput,
+} from './sankeyLayout'
 
 const options = { width: 400, height: 300, nodeWidth: 8, nodePadding: 20 }
 const EPS = 1e-6
@@ -331,5 +339,113 @@ describe('sankeyLayout order', () => {
     expect(nodes[2]!.y).toBeLessThan(nodes[1]!.y)
     expect(nodes[1]!.y).toBeLessThan(nodes[4]!.y)
     expect(nodes[4]!.y).toBeLessThan(nodes[5]!.y)
+  })
+})
+
+/** The rectangles of the labels the chart draws, at a generous 6.5px a character and 28px tall. */
+function labelBoxes(labels: SankeyLabel[], links: SankeyLinkInput[], width: number) {
+  const { margin, maxChars, height, options } = sankeyFrame(labels, links, width)
+  const layout = sankeyLayout(labels.length, links, options)
+  const boxes = layout.nodes.flatMap((node, i) => {
+    if (node.labelY === null) return []
+    const { name, value } = labels[i]!
+    const wide = Math.max(Math.min(name.length, maxChars), value.length) * 6.5
+    const right = node.x + node.width + LABEL_GAP
+    const left = node.column === 0 ? node.x - LABEL_GAP - wide : right
+    return [{ i, left, right: left + wide, top: node.labelY - 14, bottom: node.labelY + 14 }]
+  })
+  return { layout, boxes, margin, height, options }
+}
+
+function expectNoOverlap({ boxes, height }: ReturnType<typeof labelBoxes>) {
+  boxes.forEach((a, k) => {
+    expect(a.top).toBeGreaterThanOrEqual(-VERTICAL_MARGIN - EPS)
+    expect(a.bottom).toBeLessThanOrEqual(height - VERTICAL_MARGIN + EPS)
+    for (const b of boxes.slice(k + 1)) {
+      const across = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+      const down = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+      expect(across > EPS && down > EPS, `labels ${a.i} and ${b.i} overlap`).toBe(false)
+    }
+  })
+}
+
+const named = (names: string[], value = '$1,234.56') => names.map((name) => ({ name, value }))
+
+/** Available (0) feeding five small groups and a large buffer. */
+const smallGroups: SankeyLinkInput[] = [2833, 108, 325, 173, 650, 500, 10_752].map((value, i) => ({
+  source: 0,
+  target: i + 1,
+  value,
+}))
+const GROUPS = ['Needs', 'Wants', 'Discretionary', 'Temporary', 'Savings', 'Investments', 'Buffer']
+
+describe('sankey labels', () => {
+  it.each([254, 326, 734])('keeps small groups clear of each other at %ipx', (width) => {
+    const drawn = labelBoxes(named(['Available', ...GROUPS]), smallGroups, width)
+    expectNoOverlap(drawn)
+    expect(drawn.boxes).toHaveLength(8)
+  })
+
+  it('keeps many small inflows clear when they outnumber the groups', () => {
+    const links = [
+      ...Array.from({ length: 12 }, (_, i) => ({ source: i, target: 12, value: i ? 1 : 9000 })),
+      { source: 12, target: 13, value: 9011 },
+    ]
+    const drawn = labelBoxes(
+      named(Array.from({ length: 14 }, (_, i) => `Side income ${i}`)),
+      links,
+      326,
+    )
+    expectNoOverlap(drawn)
+    expect(drawn.boxes.filter(({ i }) => i < 12)).toHaveLength(12)
+  })
+
+  it('moves a middle label off its centre to stay clear, and leaves out one with no room', () => {
+    const links = [
+      { source: 0, target: 1, value: 100 },
+      { source: 1, target: 2, value: 97 },
+      { source: 1, target: 3, value: 3 },
+      { source: 2, target: 4, value: 97 },
+      { source: 3, target: 5, value: 3 },
+    ]
+    const { layout } = labelBoxes(
+      named(['Salary', 'Available', 'Needs', 'Wants', 'Rent', 'Dining']),
+      links,
+      254,
+    )
+    const [, available, needs, wants, rent, dining] = layout.nodes
+    expect(rent!.labelY).toBeCloseTo(rent!.y + rent!.height / 2)
+    expect(dining!.labelY).toBeCloseTo(dining!.y + dining!.height / 2)
+    expect(available!.labelY).toBeCloseTo(available!.y + available!.height / 2)
+    expect(needs!.labelY).not.toBeNull()
+    expect(needs!.labelY).not.toBeCloseTo(needs!.y + needs!.height / 2)
+    expect(needs!.labelY).toBeGreaterThanOrEqual(needs!.y)
+    expect(needs!.labelY).toBeLessThanOrEqual(needs!.y + needs!.height)
+    expect(wants!.labelY).toBeNull()
+  })
+
+  it('never overlaps, whatever the flows, names and width, and always labels both ends', () => {
+    const next = random(1204)
+    for (let trial = 0; trial < 300; trial++) {
+      const { count, links } = balancedGraph(next)
+      const labels = Array.from({ length: count }, () => ({
+        name: 'x'.repeat(1 + Math.floor(next() * 40)),
+        value: '9'.repeat(5 + Math.floor(next() * 6)),
+      }))
+      const drawn = labelBoxes(labels, links, 254 + Math.floor(next() * 600))
+      expectNoOverlap(drawn)
+      const shown = new Set(drawn.boxes.map(({ i }) => i))
+      const { nodes, columns } = drawn.layout
+      nodes.forEach(({ column }, i) => {
+        if (column === 0 || column === columns - 1) expect(shown.has(i)).toBe(true)
+      })
+      const scale = drawn.layout.links[0]!.thickness / drawn.layout.links[0]!.value
+      for (const link of drawn.layout.links) {
+        expect(link.thickness).toBeCloseTo(link.value * scale, 6)
+      }
+      for (const node of nodes) {
+        expect(node.y + node.height).toBeLessThanOrEqual(drawn.options.height + EPS)
+      }
+    }
   })
 })

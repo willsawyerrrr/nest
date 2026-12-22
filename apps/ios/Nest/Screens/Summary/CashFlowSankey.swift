@@ -43,7 +43,7 @@ struct CashFlowSankeyCard: View {
 
 /// A cash-flow graph drawn as a Sankey on a `Canvas`, from the engine's layout at
 /// the chart's width. It fills the width, reserving label room either side, and
-/// grows in height with the number of end nodes. VoiceOver reads one element per
+/// grows in height with its most crowded column. VoiceOver reads one element per
 /// flow instead of the drawing.
 struct CashFlowSankeyChart: View {
     let graph: CashFlowGraph
@@ -83,7 +83,7 @@ struct CashFlowSankeyChart: View {
 }
 
 /// `graph` drawn from its laid-out `chart`: translucent ribbons in their source's
-/// colour, solid bars, and each bar's name and value beside it.
+/// colour, solid bars, and each bar's name and value beside it where there is clear room.
 struct SankeyCanvas: View {
     let graph: CashFlowGraph
     let chart: SankeyChartLayout
@@ -110,11 +110,15 @@ struct SankeyCanvas: View {
             let rect = CGRect(x: box.x, y: box.y, width: box.width, height: box.height)
             context.fill(Path(rect), with: .color(node.color.color))
             context.stroke(Path(rect), with: .color(node.color.color), lineWidth: Self.hairline)
-
+        }
+        // Labels come last, so no bar cuts through one that runs across it.
+        for (index, box) in chart.layout.nodes.enumerated() {
+            guard let labelY = box.labelY else { continue }
+            let node = graph.nodes[index]
             let left = box.column == 0
             let point = CGPoint(
                 x: left ? box.x - frame.labelGap : box.x + box.width + frame.labelGap,
-                y: box.y + box.height / 2)
+                y: labelY)
             label(
                 Self.clip(node.name, frame.maxChars), colour: NestColor.text, at: point,
                 anchor: left ? .bottomTrailing : .bottomLeading, in: &context)

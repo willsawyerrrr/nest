@@ -139,8 +139,8 @@ from the engine's `sankeyLayout`, the PWA's `sankeyFrame` and `sankeyLayout` at
 the chart's measured width: one value-to-pixel scale, the PWA's node ordering and
 ribbon routing, and the frame's height, label margin and clipping. `SankeyCanvas`
 draws it on a `Canvas` with the tokenised chart colours (`ChartColorKey`):
-translucent ribbons in their source's hue, solid bars, and each bar's name and
-value beside it with a halo in the card colour. VoiceOver skips the drawing and
+translucent ribbons in their source's hue, solid bars, and over them each bar's
+name and value where the layout places its label, with a halo in the card colour. VoiceOver skips the drawing and
 reads one element per flow (`Available to Needs: $2,000.00`), as the PWA's hidden
 list does.
 

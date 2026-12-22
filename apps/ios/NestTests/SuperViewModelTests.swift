@@ -22,6 +22,11 @@ private enum SuperStub {
     static let projection = SuperProjection(
         nominalCents: 900_000_00, realCents: 600_000_00, yearsToRetirement: 25)
 
+    static let honoluluHousehold = """
+        [{"id":"h","name":"Home","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z",\
+        "invite_code":null,"invite_code_expires_at":null,"pay_account_id":null,"timezone":"Pacific/Honolulu"}]
+        """
+
     static let bodies: [String: String] = [
         "members": """
             [{"id":"m1","household_id":"h","name":"Ada","email":null,"user_id":"u","date_of_birth":null,\
@@ -94,7 +99,7 @@ private enum SuperStub {
     ) -> SuperViewModel {
         SuperViewModel(
             data: data, summarise: { _ in SuperStub.summary }, project: { input in
-                input.entries.map { $0.age == nil ? nil : SuperStub.projection }
+                input.entries.map { $0.dateOfBirth == nil ? nil : SuperStub.projection }
             }, now: now, defaults: defaults)
     }
 
@@ -156,10 +161,7 @@ private enum SuperStub {
 
     @Test func aSavedBalanceIsDatedTodayInTheHouseholdsTimezone() async throws {
         let server = Server()
-        server.responses["households"] = """
-            [{"id":"h","name":"Home","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z",\
-            "invite_code":null,"invite_code_expires_at":null,"pay_account_id":null,"timezone":"Pacific/Honolulu"}]
-            """
+        server.responses["households"] = SuperStub.honoluluHousehold
         // 1 July in UTC and Australia, still 30 June in Honolulu.
         let now = ISO8601DateFormatter().date(from: "2026-07-01T05:00:00Z")!
         let model = model(
@@ -187,6 +189,20 @@ private enum SuperStub {
             ])
     }
 
+    @Test func projectsFromTheMembersDateOfBirthOnTheHouseholdsDay() async {
+        let server = Server()
+        server.responses["members"] = SuperStub.bodies["members"]!
+            .replacingOccurrences(of: "\"date_of_birth\":null", with: "\"date_of_birth\":\"1986-07-01\"")
+        server.responses["households"] = SuperStub.honoluluHousehold
+        // 1 July in UTC, still 30 June in Honolulu.
+        let now = ISO8601DateFormatter().date(from: "2026-07-01T05:00:00Z")!
+        let model = model(
+            makeData(server, directory: directory()), defaults: defaults(), now: { now })
+        await model.load()
+        #expect(model.state.value?.today == "2026-06-30")
+        #expect(model.projections == [SuperStub.projection])
+    }
+
     @Test func assumptionsDefaultToThePreservationAgeThenPersist() async {
         let store = defaults()
         let model = model(makeData(Server(), directory: directory()), defaults: store)
@@ -194,15 +210,12 @@ private enum SuperStub {
         #expect(model.effectiveAssumptions?.retirementAge == 60)
         await model.setAssumption(\.expectedReturnPct, to: 8.5)
         await model.setAssumption(\.inflationPct, to: nil)
-        await model.setAge(40, for: "m1")
-        #expect(model.projections == [SuperStub.projection])
 
         let reloaded = self.model(makeData(Server(), directory: directory()), defaults: store)
         await reloaded.load()
         #expect(reloaded.effectiveAssumptions?.expectedReturnPct == 8.5)
         #expect(reloaded.effectiveAssumptions?.inflationPct == 0)
         #expect(reloaded.effectiveAssumptions?.retirementAge == 60)
-        #expect(reloaded.ages == ["m1": 40])
     }
 }
 

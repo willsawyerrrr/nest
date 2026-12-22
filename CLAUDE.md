@@ -718,7 +718,8 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   of each member's startup-equity grants, less each member's HELP debt; any
   account can be excluded via a shared household-wide flag that drops it from
   net-worth totals alone — not retirement projection or budgeting), and projects
-  to retirement under client-side (localStorage) return/age assumptions. A
+  to retirement from each member's date of birth under client-side (localStorage)
+  return and retirement-age assumptions. A
   savings goal's modelled interest rate (`annual_interest_bps`) drives its own
   balance projection and is assessable income in the tax estimate (see Tax).
 - Equity: each member owns many startup-equity grants (options or shares) on their

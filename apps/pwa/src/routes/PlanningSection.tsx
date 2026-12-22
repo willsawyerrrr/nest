@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { fortnightlyCents, grantValueCents, projectGoal } from '@nest/plan'
+import { fortnightlyCents, grantValueCents, localIsoDate, projectGoal } from '@nest/plan'
 import { useHouseholdTimeZone } from '../components/HouseholdProvider'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { usePlanningMode } from '../components/PlanningModeProvider'
@@ -34,9 +34,14 @@ import { LIFESPAN_COPY, refusal } from '../lib/budgetLineLifespan'
 import { equityGrantToPlan } from '../lib/equity'
 import { memberName } from '../lib/members'
 import { formatCents } from '../lib/money'
-import { computeNetWorth, projectionHorizonYears, resolveHorizonYears } from '../lib/netWorth'
+import {
+  computeNetWorth,
+  memberAges,
+  projectionHorizonYears,
+  resolveHorizonYears,
+} from '../lib/netWorth'
 import type { PlanningLayer, PlanningTable } from '../lib/planningMode'
-import { readAssumptions, readMemberAges, readProjectionHorizon } from '../lib/retirement'
+import { readAssumptions, readProjectionHorizon } from '../lib/retirement'
 import { summariseHousehold } from '../lib/summary'
 import type { EquityHolding, Liability } from '../lib/super'
 import { estimateHouseholdTaxFromRows, projectedInterestIncomeInputs } from '../lib/tax'
@@ -298,12 +303,11 @@ export function PlanningSection() {
       .filter((holding) => holding.valueCents > 0),
     ...heldEquity,
   ]
-  const ages = readMemberAges()
   const assumptions = readAssumptions()
   const horizonYears = resolveHorizonYears(
     readProjectionHorizon(),
     projectionHorizonYears(
-      members.map((member) => ages[member.id]).filter((age): age is number => age !== undefined),
+      memberAges(members, localIsoDate(today, timeZone)),
       assumptions.retirementAge,
     ),
   )

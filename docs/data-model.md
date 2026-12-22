@@ -72,10 +72,11 @@ and so without the trigger.
   - `id`, `household_id`, `user_id` (→ `auth.users`), `name`, `email`
     (nullable), `date_of_birth` (date, nullable), `up_connected_at` (nullable),
     `created_at`, `updated_at`.
-  - `date_of_birth` is optional and read for one thing: the member's age at a
-    one-off payment's date, tested against the financial year's preservation age
+  - `date_of_birth` is optional and read for the member's age: today, for the
+    retirement projection and the net worth projection's retirement horizon (unset
+    leaves the member out of both), and at a one-off payment's date, tested against the financial year's preservation age
     to set the concessional rate an employment termination payment is taxed at
-    (see [`tax.md`](tax.md)). Unset reads as below preservation age — the higher
+    (see [`tax.md`](tax.md)). For the latter, unset reads as below preservation age — the higher
     rate — so a missing date understates the payment, never the tax. Any member
     of the household sets any member's date of birth, through
     `set_member_date_of_birth` (`SECURITY DEFINER`, scoped to the caller's

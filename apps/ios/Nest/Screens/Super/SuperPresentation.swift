@@ -64,12 +64,16 @@ struct SuperPresentation: Sendable {
     static let intro =
         "Each member’s balance is held as an account and counts toward net worth. Concessional contributions reduce their taxable income on the Tax tab."
     static let projectionNote =
-        "Estimates only, based on the assumptions below. Assumptions are shared and saved on this device; each member’s age is entered on their card."
+        "Estimates only, based on the assumptions below. Assumptions are shared and saved on this device; each member’s age comes from their date of birth."
 
     let content: SuperContent
     let projections: [SuperProjection?]
     let assumptions: RetirementAssumptions
-    let ages: [String: Double]
+
+    /// Shown in place of a projection for a member with no date of birth.
+    static func dateOfBirthPrompt(name: String) -> String {
+        "Add \(name)’s date of birth in Members & tax profiles to project their balance at retirement."
+    }
 
     var title: String { "Super (FY\(content.financialYear))" }
 

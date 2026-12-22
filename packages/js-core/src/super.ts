@@ -11,6 +11,7 @@ import {
 } from '@nest/household'
 import {
   accruedBalanceCents,
+  ageOn,
   DEFAULT_ASSUMPTIONS,
   projectSuperBalance,
   toProjectionInput,
@@ -91,37 +92,40 @@ export function summariseSuper(input: SuperInput) {
   }
 }
 
-/** The input of {@link projectSuper}: each member's balance, contribution and age. */
+/** The input of {@link projectSuper}: each member's balance, contribution and date of birth. */
 export interface SuperProjectionsInput {
   entries: {
     currentBalanceCents: number
     netAnnualContributionCents: number
-    /** The member's current age; null when not entered. */
-    age: number | null
+    /** ISO `YYYY-MM-DD`; null when not recorded. */
+    dateOfBirth: string | null
   }[]
+  /** The household's local day (ISO `YYYY-MM-DD`), on which the members' ages are taken. */
+  today: string
   assumptions: RetirementAssumptions
 }
 
 /**
  * Each entry's balance at retirement (nominal and today's dollars) and years to
- * retirement, in input order; null for an entry without an age.
+ * retirement, in input order; null for an entry without a date of birth.
  */
 export function projectSuper(input: SuperProjectionsInput) {
   return input.entries.map((entry) => {
-    if (entry.age === null) {
+    if (entry.dateOfBirth === null) {
       return null
     }
+    const age = ageOn(entry.dateOfBirth, input.today)
     const projection = projectSuperBalance(
       toProjectionInput(
         entry.currentBalanceCents,
         entry.netAnnualContributionCents,
-        entry.age,
+        age,
         input.assumptions,
       ),
     )
     return {
       ...projection,
-      yearsToRetirement: yearsToRetirement(entry.age, input.assumptions.retirementAge),
+      yearsToRetirement: yearsToRetirement(age, input.assumptions.retirementAge),
     }
   })
 }

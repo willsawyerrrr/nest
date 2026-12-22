@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   accruedBalanceCents,
+  ageOn,
   DEFAULT_ASSUMPTIONS,
   projectSuperBalance,
   toProjectionInput,
@@ -20,15 +21,16 @@ import { netAnnualSuperContributionFromRows, superCapSummaryFromRows, taxConfigF
  */
 const FIXTURE = '../../../ios/NestTests/Fixtures/super-parity.json'
 const NOW = '2026-12-01T00:00:00Z'
+const TODAY = '2026-12-01'
 const config = taxConfigFor(2027)
 const STAMP = '2026-01-01T00:00:00Z'
 const base = { household_id: 'h1', created_at: STAMP, updated_at: STAMP }
 
-const member = (id: string, name: string): Tables<'members'> => ({
+const member = (id: string, name: string, date_of_birth: string | null): Tables<'members'> => ({
   ...base,
   id,
   name,
-  date_of_birth: null,
+  date_of_birth,
   email: null,
   up_connected_at: null,
   up_sync_failed_at: null,
@@ -118,7 +120,7 @@ const households = [
   {
     name: 'two members, caps exceeded, a co-contribution and a true-up',
     rows: {
-      members: [member('m1', 'Ada'), member('m2', 'Ben')],
+      members: [member('m1', 'Ada', '1991-04-02'), member('m2', 'Ben', null)],
       inflows: [
         inflow({ id: 'i1', name: 'Ada salary', amount_cents: 150_000_00 }),
         inflow({
@@ -162,23 +164,21 @@ const households = [
       ],
       accounts: [account('a1', 250_000_00)],
     },
-    ages: { m1: 35 } as Record<string, number>,
   },
   {
     name: 'a member with no profile and no contributions',
     rows: {
-      members: [member('m1', 'Ada')],
+      members: [member('m1', 'Ada', '1956-09-15')],
       inflows: [],
       profiles: [],
       contributions: [],
       accounts: [],
     },
-    ages: { m1: 70 } as Record<string, number>,
   },
 ]
 
 const figures = (household: (typeof households)[number]) => {
-  const { rows, ages } = household
+  const { rows } = household
   const caps = superCapSummaryFromRows(
     rows.inflows,
     rows.profiles,
@@ -209,11 +209,12 @@ const figures = (household: (typeof households)[number]) => {
       ),
     }
   })
-  const projections = members.map((entry) => {
-    const age = ages[entry.memberId]
-    if (age === undefined) {
+  const projections = members.map((entry, index) => {
+    const dateOfBirth = rows.members[index]!.date_of_birth
+    if (dateOfBirth === null) {
       return null
     }
+    const age = ageOn(dateOfBirth, TODAY)
     return {
       ...projectSuperBalance(
         toProjectionInput(
@@ -250,7 +251,6 @@ describe('the native Super parity fixture', () => {
       households.map((household) => ({
         name: household.name,
         rows: household.rows,
-        ages: household.ages,
         assumptions,
         expected: figures(household),
       })),
@@ -260,7 +260,7 @@ describe('the native Super parity fixture', () => {
     await expect(text).toMatchFileSnapshot(FIXTURE)
   })
 
-  it('exercises both caps, a co-contribution, accrual and a member with no age', () => {
+  it('exercises both caps, a co-contribution, accrual and a member with no date of birth', () => {
     const first = figures(households[0]!)
     const [ada, ben] = first.summary.members
     expect(ada?.caps?.concessionalOverCap).toBe(true)

@@ -4,6 +4,7 @@ import type { Tables } from './database.types'
 import { equityGrantToPlan } from './equity'
 import {
   computeNetWorth,
+  memberAges,
   projectionHorizonYears,
   resolveHorizonYears,
   type NetWorthComputeResult,
@@ -315,7 +316,7 @@ function pwaOutcome(horizon: '5y' | '10y' | '20y' | '30y' | 'retirement') {
   ]
   const horizonYears = resolveHorizonYears(
     horizon,
-    projectionHorizonYears([], DEFAULT_ASSUMPTIONS.retirementAge),
+    projectionHorizonYears(memberAges(members, '2026-12-01'), DEFAULT_ASSUMPTIONS.retirementAge),
   )
   const outcome: NetWorthComputeResult = computeNetWorth({
     timeZone: 'Australia/Sydney',

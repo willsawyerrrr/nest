@@ -15,7 +15,6 @@ import Testing
     struct Fixture: Decodable, Sendable {
         var name: String
         var rows: SuperRows
-        var ages: [String: Double]
         var assumptions: RetirementAssumptions
         var expected: Expected
     }
@@ -41,8 +40,9 @@ import Testing
                         .init(
                             currentBalanceCents: figures.effectiveBalanceCents,
                             netAnnualContributionCents: figures.netAnnualContributionCents,
-                            age: fixture.ages[member.id])
+                            dateOfBirth: member.dateOfBirth)
                     },
+                    today: "2026-12-01",
                     assumptions: fixture.assumptions))
             #expect(projections == fixture.expected.projections, "\(fixture.name)")
         }
@@ -52,9 +52,8 @@ import Testing
         for fixture in Self.fixtures {
             let summary = fixture.expected.summary
             let presentation = SuperPresentation(
-                content: SuperContent(rows: fixture.rows, summary: summary, financialYear: 2027),
-                projections: fixture.expected.projections, assumptions: fixture.assumptions,
-                ages: fixture.ages)
+                content: SuperContent(rows: fixture.rows, summary: summary, financialYear: 2027, today: "2026-12-01"),
+                projections: fixture.expected.projections, assumptions: fixture.assumptions)
             #expect(
                 presentation.sections.map(\.profile.effectiveCents)
                     == summary.members.map { Int($0.effectiveBalanceCents) })

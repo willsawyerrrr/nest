@@ -103,26 +103,28 @@ struct SuperSummary: Codable, Equatable, Sendable {
     var members: [Member]
 }
 
-/// The engine's `projectSuper` input: each member's balance, contribution and age.
+/// The engine's `projectSuper` input: each member's balance, contribution and
+/// date of birth, with the household's local day their ages are taken on.
 struct SuperProjectionsInput: Encodable, Sendable {
     struct Entry: Encodable, Sendable {
         let currentBalanceCents: Int64
         let netAnnualContributionCents: Int64
-        let age: Double?
+        let dateOfBirth: String?
 
         func encode(to encoder: Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(currentBalanceCents, forKey: .currentBalanceCents)
             try container.encode(netAnnualContributionCents, forKey: .netAnnualContributionCents)
-            try container.encode(age, forKey: .age)
+            try container.encode(dateOfBirth, forKey: .dateOfBirth)
         }
 
         enum CodingKeys: String, CodingKey {
-            case currentBalanceCents, netAnnualContributionCents, age
+            case currentBalanceCents, netAnnualContributionCents, dateOfBirth
         }
     }
 
     let entries: [Entry]
+    let today: String
     let assumptions: RetirementAssumptions
 }
 

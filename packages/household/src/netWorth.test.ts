@@ -143,7 +143,7 @@ describe('netWorthOfRows', () => {
     expect(projectionBaseYear).toBe(2026)
   })
 
-  it('runs to the retirement horizon from known ages and custom assumptions', () => {
+  it('runs to the retirement horizon from dates of birth and custom assumptions', () => {
     const assumptions = {
       retirementAge: 60,
       expectedReturnPct: 5,
@@ -151,7 +151,14 @@ describe('netWorthOfRows', () => {
       contributionGrowthPct: 1,
     }
     const { projection } = netWorthOfRows(
-      rows({ horizon: 'retirement', ages: { m1: 40 }, assumptions }),
+      rows({
+        horizon: 'retirement',
+        members: [
+          { id: 'm1', name: 'Ada', date_of_birth: '1986-12-01' },
+          { id: 'm2', name: 'Ben', date_of_birth: null },
+        ],
+        assumptions,
+      }),
     )
     expect(projection).toHaveLength(21)
   })

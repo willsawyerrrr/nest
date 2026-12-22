@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   accruedBalanceCents,
+  ageOn,
   projectSuperBalance,
   toProjectionInput,
   yearsToRetirement,
@@ -135,6 +136,22 @@ describe('accruedBalanceCents', () => {
 
   it('clamps a future as-of date to zero accrual', () => {
     expect(accruedBalanceCents(10_000_00, '2027-07-20', 12_000_00, today)).toBe(10_000_00)
+  })
+})
+
+describe('ageOn', () => {
+  it('counts a year from the birthday itself', () => {
+    expect(ageOn('1990-04-02', '2026-04-01')).toBe(35)
+    expect(ageOn('1990-04-02', '2026-04-02')).toBe(36)
+  })
+
+  it('counts a 29 February birthday from 1 March in a common year', () => {
+    expect(ageOn('2000-02-29', '2027-02-28')).toBe(26)
+    expect(ageOn('2000-02-29', '2027-03-01')).toBe(27)
+  })
+
+  it('is zero before birth', () => {
+    expect(ageOn('2030-01-01', '2026-01-01')).toBe(0)
   })
 })
 

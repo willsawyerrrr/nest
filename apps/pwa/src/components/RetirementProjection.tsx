@@ -11,20 +11,18 @@ import {
   Text,
 } from '@mantine/core'
 import {
+  ageOn,
+  localIsoDate,
   projectSuperBalance,
   toProjectionInput,
   yearsToRetirement,
   type RetirementAssumptions,
 } from '@nest/plan'
 import type { Member } from '../hooks/useMembers'
+import { useNow } from '../hooks/useNow'
 import { formatCents, formatPerYear } from '../lib/money'
-import {
-  ASSUMPTIONS_STORAGE_KEY,
-  readAssumptions,
-  readMemberAges,
-  setMemberAge,
-  writeAssumptions,
-} from '../lib/retirement'
+import { ASSUMPTIONS_STORAGE_KEY, readAssumptions, writeAssumptions } from '../lib/retirement'
+import { useHouseholdTimeZone } from './HouseholdProvider'
 import { MoneyText } from './MoneyText'
 
 /** A member's inputs to their retirement projection: balance and net annual contribution. */
@@ -111,21 +109,21 @@ function GrowthBar({
   )
 }
 
-/** One member's projection card: age input, then their projected balance at retirement. */
+/** One member's projection card: their projected balance at retirement, or a prompt for their date of birth. */
 function MemberProjectionCard({
   entry,
-  age,
+  today,
   assumptions,
-  onAgeChange,
 }: {
   entry: RetirementProjectionEntry
-  age: number | undefined
+  /** The household's local day (ISO `YYYY-MM-DD`), on which the member's age is taken. */
+  today: string
   assumptions: RetirementAssumptions
-  onAgeChange: (age: number | null) => void
 }) {
   const { member, currentBalanceCents, netAnnualContributionCents } = entry
+  const age = member.date_of_birth === null ? null : ageOn(member.date_of_birth, today)
   const projection =
-    age === undefined
+    age === null
       ? null
       : projectSuperBalance(
           toProjectionInput(currentBalanceCents, netAnnualContributionCents, age, assumptions),
@@ -134,24 +132,12 @@ function MemberProjectionCard({
   return (
     <Card withBorder radius="md" p="md">
       <Stack gap="sm">
-        <Group justify="space-between" wrap="nowrap" gap="sm">
-          <Text fw={600}>{member.name}</Text>
-          <NumberInput
-            aria-label={`${member.name} current age`}
-            label="Current age"
-            size="xs"
-            min={0}
-            max={120}
-            hideControls
-            w={110}
-            value={age ?? ''}
-            onChange={(value) => onAgeChange(value === '' ? null : Number(value))}
-          />
-        </Group>
+        <Text fw={600}>{member.name}</Text>
 
         {projection === null ? (
           <Text size="sm" c="dimmed">
-            Enter {member.name}&rsquo;s current age to project their balance at retirement.
+            Add {member.name}&rsquo;s date of birth in Members &amp; tax profiles to project their
+            balance at retirement.
           </Text>
         ) : (
           <>
@@ -228,8 +214,8 @@ function AssumptionInput({
  * The household's retirement projection: shared return/inflation/growth and
  * retirement-age assumptions (persisted in localStorage), then a per-member card
  * projecting their current balance plus net annual contributions to retirement,
- * shown in both today's dollars and nominal. Age is entered per member; all
- * figures are estimates.
+ * shown in both today's dollars and nominal. Each member's age comes from their
+ * date of birth; all figures are estimates.
  */
 export function RetirementProjection({ entries, preservationAge }: RetirementProjectionProps) {
   const [assumptions, setAssumptions] = useState<RetirementAssumptions>(() => {
@@ -239,16 +225,12 @@ export function RetirementProjection({ entries, preservationAge }: RetirementPro
       ? stored
       : { ...stored, retirementAge: preservationAge }
   })
-  const [ages, setAges] = useState<Record<string, number>>(readMemberAges)
+  const today = localIsoDate(useNow(), useHouseholdTimeZone())
 
   const updateAssumption = (field: keyof RetirementAssumptions, value: number | string) => {
     const next = { ...assumptions, [field]: value === '' ? 0 : Number(value) }
     setAssumptions(next)
     writeAssumptions(next)
-  }
-
-  const updateAge = (memberId: string, age: number | null) => {
-    setAges((current) => setMemberAge(current, memberId, age))
   }
 
   return (
@@ -258,7 +240,7 @@ export function RetirementProjection({ entries, preservationAge }: RetirementPro
       </Text>
       <Text c="dimmed" size="xs">
         Estimates only, based on the assumptions below. Assumptions are shared and saved on this
-        device; each member&rsquo;s age is entered on their card.
+        device; each member&rsquo;s age comes from their date of birth.
       </Text>
 
       <Card
@@ -313,9 +295,8 @@ export function RetirementProjection({ entries, preservationAge }: RetirementPro
         <MemberProjectionCard
           key={entry.member.id}
           entry={entry}
-          age={ages[entry.member.id]}
+          today={today}
           assumptions={assumptions}
-          onAgeChange={(age) => updateAge(entry.member.id, age)}
         />
       ))}
     </Stack>

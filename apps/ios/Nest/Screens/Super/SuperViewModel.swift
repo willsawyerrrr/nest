@@ -6,19 +6,19 @@ struct SuperContent: Equatable, Sendable {
     let rows: SuperRows
     let summary: SuperSummary
     let financialYear: Int
+    /// The household's local day (`YYYY-MM-DD`) the members' ages are taken on.
+    let today: String
 }
 
 /// Loads the household's super rows through the cache, summarises them in the
 /// engine, and projects each member's balance under assumptions kept in
-/// `UserDefaults` (shared by the household, with each member's age).
+/// `UserDefaults` (shared by the household).
 @MainActor @Observable
 final class SuperViewModel {
     private(set) var state: ScreenState<SuperContent> = .loading
     private(set) var projections: [SuperProjection?] = []
-    private(set) var ages: [String: Double]
 
     static let assumptionsKey = "super-retirement-assumptions"
-    static let agesKey = "super-retirement-ages"
 
     private let data: NestData
     private let summarise: @Sendable (SuperInput) async throws -> SuperSummary
@@ -41,7 +41,6 @@ final class SuperViewModel {
         self.project = project
         self.now = now
         self.defaults = defaults
-        ages = Self.readAges(defaults)
     }
 
     /// The assumptions in force: the stored ones, else the engine's defaults with
@@ -68,7 +67,9 @@ final class SuperViewModel {
             for try await snapshot in stream {
                 let summary = try await summarise(snapshot.rows.input(now: instant, timeZone: timeZone))
                 stored = Self.readAssumptions(defaults, fallback: summary.defaultAssumptions)
-                let content = SuperContent(rows: snapshot.rows, summary: summary, financialYear: year)
+                let content = SuperContent(
+                    rows: snapshot.rows, summary: summary, financialYear: year,
+                    today: PayslipDraft.iso(instant, timeZone: timeZone))
                 projections = try await projected(content)
                 state = .loaded(content, isRefreshing: snapshot.isCached, refreshError: nil)
             }
@@ -170,15 +171,6 @@ final class SuperViewModel {
         await reproject()
     }
 
-    /// Sets a member's age (`nil` clears it), saves it and re-projects.
-    func setAge(_ age: Double?, for memberID: String) async {
-        ages[memberID] = age
-        if let data = try? JSONEncoder().encode(ages) {
-            defaults.set(data, forKey: Self.agesKey)
-        }
-        await reproject()
-    }
-
     private func reproject() async {
         guard let content = state.value else { return }
         if let result = try? await projected(content) { projections = result }
@@ -192,8 +184,9 @@ final class SuperViewModel {
                     return .init(
                         currentBalanceCents: figures?.effectiveBalanceCents ?? 0,
                         netAnnualContributionCents: figures?.netAnnualContributionCents ?? 0,
-                        age: ages[member.id])
+                        dateOfBirth: member.dateOfBirth)
                 },
+                today: content.today,
                 assumptions: resolved(content.summary)))
     }
 
@@ -216,12 +209,5 @@ final class SuperViewModel {
             expectedReturnPct: value("expectedReturnPct", fallback.expectedReturnPct),
             inflationPct: value("inflationPct", fallback.inflationPct),
             contributionGrowthPct: value("contributionGrowthPct", fallback.contributionGrowthPct))
-    }
-
-    private static func readAges(_ defaults: UserDefaults) -> [String: Double] {
-        guard let data = defaults.data(forKey: agesKey),
-            let ages = try? JSONDecoder().decode([String: Double].self, from: data)
-        else { return [:] }
-        return ages.filter { $0.value.isFinite }
     }
 }

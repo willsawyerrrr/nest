@@ -315,9 +315,9 @@ nominal total by inflation for a today's-dollars figure. All amounts are integer
 cents; `years` is passed in for determinism.
 
 > **Client-side assumptions.** The return, inflation, contribution-growth, and
-> retirement-age assumptions, and each member's current age, are UI inputs held
-> in localStorage — they are not persisted to the database. The retirement age
-> defaults to the config's `preservation_age`.
+> retirement-age assumptions are UI inputs held in localStorage — they are not
+> persisted to the database. The retirement age defaults to the config's
+> `preservation_age`. Each member's age comes from `members.date_of_birth`.
 
 ## HELP/HECS indexation and payoff projection
 

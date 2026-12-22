@@ -104,10 +104,14 @@ final class NetWorthViewModel {
         planning.select(household: real.members.first?.householdId)
         let instant = now()
         let sandbox = planning.state
+        let assumptions = RetirementAssumptions.saved(in: defaults)
         let rows = sandbox.active ? real.sandboxed(by: sandbox) : real
-        let outcome = try await compute(rows.input(horizon: horizon, now: instant))
+        let outcome = try await compute(
+            rows.input(horizon: horizon, assumptions: assumptions, now: instant))
         let baseline =
-            sandbox.active ? try await compute(real.input(horizon: horizon, now: instant)) : nil
+            sandbox.active
+            ? try await compute(real.input(horizon: horizon, assumptions: assumptions, now: instant))
+            : nil
         return NetWorthContent(outcome: outcome, baseline: baseline, horizon: horizon)
     }
 }

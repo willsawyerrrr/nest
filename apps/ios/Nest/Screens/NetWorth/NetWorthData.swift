@@ -71,15 +71,17 @@ struct NetWorthRows: Codable, Sendable, Equatable {
     /// The household's timezone (`households.timezone`); the device's until it loads.
     var timeZone: TimeZone { Household.timeZone(of: households) }
 
-    /// The engine input at `now` for `horizon`.
-    func input(horizon: ProjectionHorizon, now: Date) -> NetWorthInput {
+    /// The engine input at `now` for `horizon` under `assumptions`, the engine's defaults when `nil`.
+    func input(
+        horizon: ProjectionHorizon, assumptions: RetirementAssumptions? = nil, now: Date
+    ) -> NetWorthInput {
         NetWorthInput(
             accounts: accounts.compactMap(NetWorthAccountInput.init), superProfiles: superProfiles,
             contributions: contributions, taxProfiles: taxProfiles, helpDebts: helpDebts,
             deductions: deductions, members: members, inflows: inflows, goals: savingsGoals,
             budgetLines: budgetLines, equityGrants: equityGrants,
             equityExercises: equityExercises, equitySales: equitySales, trades: trades,
-            horizon: horizon.rawValue, now: SummaryRows.iso(now),
+            horizon: horizon.rawValue, assumptions: assumptions, now: SummaryRows.iso(now),
             timeZone: timeZone.identifier)
     }
 
@@ -147,6 +149,7 @@ struct NetWorthInput: Encodable, Sendable {
     let equitySales: [EquitySale]
     let trades: [Trade]
     let horizon: String
+    let assumptions: RetirementAssumptions?
     let now: String
     /// The timezone whose local day decides which budget lines fund the goals.
     let timeZone: String

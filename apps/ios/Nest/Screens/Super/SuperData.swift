@@ -74,6 +74,18 @@ struct RetirementAssumptions: Codable, Equatable, Sendable {
     var expectedReturnPct: Double
     var inflationPct: Double
     var contributionGrowthPct: Double
+
+    static let storageKey = "super-retirement-assumptions"
+
+    /// The assumptions saved on this device; `nil` when none are.
+    static func saved(in defaults: UserDefaults) -> RetirementAssumptions? {
+        defaults.data(forKey: storageKey).flatMap { try? JSONDecoder().decode(Self.self, from: $0) }
+    }
+
+    /// Saves the assumptions on this device.
+    func save(in defaults: UserDefaults) {
+        if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.storageKey) }
+    }
 }
 
 /// The engine's `summariseSuper` result.

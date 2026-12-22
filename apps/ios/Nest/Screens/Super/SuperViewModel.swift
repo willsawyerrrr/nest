@@ -18,8 +18,6 @@ final class SuperViewModel {
     private(set) var state: ScreenState<SuperContent> = .loading
     private(set) var projections: [SuperProjection?] = []
 
-    static let assumptionsKey = "super-retirement-assumptions"
-
     private let data: NestData
     private let summarise: @Sendable (SuperInput) async throws -> SuperSummary
     private let project: @Sendable (SuperProjectionsInput) async throws -> [SuperProjection?]
@@ -66,7 +64,7 @@ final class SuperViewModel {
         do {
             for try await snapshot in stream {
                 let summary = try await summarise(snapshot.rows.input(now: instant, timeZone: timeZone))
-                stored = Self.readAssumptions(defaults, fallback: summary.defaultAssumptions)
+                stored = RetirementAssumptions.saved(in: defaults)
                 let content = SuperContent(
                     rows: snapshot.rows, summary: summary, financialYear: year,
                     today: PayslipDraft.iso(instant, timeZone: timeZone))
@@ -165,9 +163,7 @@ final class SuperViewModel {
         guard var next = effectiveAssumptions else { return }
         next[keyPath: keyPath] = value ?? 0
         stored = next
-        if let data = try? JSONEncoder().encode(next) {
-            defaults.set(data, forKey: Self.assumptionsKey)
-        }
+        next.save(in: defaults)
         await reproject()
     }
 
@@ -188,26 +184,5 @@ final class SuperViewModel {
                 },
                 today: content.today,
                 assumptions: resolved(content.summary)))
-    }
-
-    /// The stored assumptions, each missing or non-finite field filled from
-    /// `fallback`; `nil` when none were saved.
-    static func readAssumptions(_ defaults: UserDefaults, fallback: RetirementAssumptions)
-        -> RetirementAssumptions?
-    {
-        guard let data = defaults.data(forKey: assumptionsKey),
-            let raw = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        else { return nil }
-        func value(_ key: String, _ fallback: Double) -> Double {
-            guard let number = (raw[key] as? NSNumber)?.doubleValue, number.isFinite else {
-                return fallback
-            }
-            return number
-        }
-        return RetirementAssumptions(
-            retirementAge: value("retirementAge", fallback.retirementAge),
-            expectedReturnPct: value("expectedReturnPct", fallback.expectedReturnPct),
-            inflationPct: value("inflationPct", fallback.inflationPct),
-            contributionGrowthPct: value("contributionGrowthPct", fallback.contributionGrowthPct))
     }
 }

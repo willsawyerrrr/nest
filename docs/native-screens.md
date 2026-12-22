@@ -495,8 +495,9 @@ The projection chart (Swift Charts: stacked areas for super, cash and other, and
 when any vests, with the net worth line) has the horizon control (5y, 10y, 20y, 30y, To
 retirement), persisted in `UserDefaults` under `net-worth-projection-horizon`; touching the
 chart shows that year's itemised assets and liabilities, as the PWA's tooltip does. The
-screen uses the default retirement assumptions, and To retirement runs to the retirement age
-of the member furthest from it, by their date of birth (30 years when none is recorded).
+screen projects under the assumptions saved on the Super screen (the defaults until any
+are), and To retirement runs to the retirement age of the member furthest from it, by their
+date of birth (30 years when none is recorded).
 
 In Edit mode an other or excluded account's eye control saves
 `accounts.exclude_from_net_worth` (a household-wide flag). Removing an account its source

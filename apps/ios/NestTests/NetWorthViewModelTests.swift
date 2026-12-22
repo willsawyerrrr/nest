@@ -120,6 +120,27 @@ import Testing
         #expect(second.horizon == .tenYears)
     }
 
+    @Test func projectsUnderTheSavedRetirementAssumptions() async {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let saved = RetirementAssumptions(
+            retirementAge: 67, expectedReturnPct: 6, inflationPct: 3, contributionGrowthPct: 1)
+        let outcome = Self.outcome
+        let compute: @Sendable (NetWorthInput) async throws -> NetWorthOutcome = { input in
+            guard input.assumptions == saved else { throw NestError(.invalidRequest) }
+            return outcome
+        }
+        let unsaved = model(
+            makeData(Server(), directory: directory()), defaults: defaults, compute: compute)
+        await unsaved.load()
+        #expect(unsaved.state.value == nil)
+
+        saved.save(in: defaults)
+        let projected = model(
+            makeData(Server(), directory: directory()), defaults: defaults, compute: compute)
+        await projected.load()
+        #expect(projected.state.value?.outcome == outcome)
+    }
+
     @Test func excludingAnAccountPatchesItAndReloads() async {
         let server = Server()
         let model = model(makeData(server, directory: directory()))

@@ -305,6 +305,29 @@ In the PWA, `viewPeriod` (`lib/viewPeriod.ts`) holds both, read through
 between the visible page's minute-by-minute check-ins. Natively, see
 [View period](native-screens.md#view-period).
 
+### Pay cycle
+
+Each household has a stored pay cycle, weekly, fortnightly or monthly, dated so
+past periods keep the cycle that applied then. Every household opens on
+fortnightly. `payCyclePeriod` (`@nest/plan`) works out its payday-to-payday
+periods; the screens read the fortnight from `spendFortnight`, which gives the
+same periods for an unanchored fortnightly cycle.
+
+- **Weekly and fortnightly** periods step in days from the cycle's payday.
+- **Monthly** periods open on the payday's day of the month, or the month's last
+  day where it has no such day: paid on the 31st, 31 January is followed by
+  28 February, then 31 March.
+- **With no payday of its own**, a cycle takes the earliest one confirmed on the
+  household's salary and wage inflows, else 2020-07-01, which puts a monthly
+  cycle on the 1st.
+- **A change of cycle** ends the outgoing period the day before it and opens the
+  incoming one that day, so no day is missed or counted twice. Either may be cut
+  short; the period names the whole turn it belongs to.
+
+`payCycleOffer` gives the pay cycle a recurring salary or wage arrives on where it
+differs from the household's. Cadences no cycle matches, such as quarterly or
+every three weeks, give none.
+
 ### Member spending allowances
 
 Every household member has exactly one **spending allowance**: a discretionary

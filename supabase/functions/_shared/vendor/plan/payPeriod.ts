@@ -163,7 +163,7 @@ export function cadenceSpan(frequency: Frequency, interval?: number): CadenceSpa
  * month clamped to the target month's last day where it has no such day — a month
  * after 31 January is 28 February, not a rollover into March.
  */
-function addMonths(startMs: number, months: number): number {
+export function addMonths(startMs: number, months: number): number {
   const start = new Date(startMs)
   const year = start.getUTCFullYear()
   const month = start.getUTCMonth() + months

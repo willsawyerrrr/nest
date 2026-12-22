@@ -296,6 +296,13 @@ instance and can also be run locally.
 - `household_name.sql` — the assertions that a member renames their own
   household, a blank name or one over 100 characters is refused, and a user
   outside the household renames nothing.
+- `household_pay_cycle.sql` — the assertions that every household has a pay
+  cycle, a new one (created or left into) opening on fortnightly;
+  `set_household_pay_cycle` changes it from today or a coming day, keeps the
+  cycles before it, replaces a same-day or pending change, and leaves no row for
+  the cycle already in force; a cadence other than weekly, fortnightly or
+  monthly and a day before today are refused; members cannot write the table
+  directly; and no household reads or changes another's.
 - `sole_member_allowance.sql` — the assertions that a household with one
   member budgets with plain items: `convert_sole_member_allowance` (not
   callable by clients) makes drawn items ordinary (live ones funded from the
@@ -319,7 +326,7 @@ instance and can also be run locally.
 `member_vault_cleanup.sql` → `redbark_connection.sql` → `wishlist_item.sql` → `calendar_feed.sql` →
 `inflow_joint_split.sql` → `trade.sql` → `trade_unit_price.sql` →
 `equity_exercise_sale.sql` → `leave_household.sql` → `household_name.sql` →
-`sole_member_allowance.sql`.
+`household_pay_cycle.sql` → `sole_member_allowance.sql`.
 Because the real migrations and policies are applied, the assertions test the
 actual security boundary and trigger behaviour, not a reimplementation.
 

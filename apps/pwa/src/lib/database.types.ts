@@ -1268,6 +1268,39 @@ export type Database = {
           },
         ]
       }
+      household_pay_cycle: {
+        Row: {
+          cadence: Database['public']['Enums']['frequency']
+          created_at: string
+          household_id: string
+          payday_anchor: string | null
+          valid_from: string
+        }
+        ComputedFields: never
+        Insert: {
+          cadence: Database['public']['Enums']['frequency']
+          created_at?: string
+          household_id: string
+          payday_anchor?: string | null
+          valid_from: string
+        }
+        Update: {
+          cadence?: Database['public']['Enums']['frequency']
+          created_at?: string
+          household_id?: string
+          payday_anchor?: string | null
+          valid_from?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'household_pay_cycle_household_id_fkey'
+            columns: ['household_id']
+            isOneToOne: false
+            referencedRelation: 'households'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       households: {
         Row: {
           created_at: string
@@ -3609,6 +3642,14 @@ export type Database = {
         Returns: undefined
       }
       set_household_pay_account: { Args: { p_account_id: string }; Returns: undefined }
+      set_household_pay_cycle: {
+        Args: {
+          p_cadence: Database['public']['Enums']['frequency']
+          p_from?: string
+          p_payday_anchor?: string
+        }
+        Returns: undefined
+      }
       set_member_date_of_birth: {
         Args: { p_date_of_birth: string; p_member_id: string }
         Returns: undefined

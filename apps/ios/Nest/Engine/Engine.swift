@@ -20,6 +20,8 @@ actor Engine {
         case summariseBreakdowns
         case budgetOverview
         case spendFortnight
+        case payCyclePeriod
+        case payCycleOffer
         case summariseSuper
         case projectSuper
         case summariseInflows
@@ -129,6 +131,16 @@ actor Engine {
     /// The pay-cycle fortnight the Spending screen reconciles.
     func spendFortnight(_ input: some Encodable) throws -> SpendPeriod {
         try call(.spendFortnight, input)
+    }
+
+    /// The payday-to-payday period holding today, or stepped from it.
+    func payCyclePeriod(_ input: PayCyclePeriodInput) throws -> PayCyclePeriod {
+        try call(.payCyclePeriod, input)
+    }
+
+    /// The pay cycle to offer the household for a salary or wage.
+    func payCycleOffer(_ input: PayCycleOfferInput) throws -> PayCycleOffer {
+        try call(.payCycleOffer, input)
     }
 
     /// The Tax estimate and EOFY screens' figures.

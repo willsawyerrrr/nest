@@ -257,7 +257,9 @@ cap summary, HELP payoff, projected interest and payslip count), `salarySacrific
 in its components) and `paySplitRoutes` (`@nest/plan`'s `assignmentsByAccount`: each
 routed account's exact fortnightly total with the lines behind it, and what is routed
 nowhere), `spendFortnight` (`@nest/plan`'s `payCycleAnchor` and `spendFortnight`:
-the pay-cycle fortnight the Spending screen reconciles), `cashFlow` (the Summary's
+the pay-cycle fortnight the Spending screen reconciles), `payCyclePeriod` and
+`payCycleOffer` (the household's payday-to-payday period over its stored pay cycles,
+and the cycle to offer it for a salary or wage), `cashFlow` (the Summary's
 cash-flow graphs for one `period`, fortnightly when absent) and `summariseEquity` (each equity grant's vested, exercised, sold and
 held units and gross, exercise-cost and net values, from `@nest/plan`'s equity
 functions). Tax, summary, breakdown, budget and inflow figures come weekly,

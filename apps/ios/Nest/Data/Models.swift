@@ -344,6 +344,28 @@ struct HouseholdDefaultBudgetLine: NestRow {
     }
 }
 
+/// Row of `household_pay_cycle`: the household's pay cycle from local day
+/// `validFrom` until the next row's. A `nil` anchor leaves the payday to the inflows.
+struct HouseholdPayCycle: NestRow {
+    static let table = "household_pay_cycle"
+
+    let cadence: PlanPeriod
+    let createdAt: String
+    let householdId: String
+    let paydayAnchor: String?
+    let validFrom: String
+
+    var id: String { "\(householdId):\(validFrom)" }
+
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case cadence
+        case createdAt = "created_at"
+        case householdId = "household_id"
+        case paydayAnchor = "payday_anchor"
+        case validFrom = "valid_from"
+    }
+}
+
 /// Row of `savings_goal`.
 struct SavingsGoal: NestRow {
     static let table = "savings_goal"

@@ -26,6 +26,8 @@ export type ParityEntry =
   | 'summariseEquity'
   | 'budgetOverview'
   | 'spendFortnight'
+  | 'payCyclePeriod'
+  | 'payCycleOffer'
 
 export interface ParityCase {
   name: string
@@ -302,6 +304,28 @@ const spendFortnightCases = [
   { name: 'no confirmed payday', inflows: [], today: '2026-11-23', offset: 0 },
 ]
 
+/** Fortnightly until a monthly cycle paid on the 31st takes over on 8 January 2027. */
+const payCycles = [
+  { valid_from: '1970-01-01', cadence: 'fortnightly', payday_anchor: null },
+  { valid_from: '2027-01-08', cadence: 'monthly', payday_anchor: '2027-01-31' },
+]
+
+const payCyclePeriodCases = [
+  { name: 'the fortnight cut short by a change', today: '2027-01-07', offset: 0 },
+  { name: 'the month a change opens part way', today: '2027-01-08', offset: 0 },
+  { name: 'back across a change', today: '2027-01-08', offset: -2 },
+  { name: 'a payday past the end of February', today: '2027-01-31', offset: 1 },
+]
+
+const monthlySalary = {
+  type: 'salary',
+  paid_on: null,
+  schedule: 'annual',
+  interval_count: null,
+  pay_schedule: 'monthly',
+  pay_interval_count: null,
+}
+
 export const parityCases: ParityCase[] = [
   ...taxParityCases.map((parityCase) => ({
     name: `tax estimate: ${parityCase.label}`,
@@ -344,4 +368,19 @@ export const parityCases: ParityCase[] = [
     entry: 'spendFortnight' as const,
     input,
   })),
+  ...payCyclePeriodCases.map(({ name, ...input }) => ({
+    name: `pay cycle period: ${name}`,
+    entry: 'payCyclePeriod' as const,
+    input: { cycles: payCycles, inflows: payCycleInflows, ...input },
+  })),
+  {
+    name: 'pay cycle offer: a monthly salary on a fortnightly cycle',
+    entry: 'payCycleOffer',
+    input: { inflow: monthlySalary, cadence: 'fortnightly' },
+  },
+  {
+    name: 'pay cycle offer: a monthly salary on a monthly cycle',
+    entry: 'payCycleOffer',
+    input: { inflow: monthlySalary, cadence: 'monthly' },
+  },
 ]

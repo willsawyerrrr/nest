@@ -84,6 +84,7 @@ import Testing
             entries == [
                 "estimateTax", "summariseHousehold", "projectGoalQueue", "summariseBreakdowns",
                 "budgetOverview", "summariseEquity", "spendFortnight", "cashFlow",
+                "payCyclePeriod", "payCycleOffer",
             ])
     }
 
@@ -93,6 +94,37 @@ import Testing
             Self.fixtures.first { $0.name == "spend fortnight: the current fortnight from a payday" })
         let period: SpendPeriod = try await engine.call(.spendFortnight, current.input)
         #expect(period == SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-11-25"))
+    }
+
+    @Test func readsAPayCyclePeriodFromStoredRows() async throws {
+        let engine = try await Self.engine.value
+        let cycles = [
+            HouseholdPayCycle(
+                cadence: .fortnightly, createdAt: "", householdId: "h", paydayAnchor: nil,
+                validFrom: "1970-01-01"),
+            HouseholdPayCycle(
+                cadence: .monthly, createdAt: "", householdId: "h", paydayAnchor: "2027-01-31",
+                validFrom: "2027-01-08"),
+        ]
+        let period = try await engine.payCyclePeriod(
+            PayCyclePeriodInput(cycles: cycles, inflows: [], today: "2027-01-08", offset: 0))
+        #expect(
+            period
+                == PayCyclePeriod(
+                    periodStart: "2027-01-08", periodEnd: "2027-01-30", cadence: .monthly,
+                    turn: SpendPeriod(periodStart: "2026-12-31", periodEnd: "2027-01-30")))
+    }
+
+    @Test func decodesThePayCycleOfferAndItsAbsence() async throws {
+        let engine = try await Self.engine.value
+        for (name, cadence) in [("fortnightly", PlanPeriod.monthly), ("monthly", nil)] {
+            let fixture = try #require(
+                Self.fixtures.first {
+                    $0.name == "pay cycle offer: a monthly salary on a \(name) cycle"
+                })
+            let offer: PayCycleOffer = try await engine.call(.payCycleOffer, fixture.input)
+            #expect(offer.cadence == cadence)
+        }
     }
 
     @Test func decodesTheMicrodollarTradeEstimateToExactCents() async throws {

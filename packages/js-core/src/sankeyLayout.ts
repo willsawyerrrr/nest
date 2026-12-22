@@ -293,7 +293,7 @@ function placeMiddleLabels(
   const placed = ids.filter((i) => nodes[i]!.column === last && last > 0)
   ids
     .filter((i) => nodes[i]!.column > 0 && nodes[i]!.column < last)
-    .sort((a, b) => nodes[b]!.height - nodes[a]!.height || a - b)
+    .sort((a, b) => nodes[b]!.height - nodes[a]!.height)
     .forEach((i) => {
       const { y, height } = nodes[i]!
       const taken = placed

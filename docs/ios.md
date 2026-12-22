@@ -660,8 +660,11 @@ the anon key.
 
 - **`SupabaseAPI`** — typed PostgREST `select` / `insert` / `update` / `delete`
   (a delete with no filter is refused), RPC (`rpc` for a result, `call` for a
-  side effect), Storage signed URLs and edge-function `invoke`. The transport and
-  token provider are injected, so tests stub the network with a closure.
+  side effect), Storage signed URLs and edge functions: `invoke`, and `invokeRaw`
+  for the document-reading functions, which write nothing. `invokeRaw` sends a
+  request once more when its connection is lost, as when the app is suspended
+  before the reply arrives. The transport and token provider are injected, so
+  tests stub the network with a closure.
 - **Models** (`Models.swift`) — hand-written `Codable` rows for `households`,
   `members`, `accounts`, `budget_line`, `savings_goal`, `inflows`, `payslip`,
   `deduction` and `pay_split`, plus the Postgres enums they use. Dates and

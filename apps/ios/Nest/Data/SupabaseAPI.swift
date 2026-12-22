@@ -210,11 +210,14 @@ struct SupabaseAPI: Sendable {
     }
 
     /// Calls the edge function `name` with `body`, handing back the status and
-    /// body of any response, so a caller can read a failure's own fields.
+    /// body of any response, so a caller can read a failure's own fields. The request
+    /// is sent once more when its connection is lost, as when the app is suspended
+    /// before the reply arrives, so `name` must be safe to run twice.
     func invokeRaw(
         _ name: String, body: some Encodable & Sendable = EmptyBody()
     ) async throws -> (status: Int, data: Data) {
-        try await perform("POST", path: "functions/v1/\(name)", body: encode(body))
+        try await perform(
+            "POST", path: "functions/v1/\(name)", body: encode(body), resendsWhenLost: true)
     }
 
     // MARK: Plumbing
@@ -255,17 +258,19 @@ struct SupabaseAPI: Sendable {
     /// Sends a request and returns whatever response came back, whatever its status.
     private func perform(
         _ method: String, path: String, query: [URLQueryItem] = [], body: Data? = nil,
-        headers: [String: String] = [:]
+        headers: [String: String] = [:], resendsWhenLost: Bool = false
     ) async throws -> (status: Int, data: Data) {
         let (response, data) = try await exchange(
-            method, path: path, query: query, body: body, headers: headers)
+            method, path: path, query: query, body: body, headers: headers,
+            resendsWhenLost: resendsWhenLost)
         return (response?.statusCode ?? 200, data)
     }
 
-    /// Sends a request and returns the HTTP response, if it is one, and its body.
+    /// Sends a request and returns the HTTP response, if it is one, and its body. With
+    /// `resendsWhenLost`, a request whose connection is lost is sent once more.
     private func exchange(
         _ method: String, path: String, query: [URLQueryItem] = [], body: Data? = nil,
-        headers: [String: String] = [:]
+        headers: [String: String] = [:], resendsWhenLost: Bool = false
     ) async throws -> (response: HTTPURLResponse?, data: Data) {
         let endpoint = Self.endpoint(path)
         let attributes: Log.Attributes = [
@@ -297,7 +302,12 @@ struct SupabaseAPI: Sendable {
             let data: Data
             let response: URLResponse
             do {
-                (data, response) = try await send(request)
+                do {
+                    (data, response) = try await send(request)
+                } catch let error as URLError where resendsWhenLost && error.code == .networkConnectionLost {
+                    Self.log.info("Request resent", attributes: attributes)
+                    (data, response) = try await send(request)
+                }
             } catch {
                 let mapped = NestError.from(error)
                 Self.log.failure("Request failed", mapped, attributes: attributes)

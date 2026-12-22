@@ -3,15 +3,18 @@ import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react'
 import type { PayPeriod } from '@nest/plan'
 import { moneyColor } from '../lib/money'
 import { periodLabel, spendHeading, type GroupSpend, type ItemSpend } from '../lib/spend'
+import { RANGE_COPY, type SpendingRange } from '../lib/viewPeriod'
 import { AppCard } from './AppCard'
 import { FormError } from './FormError'
+import { SpendingRangeSwitch } from './PeriodSwitch'
 
 /**
- * The Spending screen's actual-spend controls: the reconciled fortnight with
- * steppers back and forward (never past the current one), the spend counting
+ * The Spending screen's actual-spend controls: the switch between pay cycle and
+ * calendar month, the reconciled fortnight or month with steppers back and forward (never past the current one), the spend counting
  * toward Not budgeted, and the way into Not budgeted's rules.
  */
 export function ActualSpendBar({
+  range,
   period,
   isCurrent,
   notBudgeted,
@@ -20,6 +23,7 @@ export function ActualSpendBar({
   onNext,
   onNotBudgetedRules,
 }: {
+  range: SpendingRange
   period: PayPeriod | null
   isCurrent: boolean
   /** `$45.10 not budgeted`; null while it loads. */
@@ -30,24 +34,26 @@ export function ActualSpendBar({
   /** Opens Not budgeted's rules; omitted, as in planning mode, shows no link. */
   onNotBudgetedRules?: (() => void) | undefined
 }) {
+  const { noun } = RANGE_COPY[range]
   return (
     <AppCard density="compact">
       <Stack gap={4}>
+        <SpendingRangeSwitch />
         <Group justify="space-between" wrap="nowrap">
-          <ActionIcon variant="default" aria-label="Previous fortnight" onClick={onPrevious}>
+          <ActionIcon variant="default" aria-label={`Previous ${noun}`} onClick={onPrevious}>
             <IconChevronLeft size={14} />
           </ActionIcon>
           <Stack gap={0} align="center">
             <Text size="xs" c="dimmed">
-              {spendHeading(isCurrent)}
+              {spendHeading(range, isCurrent)}
             </Text>
-            <Text size="sm" fw={600} ff="monospace" aria-label="Reconciled fortnight">
+            <Text size="sm" fw={600} ff="monospace" aria-label={`Reconciled ${noun}`}>
               {period ? periodLabel(period) : ' '}
             </Text>
           </Stack>
           <ActionIcon
             variant="default"
-            aria-label="Next fortnight"
+            aria-label={`Next ${noun}`}
             onClick={onNext}
             disabled={isCurrent}
           >

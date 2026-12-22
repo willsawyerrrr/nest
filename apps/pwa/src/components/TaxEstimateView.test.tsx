@@ -201,6 +201,25 @@ describe('TaxEstimateView', () => {
     expect(within(samCard).getByText('$50,000.00')).toBeInTheDocument()
   })
 
+  it('shows each card and its build-up in the period picked', async () => {
+    const user = userEvent.setup()
+    render(
+      <TaxEstimateView
+        estimate={{ ...estimate, members: [{ ...will, annualOneOffGrossCents: 10_000_00 }] }}
+        financialYear={2027}
+        memberName={memberName}
+        config={config}
+      />,
+    )
+    await user.click(screen.getByRole('radio', { name: 'Month' }))
+    expect(within(card('Household')).getByText('$10,416.64')).toBeInTheDocument()
+    expect(within(card('Will')).getAllByText('/ mo')).toHaveLength(3)
+    expect(within(card('Will')).getByText(/The monthly ones leave it out, so/)).toBeInTheDocument()
+    await showBreakdown(user, 'Will')
+    expect(within(incomeTable('Will')).getByRole('columnheader', { name: 'Monthly' })).toBeVisible()
+    expect(within(card('Will')).getByText(/has no monthly share of its own/)).toBeInTheDocument()
+  })
+
   it('shows real → proposed on take-home, tax, and the balance while planning mode is active', () => {
     localStorage.setItem(planningStorageKey('h1'), JSON.stringify({ active: true, overrides: {} }))
     const realWill = withWithholding(will, 3_000_000, 2_200_000)

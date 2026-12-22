@@ -136,8 +136,8 @@ so the rule it enforces holds app-wide.
 - **`MoneyInput`** — `NumberInput` preset for AU dollars: `$` prefix, comma
   thousands separator, two fixed decimals, dot-only decimal separator. All
   `NumberInput` props pass through.
-- **`FortnightlyAmount`** — an emphasised fortnightly `MoneyText` with a dimmed
-  `/ fn` suffix, baseline-aligned; `Group` props spread for column placement.
+- **`PeriodAmount`** — an emphasised `MoneyText` for a `period` with a dimmed
+  `/ wk`, `/ fn` or `/ mo` suffix, baseline-aligned; `Group` props spread for column placement.
 
 ## Conventions
 
@@ -198,7 +198,7 @@ so the rule it enforces holds app-wide.
 - **Charts.** All charts draw from the shared token palette
   (`chartColors` / `chartPalette`).
 - **Money.** Every money figure renders through `MoneyText` (or
-  `FortnightlyAmount`) with tabular figures.
+  `PeriodAmount`) with tabular figures.
 
 ## Native (SwiftUI)
 
@@ -229,8 +229,8 @@ updates both.
   | `ListRow`                        | `NestListRow`                                                       |
   | `GroupSection` header            | `NestSectionHeader` — title with a bold trailing figure             |
   | `MoneyText`                      | `MoneyText`                                                         |
-  | `FortnightlyAmount`              | `NestPeriodAmount` — bold figure, dimmed `/ wk`, `/ fn` or `/ mo`   |
-  | `SegmentedControl`               | `SegmentedInput`; `PeriodSwitch` and `SpendingRangeSwitch` over it  |
+  | `PeriodAmount`                   | `NestPeriodAmount` — bold figure, dimmed `/ wk`, `/ fn` or `/ mo`   |
+  | `SegmentedControl`               | `SegmentedInput`; both have `PeriodSwitch` and `SpendingRangeSwitch` over it |
   | `ComparedAmount`                 | `ComparedAmount`                                                    |
   | `EmptyState`                     | `NestEmptyState`                                                    |
   | `Badge`                          | `NestPill`                                                          |

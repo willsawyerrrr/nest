@@ -1,14 +1,15 @@
 import { Link } from 'react-router-dom'
 import { ActionIcon, Badge, Group, Progress, Stack, Text, Title } from '@mantine/core'
 import { IconChevronRight } from '@tabler/icons-react'
-import { summariseAllowances, type AllowanceSummary } from '@nest/plan'
+import { amountIn, summariseAllowances, type AllowanceSummary } from '@nest/plan'
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import { useInlineEditing } from '../hooks/useInlineEditing'
 import type { MemberAllowance, MemberAllowanceInput } from '../hooks/useMemberAllowances'
+import { useViewPeriod } from '../hooks/useViewPeriod'
 import { allowanceName, toPlanAllowance, toPlanDrawableLine } from '../lib/allowances'
 import { fundingRoute } from '../lib/budgetLineRoute'
 import { formatFrequency } from '../lib/frequency'
-import { formatPerFortnight } from '../lib/money'
+import { formatPer } from '../lib/money'
 import { AppCard } from './AppCard'
 import { BudgetLineItem } from './BudgetLineItem'
 import { EditAction } from './EditAction'
@@ -45,6 +46,7 @@ function AllowanceCard({
   own: boolean
   onEdit: () => void
 }) {
+  const period = useViewPeriod()
   const { drawn, remaining } = summary
   const share = summary.allowance.fortnightlyCents
   const used = share === 0 ? 0 : Math.min(100, (drawn.fortnightlyCents / share) * 100)
@@ -62,7 +64,7 @@ function AllowanceCard({
                 {formatFrequency(allowance.frequency, allowance.interval_count)}
               </Badge>
               <Text size="xs" c="dimmed">
-                {formatPerFortnight(summary.allowance.fortnightlyCents)}
+                {formatPer(period, amountIn(summary.allowance, period))}
               </Text>
             </Group>
           </Stack>
@@ -90,13 +92,13 @@ function AllowanceCard({
             />
             <Group justify="space-between" gap="sm">
               <Text size="xs" c="dimmed">
-                Drawn {formatPerFortnight(drawn.fortnightlyCents)}
+                Drawn {formatPer(period, amountIn(drawn, period))}
               </Text>
               <Group gap={4}>
                 <Text size="xs" c="dimmed">
                   Left
                 </Text>
-                <MoneyText cents={Math.max(0, remaining.fortnightlyCents)} size="xs" fw={600} />
+                <MoneyText cents={Math.max(0, amountIn(remaining, period))} size="xs" fw={600} />
               </Group>
             </Group>
           </>

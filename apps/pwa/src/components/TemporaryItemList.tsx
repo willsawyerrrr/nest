@@ -1,9 +1,12 @@
-import { Badge, Group, Stack, Text } from '@mantine/core'
-import { isTemporaryActive } from '@nest/plan'
+import { Badge, Group, Stack, Text, type TextProps } from '@mantine/core'
+import { amountIn, amountsFromFortnightly, isTemporaryActive } from '@nest/plan'
 import { useIsWide } from '../hooks/useIsWide'
 import { useNow } from '../hooks/useNow'
 import type { TemporaryItem, TemporaryItemInput } from '../hooks/useTemporaryItems'
+import { useViewPeriod } from '../hooks/useViewPeriod'
 import { formatIsoDate } from '../lib/dates'
+import { formatCents } from '../lib/money'
+import { PERIOD_COPY } from '../lib/viewPeriod'
 import { AppCard } from './AppCard'
 import { EditableList } from './EditableList'
 import { EditDeleteActions } from './EditDeleteActions'
@@ -28,6 +31,21 @@ interface TemporaryItemItemProps {
   onDelete: () => void
 }
 
+/** An item's contribution in the view period, naming the period for assistive tech. */
+function Contribution({ item, ...textProps }: { item: TemporaryItem } & TextProps) {
+  const period = useViewPeriod()
+  const cents = amountIn(amountsFromFortnightly(item.contribution_cents), period)
+  return (
+    <MoneyText
+      cents={cents}
+      fw={700}
+      size="sm"
+      aria-label={`${formatCents(cents)} a ${PERIOD_COPY[period].noun}`}
+      {...textProps}
+    />
+  )
+}
+
 /**
  * One temporary item as a dense table-like row for desktop: the name grows with
  * its active/expired flag beside it, its contribution right-aligned in a fixed
@@ -45,13 +63,7 @@ function TemporaryItemRow({ item, now, onEdit, onDelete }: TemporaryItemItemProp
           {active ? 'Active' : 'Expired'}
         </Badge>
       </Group>
-      <MoneyText
-        cents={item.contribution_cents}
-        fw={700}
-        size="sm"
-        ta="right"
-        style={{ width: '7rem', flexShrink: 0 }}
-      />
+      <Contribution item={item} ta="right" style={{ width: '7rem', flexShrink: 0 }} />
       <Group gap="xxs" wrap="nowrap" style={{ flexShrink: 0 }}>
         <EditDeleteActions onEdit={onEdit} onDelete={onDelete} />
       </Group>
@@ -79,7 +91,7 @@ function TemporaryItemCard({ item, now, onEdit, onDelete }: TemporaryItemItemPro
           </Group>
         </Stack>
         <Group gap="xxs" wrap="nowrap" style={{ flexShrink: 0 }}>
-          <MoneyText cents={item.contribution_cents} fw={700} size="sm" />
+          <Contribution item={item} />
           <EditDeleteActions onEdit={onEdit} onDelete={onDelete} />
         </Group>
       </Group>
@@ -104,6 +116,7 @@ export function TemporaryItemList({
   onUpdate,
   onDelete,
 }: TemporaryItemListProps) {
+  const period = useViewPeriod()
   const currentNow = useNow()
   const now = nowProp ?? currentNow
   const activeSubtotal = items.reduce(
@@ -115,7 +128,11 @@ export function TemporaryItemList({
   )
 
   return (
-    <GroupSection title="Temporary" subtotalCents={activeSubtotal}>
+    <GroupSection
+      title="Temporary"
+      subtotalCents={amountIn(amountsFromFortnightly(activeSubtotal), period)}
+      period={period}
+    >
       <EditableList<TemporaryItem, TemporaryItemInput>
         items={items}
         addLabel="Add temporary item"

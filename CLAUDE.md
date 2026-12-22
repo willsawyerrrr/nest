@@ -882,12 +882,13 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   bar, group, item and allowance lines, Not budgeted) and the same rules sheets,
   with Rule order as its own page (`/budget/rules/order`), and its review,
   Transactions and Payees screens carry the same picker, prompts and rules.
-  Natively, the plan's figures (Summary, Planning, Budget, Allowance, Inflows,
+  The plan's figures (Summary, Planning, Budget, Allowance, Inflows,
   Breakdowns, Tax estimate) switch between week, fortnight and month, and
   Spending between the pay cycle and a calendar month (Allowance's spend
-  following), in memory only (`ViewPeriodStore`): both start on the pay cycle,
-  fortnightly for every household, and return to it on a fresh launch, sign-out
-  or after 30 minutes away. See
+  following), in memory only (`ViewPeriodStore`, native and PWA): both start on
+  the pay cycle, fortnightly for every household, and return to it on a fresh
+  launch or page load, sign-out or after 30 minutes away. See
+  [`docs/budget-and-savings.md`](docs/budget-and-savings.md#view-period) and
   [`docs/native-screens.md`](docs/native-screens.md#view-period).
   Per target, every spend transaction counts toward a budget item, a member's
   allowance, or Not budgeted: a member's choice (`transaction_allocation`,

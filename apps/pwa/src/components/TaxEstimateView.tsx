@@ -1,4 +1,5 @@
 import { Box, Card, Group, Progress, rem, Stack, Text } from '@mantine/core'
+import type { PlanPeriod } from '@nest/plan'
 import {
   type HelpPayoffProjection,
   type HouseholdTaxEstimate,
@@ -6,11 +7,14 @@ import {
   type TaxInput,
   type TaxYearConfig,
 } from '@nest/tax'
+import { useViewPeriod } from '../hooks/useViewPeriod'
 import { helpPayoffSummary } from '../lib/tax'
+import { PERIOD_COPY } from '../lib/viewPeriod'
 import { ComparedAmount } from './ComparedAmount'
 import { EmptyState } from './EmptyState'
 import { MoneyText } from './MoneyText'
 import { PageSection } from './PageSection'
+import { PeriodSwitch } from './PeriodSwitch'
 import { BreakdownTable } from './TaxBreakdownTable'
 import { TaxWaterfall } from './TaxWaterfall'
 import { Disclosure, MlsWhatIf, SalarySacrificePanel } from './TaxWhatIfs'
@@ -36,15 +40,20 @@ interface TaxEstimateViewProps {
   projectedInterestCentsByMember?: ReadonlyMap<string, number>
 }
 
-interface Row {
+/** A figure the estimate carries for each period. */
+type PeriodFigure = 'GrossCents' | 'TaxCents' | 'AfterTaxCents'
+
+interface Row extends Record<`${PlanPeriod}${PeriodFigure}`, number> {
   annualGrossCents: number
   annualTaxCents: number
   annualAfterTaxCents: number
-  /** Gross one-off money inside the annual figures, and out of the fortnightly ones. */
+  /** Gross one-off money inside the annual figures, and out of the per-period ones. */
   annualOneOffGrossCents: number
-  fortnightlyGrossCents: number
-  fortnightlyTaxCents: number
-  fortnightlyAfterTaxCents: number
+}
+
+/** A figure `row` carries per `period`. */
+function figureIn(row: Row, period: PlanPeriod, figure: PeriodFigure): number {
+  return row[`${period}${figure}`]
 }
 
 /** The whole-percentage split of gross into take-home and tax, or 0/0 when gross is nil. */
@@ -111,18 +120,20 @@ function TaxBiteBar({
   )
 }
 
-/** A supporting figure: a dimmed label over its fortnightly amount, with the annual beneath. */
+/** A supporting figure: a dimmed label over its amount per `period`, with the annual beneath. */
 function SupportFigure({
   label,
-  fortnightlyCents,
+  period,
+  periodCents,
   annualCents,
-  baselineFortnightlyCents,
+  baselinePeriodCents,
   baselineAnnualCents,
 }: {
   label: string
-  fortnightlyCents: number
+  period: PlanPeriod
+  periodCents: number
   annualCents: number
-  baselineFortnightlyCents?: number | undefined
+  baselinePeriodCents?: number | undefined
   baselineAnnualCents?: number | undefined
 }) {
   return (
@@ -132,13 +143,13 @@ function SupportFigure({
       </Text>
       <Group gap="xxs" align="baseline" wrap="nowrap">
         <ComparedAmount
-          baselineCents={baselineFortnightlyCents ?? fortnightlyCents}
-          proposedCents={fortnightlyCents}
+          baselineCents={baselinePeriodCents ?? periodCents}
+          proposedCents={periodCents}
           fw={600}
           size="sm"
         />
         <Text size="xs" c="dimmed">
-          / fn
+          {PERIOD_COPY[period].suffix}
         </Text>
       </Group>
       <Text size="xs" c="dimmed">
@@ -154,27 +165,43 @@ function SupportFigure({
 }
 
 /**
- * Why the card's annual and fortnightly figures deliberately disagree where one-off
+ * Why the card's annual and per-period figures deliberately disagree where one-off
  * money lands in the year: the annual ones are the whole year's truth and the
- * fortnightly ones are derived net of the one-offs, a payment that lands once having
- * no fortnightly share to plan against. Without this a reader multiplying the
- * fortnightly figure by 26 would read the gap as an error.
+ * per-period ones are derived net of the one-offs, a payment that lands once having
+ * no per-period share to plan against. Without this a reader annualising the
+ * per-period figure would read the gap as an error.
  */
-function OneOffNote({ oneOffGrossCents }: { oneOffGrossCents: number }) {
+function OneOffNote({
+  oneOffGrossCents,
+  period,
+}: {
+  oneOffGrossCents: number
+  period: PlanPeriod
+}) {
   return (
     <Text size="xs" c="dimmed">
       Includes <MoneyText span cents={oneOffGrossCents} /> of one-off money in the annual figures.
-      The fortnightly ones leave it out, so the plan is a statement about the pay that recurs.
+      The {PERIOD_COPY[period].adjective} ones leave it out, so the plan is a statement about the
+      pay that recurs.
     </Text>
   )
 }
 
 /**
- * The card's headline: the take-home pay led by the fortnightly figure (the app's
- * primary cadence) in large display type, the annual beneath as a dimmed
+ * The card's headline: the take-home pay led by the figure per `period` in large display type, the annual beneath as a dimmed
  * secondary, with gross and total tax as smaller supporting figures alongside.
  */
-function HeroFigures({ row, baselineRow }: { row: Row; baselineRow?: Row | undefined }) {
+function HeroFigures({
+  row,
+  baselineRow,
+  period,
+}: {
+  row: Row
+  baselineRow?: Row | undefined
+  period: PlanPeriod
+}) {
+  const baselineIn = (figure: PeriodFigure) => baselineRow && figureIn(baselineRow, period, figure)
+  const afterTaxCents = figureIn(row, period, 'AfterTaxCents')
   return (
     <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
       <Stack gap={0} style={{ minWidth: 0 }}>
@@ -183,15 +210,15 @@ function HeroFigures({ row, baselineRow }: { row: Row; baselineRow?: Row | undef
         </Text>
         <Group gap={6} align="baseline" wrap="nowrap">
           <ComparedAmount
-            baselineCents={baselineRow?.fortnightlyAfterTaxCents ?? row.fortnightlyAfterTaxCents}
-            proposedCents={row.fortnightlyAfterTaxCents}
+            baselineCents={baselineIn('AfterTaxCents') ?? afterTaxCents}
+            proposedCents={afterTaxCents}
             fw={700}
             lh={1.1}
             fz={rem(30)}
             style={{ fontFamily: 'var(--mantine-font-family-headings)' }}
           />
           <Text size="sm" c="dimmed">
-            / fn
+            {PERIOD_COPY[period].suffix}
           </Text>
         </Group>
         <Text size="sm" c="dimmed">
@@ -206,14 +233,16 @@ function HeroFigures({ row, baselineRow }: { row: Row; baselineRow?: Row | undef
       <Group gap="xl" wrap="wrap">
         <SupportFigure
           label="Gross"
-          fortnightlyCents={row.fortnightlyGrossCents}
+          period={period}
+          periodCents={figureIn(row, period, 'GrossCents')}
           annualCents={row.annualGrossCents}
         />
         <SupportFigure
           label="Total tax"
-          fortnightlyCents={row.fortnightlyTaxCents}
+          period={period}
+          periodCents={figureIn(row, period, 'TaxCents')}
           annualCents={row.annualTaxCents}
-          baselineFortnightlyCents={baselineRow?.fortnightlyTaxCents}
+          baselinePeriodCents={baselineIn('TaxCents')}
           baselineAnnualCents={baselineRow?.annualTaxCents}
         />
       </Group>
@@ -264,18 +293,19 @@ function FiguresCard({
   /** Net capital gain inside gross income, for the build-up. */
   netCapitalGainCents?: number
 }) {
+  const period = useViewPeriod()
   return (
     <Card component="section" aria-label={name} withBorder radius="md" p="md">
       <Stack gap="sm">
         <Text fw={600}>{name}</Text>
-        <HeroFigures row={row} baselineRow={baselineRow} />
+        <HeroFigures row={row} baselineRow={baselineRow} period={period} />
         {row.annualOneOffGrossCents > 0 && (
-          <OneOffNote oneOffGrossCents={row.annualOneOffGrossCents} />
+          <OneOffNote oneOffGrossCents={row.annualOneOffGrossCents} period={period} />
         )}
         {netCapitalGainCents > 0 && (
           <Text size="xs" c="dimmed">
             Includes <MoneyText span cents={netCapitalGainCents} /> of net capital gain in the
-            annual figures. The fortnightly ones leave it out.
+            annual figures. The {PERIOD_COPY[period].adjective} ones leave it out.
           </Text>
         )}
         <TaxBiteBar
@@ -302,6 +332,7 @@ function FiguresCard({
                 afterTaxCents={row.annualAfterTaxCents}
               />
               <BreakdownTable
+                period={period}
                 breakdown={breakdown}
                 grossCents={row.annualGrossCents}
                 concessionalCents={concessionalCents}
@@ -329,7 +360,7 @@ function FiguresCard({
   )
 }
 
-/** Presentational household tax estimate: household and per-member annual/fortnightly figures. */
+/** Presentational household tax estimate: household and per-member annual and per-period figures. */
 export function TaxEstimateView({
   estimate,
   baseline,
@@ -351,6 +382,7 @@ export function TaxEstimateView({
         </EmptyState>
       ) : (
         <Stack gap="sm">
+          <PeriodSwitch />
           <FiguresCard name="Household" row={estimate} baselineRow={baseline} />
           <MlsWhatIf members={estimate.members} config={config} />
           {estimate.members.map((member) => (

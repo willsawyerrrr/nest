@@ -30,9 +30,9 @@ import { sortBy, type SortPreference } from '../lib/sort'
 import { AccountIcon } from './AccountIcon'
 import { AppCard } from './AppCard'
 import { DeletedInUpBadge } from './DeletedInUpBadge'
-import { FortnightlyAmount } from './FortnightlyAmount'
 import { ListRow } from './ListRow'
 import { PageSection } from './PageSection'
+import { PeriodAmount } from './PeriodAmount'
 import { BreakdownPanel, BreakdownToggle, useSplitBreakdown } from './SplitBreakdown'
 
 /** Pay splits are typed into a bank's app in round figures; cents-exact amounts add no value. */
@@ -156,7 +156,8 @@ function StaysRow({
           <AccountName account={account} />
         </BreakdownToggle>
         <ExactNote exactCents={fortnightlyCents} roundedCents={rounded} />
-        <FortnightlyAmount
+        <PeriodAmount
+          period="fortnightly"
           cents={rounded}
           justify="flex-end"
           style={{ width: '7rem', flexShrink: 0 }}
@@ -187,7 +188,7 @@ function StaysCard({
         </BreakdownToggle>
         <Group gap={8} wrap="nowrap" align="baseline" style={{ flexShrink: 0 }}>
           <ExactNote exactCents={fortnightlyCents} roundedCents={rounded} />
-          <FortnightlyAmount cents={rounded} />
+          <PeriodAmount period="fortnightly" cents={rounded} />
         </Group>
       </Group>
       <BreakdownPanel expanded={expanded} bodyId={bodyId} lines={lines} />
@@ -306,7 +307,8 @@ function RecommendedSplitRow({
         <AccountName account={account} />
       </BreakdownToggle>
       <ExactNote exactCents={fortnightlyCents} roundedCents={rounded} />
-      <FortnightlyAmount
+      <PeriodAmount
+        period="fortnightly"
         cents={rounded}
         justify="flex-end"
         style={{ width: '7rem', flexShrink: 0 }}
@@ -355,7 +357,7 @@ function RecommendedSplitCard({
         </BreakdownToggle>
         <Group gap={8} wrap="nowrap" align="center" style={{ flexShrink: 0 }}>
           <ExactNote exactCents={fortnightlyCents} roundedCents={rounded} />
-          <FortnightlyAmount cents={rounded} />
+          <PeriodAmount period="fortnightly" cents={rounded} />
           {configuredCents !== null && <ClearSplitButton account={account} onClear={onClear} />}
         </Group>
       </Group>

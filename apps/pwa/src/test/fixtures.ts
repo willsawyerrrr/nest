@@ -430,6 +430,7 @@ export function makeReviewTransaction(
 /** Builds the Budget screen's actual spend over the fortnight of 12 Nov 2026, $120 on `l1` and $45.10 pending Not budgeted. */
 export function makeActualSpend(overrides: Partial<ActualSpend> = {}): ActualSpend {
   const periods = budgetSpendPeriods(
+    'pay-cycle',
     { periodStart: '2026-11-12', periodEnd: '2026-11-25' },
     '2026-11-20',
   )
@@ -451,6 +452,7 @@ export function makeActualSpend(overrides: Partial<ActualSpend> = {}): ActualSpe
   ])
   return {
     today: '2026-11-20',
+    range: 'pay-cycle',
     periods,
     byPeriod: new Map(allPeriods(periods).map((period) => [periodKey(period), spend])),
     failed: false,

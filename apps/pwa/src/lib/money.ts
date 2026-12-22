@@ -1,3 +1,6 @@
+import type { PlanPeriod } from '@nest/plan'
+import { PERIOD_COPY } from './viewPeriod'
+
 const currency = new Intl.NumberFormat('en-AU', {
   style: 'currency',
   currency: 'AUD',
@@ -50,9 +53,14 @@ export function formatCompactDollars(cents: number): string {
   return `${sign}$${Math.round(abs)}`
 }
 
+/** Formats integer cents as a rate per `period` (e.g. `$1,234.56 / mo`). */
+export function formatPer(period: PlanPeriod, cents: number): string {
+  return `${formatCents(cents)} ${PERIOD_COPY[period].suffix}`
+}
+
 /** Formats integer cents as a fortnightly rate (e.g. `$1,234.56 / fn`). */
 export function formatPerFortnight(cents: number): string {
-  return `${formatCents(cents)} / fn`
+  return formatPer('fortnightly', cents)
 }
 
 /** Formats integer cents as an annual rate (e.g. `$1,234.56 / year`). */

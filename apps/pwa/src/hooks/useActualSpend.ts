@@ -5,6 +5,7 @@ import { useHouseholdId, useHouseholdTimeZone } from '../components/HouseholdPro
 import {
   allPeriods,
   budgetSpendPeriods,
+  calendarMonth,
   periodKey,
   targetSpend,
   type BudgetSpendPeriods,
@@ -12,8 +13,10 @@ import {
   type TargetSpendRow,
 } from '../lib/spend'
 import { supabase } from '../lib/supabase'
+import type { SpendingRange } from '../lib/viewPeriod'
 import { useInflows } from './useInflows'
 import { useNow } from './useNow'
+import { useSpendingRange } from './useViewPeriod'
 
 /** The cache name every read of `actual_spend_by_target` shares. */
 export const ACTUAL_SPEND_KEY = 'actual_spend_by_target'
@@ -26,21 +29,23 @@ export const SPEND_READS = [
   'payee_spend_choices',
 ] as const
 
-/** The Spending screen's actual spend over one pay-cycle fortnight and the periods holding it. */
+/** The Spending screen's actual spend over one pay-cycle fortnight or calendar month and the periods holding it. */
 export interface ActualSpend {
   /** The household's local day. */
   today: string
-  /** The fortnight shown; null until the inflows have loaded. */
+  /** The range reconciled. */
+  range: SpendingRange
+  /** The span shown and the periods holding it; null until it is placed. */
   periods: BudgetSpendPeriods | null
   /** Each period's spend per target, keyed by {@link periodKey}; a period is absent while it loads. */
   byPeriod: ReadonlyMap<string, TargetSpend>
   /** Whether any read failed; spend already loaded stays. */
   failed: boolean
-  /** Whether the fortnight shown holds today, past which there is nothing to step to. */
+  /** Whether the span shown holds today, past which there is nothing to step to. */
   isCurrent: boolean
-  /** Steps to the fortnight before the one shown. */
+  /** Steps to the span before the one shown. */
   previous: () => void
-  /** Steps to the fortnight after the one shown, never past the current one. */
+  /** Steps to the span after the one shown, never past the current one. */
   next: () => void
   /** Refetches every spend read, as after a write that moves spend. */
   reload: () => Promise<void>
@@ -59,13 +64,24 @@ export function useActualSpend(): ActualSpend {
   const now = useNow()
   const today = localIsoDate(now, timeZone)
   const { baselineInflows } = useInflows()
-  const [offset, setOffset] = useState(0)
+  const range = useSpendingRange()
+  // Each range keeps its own place.
+  const [offsets, setOffsets] = useState<Record<SpendingRange, number>>({
+    'pay-cycle': 0,
+    'calendar-month': 0,
+  })
+  const offset = offsets[range]
+  const step = (by: number) =>
+    setOffsets((current) => ({ ...current, [range]: Math.min(0, current[range] + by) }))
 
   const periods = useMemo(() => {
+    if (range === 'calendar-month') {
+      return budgetSpendPeriods(range, calendarMonth(today, offset), today)
+    }
     if (!baselineInflows) return null
     const fortnight = spendFortnight(payCycleAnchor(baselineInflows), today, offset)
-    return budgetSpendPeriods(fortnight, today)
-  }, [baselineInflows, today, offset])
+    return budgetSpendPeriods(range, fortnight, today)
+  }, [range, baselineInflows, today, offset])
 
   const ranges = useMemo(() => (periods ? allPeriods(periods) : []), [periods])
   const queries = useQueries({
@@ -95,12 +111,13 @@ export function useActualSpend(): ActualSpend {
 
   return {
     today,
+    range,
     periods,
     byPeriod,
     failed: queries.some((query) => query.isError),
     isCurrent: offset === 0,
-    previous: () => setOffset((current) => current - 1),
-    next: () => setOffset((current) => Math.min(0, current + 1)),
+    previous: () => step(-1),
+    next: () => step(1),
     reload,
   }
 }

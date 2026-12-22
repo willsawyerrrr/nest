@@ -351,7 +351,7 @@ describe('InflowList', () => {
 
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
     await user.type(screen.getByLabelText(/name/i), 'Bonus')
-    await user.type(screen.getByLabelText(/amount/i), '250')
+    await user.type(screen.getByRole('textbox', { name: /amount/i }), '250')
     await user.click(screen.getByRole('button', { name: /add inflow/i }))
 
     await waitFor(() =>
@@ -457,5 +457,20 @@ describe('InflowList', () => {
     renderList([makeOneOffInflow({ name: 'Old severance', paid_on: '2000-01-01' })])
     expect(screen.getByText('Inactive')).toBeInTheDocument()
     expect(screen.queryByText(/One-off · 1 Jan 2000/)).not.toBeInTheDocument()
+  })
+
+  it('shows figures in the period picked, a one-off having none', async () => {
+    const user = userEvent.setup()
+    renderList([reimbursement, makeOneOffInflow()])
+    expect(screen.getByText('Not fortnightly')).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Month' }))
+    expect(screen.getByText('/ mo')).toBeInTheDocument()
+    expect(screen.getAllByText('$80.00')).toHaveLength(2)
+    expect(screen.getByText('Not monthly')).toBeInTheDocument()
+  })
+
+  it('offers no switch with nothing to show', () => {
+    renderList([])
+    expect(screen.queryByRole('radio', { name: 'Month' })).toBeNull()
   })
 })

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PlanningGoalEta, PlanningOverride } from '../components/PlanningScreen'
 import { PLAN_OVERDRAWS_ALLOWANCE } from '../lib/allowances'
 import { LIFESPAN_COPY } from '../lib/budgetLineLifespan'
+import { viewPeriod } from '../lib/viewPeriod'
 import {
   makeBudgetLine,
   makeGiftDiscretionaryBudget,
@@ -277,6 +278,14 @@ describe('PlanningSection', () => {
     ])
     const goalEtas = hooks.screenProps?.goalEtas as { name: string }[]
     expect(goalEtas).toEqual([{ name: 'Car', proposedIso: null, baselineIso: null }])
+  })
+
+  it('names and shows the buffer in the view period', () => {
+    act(() => viewPeriod.setPeriod('monthly'))
+    mockLoaded()
+    renderSection()
+    const figures = hooks.screenProps?.figures as { label: string }[]
+    expect(figures[0]!.label).toBe('Monthly buffer')
   })
 
   it('moves the fortnightly buffer when a sandbox edit ends an inflow before now', () => {

@@ -380,7 +380,7 @@ export function InflowForm({ members, initial, onSubmit, onCancel }: InflowFormP
             <>
               The period the figure below covers. A salary defined as a yearly number is{' '}
               <b>Annually</b> here however often it is paid — say the pay cycle under <b>Paid</b>.
-              The app converts everything to <b>fortnightly and annual</b>.
+              Enter it however you're paid. Nest works out the other periods.
             </>
           }
           data={FREQUENCY_OPTIONS}

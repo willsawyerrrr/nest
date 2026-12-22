@@ -1,9 +1,10 @@
-import { annualCents, fortnightlyCents, type PayPeriod } from '@nest/plan'
+import { amountIn, amountsOf, type Amounts, type PayPeriod, type PlanPeriod } from '@nest/plan'
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import type { Enums } from './database.types'
 import { formatIsoDate } from './dates'
 import type { Frequency } from './domain'
 import { formatCents } from './money'
+import { RANGE_COPY, type SpendingRange } from './viewPeriod'
 
 /** The kind of place a transaction's spend counts toward. */
 export type SpendTargetKind = Enums<'spend_target_kind'>
@@ -89,7 +90,7 @@ export function spendOf(spend: TargetSpend, target: SpendTarget): SpendTotals {
 }
 
 /**
- * The period an item's actual spend is compared over: the shortest of the
+ * The period an item's actual spend is compared over by the pay cycle: the shortest of the
  * pay-cycle fortnight, calendar month, quarter and financial year holding a
  * whole turn of its cadence.
  */
@@ -113,6 +114,17 @@ export function spendWindow(frequency: Frequency, interval: number | null): Spen
     case 'every_n_months':
       return turns === 1 ? 'month' : turns <= 3 ? 'quarter' : 'year'
   }
+}
+
+/** The window as long as each range. */
+const RANGE_WINDOW: Record<SpendingRange, SpendWindow> = {
+  'pay-cycle': 'fortnight',
+  'calendar-month': 'month',
+}
+
+/** `window` over `range`: a fortnight's items are compared over the month when Spending shows a calendar month. */
+export function windowWithin(window: SpendWindow, range: SpendingRange): SpendWindow {
+  return window === 'fortnight' ? RANGE_WINDOW[range] : window
 }
 
 /** A plan's fortnightly and annual figures. */
@@ -172,12 +184,15 @@ export function financialYearStart(day: string): string {
 }
 
 /**
- * The periods the Spending and Allowance screens read spend over for one pay-cycle fortnight.
- * The month, quarter and financial year are the ones holding `reference`: the
- * fortnight's last day, or today within the current fortnight.
+ * The periods the Spending and Allowance screens read spend over for the
+ * fortnight or calendar month shown. The month, quarter and financial year are
+ * the ones holding `reference`: the shown span's last day, or today within the
+ * current one.
  */
 export interface BudgetSpendPeriods {
-  fortnight: PayPeriod
+  range: SpendingRange
+  /** The pay-cycle fortnight or calendar month being reconciled. */
+  shown: PayPeriod
   reference: string
   month: PayPeriod
   quarter: PayPeriod
@@ -186,14 +201,19 @@ export interface BudgetSpendPeriods {
   yearToDate: PayPeriod
 }
 
-export function budgetSpendPeriods(fortnight: PayPeriod, today: string): BudgetSpendPeriods {
-  const reference = fortnight.periodEnd < today ? fortnight.periodEnd : today
+export function budgetSpendPeriods(
+  range: SpendingRange,
+  shown: PayPeriod,
+  today: string,
+): BudgetSpendPeriods {
+  const reference = shown.periodEnd < today ? shown.periodEnd : today
   const [y, m] = parts(reference)
   const firstMonth = Math.floor((m - 1) / 3) * 3 + 1
   const fyStart = financialYearStart(reference)
   const year = { periodStart: fyStart, periodEnd: iso(parts(fyStart)[0] + 1, 6, 30) }
   return {
-    fortnight,
+    range,
+    shown,
     reference,
     month: { periodStart: iso(y, m, 1), periodEnd: lastDay(y, m) },
     quarter: { periodStart: iso(y, firstMonth, 1), periodEnd: lastDay(y, firstMonth + 2) },
@@ -202,13 +222,27 @@ export function budgetSpendPeriods(fortnight: PayPeriod, today: string): BudgetS
   }
 }
 
+/** The calendar month `offset` months from the one holding local day `today`. */
+export function calendarMonth(today: string, offset: number): PayPeriod {
+  const [year, month] = parts(today)
+  const first = new Date(Date.UTC(year, month - 1 + offset, 1))
+  const [y, m] = [first.getUTCFullYear(), first.getUTCMonth() + 1]
+  return { periodStart: iso(y, m, 1), periodEnd: lastDay(y, m) }
+}
+
+/** The period `window` covers in the range shown. */
+function periodOf(periods: BudgetSpendPeriods, window: SpendWindow): PayPeriod {
+  const within = windowWithin(window, periods.range)
+  return within === 'fortnight' ? periods.shown : periods[within]
+}
+
 export function periodKey(period: PayPeriod): string {
   return `${period.periodStart}..${period.periodEnd}`
 }
 
-/** Every distinct period read, fortnight first. */
+/** Every distinct period read, the one shown first. */
 export function allPeriods(periods: BudgetSpendPeriods): PayPeriod[] {
-  const all = [periods.fortnight, periods.month, periods.quarter, periods.year, periods.yearToDate]
+  const all = [periods.shown, periods.month, periods.quarter, periods.year, periods.yearToDate]
   return all.filter(
     (period, index) => all.findIndex((other) => periodKey(other) === periodKey(period)) === index,
   )
@@ -265,9 +299,9 @@ export function prorated(
   return Math.round((cents * activeDays(period, line.starts_on, line.retired_on)) / total)
 }
 
-/** What the bar's period is: this fortnight's spend or an earlier one's. */
-export function spendHeading(isCurrent: boolean): string {
-  return isCurrent ? 'Spent this fortnight' : 'Spent that fortnight'
+/** What the bar's period is: this fortnight's or calendar month's spend, or an earlier one's. */
+export function spendHeading(range: SpendingRange, isCurrent: boolean): string {
+  return `Spent ${isCurrent ? 'this' : 'that'} ${RANGE_COPY[range].noun}`
 }
 
 /** `12 Nov 2026 – 25 Nov 2026`. */
@@ -315,7 +349,7 @@ function remaining(cents: number, under: string): string {
   return cents < 0 ? `${formatCents(-cents)} over` : `${formatCents(cents)} ${under}`
 }
 
-/** A group's spend beside its planned fortnightly subtotal. */
+/** A group's spend beside its planned subtotal. */
 export interface GroupSpend {
   /** `$412.50 spent`, with any pending part. */
   spent: string
@@ -392,12 +426,8 @@ interface Planned {
   interval_count: number | null
 }
 
-function amountsOf(row: Planned): PlannedAmounts {
-  const interval = row.interval_count ?? undefined
-  return {
-    fortnightlyCents: fortnightlyCents(row.amount_cents, row.frequency, interval),
-    annualCents: annualCents(row.amount_cents, row.frequency, interval),
-  }
+function plannedAmounts(row: Planned): Amounts {
+  return amountsOf(row.amount_cents, row.frequency, row.interval_count ?? undefined)
 }
 
 function spendIn(context: BudgetSpendContext, period: PayPeriod): TargetSpend | undefined {
@@ -410,18 +440,18 @@ function itemSpendOf(
   lifespan: Pick<BudgetLine, 'starts_on' | 'retired_on'> | null,
   spent: (spend: TargetSpend) => SpendTotals,
 ): ItemSpend | null {
-  const window = spendWindow(row.frequency, row.interval_count)
   const { periods } = context
-  const inWindow = spendIn(context, periods[window])
+  const window = windowWithin(spendWindow(row.frequency, row.interval_count), periods.range)
+  const period = periodOf(periods, window)
+  const inWindow = spendIn(context, period)
   if (!inWindow) return null
-  const amounts = amountsOf(row)
+  const amounts = plannedAmounts(row)
   const planned = plannedCents(window, amounts)
   const toDate = spendIn(context, periods.yearToDate)
   return itemSpend({
     window: windowLabel(window, periods, context.isCurrent),
     spent: spent(inWindow),
-    planned:
-      lifespan && !context.isCurrent ? prorated(lifespan, planned, periods[window]) : planned,
+    planned: lifespan && !context.isCurrent ? prorated(lifespan, planned, period) : planned,
     year: yearLabel(periods),
     toDate: toDate ? spent(toDate) : null,
     accrued: accruedCents(
@@ -436,7 +466,7 @@ function itemSpendOf(
 /**
  * A budget line's spend over its window and the year to date; null for a line
  * not yet started or until its window's spend has loaded. Viewing an earlier
- * fortnight, the plan is the share of the window the line was in it.
+ * span, the plan is the share of the window the line was in it.
  */
 export function lineSpend(context: BudgetSpendContext, line: BudgetLine): ItemSpend | null {
   if (line.starts_on > context.today) return null
@@ -471,8 +501,8 @@ export function allowanceSpend(
 }
 
 /**
- * A group's fortnight spend against its planned subtotal: its lines' (a drawn
- * line counting in its allowance) and, for Discretionary, every allowance's.
+ * A group's spend over the span shown against its planned subtotal: its lines' (a
+ * drawn line counting in its allowance) and, for Discretionary, every allowance's.
  */
 export function groupSpendOf(
   context: BudgetSpendContext,
@@ -481,46 +511,45 @@ export function groupSpendOf(
   lines: readonly BudgetLine[],
   allowanceMemberIds: readonly string[],
 ): GroupSpend | null {
-  const fortnight = spendIn(context, context.periods.fortnight)
-  if (!fortnight) return null
+  const shown = spendIn(context, context.periods.shown)
+  if (!shown) return null
   let total = lines
     .filter((line) => line.line_group === group && line.allowance_member_id === null)
     .reduce(
-      (sum, line) => addSpend(sum, spendOf(fortnight, { kind: 'budget_line', id: line.id })),
+      (sum, line) => addSpend(sum, spendOf(shown, { kind: 'budget_line', id: line.id })),
       NO_SPEND,
     )
   if (group === 'discretionary') {
     total = allowanceMemberIds.reduce(
-      (sum, memberId) => addSpend(sum, allowanceTotals(fortnight, memberId, lines)),
+      (sum, memberId) => addSpend(sum, allowanceTotals(shown, memberId, lines)),
       total,
     )
   }
   return groupSpend(plannedCents, total)
 }
 
-/** The fortnight's Not budgeted total; null until it has loaded. */
+/** The Not budgeted total over the span shown; null until it has loaded. */
 export function notBudgetedSpend(context: BudgetSpendContext): string | null {
-  const fortnight = spendIn(context, context.periods.fortnight)
-  return fortnight ? notBudgetedLabel(spendOf(fortnight, { kind: 'not_budgeted' })) : null
+  const shown = spendIn(context, context.periods.shown)
+  return shown ? notBudgetedLabel(spendOf(shown, { kind: 'not_budgeted' })) : null
 }
 
 /**
- * `group`'s fortnightly subtotal over an earlier `period`: each line not drawn
- * from an allowance at the share of `period` it was in the plan, and every
- * allowance in full in Discretionary.
+ * `group`'s subtotal, planned per `planPeriod`, over an earlier `span`: each line
+ * not drawn from an allowance at the share of `span` it was in the plan, and
+ * every allowance in full in Discretionary.
  */
 export function viewedSubtotal(
   group: BudgetLine['line_group'],
-  period: PayPeriod,
+  span: PayPeriod,
+  planPeriod: PlanPeriod,
   lines: readonly BudgetLine[],
   allowances: readonly Planned[],
 ): number {
+  const planned = (row: Planned) => amountIn(plannedAmounts(row), planPeriod)
   const fromLines = lines
     .filter((line) => line.line_group === group && line.allowance_member_id === null)
-    .reduce((total, line) => total + prorated(line, amountsOf(line).fortnightlyCents, period), 0)
+    .reduce((total, line) => total + prorated(line, planned(line), span), 0)
   if (group !== 'discretionary') return fromLines
-  return allowances.reduce(
-    (total, allowance) => total + amountsOf(allowance).fortnightlyCents,
-    fromLines,
-  )
+  return allowances.reduce((total, allowance) => total + planned(allowance), fromLines)
 }

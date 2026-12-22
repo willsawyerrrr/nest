@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Anchor, Group, Select, Stack, Text, TextInput } from '@mantine/core'
-import { fortnightlyCents } from '@nest/plan'
+import { amountIn, amountsOf } from '@nest/plan'
 import { useFormSubmit } from '../hooks/useFormSubmit'
+import { useViewPeriod } from '../hooks/useViewPeriod'
 import { BUDGET_GROUPS } from '../lib/budgetGroups'
 import type { BudgetGroup, Frequency } from '../lib/domain'
 import { EnumSelect } from './EnumSelect'
 import { FormShell } from './FormShell'
-import { FortnightlyAmount } from './FortnightlyAmount'
+import { PeriodAmount } from './PeriodAmount'
 
 /** The fields a derived-line edit surfaces: the breakdown's name and group, plus the line's funding account. */
 export interface DerivedLineValues {
@@ -83,7 +84,8 @@ export function DerivedBudgetLineForm({
   // reconcile pass rather than the user, so its funding picker locks.
   const fundingLocked = initial.gift_recipient_member_id !== null
 
-  const fortnightly = fortnightlyCents(
+  const period = useViewPeriod()
+  const amounts = amountsOf(
     initial.amount_cents,
     initial.frequency,
     initial.interval_count ?? undefined,
@@ -162,7 +164,7 @@ export function DerivedBudgetLineForm({
           Amount
         </Text>
         <Group justify="space-between" wrap="nowrap" gap="sm">
-          <FortnightlyAmount cents={fortnightly} />
+          <PeriodAmount cents={amountIn(amounts, period)} period={period} />
           <Anchor
             component={Link}
             to={initial.breakdown_id ? `/breakdowns/${initial.breakdown_id}` : '/gifts'}

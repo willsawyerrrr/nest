@@ -745,14 +745,15 @@ the buffer moves with spend.
 - The PWA's Spending (`routes/SpendingSection.tsx`) and Allowance screens read
   the same per-target view:
   `useActualSpend` places the fortnight from the stored inflows
-  (`baselineInflows`, never the planning sandbox) and reads
+  (`baselineInflows`, never the planning sandbox), or the calendar month from
+  today alone, and reads
   `actual_spend_by_target` for each distinct period through React Query, keyed
   by its range; `lib/spend.ts` mirrors `SpendWindow`, `BudgetSpendPeriods` and
   `BudgetSpendPresentation`. Stepping back lists the lines in the plan during
-  that fortnight, prorated, each one that started or stopped within it saying
+  that period, prorated, each one that started or stopped within it saying
   so, and only those still live offering their rules. A budget-line write
   refetches the spend. Outside planning mode each item, the member's own
-  allowance and Not budgeted (from the fortnight bar) open `SpendRulesModal`,
+  allowance and Not budgeted (from the bar at the top) open `SpendRulesModal`,
   read and written by `useSpendRules` over the same views and RPCs as the
   native sheet, with `lib/spendRulePreview.ts` mirroring its 90-day preview
   over `spend_resolution`; the Rule order page (`/budget/rules/order`,

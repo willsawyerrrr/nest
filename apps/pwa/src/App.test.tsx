@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import type { Household, UseHouseholdResult } from './hooks/useHousehold'
+import { viewPeriod } from './lib/viewPeriod'
 import { theme } from './theme'
 
 // Auth-change listener callback and subscription, captured so tests can drive
@@ -206,6 +207,17 @@ describe('App', () => {
     expect(await screen.findByText('SummarySection')).toBeInTheDocument()
     unmount()
     expect(mocks.unsubscribe).toHaveBeenCalled()
+  })
+
+  it('returns the view period to the pay cycle on sign-out', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session } })
+    renderApp()
+    await screen.findByText('SummarySection')
+    viewPeriod.setPeriod('monthly')
+    act(() => mocks.authCallback.current?.('TOKEN_REFRESHED', session))
+    expect(viewPeriod.period()).toBe('monthly')
+    act(() => mocks.authCallback.current?.('SIGNED_OUT', null))
+    expect(viewPeriod.period()).toBe('fortnightly')
   })
 
   it('shows the loader while the household is loading', async () => {

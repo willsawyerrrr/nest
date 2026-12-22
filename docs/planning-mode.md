@@ -135,9 +135,10 @@ or unchanged.
 
 ### Where the deltas appear
 
-- **Summary** (`SummaryView`) — every reconciliation row's fortnightly figure,
+- **Summary** (`SummaryView`) — every reconciliation row's figure in the
+  [view period](budget-and-savings.md#view-period),
   so the buffer (After Saving) and each group allocation total show their move.
-- **Tax estimate** (`TaxEstimateView`) — each card's take-home (fortnightly and
+- **Tax estimate** (`TaxEstimateView`) — each card's take-home (view period and
   annual), total tax, and — once payslips have recorded withholding — the
   tracked refund/bill balance.
 - **Goals** (`GoalList`) — each goal's ETA (a dated goal's required

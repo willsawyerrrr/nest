@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense } from 'react'
 import {
   Card,
   ColorSwatch,
@@ -7,32 +7,30 @@ import {
   SimpleGrid,
   Skeleton,
   Stack,
-  Switch,
   Table,
   Text,
   Title,
-  VisuallyHidden,
 } from '@mantine/core'
 import { useLocalStorage } from '@mantine/hooks'
-import { addAmounts, type Amounts, type BudgetSummary } from '@nest/plan'
+import { addAmounts, amountIn, type Amounts, type BudgetSummary, type PlanPeriod } from '@nest/plan'
 import { useIsWide } from '../hooks/useIsWide'
+import { useViewPeriod } from '../hooks/useViewPeriod'
 import {
-  cashFlowGraph,
-  describeCashFlow,
   GROUP_ORDER,
   type CashFlowLine,
   type IncomeBasis,
   type InflowSource,
 } from '../lib/cashFlow'
 import { formatCents } from '../lib/money'
-import type { SankeyOrder } from '../lib/sankeyLayout'
 import { chartColors } from '../lib/tokens'
+import { PERIOD_COPY } from '../lib/viewPeriod'
+import { CashFlowSankey } from './CashFlowSankey'
 import { ComparedAmount } from './ComparedAmount'
 import { DataTable } from './DataTable'
 import { EmptyState } from './EmptyState'
 import { MoneyText } from './MoneyText'
 import { PageSection } from './PageSection'
-import { SankeyOrderSelect } from './SankeyOrderSelect'
+import { PeriodSwitch } from './PeriodSwitch'
 import { TransactionReviewCard } from './TransactionReviewCard'
 
 // The donut's recharts graphic is loaded on demand so the charting library
@@ -40,14 +38,8 @@ import { TransactionReviewCard } from './TransactionReviewCard'
 // chart's diameter so streaming it in causes no layout shift.
 const AllocationDonutChart = lazy(() => import('./AllocationDonutChart'))
 
-// Likewise the cash-flow Sankey, so its layout code stays out of the default route.
-const CashFlowSankeyChart = lazy(() => import('./CashFlowSankeyChart'))
-
 /** The donut's diameter in pixels, matched by the loading fallback. */
 const DONUT_DIAMETER = 180
-
-/** The cash-flow Sankey's minimum height in pixels, matched by the loading fallback. */
-const SANKEY_MIN_HEIGHT = 240
 
 /** localStorage key persisting the income basis shared by the donut and the cash-flow Sankey. */
 const INCOME_BASIS_STORAGE_KEY = 'summary-income-basis'
@@ -57,11 +49,11 @@ interface SummaryViewProps {
   /**
    * The same reconciliation computed from the real (un-sandboxed) rows. Supplied
    * only while planning mode is active; each ledger row then shows its
-   * `real → proposed (±Δ)` fortnightly move.
+   * `real → proposed (±Δ)` move in the view period.
    */
   baseline?: BudgetSummary
   /**
-   * Each budget line's fortnightly amount, so the cash-flow Sankey can drill from
+   * Each budget line's amount in each period, so the cash-flow Sankey can drill from
    * a group down to its lines. Absent ⇒ the Sankey stays at group level.
    */
   lines?: CashFlowLine[]
@@ -90,7 +82,7 @@ function formatPortion(portion: number): string {
 
 /**
  * A slice's share of the mode's fortnightly basis (0 when the basis is 0), so
- * the ledger and donut agree on every percentage.
+ * the ledger and donut agree on every percentage, whichever period is shown.
  */
 function portionAgainst(fortnightlyCents: number, basisFortnightly: number): number {
   return basisFortnightly === 0 ? 0 : fortnightlyCents / basisFortnightly
@@ -130,51 +122,50 @@ function grossAmounts(summary: BudgetSummary): Amounts {
   return addAmounts(addAmounts(summary.available, summary.tax), summary.salarySacrifice)
 }
 
-/** The gross income basis in fortnightly cents. */
-function grossBasisCents(summary: BudgetSummary): number {
-  return grossAmounts(summary).fortnightlyCents
-}
-
-/** The fortnightly basis a mode's donut divides its slices against. */
-function basisCents(summary: BudgetSummary, mode: IncomeBasis): number {
-  return mode === 'gross' ? grossBasisCents(summary) : summary.available.fortnightlyCents
+/** The income basis a mode's slices divide against. */
+function basisAmounts(summary: BudgetSummary, mode: IncomeBasis): Amounts {
+  return mode === 'gross' ? grossAmounts(summary) : summary.available
 }
 
 /**
- * The allocation segments for the donut, as shares of the mode's basis. In both
- * modes: each non-empty group by its fortnightly amount, then a Buffer slice for
- * a positive After Saving remainder. In `gross` mode a Tax slice and a
+ * The allocation segments for the donut, sized per `period`, as shares of the
+ * mode's basis. In both modes: each non-empty group, then a Buffer slice for a
+ * positive After Saving remainder. In `gross` mode a Tax slice and a
  * salary-sacrifice slice are prepended (each when positive), so the donut sums
  * to gross income. Empty slices and a non-positive buffer are omitted.
  */
-function allocationSegments(summary: BudgetSummary, mode: IncomeBasis): Segment[] {
-  const basis = basisCents(summary, mode)
-  const portionOf = (value: number): number => (basis === 0 ? 0 : value / basis)
-  const add = (segments: Segment[], name: string, value: number, color: string): void => {
+function allocationSegments(
+  summary: BudgetSummary,
+  mode: IncomeBasis,
+  period: PlanPeriod,
+): Segment[] {
+  const basis = basisAmounts(summary, mode).fortnightlyCents
+  const segments: Segment[] = []
+  const add = (name: string, amounts: Amounts, color: string): void => {
+    const value = amountIn(amounts, period)
     if (value > 0) {
-      segments.push({ name, value, color, portion: portionOf(value) })
+      segments.push({
+        name,
+        value,
+        color,
+        portion: portionAgainst(amounts.fortnightlyCents, basis),
+      })
     }
   }
 
-  const segments: Segment[] = []
   if (mode === 'gross') {
-    add(segments, 'Tax', summary.tax.fortnightlyCents, chartColors.tax)
-    add(
-      segments,
-      'Salary sacrifice',
-      summary.salarySacrifice.fortnightlyCents,
-      chartColors.sacrifice,
-    )
+    add('Tax', summary.tax, chartColors.tax)
+    add('Salary sacrifice', summary.salarySacrifice, chartColors.sacrifice)
   }
   for (const { key, label } of GROUP_ORDER) {
-    add(segments, label, summary.groups[key].fortnightlyCents, chartColors[key])
+    add(label, summary.groups[key], chartColors[key])
   }
-  add(segments, 'Buffer', summary.afterSaving.fortnightlyCents, chartColors.buffer)
+  add('Buffer', summary.afterSaving, chartColors.buffer)
   return segments
 }
 
 /**
- * A compact stat tile: a dimmed label above its bold fortnightly value. When
+ * A compact stat tile: a dimmed label above its bold value. When
  * `signed`, the value takes the money-sign colour (green positive, red negative).
  */
 function TotalTile({
@@ -201,25 +192,33 @@ function TotalTile({
  * remaining buffer; gross prepends the gross basis, tax, and salary sacrifice,
  * so gross renders six tiles across two rows.
  */
-function DonutTiles({ summary, mode }: { summary: BudgetSummary; mode: IncomeBasis }) {
+function DonutTiles({
+  summary,
+  mode,
+  period,
+}: {
+  summary: BudgetSummary
+  mode: IncomeBasis
+  period: PlanPeriod
+}) {
   return (
     <>
       {mode === 'gross' && (
         <>
-          <TotalTile label="Gross" cents={grossBasisCents(summary)} />
-          <TotalTile label="Tax" cents={summary.tax.fortnightlyCents} />
-          <TotalTile label="Salary sacrifice" cents={summary.salarySacrifice.fortnightlyCents} />
+          <TotalTile label="Gross" cents={amountIn(grossAmounts(summary), period)} />
+          <TotalTile label="Tax" cents={amountIn(summary.tax, period)} />
+          <TotalTile label="Salary sacrifice" cents={amountIn(summary.salarySacrifice, period)} />
         </>
       )}
-      <TotalTile label="Income" cents={summary.available.fortnightlyCents} />
-      <TotalTile label="Outgoing" cents={summary.outgoings.fortnightlyCents} />
-      <TotalTile label="Remaining" cents={summary.afterSaving.fortnightlyCents} signed />
+      <TotalTile label="Income" cents={amountIn(summary.available, period)} />
+      <TotalTile label="Outgoing" cents={amountIn(summary.outgoings, period)} />
+      <TotalTile label="Remaining" cents={amountIn(summary.afterSaving, period)} signed />
     </>
   )
 }
 
 /**
- * A donut of how fortnightly cash splits across the groups, viewable on a
+ * A donut of how a period's cash splits across the groups, viewable on a
  * take-home (post-tax) or gross (pre-tax) basis via a toggle. The leftover
  * buffer shows in the centre, a row of totals below, and a legend of each
  * slice's share of the basis.
@@ -227,13 +226,15 @@ function DonutTiles({ summary, mode }: { summary: BudgetSummary; mode: IncomeBas
 function AllocationDonut({
   summary,
   mode,
+  period,
   setMode,
 }: {
   summary: BudgetSummary
   mode: IncomeBasis
+  period: PlanPeriod
   setMode: (value: IncomeBasis) => void
 }) {
-  const segments = allocationSegments(summary, mode)
+  const segments = allocationSegments(summary, mode, period)
   if (segments.length === 0) {
     return null
   }
@@ -243,7 +244,7 @@ function AllocationDonut({
       <Stack gap="md" align="center">
         <Group justify="space-between" wrap="nowrap" w="100%">
           <Title order={3} size="h5">
-            Fortnightly allocation
+            {PERIOD_COPY[period].title} allocation
           </Title>
           <SegmentedControl
             size="xs"
@@ -263,11 +264,11 @@ function AllocationDonut({
         >
           <AllocationDonutChart
             segments={segments.map(({ name, value, color }) => ({ name, value, color }))}
-            chartLabel={`${formatCents(summary.afterSaving.fortnightlyCents)} buffer`}
+            chartLabel={`${formatCents(amountIn(summary.afterSaving, period))} buffer`}
           />
         </Suspense>
         <SimpleGrid cols={3} spacing="xs" w="100%">
-          <DonutTiles summary={summary} mode={mode} />
+          <DonutTiles summary={summary} mode={mode} period={period} />
         </SimpleGrid>
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs" verticalSpacing={4} w="100%">
           {segments.map((segment) => (
@@ -288,64 +289,8 @@ function AllocationDonut({
 }
 
 /**
- * A Sankey of how fortnightly income flows to the groups and the leftover buffer,
- * on the donut's take-home or gross basis. A negative buffer shows as a
- * Shortfall source. Where `lines` are supplied, a switch drills each group down to
- * its budget lines, and, once drilled, a dropdown orders those lines by default order, largest first or
- * smallest first. The chart is decorative for assistive tech; a hidden list states
- * every flow instead.
- */
-function CashFlowSankey({
-  summary,
-  mode,
-  lines,
-  sources,
-}: Required<Pick<SummaryViewProps, 'summary' | 'lines' | 'sources'>> & { mode: IncomeBasis }) {
-  const [drilled, setDrilled] = useState(false)
-  const [order, setOrder] = useState<SankeyOrder>('input')
-  const graph = cashFlowGraph(summary, mode, drilled ? lines : [], sources)
-  if (graph.links.length === 0) {
-    return null
-  }
-
-  return (
-    <Card component="section" aria-label="Cash flow" withBorder radius="md" p="md">
-      <Stack gap="md">
-        <Title order={3} size="h5">
-          Fortnightly cash flow
-        </Title>
-        <Text size="xs" c="dimmed">
-          Follows the income basis chosen above.
-        </Text>
-        {lines.length > 0 && (
-          <Switch
-            size="xs"
-            label="Show budget lines"
-            checked={drilled}
-            onChange={(event) => setDrilled(event.currentTarget.checked)}
-          />
-        )}
-        {drilled && <SankeyOrderSelect value={order} onChange={setOrder} />}
-        <div aria-hidden="true">
-          <Suspense fallback={<Skeleton height={SANKEY_MIN_HEIGHT} animate={false} />}>
-            <CashFlowSankeyChart graph={graph} order={drilled ? order : 'input'} />
-          </Suspense>
-        </div>
-        <VisuallyHidden>
-          <ul aria-label="Cash flow amounts">
-            {describeCashFlow(graph).map((flow) => (
-              <li key={flow}>{flow}</li>
-            ))}
-          </ul>
-        </VisuallyHidden>
-      </Stack>
-    </Card>
-  )
-}
-
-/**
  * One reconciliation line as a compact ledger row: the label on the left and,
- * inline on the right, the fortnightly amount (emphasised) with the portion
+ * inline on the right, the amount per `period` (emphasised) with the portion
  * trailing as a smaller dimmed figure — each its own text node. The annual
  * figure is dropped on narrow screens so the label keeps its width rather than
  * truncating; it remains in the wide-screen table. Running figures (Available /
@@ -355,14 +300,16 @@ function CashFlowSankey({
 function ReconRow({
   label,
   amounts,
-  baselineFortnightlyCents,
+  period,
+  baselineCents,
   portion,
   running = false,
   signed = false,
 }: {
   label: string
   amounts: Amounts
-  baselineFortnightlyCents?: number | undefined
+  period: PlanPeriod
+  baselineCents?: number | undefined
   portion: number
   running?: boolean
   signed?: boolean | undefined
@@ -383,8 +330,8 @@ function ReconRow({
       </Text>
       <Group gap="sm" wrap="nowrap" justify="flex-end" style={{ flexShrink: 0 }}>
         <ComparedAmount
-          baselineCents={baselineFortnightlyCents ?? amounts.fortnightlyCents}
-          proposedCents={amounts.fortnightlyCents}
+          baselineCents={baselineCents ?? amountIn(amounts, period)}
+          proposedCents={amountIn(amounts, period)}
           colored={signed}
           fw={700}
           size="sm"
@@ -402,13 +349,15 @@ function ReconRow({
 function RunningRow({
   label,
   amounts,
-  baselineFortnightlyCents,
+  period,
+  baselineCents,
   portion,
   signed = false,
 }: {
   label: string
   amounts: Amounts
-  baselineFortnightlyCents?: number | undefined
+  period: PlanPeriod
+  baselineCents?: number | undefined
   portion: number
   signed?: boolean | undefined
 }) {
@@ -420,8 +369,8 @@ function RunningRow({
       <Table.Td ta="right" fw={700}>
         <ComparedAmount
           span
-          baselineCents={baselineFortnightlyCents ?? amounts.fortnightlyCents}
-          proposedCents={amounts.fortnightlyCents}
+          baselineCents={baselineCents ?? amountIn(amounts, period)}
+          proposedCents={amountIn(amounts, period)}
           colored={signed}
         />
       </Table.Td>
@@ -438,11 +387,13 @@ function RunningRow({
 /** A non-running group's row in the wide-screen table. */
 function GroupTableRow({
   row,
-  baselineFortnightlyCents,
+  period,
+  baselineCents,
   portion,
 }: {
   row: LedgerRow
-  baselineFortnightlyCents?: number | undefined
+  period: PlanPeriod
+  baselineCents?: number | undefined
   portion: number
 }) {
   return (
@@ -453,8 +404,8 @@ function GroupTableRow({
       <Table.Td ta="right">
         <ComparedAmount
           span
-          baselineCents={baselineFortnightlyCents ?? row.amounts.fortnightlyCents}
-          proposedCents={row.amounts.fortnightlyCents}
+          baselineCents={baselineCents ?? amountIn(row.amounts, period)}
+          proposedCents={amountIn(row.amounts, period)}
         />
       </Table.Td>
       <Table.Td ta="right">
@@ -498,24 +449,24 @@ function ledgerRows(summary: BudgetSummary, mode: IncomeBasis): LedgerRow[] {
 
 /**
  * The year's one-off money, stated beside the plan rather than inside it. Every
- * figure in the ledger is fortnightly money the household can count on, and a
- * payment that lands once is not: divided into a fortnightly figure it would raise
- * the buffer for all 26 fortnights of the year on the strength of one. It is an
- * annual figure for the same reason — there is no honest fortnightly reading of it.
+ * per-period figure in the ledger is money the household can count on, and a
+ * payment that lands once is not: divided across the periods it would raise the
+ * buffer in every one of them on the strength of one. It is an annual figure for
+ * the same reason — there is no honest per-period reading of it.
  */
-function OneOffNote({ oneOffCents }: { oneOffCents: number }) {
+function OneOffNote({ oneOffCents, period }: { oneOffCents: number; period: PlanPeriod }) {
   return (
     <Text size="xs" c="dimmed">
       <MoneyText span cents={oneOffCents} /> of one-off money lands this financial year — severance,
-      a bonus, a gift. It is left out of every figure above, because money that arrives once has no
-      fortnightly share to plan against.
+      a bonus, a gift. It is left out of every figure above, because money that arrives once has no{' '}
+      {PERIOD_COPY[period].adjective} share to plan against.
     </Text>
   )
 }
 
 /**
  * Presentational Summary reconciliation, mirroring the household's spreadsheet:
- * Available, each group's fortnightly/annual/portion, and the running After
+ * Available, each group's per-period/annual/portion, and the running After
  * Outgoing and After Saving (remaining buffer) figures. On the gross basis a
  * Gross subtotal and the Tax and salary-sacrifice deductions lead the ledger. A compact
  * ledger of rows shows on narrow screens; a table appears at wider breakpoints.
@@ -529,21 +480,22 @@ export function SummaryView({
   toReview = null,
 }: SummaryViewProps) {
   const wide = useIsWide()
+  const period = useViewPeriod()
   const [mode, setMode] = useLocalStorage<IncomeBasis>({
     key: INCOME_BASIS_STORAGE_KEY,
     defaultValue: 'take-home',
     getInitialValueInEffect: false,
   })
 
-  const basisFortnightly = basisCents(summary, mode)
+  const basisFortnightly = basisAmounts(summary, mode).fortnightlyCents
   const portionOf = (amounts: Amounts): number =>
     portionAgainst(amounts.fortnightlyCents, basisFortnightly)
   const rows = ledgerRows(summary, mode)
   // Same ledger from the real rows, keyed by label so each row can show its move.
-  const baselineFortnightlyByLabel = new Map(
+  const baselineByLabel = new Map(
     (baseline ? ledgerRows(baseline, mode) : []).map((row) => [
       row.label,
-      row.amounts.fortnightlyCents,
+      amountIn(row.amounts, period),
     ]),
   )
 
@@ -562,15 +514,22 @@ export function SummaryView({
         </EmptyState>
       ) : (
         <>
-          <AllocationDonut summary={summary} mode={mode} setMode={setMode} />
-          <CashFlowSankey summary={summary} mode={mode} lines={lines} sources={sources} />
+          <PeriodSwitch />
+          <AllocationDonut summary={summary} mode={mode} period={period} setMode={setMode} />
+          <CashFlowSankey
+            summary={summary}
+            mode={mode}
+            period={period}
+            lines={lines}
+            sources={sources}
+          />
           {wide ? (
             <DataTable label="Reconciliation">
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th />
                   <Table.Th scope="col" ta="right">
-                    Fortnightly
+                    {PERIOD_COPY[period].title}
                   </Table.Th>
                   <Table.Th scope="col" ta="right">
                     Annual
@@ -587,7 +546,8 @@ export function SummaryView({
                       key={row.label}
                       label={row.label}
                       amounts={row.amounts}
-                      baselineFortnightlyCents={baselineFortnightlyByLabel.get(row.label)}
+                      period={period}
+                      baselineCents={baselineByLabel.get(row.label)}
                       portion={portionOf(row.amounts)}
                       signed={row.signed}
                     />
@@ -595,7 +555,8 @@ export function SummaryView({
                     <GroupTableRow
                       key={row.label}
                       row={row}
-                      baselineFortnightlyCents={baselineFortnightlyByLabel.get(row.label)}
+                      period={period}
+                      baselineCents={baselineByLabel.get(row.label)}
                       portion={portionOf(row.amounts)}
                     />
                   ),
@@ -610,7 +571,8 @@ export function SummaryView({
                     key={row.label}
                     label={row.label}
                     amounts={row.amounts}
-                    baselineFortnightlyCents={baselineFortnightlyByLabel.get(row.label)}
+                    period={period}
+                    baselineCents={baselineByLabel.get(row.label)}
                     portion={portionOf(row.amounts)}
                     running={row.running}
                     signed={row.signed}
@@ -619,7 +581,9 @@ export function SummaryView({
               </Stack>
             </Card>
           )}
-          {summary.oneOffCents !== 0 && <OneOffNote oneOffCents={summary.oneOffCents} />}
+          {summary.oneOffCents !== 0 && (
+            <OneOffNote oneOffCents={summary.oneOffCents} period={period} />
+          )}
         </>
       )}
     </PageSection>

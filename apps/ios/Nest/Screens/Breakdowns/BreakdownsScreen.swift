@@ -136,7 +136,7 @@ private struct BreakdownCard: View {
                         NestPill(text: row.groupLabel)
                     }
                 }
-                Spacer(minLength: NestSpacing.sm)
+                Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: NestSpacing.xxs) {
                     MoneyText(cents: Int(row.periodCents), colouring: false)
                         .accessibilityLabel(

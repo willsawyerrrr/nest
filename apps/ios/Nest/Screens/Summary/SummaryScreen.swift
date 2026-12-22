@@ -246,7 +246,8 @@ private struct LedgerCard: View {
                         )
                         .font(.system(size: 12, weight: .bold)).monospacedDigit()
                         .foregroundStyle(NestColor.dimmedText)
-                        .frame(width: 48, alignment: .trailing)
+                        .lineLimit(1)
+                        .frame(minWidth: 48, alignment: .trailing)
                     }
                     .padding(NestSpacing.xs)
                     .background(

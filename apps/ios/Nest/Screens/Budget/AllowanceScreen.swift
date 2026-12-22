@@ -9,6 +9,7 @@ struct AllowanceScreen: View {
     @State private var model: BudgetViewModel
     @State private var spend: ActualSpendViewModel
     private let planning = PlanningStore.shared
+    private let periods = ViewPeriodStore.shared
 
     init(
         model: BudgetViewModel = BudgetViewModel(),
@@ -21,7 +22,8 @@ struct AllowanceScreen: View {
     var body: some View {
         ScreenStateView(state: model.state, retry: { Task { await model.retry() } }) { content in
             AllowanceContentView(
-                model: model, spend: spend, presentation: BudgetPresentation(content: content))
+                model: model, spend: spend,
+                presentation: BudgetPresentation(content: content, period: periods.period))
         }
         .task(id: planning.revision) { await model.load() }
         .task(id: spend.request) { await spend.load() }
@@ -48,6 +50,7 @@ struct AllowanceContentView: View {
     var body: some View {
         NestPageSection(title: presentation.ownAllowance?.title ?? "Allowance") {
             if let allowance = presentation.ownAllowance {
+                PeriodSwitch()
                 NestCard {
                     VStack(alignment: .leading, spacing: NestSpacing.xs) {
                         AllowanceRowView(
@@ -71,7 +74,7 @@ struct AllowanceContentView: View {
                     VStack(alignment: .leading, spacing: NestSpacing.xs) {
                         NestSectionHeader(title: "Items") {
                             if let drawn = allowance.drawnCents {
-                                Text(MoneyFormat.perFortnight(Int(drawn)))
+                                Text(MoneyFormat.per(allowance.period, Int(drawn)))
                                     .font(.system(size: 15, weight: .bold)).monospacedDigit()
                                     .foregroundStyle(NestColor.text)
                             }

@@ -74,8 +74,9 @@ Each period's amount is drawn from the annual one and rounded on its own: weekly
 monthly figure is an average rather than what lands in a given month. An amount
 stored per fortnight (a temporary item's contribution) keeps its fortnightly figure
 exact and annualises at ×26. `Amounts` in `@nest/plan` carries all four figures, and
-`amountIn` picks one by `PlanPeriod`. The clients show the fortnightly and annual
-figures.
+`amountIn` picks one by `PlanPeriod`. The PWA shows the fortnightly and annual
+figures; the native app shows the annual one beside a week's, fortnight's or month's,
+as the member chooses (see [View period](native-screens.md#view-period)).
 
 **A one-off normalises to nothing.** Its amount is already the whole payment, so
 annualising takes it unchanged and there is no per-period reading of it at all: a
@@ -282,6 +283,11 @@ actual spend, and its Allowance screen the allowance's and its items': the
 fortnight bar with its steppers and Not budgeted total, each group's spent and
 left, and each item's and allowance's window and year-to-date lines
 (`lib/spend.ts`, `hooks/useActualSpend.ts`).
+
+The native Spending screen switches between the pay cycle, payday to payday, and a
+calendar month, 1st to last day. Over a calendar month each group is compared with its
+monthly subtotal, and weekly and fortnightly items with their monthly planned amount;
+longer cadences keep their own period. Native Allowance follows the same choice.
 
 ### Member spending allowances
 

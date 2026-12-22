@@ -246,9 +246,29 @@ import Testing
         #expect(november.lines[0].stoppedOn == "2026-11-18")
     }
 
+    @Test func anEarlierCalendarMonthTotalsMonthlyPlansOverTheirShareOfIt() throws {
+        let november = SpendPeriod(periodStart: "2026-11-01", periodEnd: "2026-11-30")
+        let presentation = BudgetPresentation(
+            content: Self.content, period: .monthly, range: .calendarMonth, viewing: november)
+        let section = presentation.groups[0]
+        #expect(section.lines.map(\.id) == ["r3", "g"])
+        #expect(section.period == .monthly)
+        // Seventeen of thirty days of $3,120.00, and $650.00 of groceries.
+        #expect(section.subtotalCents == 1768_00 + 650_00)
+        #expect(
+            presentation.emptyText(presentation.groups[1]) == "No wants items that calendar month.")
+
+        var spend = BudgetSpend(
+            periods: BudgetSpendPeriods(.calendarMonth, shown: november, today: "2026-12-02"))
+        spend.byPeriod[november] = TargetSpend(rows: [])
+        let actual = BudgetSpendPresentation(
+            presentation: presentation, spend: spend, isCurrent: false)
+        #expect(try #require(actual.line(id: "r3")).period == "Nov 2026 · $0.00 of $1,768.00")
+    }
+
     @Test func anItemsPlanInAnEarlierFortnightIsItsShareOfIt() throws {
         let fortnight = SpendPeriod(periodStart: "2026-01-22", periodEnd: "2026-02-04")
-        var spend = BudgetSpend(periods: BudgetSpendPeriods(fortnight: fortnight, today: "2026-12-02"))
+        var spend = BudgetSpend(periods: BudgetSpendPeriods(.payCycle, shown: fortnight, today: "2026-12-02"))
         spend.byPeriod[fortnight] = TargetSpend(rows: [])
         let presentation = BudgetSpendPresentation(
             presentation: BudgetPresentation(content: Self.content, viewing: fortnight), spend: spend,

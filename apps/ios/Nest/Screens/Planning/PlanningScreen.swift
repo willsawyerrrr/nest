@@ -23,6 +23,8 @@ struct PlanningContentView: View {
     let content: PlanningContent
     @State private var editing: EditableAmount?
 
+    private let periods = ViewPeriodStore.shared
+
     private var planning: PlanningStore { model.planning }
     private var pending: [PendingChange] {
         PlanningPresentation.pending(planning.state, real: content.real)
@@ -36,6 +38,7 @@ struct PlanningContentView: View {
         ) {
             if planning.isActive {
                 pendingCard
+                PeriodSwitch()
                 impactCard
                 editCard
                 actions
@@ -65,21 +68,22 @@ struct PlanningContentView: View {
     private var impactCard: some View {
         let baseline = content.baseline
         let projected = content.projected
+        let period = periods.period
         return NestCard {
             VStack(alignment: .leading, spacing: NestSpacing.sm) {
                 Text("Projected impact").font(NestFont.heading).foregroundStyle(NestColor.text)
                 impactRow(
-                    "Fortnightly buffer", baseline.afterSaving.fortnightlyCents,
-                    projected.afterSaving.fortnightlyCents, signed: true)
+                    "\(period.title) buffer", baseline.afterSaving.cents(in: period),
+                    projected.afterSaving.cents(in: period), signed: true)
                 impactRow(
-                    "Available", baseline.available.fortnightlyCents,
-                    projected.available.fortnightlyCents)
+                    "Available", baseline.available.cents(in: period),
+                    projected.available.cents(in: period))
                 impactRow(
-                    "Outgoings", baseline.outgoings.fortnightlyCents,
-                    projected.outgoings.fortnightlyCents)
+                    "Outgoings", baseline.outgoings.cents(in: period),
+                    projected.outgoings.cents(in: period))
                 impactRow(
-                    "Saving", baseline.savingsBlock.fortnightlyCents,
-                    projected.savingsBlock.fortnightlyCents)
+                    "Saving", baseline.savingsBlock.cents(in: period),
+                    projected.savingsBlock.cents(in: period))
             }
         }
     }

@@ -836,7 +836,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   the signed-in member's deduction queue as work expenses (the native screen runs
   the same queue, `Screens/Uploads`). See
   [`docs/bulk-upload.md`](docs/bulk-upload.md).
-- Budgeting is plan-only and fortnightly: the household allocates projected
+- Budgeting is plan-only, with a fortnightly pay cycle: the household allocates projected
   after-tax income across grouped categories (Needs / Wants / Discretionary /
   Temporary / Savings / Investments) with a live remaining buffer, shown on the
   Summary as a ledger, an allocation donut, and a cash-flow Sankey (lazy-loaded SVG
@@ -874,6 +874,13 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   bar, group, item and allowance lines, Not budgeted) and the same rules sheets,
   with Rule order as its own page (`/budget/rules/order`), and its review,
   Transactions and Payees screens carry the same picker, prompts and rules.
+  Natively, the plan's figures (Summary, Planning, Budget, Allowance, Inflows,
+  Breakdowns, Tax estimate) switch between week, fortnight and month, and
+  Spending between the pay cycle and a calendar month (Allowance's spend
+  following), in memory only (`ViewPeriodStore`): both start on the pay cycle,
+  fortnightly for every household, and return to it on a fresh launch, sign-out
+  or after 30 minutes away. See
+  [`docs/native-screens.md`](docs/native-screens.md#view-period).
   Per target, every spend transaction counts toward a budget item, a member's
   allowance, or Not budgeted: a member's choice (`transaction_allocation`,
   split-capable, written whole by `set_transaction_spend_target`) beats the

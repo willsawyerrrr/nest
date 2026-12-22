@@ -50,6 +50,30 @@ Shared plumbing:
    refresh keeping the cache) and presentation tests.
 5. Update these docs and `CLAUDE.md`.
 
+## View period
+
+The plan's figures show per week, fortnight or month. `ViewPeriodStore.shared`
+(`Screens/ViewPeriod.swift`) holds two choices, in memory only and never shared
+between members:
+
+- `period` (`PlanPeriod`), the plan's figures, switched by `PeriodSwitch` (Week /
+  Fortnight / Month) on Summary, Planning, Budget, Allowance, Inflows, Breakdowns and
+  Tax estimate. One choice drives them all.
+- `spendingRange` (`SpendingRange`), what actual spend is compared over, switched by
+  `SpendingRangeSwitch` (Pay cycle / Calendar month) on [Spending](#spending). Allowance
+  follows it.
+
+Both start on the household's pay cycle, which the store reads through its `payCycle`
+closure (`.fortnightly` for every household). `reset()` returns both there: on a fresh
+launch, on sign-out, and on coming back after 30 minutes or more away
+(`left(at:)` / `returned(at:)`). Away is time in the background on iOS, and time with
+another app in front on the Mac, where moving between Nest's own windows does not count.
+
+The engine returns every period's figure, so presentations take a `period` and pick
+one; switching runs no engine call. Annual companions, shares of income and the
+order of an amount sort are the same in every period. Goals, Pay splits, Net worth,
+Siri, Spotlight and notifications are fortnightly.
+
 ## Parity
 
 A native screen shows the figures the PWA shows for the same household. The
@@ -93,7 +117,8 @@ transactions the review screen lists (`TransactionReviewRows.awaitingReview`);
 the allocation donut (Swift Charts
 `SectorMark`) with a take-home/gross toggle (persisted in `UserDefaults`), stat
 tiles and legend; allowance progress per member; the cash-flow Sankey (below);
-the reconciliation ledger; and the one-off money note. The figures come from the engine's `summariseHousehold`.
+the reconciliation ledger; and the one-off money note, all in the
+[view period](#view-period). The figures come from the engine's `summariseHousehold`.
 While planning mode is on, the figures are computed from the sandboxed rows and
 the ledger reads `was → now (±change)` against the real rows' figures (see
 [Planning mode](#planning-mode)).
@@ -106,7 +131,7 @@ drilled, its "Order budget lines" picker (default order, largest first,
 smallest first). The graphs come from the engine's `cashFlow` (`packages/js-core`
 `cashFlow.ts`, the PWA's `cashFlowGraph` reading the Summary bundle): both bases,
 grouped and drilled, from the same (sandboxed, in planning mode) input as
-`summariseHousehold`. Each inflow landing now is a source, a negative buffer is a
+`summariseHousehold`, once for each [view period](#view-period). Each inflow landing now is a source, a negative buffer is a
 Shortfall source, and an allowance stands in for its drawn lines. Geometry comes
 from the engine's `sankeyLayout`, the PWA's `sankeyFrame` and `sankeyLayout` at
 the chart's measured width: one value-to-pixel scale, the PWA's node ordering and
@@ -127,8 +152,9 @@ engine and asserts identical graphs, screen-reader lines and geometry.
 ## Breakdowns
 
 `Route.breakdowns` is native (`BreakdownsScreen`): the household's breakdowns, each
-with its group and rolled-up fortnightly and annual totals, pushing a detail screen
-with the breakdown's items (amount, cadence, fortnightly figure) and its totals.
+with its group and rolled-up totals for the [view period](#view-period) and the year,
+pushing a detail screen with the breakdown's items (amount, cadence, figure in that
+period) and its totals.
 The list and the detail share one `BreakdownsViewModel` (`breakdown` and
 `breakdown_item`, each ordered by name as the PWA reads them, plus `members` for the
 household a new breakdown joins), so opening a detail loads nothing more and shows
@@ -175,10 +201,11 @@ already is).
 `AllowanceScreen`), sharing `BudgetViewModel` and `BudgetPresentation` with
 [Spending](#spending). Budget shows the plan alone; Allowance also shows its
 items' actual spend and rules, as Spending does.
-Budget lists the five groups with the engine's fortnightly subtotals (a line
+Budget lists the five groups with the engine's subtotals in the
+[view period](#view-period) (a line
 drawn from an allowance counts inside the allowance, which joins Discretionary
 in full, so the subtotals equal the Summary's), each line's amount, cadence and
-fortnightly figure, where it routes (allowance, goal or account), every
+figure in that period, where it routes (allowance, goal or account), every
 member's allowance, and temporary items. The signed-in member (the `members` row
 whose `user_id` is the session user) alone sees what is drawn from their
 allowance; their allowance links to Allowance, which lists the items drawn from
@@ -253,7 +280,7 @@ Both screens edit as the PWA does, inline in place of the row
 - **Allowance** lists the member's drawn items with edit and delete, and "Add
   allowance item" opens the form in Discretionary drawn from their allowance.
 - **Temporary items** are a Temporary group (the active items' subtotal) with add,
-  edit and delete (`TemporaryItemForm`: name, fortnightly contribution, target date
+  edit and delete (`TemporaryItemForm`: name, contribution entered per fortnight, target date
   defaulting to today).
 
 Budget-line writes go to the database, or into the planning sandbox while it is on
@@ -293,7 +320,8 @@ item (`SpendingRow`) shows its name, any start or stop day, its rules button and
 its spend; the plan is edited on Budget. The member's own allowance links to
 Allowance, and temporary items are not listed.
 
-At the top sits the actual-spend bar (`ActualSpendBar`): "Spent this fortnight"
+At the top sits the actual-spend bar (`ActualSpendBar`): the Pay cycle / Calendar
+month switch (see [View period](#view-period)), "Spent this fortnight"
 (or "Spent that fortnight") over the reconciled pay-cycle fortnight
 (`12 Nov 2026 – 25 Nov 2026`), outlined back and forward steppers (forward
 disabled on the current fortnight), the fortnight's "$… not budgeted" total
@@ -302,6 +330,12 @@ disabled on the current fortnight), the fortnight's "$… not budgeted" total
 subtotal once the spend has loaded (`GroupSpendLine`): the sum of its items'
 fortnight spend, a drawn item counting in its allowance and Discretionary adding
 every allowance's.
+
+Calendar month reconciles the 1st to the last day ("Spent this calendar
+month"), steps by month, and compares groups with their monthly subtotals. Items on a
+cadence shorter than a month are compared over the month at their monthly planned
+amount (`SpendWindow.within`). Each range keeps its own place when stepped back.
+Everything below about the fortnight holds for the month.
 
 Stepping the bar back to an earlier fortnight (`ActualSpendViewModel.viewing`)
 lists the lines in the plan on any of its days (`BudgetPresentation(viewing:)`,
@@ -363,7 +397,7 @@ spend (`SpendReads.lineWrites`).
 `ActualSpendViewModel` loads independently of `BudgetViewModel`, so a failed
 spend read shows `NestError`'s fixed copy in the bar and leaves the items in
 place. The fortnight comes from the engine's `spendFortnight` entry over the
-stored `inflows` (planning mode cannot move it) and the spend from
+stored `inflows` (planning mode cannot move it), a calendar month from today alone, and the spend from
 `actual_spend_by_target` for each distinct period at once via
 `NestData.rpcRows`; see
 [`up-ledger-sync.md`](up-ledger-sync.md#3-reconcile-actual-spend-vs-budget).
@@ -638,8 +672,8 @@ recurring or one-off, frequency and interval, amount or a wage's rate and hours,
 pay cadence and its interval, arrives-every-pay-period, employer super, joint income
 and its split, confirmed payday, effective dates, and a one-off's date, tax treatment
 and years of service). It follows the PWA's look: a bordered card per inflow on a
-compact width and a dense ruled row (name, type, amount, cadence badge, fortnightly
-figure) on a wide one, the lime add button, the inline form on the elevated surface
+compact width and a dense ruled row (name, type, amount, cadence badge, figure in
+the [view period](#view-period)) on a wide one, the lime add button, the inline form on the elevated surface
 with each field's label and dimmed description, and the delete confirmation. The form
 controls live in `InflowFormControls.swift`.
 

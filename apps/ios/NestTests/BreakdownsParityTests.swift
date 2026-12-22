@@ -37,12 +37,12 @@ import Testing
                 rows: fixture.rows, rollups: try await engine.summariseBreakdowns(fixture.rows.input))
             let presentation = BreakdownsPresentation(content: content)
             #expect(
-                presentation.rows.map { [$0.annualCents, $0.fortnightlyCents] }
+                presentation.rows.map { [$0.annualCents, $0.periodCents] }
                     == fixture.expected.totals.map { [$0.annualCents, $0.fortnightlyCents] })
             for row in presentation.rows {
                 let detail = try #require(presentation.detail(id: row.id))
                 #expect(
-                    detail.items.map(\.fortnightlyCents)
+                    detail.items.map(\.periodCents)
                         == fixture.rows.items.filter { $0.breakdownId == row.id }.map { item in
                             fixture.expected.items.first { $0.itemId == item.id }!.fortnightlyCents
                         })

@@ -155,7 +155,7 @@ struct BudgetLineFormView: View {
                 InflowTextInput(text: $form.name, identifier: "budget-line-name")
             }
             FrequencyInput(
-                description: "The app converts every amount to fortnightly and annual.",
+                description: "Enter it however you pay it. Nest works out the other periods.",
                 frequency: $form.frequency, interval: $form.interval,
                 intervalLabel: { "\(BudgetFormOptions.intervalUnit($0).title) between allocations" },
                 intervalDescription: { BudgetFormOptions.intervalDescription($0, noun: "allocation") })
@@ -456,7 +456,7 @@ struct DerivedLineFormView: View {
                 Text("Amount").font(.system(size: 14, weight: .medium))
                     .foregroundStyle(NestColor.text)
                 HStack {
-                    Text(MoneyFormat.perFortnight(Int(line.fortnightlyCents)))
+                    Text(MoneyFormat.per(line.period, Int(line.periodCents)))
                         .font(.system(size: 14, weight: .bold)).monospacedDigit()
                         .foregroundStyle(NestColor.text)
                     Spacer()

@@ -59,6 +59,13 @@ it loads `WebApp.url` plus the path in `WebView` (with its session mirroring),
 shows `ErrorView` with a retry on failure, and opens the page a tapped
 notification names (see [Push notifications](#push-notifications)).
 
+### View period
+
+The period the plan's figures show in lives outside the screens, in
+`ViewPeriodStore.shared`, since the stack is recreated per route. `NestApp` resets it
+on sign-out and times time away from `scenePhase` on iOS; `NestAppDelegate` times it
+from app activation on macOS. See [`native-screens.md`](native-screens.md#view-period).
+
 ### Native design system
 
 `Nest/DesignSystem/` ports the PWA's tokens and primitives (see

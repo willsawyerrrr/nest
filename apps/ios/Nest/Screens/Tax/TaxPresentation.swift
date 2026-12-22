@@ -17,7 +17,10 @@ struct BreakdownLine: Equatable, Identifiable, Sendable {
 
     var isVisible: Bool { alwaysShow || total || annualCents > 0 }
     var signedAnnualCents: Int { subtract ? -annualCents : annualCents }
-    var fortnightlyCents: Int { TaxPresentation.jsRound(Double(signedAnnualCents) / 26) }
+    /// The annual figure's share of one `period`.
+    func cents(in period: PlanPeriod) -> Int {
+        TaxPresentation.jsRound(Double(signedAnnualCents) / Double(period.perYear))
+    }
 }
 
 /// One step of the gross-to-take-home waterfall, mirroring `taxWaterfallSteps`.

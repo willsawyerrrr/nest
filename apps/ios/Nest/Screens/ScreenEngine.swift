@@ -12,8 +12,8 @@ enum ScreenEngine {
         }
     }
 
-    static func cashFlow(_ input: SummaryInput) async throws -> CashFlowGraphs {
-        do { return try await shared.value.cashFlow(input) } catch { throw failed(error) }
+    static func cashFlow(_ input: SummaryInput, period: PlanPeriod) async throws -> CashFlowGraphs {
+        do { return try await shared.value.cashFlow(CashFlowInput(input, period: period)) } catch { throw failed(error) }
     }
 
     static func sankeyLayout(_ input: SankeyLayoutInput) async throws -> SankeyChartLayout {

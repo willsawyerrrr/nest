@@ -21,7 +21,7 @@ import SwiftUI
                     }
                     NestListRow(title: "Rent", systemImage: "house") { MoneyText(cents: -185_000) }
                     NestListRow(title: "Buffer") { MoneyText(cents: 0) }
-                    NestSectionHeader(title: "Items") { NestFortnightlyAmount(cents: 42_000) }
+                    NestSectionHeader(title: "Items") { NestPeriodAmount(cents: 42_000) }
                 }
             }
             HStack {

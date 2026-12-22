@@ -43,13 +43,16 @@ func accountLabel(_ name: String) -> String {
     return rest.isEmpty ? trimmed : rest
 }
 
-/// One budget line as listed: its amount on its own cadence, and its fortnightly figure.
+/// One budget line as listed: its amount on its own cadence, and its figure in the period shown.
 struct BudgetLineRow: Equatable, Identifiable, Sendable {
     let id: String
     let name: String
     let amountCents: Int
     let cadence: String
+    /// The figure lines sort by, whichever period is shown.
     let fortnightlyCents: Int64
+    let periodCents: Int64
+    var period = PlanPeriod.fortnightly
     /// Where the line sends its money: its allowance, goal or funding account.
     let route: String?
     /// The page managing or cancelling the subscription the line pays for.
@@ -60,9 +63,9 @@ struct BudgetLineRow: Equatable, Identifiable, Sendable {
     var startsOn: String?
     /// Whether spending has counted toward the line, so it stops rather than deletes.
     var hasCountedSpend = false
-    /// The day the line started, when that falls inside an earlier fortnight being viewed.
+    /// The day the line started, when that falls inside an earlier span being viewed.
     var startedOn: String?
-    /// The day the line stopped, when that falls inside an earlier fortnight being viewed.
+    /// The day the line stopped, when that falls inside an earlier span being viewed.
     var stoppedOn: String?
     /// Whether the line is still live today, so its spend rules can be edited.
     var isLive = true
@@ -115,6 +118,7 @@ typealias BudgetLineSort = SortPreference<BudgetLineSortKey>
 struct BudgetGroupSection: Equatable, Identifiable, Sendable {
     let group: BudgetGroup
     let subtotalCents: Int64
+    var period = PlanPeriod.fortnightly
     let lines: [BudgetLineRow]
 
     var id: BudgetGroup { group }
@@ -127,9 +131,11 @@ struct AllowanceRow: Equatable, Identifiable, Sendable {
     let title: String
     let amountCents: Int
     let cadence: String
-    let fortnightlyCents: Int64
+    /// The allowance, and what is drawn and left of it, in `period`.
+    let periodCents: Int64
     let drawnCents: Int64?
     let remainingCents: Int64?
+    var period = PlanPeriod.fortnightly
     /// The account funding the allowance, shown on a co-member's row.
     var route: String?
 
@@ -138,15 +144,16 @@ struct AllowanceRow: Equatable, Identifiable, Sendable {
 
     /// The share of the allowance drawn, capped at the whole.
     var usedFraction: Double {
-        guard let drawnCents, fortnightlyCents > 0 else { return 0 }
-        return min(1, Double(drawnCents) / Double(fortnightlyCents))
+        guard let drawnCents, periodCents > 0 else { return 0 }
+        return min(1, Double(drawnCents) / Double(periodCents))
     }
 }
 
 struct TemporaryRow: Equatable, Identifiable, Sendable {
     let id: String
     let name: String
-    let contributionCents: Int
+    /// The contribution in the period shown.
+    let periodCents: Int
     let targetDate: String
     let isActive: Bool
 }
@@ -156,7 +163,11 @@ struct TemporaryRow: Equatable, Identifiable, Sendable {
 /// surfaces list, route and label the engine's figures identically.
 struct BudgetPresentation: Sendable {
     let content: BudgetContent
-    /// The earlier fortnight the Spending screen is viewing; `nil` for today's.
+    /// The period the plan's figures are shown in.
+    var period = PlanPeriod.fortnightly
+    /// The range the Spending screen is viewing.
+    var range = SpendingRange.payCycle
+    /// The earlier span of `range` the Spending screen is viewing; `nil` for today's.
     var viewing: SpendPeriod?
 
     /// What the Allowance screen says an allowance is: a budgeting envelope, not extra money.
@@ -188,6 +199,7 @@ struct BudgetPresentation: Sendable {
             id: line.id, name: line.name, amountCents: line.amountCents,
             cadence: line.frequency.label(interval: line.intervalCount),
             fortnightlyCents: content.overview.lines[index].fortnightlyCents,
+            periodCents: content.overview.lines[index].cents(in: period), period: period,
             route: route(of: line),
             managementURL: line.managementUrl.flatMap(URL.init(string:)),
             source: line.isGiftLine
@@ -282,10 +294,10 @@ struct BudgetPresentation: Sendable {
         return rows.accounts.first { $0.id == line.destinationAccountId }?.name.map(accountLabel)
     }
 
-    /// The five groups. For today's fortnight: the engine's subtotals over every
+    /// The five groups. For today's plan: the engine's subtotals over every
     /// line not yet retired (one not yet started shows its start day and is not
-    /// totalled). For an earlier fortnight being viewed: every line in the plan on
-    /// any of its days, totalled over the share of the fortnight each was in it.
+    /// totalled). For an earlier span being viewed: every line in the plan on
+    /// any of its days, totalled over the share of the span each was in it.
     /// The signed-in member's allowance items are on the Allowance screen, not here.
     var groups: [BudgetGroupSection] {
         let own = content.currentMemberID
@@ -293,7 +305,9 @@ struct BudgetPresentation: Sendable {
         return BudgetGroup.allCases.map { group in
             BudgetGroupSection(
                 group: group,
-                subtotalCents: viewing.map { subtotal(group, over: $0) } ?? content.overview.groups[group],
+                subtotalCents: viewing.map { subtotal(group, over: $0) }
+                    ?? content.overview.groupAmounts[group].cents(in: period),
+                period: period,
                 lines: rows.budgetLines.enumerated().compactMap { index, line in
                     guard line.lineGroup == group, isListed(line) else { return nil }
                     if hasOwnAllowance && line.allowanceMemberId == own { return nil }
@@ -302,33 +316,33 @@ struct BudgetPresentation: Sendable {
         }
     }
 
-    /// Whether `line` is listed: in the plan during the fortnight viewed, or for
+    /// Whether `line` is listed: in the plan during the span viewed, or for
     /// today's, not yet retired.
     private func isListed(_ line: BudgetLine) -> Bool {
         viewing.map(line.overlaps) ?? !line.isRetired(on: today)
     }
 
-    /// `group`'s fortnightly subtotal over `period`, as the engine totals it: each
-    /// line not drawn from an allowance at the share of `period` it was in the
+    /// `group`'s subtotal over `span`, as the engine totals it: each
+    /// line not drawn from an allowance at the share of `span` it was in the
     /// plan, and every allowance in full in Discretionary.
-    private func subtotal(_ group: BudgetGroup, over period: SpendPeriod) -> Int64 {
+    private func subtotal(_ group: BudgetGroup, over span: SpendPeriod) -> Int64 {
         let allowanceMembers = Set(rows.allowances.map(\.memberId))
         let lines = rows.budgetLines.enumerated().reduce(Int64(0)) { total, entry in
             let (index, line) = entry
             guard line.lineGroup == group,
                 !(line.allowanceMemberId.map(allowanceMembers.contains) ?? false)
             else { return total }
-            return total + line.prorated(content.overview.lines[index].fortnightlyCents, over: period)
+            return total + line.prorated(content.overview.lines[index].cents(in: period), over: span)
         }
         guard group == .discretionary else { return lines }
-        return content.overview.allowances.reduce(lines) { $0 + $1.allowance.fortnightlyCents }
+        return content.overview.allowances.reduce(lines) { $0 + $1.allowance.cents(in: period) }
     }
 
     /// What an empty group says.
     func emptyText(_ section: BudgetGroupSection) -> String {
         viewing == nil
             ? "No \(section.title.lowercased()) items yet."
-            : "No \(section.title.lowercased()) items that fortnight."
+            : "No \(section.title.lowercased()) items that \(range.noun)."
     }
 
     /// `groups` as the PWA's `BudgetLineList` lists them for `search` and `sort`:
@@ -342,13 +356,13 @@ struct BudgetPresentation: Sendable {
                 ? section.lines : section.lines.filter { $0.name.lowercased().contains(query) }
             if !query.isEmpty && matching.isEmpty { return nil }
             return BudgetGroupSection(
-                group: section.group, subtotalCents: section.subtotalCents,
+                group: section.group, subtotalCents: section.subtotalCents, period: section.period,
                 lines: Self.sorted(matching, by: sort))
         }
     }
 
-    /// `default` keeps stored order; `name` (ignoring case) and `amount` (fortnightly)
-    /// sort ascending, reversed for descending.
+    /// `default` keeps stored order; `name` (ignoring case) and `amount` (fortnightly,
+    /// so the order holds in every period) sort ascending, reversed for descending.
     static func sorted(_ lines: [BudgetLineRow], by sort: BudgetLineSort) -> [BudgetLineRow] {
         switch sort.key {
         case .default: lines
@@ -368,9 +382,10 @@ struct BudgetPresentation: Sendable {
                 memberID: summary.memberId, title: Self.allowanceName(member.name),
                 amountCents: allowance.amountCents,
                 cadence: allowance.frequency.label(interval: allowance.intervalCount),
-                fortnightlyCents: summary.allowance.fortnightlyCents,
-                drawnCents: own ? summary.drawn.fortnightlyCents : nil,
-                remainingCents: own ? summary.remaining.fortnightlyCents : nil,
+                periodCents: summary.allowance.cents(in: period),
+                drawnCents: own ? summary.drawn.cents(in: period) : nil,
+                remainingCents: own ? summary.remaining.cents(in: period) : nil,
+                period: period,
                 route: allowanceRoute(of: summary.memberId))
         }
     }
@@ -389,15 +404,19 @@ struct BudgetPresentation: Sendable {
     /// The temporary item `id`, as stored.
     func temporaryItem(id: String) -> TemporaryItem? { rows.temporaryItems.first { $0.id == id } }
 
-    /// The active temporary items' fortnightly contributions, the Temporary group's subtotal.
+    /// The active temporary items' contributions, the Temporary group's subtotal.
     var temporarySubtotalCents: Int {
-        temporaryItems.filter(\.isActive).reduce(0) { $0 + $1.contributionCents }
+        let fortnightly = zip(rows.temporaryItems, content.overview.temporaryActive)
+            .reduce(0) { $1.1 ? $0 + $1.0.contributionCents : $0 }
+        return Int(BudgetSummary.Amounts(perFortnight: Int64(fortnightly)).cents(in: period))
     }
 
     var temporaryItems: [TemporaryRow] {
         rows.temporaryItems.enumerated().map { index, item in
             TemporaryRow(
-                id: item.id, name: item.name, contributionCents: item.contributionCents,
+                id: item.id, name: item.name,
+                periodCents: Int(
+                    BudgetSummary.Amounts(perFortnight: Int64(item.contributionCents)).cents(in: period)),
                 targetDate: item.targetDate,
                 isActive: content.overview.temporaryActive[index])
         }

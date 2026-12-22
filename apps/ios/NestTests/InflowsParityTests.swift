@@ -56,7 +56,7 @@ import Testing
             ).list
             for row in list {
                 let expected = fixture.expectedFortnightly.items.first { $0.inflowId == row.id }
-                #expect(row.fortnightlyCents == expected?.fortnightlyCents, "\(row.id)")
+                #expect(row.periodCents == expected?.fortnightlyCents, "\(row.id)")
             }
         }
     }

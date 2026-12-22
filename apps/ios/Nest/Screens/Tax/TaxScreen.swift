@@ -21,6 +21,7 @@ struct TaxScreen: View {
 
 struct TaxContentView: View {
     let content: TaxContent
+    private let periods = ViewPeriodStore.shared
 
     private var estimate: TaxHouseholdFigures { content.figures.estimate }
 
@@ -34,12 +35,15 @@ struct TaxContentView: View {
                 .font(.system(size: 14)).foregroundStyle(NestColor.dimmedText)
                 .frame(maxWidth: .infinity).padding(NestSpacing.xl)
             } else {
+                let period = periods.period
                 VStack(alignment: .leading, spacing: NestSpacing.sm) {
+                    PeriodSwitch()
                     FiguresCard(
-                        name: "Household", row: TaxRow(estimate), baseline: content.figures.baseline.map(TaxRow.init))
+                        name: "Household", row: TaxRow(estimate, period: period),
+                        baseline: content.figures.baseline.map { TaxRow($0, period: period) })
                     MlsWhatIf(content: content)
                     ForEach(estimate.members, id: \.memberId) { member in
-                        MemberFiguresCard(content: content, member: member)
+                        MemberFiguresCard(content: content, member: member, period: period)
                     }
                     TaxCaption(
                         "Capital gains are counted only for the share and ETF trades recorded on the Investments tab and the equity sales recorded on the Equity tab."
@@ -56,55 +60,59 @@ struct TaxRow: Equatable, Sendable {
     var annualTaxCents: Int
     var annualAfterTaxCents: Int
     var annualOneOffGrossCents: Int
-    var fortnightlyGrossCents: Int
-    var fortnightlyTaxCents: Int
-    var fortnightlyAfterTaxCents: Int
+    let period: PlanPeriod
+    /// Gross, tax and take-home in `period`.
+    var grossCents: Int
+    var taxCents: Int
+    var afterTaxCents: Int
 
-    init(_ household: TaxHouseholdFigures) {
-        self.init(
-            annualGrossCents: household.annualGrossCents, annualTaxCents: household.annualTaxCents,
-            annualAfterTaxCents: household.annualAfterTaxCents,
-            annualOneOffGrossCents: household.annualOneOffGrossCents,
-            fortnightlyGrossCents: household.fortnightlyGrossCents,
-            fortnightlyTaxCents: household.fortnightlyTaxCents,
-            fortnightlyAfterTaxCents: household.fortnightlyAfterTaxCents)
+    init(_ household: TaxHouseholdFigures, period: PlanPeriod) {
+        annualGrossCents = household.annualGrossCents
+        annualTaxCents = household.annualTaxCents
+        annualAfterTaxCents = household.annualAfterTaxCents
+        annualOneOffGrossCents = household.annualOneOffGrossCents
+        self.period = period
+        grossCents = period.pick(
+            weekly: household.weeklyGrossCents, fortnightly: household.fortnightlyGrossCents,
+            monthly: household.monthlyGrossCents)
+        taxCents = period.pick(
+            weekly: household.weeklyTaxCents, fortnightly: household.fortnightlyTaxCents,
+            monthly: household.monthlyTaxCents)
+        afterTaxCents = period.pick(
+            weekly: household.weeklyAfterTaxCents, fortnightly: household.fortnightlyAfterTaxCents,
+            monthly: household.monthlyAfterTaxCents)
     }
 
-    init(_ member: TaxMemberFigures) {
-        self.init(
-            annualGrossCents: member.annualGrossCents, annualTaxCents: member.annualTaxCents,
-            annualAfterTaxCents: member.annualAfterTaxCents,
-            annualOneOffGrossCents: member.annualOneOffGrossCents,
-            fortnightlyGrossCents: member.fortnightlyGrossCents,
-            fortnightlyTaxCents: member.fortnightlyTaxCents,
-            fortnightlyAfterTaxCents: member.fortnightlyAfterTaxCents)
-    }
-
-    init(
-        annualGrossCents: Int, annualTaxCents: Int, annualAfterTaxCents: Int,
-        annualOneOffGrossCents: Int, fortnightlyGrossCents: Int, fortnightlyTaxCents: Int,
-        fortnightlyAfterTaxCents: Int
-    ) {
-        self.annualGrossCents = annualGrossCents
-        self.annualTaxCents = annualTaxCents
-        self.annualAfterTaxCents = annualAfterTaxCents
-        self.annualOneOffGrossCents = annualOneOffGrossCents
-        self.fortnightlyGrossCents = fortnightlyGrossCents
-        self.fortnightlyTaxCents = fortnightlyTaxCents
-        self.fortnightlyAfterTaxCents = fortnightlyAfterTaxCents
+    init(_ member: TaxMemberFigures, period: PlanPeriod) {
+        annualGrossCents = member.annualGrossCents
+        annualTaxCents = member.annualTaxCents
+        annualAfterTaxCents = member.annualAfterTaxCents
+        annualOneOffGrossCents = member.annualOneOffGrossCents
+        self.period = period
+        grossCents = period.pick(
+            weekly: member.weeklyGrossCents, fortnightly: member.fortnightlyGrossCents,
+            monthly: member.monthlyGrossCents)
+        taxCents = period.pick(
+            weekly: member.weeklyTaxCents, fortnightly: member.fortnightlyTaxCents,
+            monthly: member.monthlyTaxCents)
+        afterTaxCents = period.pick(
+            weekly: member.weeklyAfterTaxCents, fortnightly: member.fortnightlyAfterTaxCents,
+            monthly: member.monthlyAfterTaxCents)
     }
 }
 
 private struct MemberFiguresCard: View {
     let content: TaxContent
     let member: TaxMemberFigures
+    let period: PlanPeriod
 
     var body: some View {
         let extras = content.figures.memberExtras.first { $0.memberId == member.memberId }
         let baseline = content.figures.baseline?.members.first { $0.memberId == member.memberId }
         FiguresCard(
             name: content.rows.members.first { $0.id == member.memberId }?.name ?? "Member",
-            row: TaxRow(member), baseline: baseline.map(TaxRow.init), member: member,
+            row: TaxRow(member, period: period),
+            baseline: baseline.map { TaxRow($0, period: period) }, member: member,
             baselineBreakdown: baseline?.breakdown,
             projectedInterestCents: extras?.projectedInterestCents ?? 0,
             helpPayoff: extras?.helpPayoff, concessionalCapCents: extras?.capSummary?.concessionalCapCents,
@@ -134,12 +142,12 @@ struct FiguresCard: View {
                 HeroFigures(row: row, baseline: baseline)
                 if row.annualOneOffGrossCents > 0 {
                     TaxCaption(
-                        "Includes \(MoneyFormat.cents(row.annualOneOffGrossCents)) of one-off money in the annual figures. The fortnightly ones leave it out, so the plan is a statement about the pay that recurs."
+                        "Includes \(MoneyFormat.cents(row.annualOneOffGrossCents)) of one-off money in the annual figures. The \(row.period.adjective) ones leave it out, so the plan is a statement about the pay that recurs."
                     )
                 }
                 if let member, member.annualNetCapitalGainCents > 0 {
                     TaxCaption(
-                        "Includes \(MoneyFormat.cents(member.annualNetCapitalGainCents)) of net capital gain in the annual figures. The fortnightly ones leave it out."
+                        "Includes \(MoneyFormat.cents(member.annualNetCapitalGainCents)) of net capital gain in the annual figures. The \(row.period.adjective) ones leave it out."
                     )
                 }
                 TaxBiteBar(
@@ -154,7 +162,8 @@ struct FiguresCard: View {
                         VStack(alignment: .leading, spacing: NestSpacing.sm) {
                             TaxWaterfall(member: member)
                             BreakdownTables(
-                                member: member, projectedInterestCents: projectedInterestCents)
+                                member: member, projectedInterestCents: projectedInterestCents,
+                                period: row.period)
                         }
                     }
                     if let content {
@@ -196,12 +205,12 @@ private struct HeroFigures: View {
                 .foregroundStyle(NestColor.dimmedText)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 ComparedAmount(
-                    baselineCents: baseline?.fortnightlyAfterTaxCents ?? row.fortnightlyAfterTaxCents,
-                    proposedCents: row.fortnightlyAfterTaxCents, colouring: false
+                    baselineCents: baseline?.afterTaxCents ?? row.afterTaxCents,
+                    proposedCents: row.afterTaxCents, colouring: false
                 )
                 .font(.system(size: 30, weight: .bold, design: .rounded))
                 .foregroundStyle(NestColor.text)
-                Text("/ fn").font(.system(size: 14)).foregroundStyle(NestColor.dimmedText)
+                Text(row.period.suffix).font(.system(size: 14)).foregroundStyle(NestColor.dimmedText)
             }
             HStack(spacing: 4) {
                 ComparedAmount(
@@ -217,12 +226,12 @@ private struct HeroFigures: View {
     private var supporting: some View {
         HStack(alignment: .top, spacing: NestSpacing.xl) {
             SupportFigure(
-                label: "Gross", fortnightlyCents: row.fortnightlyGrossCents,
+                label: "Gross", period: row.period, cents: row.grossCents,
                 annualCents: row.annualGrossCents)
             SupportFigure(
-                label: "Total tax", fortnightlyCents: row.fortnightlyTaxCents,
+                label: "Total tax", period: row.period, cents: row.taxCents,
                 annualCents: row.annualTaxCents,
-                baselineFortnightlyCents: baseline?.fortnightlyTaxCents,
+                baselineCents: baseline?.taxCents,
                 baselineAnnualCents: baseline?.annualTaxCents)
         }
     }
@@ -230,9 +239,10 @@ private struct HeroFigures: View {
 
 private struct SupportFigure: View {
     let label: String
-    let fortnightlyCents: Int
+    let period: PlanPeriod
+    let cents: Int
     let annualCents: Int
-    var baselineFortnightlyCents: Int?
+    var baselineCents: Int?
     var baselineAnnualCents: Int?
 
     var body: some View {
@@ -241,11 +251,11 @@ private struct SupportFigure: View {
                 .foregroundStyle(NestColor.dimmedText)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 ComparedAmount(
-                    baselineCents: baselineFortnightlyCents ?? fortnightlyCents,
-                    proposedCents: fortnightlyCents, colouring: false
+                    baselineCents: baselineCents ?? cents,
+                    proposedCents: cents, colouring: false
                 )
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(NestColor.text)
-                Text("/ fn").font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
+                Text(period.suffix).font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
             }
             HStack(spacing: 4) {
                 ComparedAmount(
@@ -388,19 +398,21 @@ struct TaxWaterfall: View {
 struct BreakdownTables: View {
     let member: TaxMemberFigures
     let projectedInterestCents: Int
+    let period: PlanPeriod
 
     var body: some View {
         let income = TaxPresentation.incomeLines(
             member: member, projectedInterestCents: projectedInterestCents)
         let tax = TaxPresentation.taxLines(member.breakdown)
         VStack(alignment: .leading, spacing: NestSpacing.xs) {
-            ComponentTable(label: "Taxable income", lines: income.filter(\.isVisible))
+            ComponentTable(
+                label: "Taxable income", lines: income.filter(\.isVisible), period: period)
             if member.annualOneOffGrossCents > 0 {
                 TaxCaption(
-                    "Gross income includes \(MoneyFormat.cents(member.annualOneOffGrossCents)) of one-off payments. The card’s fortnightly figures leave them out — money that lands once has no fortnightly share of its own."
+                    "Gross income includes \(MoneyFormat.cents(member.annualOneOffGrossCents)) of one-off payments. The card’s \(period.adjective) figures leave them out — money that lands once has no \(period.adjective) share of its own."
                 )
             }
-            ComponentTable(label: "Tax breakdown", lines: tax.filter(\.isVisible))
+            ComponentTable(label: "Tax breakdown", lines: tax.filter(\.isVisible), period: period)
             let omitted = tax.filter { !$0.isVisible }
             if !omitted.isEmpty {
                 TaxCaption("Not applicable this year: \(omitted.map(\.label).joined(separator: ", ")).")
@@ -412,13 +424,14 @@ struct BreakdownTables: View {
 private struct ComponentTable: View {
     let label: String
     let lines: [BreakdownLine]
+    let period: PlanPeriod
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
                 Spacer()
                 Text("Annual").frame(width: 96, alignment: .trailing)
-                Text("Fortnightly").frame(width: 96, alignment: .trailing)
+                Text(period.title).frame(width: 96, alignment: .trailing)
             }
             .font(.system(size: 12, weight: .semibold)).foregroundStyle(NestColor.dimmedText)
             .padding(.vertical, 6)
@@ -433,7 +446,7 @@ private struct ComponentTable: View {
                     MoneyText(cents: line.signedAnnualCents, colouring: false)
                         .fontWeight(line.total ? .bold : .regular)
                         .frame(width: 96, alignment: .trailing)
-                    MoneyText(cents: line.fortnightlyCents, colouring: false)
+                    MoneyText(cents: line.cents(in: period), colouring: false)
                         .fontWeight(line.total ? .bold : .regular)
                         .frame(width: 96, alignment: .trailing)
                 }

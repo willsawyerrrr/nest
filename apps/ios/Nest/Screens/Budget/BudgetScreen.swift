@@ -1,13 +1,14 @@
 import SwiftUI
 
 /// The native Budget route, the plan alone: budget lines by group with their
-/// fortnightly subtotals, each member's allowance, and temporary items, with the
+/// subtotals in the period shown, each member's allowance, and temporary items, with the
 /// PWA's add, edit and delete for lines and the allowance edit. A `draft` (a
 /// wishlist item promoted to a budget line) opens a prefilled add form above the list.
 struct BudgetScreen: View {
     @State private var model: BudgetViewModel
     @State private var draft: PromoteDraft?
     private let planning = PlanningStore.shared
+    private let periods = ViewPeriodStore.shared
 
     init(model: BudgetViewModel = BudgetViewModel(), draft: PromoteDraft? = nil) {
         _model = State(initialValue: model)
@@ -17,7 +18,8 @@ struct BudgetScreen: View {
     var body: some View {
         ScreenStateView(state: model.state, retry: { Task { await model.retry() } }) { content in
             BudgetContentView(
-                model: model, presentation: BudgetPresentation(content: content), draft: $draft)
+                model: model, presentation: BudgetPresentation(content: content, period: periods.period),
+                draft: $draft)
         }
         .task(id: planning.revision) { await model.load() }
     }
@@ -53,6 +55,7 @@ struct BudgetContentView: View {
     var body: some View {
         NestPageSection(title: "Budget") {
             PlanningBanner()
+            PeriodSwitch()
             if let draft {
                 VStack(alignment: .leading, spacing: NestSpacing.xs) {
                     Text(
@@ -279,7 +282,7 @@ struct BudgetSearchField: View {
     }
 }
 
-/// A budget group's card: its title and planned fortnightly subtotal, then its
+/// A budget group's card: its title and planned subtotal, then its
 /// `header` and `lines`.
 struct BudgetGroupCard<Header: View, Lines: View>: View {
     let section: BudgetGroupSection
@@ -292,11 +295,11 @@ struct BudgetGroupCard<Header: View, Lines: View>: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(section.title).font(NestFont.heading).foregroundStyle(NestColor.text)
                     Spacer()
-                    Text(MoneyFormat.perFortnight(Int(section.subtotalCents)))
+                    Text(MoneyFormat.per(section.period, Int(section.subtotalCents)))
                         .font(.system(size: 15, weight: .bold)).monospacedDigit()
                         .foregroundStyle(NestColor.text)
                         .accessibilityLabel(
-                            "\(section.title) fortnightly subtotal \(MoneyFormat.cents(Int(section.subtotalCents)))"
+                            "\(section.title) \(section.period.adjective) subtotal \(MoneyFormat.cents(Int(section.subtotalCents)))"
                         )
                 }
                 header
@@ -307,7 +310,7 @@ struct BudgetGroupCard<Header: View, Lines: View>: View {
 }
 
 /// One budget line: name (followed by its management link), cadence, route and any
-/// start day, the amount and its fortnightly figure, then its controls — its
+/// start day, the amount and its figure in the period shown, then its controls — its
 /// spend rules (when offered), edit and delete (or stop budgeting, once spending has counted
 /// toward it) for a manual line, edit (when offered) and a chevron to its source
 /// for a derived one — and beneath it its actual spend, when given.
@@ -349,7 +352,7 @@ struct BudgetLineRowView: View {
                 Spacer(minLength: NestSpacing.sm)
                 VStack(alignment: .trailing, spacing: NestSpacing.xxs) {
                     MoneyText(cents: row.amountCents, colouring: false).font(NestFont.body)
-                    Text(MoneyFormat.perFortnight(Int(row.fortnightlyCents)))
+                    Text(MoneyFormat.per(row.period, Int(row.periodCents)))
                         .font(NestFont.caption).monospacedDigit()
                         .foregroundStyle(NestColor.dimmedText)
                 }
@@ -454,13 +457,13 @@ struct AllowanceRowView: View {
                 }
             }
             Text(
-                "\(MoneyFormat.cents(row.amountCents)) \(row.cadence.lowercased()) (\(MoneyFormat.perFortnight(Int(row.fortnightlyCents))))"
+                "\(MoneyFormat.cents(row.amountCents)) \(row.cadence.lowercased()) (\(MoneyFormat.per(row.period, Int(row.periodCents))))"
             )
             .font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
             if let drawn = row.drawnCents, let remaining = row.remainingCents {
                 ProgressView(value: row.usedFraction).tint(NestColor.positive)
                 HStack {
-                    Text("Drawn \(MoneyFormat.perFortnight(Int(drawn)))")
+                    Text("Drawn \(MoneyFormat.per(row.period, Int(drawn)))")
                     Spacer()
                     Text("Left \(MoneyFormat.cents(Int(max(0, remaining))))")
                 }
@@ -490,7 +493,7 @@ private struct TemporaryCard: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Temporary").font(NestFont.heading).foregroundStyle(NestColor.text)
                     Spacer()
-                    Text(MoneyFormat.perFortnight(presentation.temporarySubtotalCents))
+                    Text(MoneyFormat.per(presentation.period, presentation.temporarySubtotalCents))
                         .font(.system(size: 15, weight: .bold)).monospacedDigit()
                         .foregroundStyle(NestColor.text)
                 }
@@ -510,8 +513,10 @@ private struct TemporaryCard: View {
                                     NestPill(
                                         text: item.isActive ? "Active" : "Expired",
                                         tone: item.isActive ? .positive : .neutral)
-                                    MoneyText(cents: item.contributionCents, colouring: false)
+                                    MoneyText(cents: item.periodCents, colouring: false)
                                         .font(NestFont.body)
+                                        .accessibilityLabel(
+                                            "\(MoneyFormat.cents(item.periodCents)) a \(presentation.period.noun)")
                                 }
                             }
                             .accessibilityElement(children: .combine)

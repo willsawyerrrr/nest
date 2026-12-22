@@ -47,7 +47,12 @@ enum MoneyFormat {
     }
 
     /// `$1,234.56 / fn`.
-    static func perFortnight(_ cents: Int) -> String { "\(Self.cents(cents)) / fn" }
+    static func perFortnight(_ cents: Int) -> String { per(.fortnightly, cents) }
+
+    /// `$1,234.56 / wk`, `/ fn` or `/ mo`.
+    static func per(_ period: PlanPeriod, _ cents: Int) -> String {
+        "\(Self.cents(cents)) \(period.suffix)"
+    }
 
     /// `$1,234.56 / year`.
     static func perYear(_ cents: Int) -> String { "\(Self.cents(cents)) / year" }

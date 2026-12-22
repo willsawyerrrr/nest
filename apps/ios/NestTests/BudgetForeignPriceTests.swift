@@ -71,6 +71,7 @@ import Testing
     @Test func aForeignPriceFollowsTheCadenceAndRoute() {
         var row = BudgetLineRow(
             id: "l", name: "Claude", amountCents: 42_41, cadence: "Monthly", fortnightlyCents: 19_57,
+            periodCents: 19_57,
             route: "Joint")
         row.foreignPrice = "USD 27.50"
         row.startsOn = "2026-12-20"

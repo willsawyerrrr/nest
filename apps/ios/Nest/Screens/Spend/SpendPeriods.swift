@@ -19,6 +19,12 @@ enum SpendWindow: Equatable, Sendable {
         }
     }
 
+    /// The window over `range`: a fortnight's items are compared over the month
+    /// when Spending shows a calendar month.
+    func within(_ range: SpendingRange) -> SpendWindow {
+        self == .fortnight ? range.window : self
+    }
+
     /// What an item planned at `amounts` expects over one window.
     func plannedCents(_ amounts: BudgetSummary.Amounts) -> Int64 {
         switch self {
@@ -34,11 +40,13 @@ enum SpendWindow: Equatable, Sendable {
     }
 }
 
-/// The periods the Spending screen reads spend over for one pay-cycle fortnight.
-/// The month, quarter and financial year are the ones holding `reference`: the
-/// fortnight's last day, or today within the current fortnight.
+/// The periods the Spending screen reads spend over for the fortnight or calendar
+/// month shown. The month, quarter and financial year are the ones holding
+/// `reference`: the shown span's last day, or today within the current one.
 struct BudgetSpendPeriods: Equatable, Hashable, Sendable {
-    let fortnight: SpendPeriod
+    let range: SpendingRange
+    /// The pay-cycle fortnight or calendar month being reconciled.
+    let shown: SpendPeriod
     let reference: String
     let month: SpendPeriod
     let quarter: SpendPeriod
@@ -46,9 +54,10 @@ struct BudgetSpendPeriods: Equatable, Hashable, Sendable {
     /// The financial year from its first day through `reference`.
     let yearToDate: SpendPeriod
 
-    init(fortnight: SpendPeriod, today: String) {
-        self.fortnight = fortnight
-        reference = min(fortnight.periodEnd, today)
+    init(_ range: SpendingRange, shown: SpendPeriod, today: String) {
+        self.range = range
+        self.shown = shown
+        reference = min(shown.periodEnd, today)
         let (y, m, _) = SpendDates.parts(reference)
         month = SpendPeriod(
             periodStart: SpendDates.iso(y, m, 1), periodEnd: SpendDates.lastDay(y, m))
@@ -63,19 +72,26 @@ struct BudgetSpendPeriods: Equatable, Hashable, Sendable {
     }
 
     func period(_ window: SpendWindow) -> SpendPeriod {
-        switch window {
-        case .fortnight: fortnight
+        switch window.within(range) {
+        case .fortnight: shown
         case .month: month
         case .quarter: quarter
         case .year: year
         }
     }
 
-    /// Every distinct period read, fortnight first.
+    /// Every distinct period read, the one shown first.
     var all: [SpendPeriod] {
-        [fortnight, month, quarter, year, yearToDate].reduce(into: []) { periods, period in
+        [shown, month, quarter, year, yearToDate].reduce(into: []) { periods, period in
             if !periods.contains(period) { periods.append(period) }
         }
+    }
+
+    /// The calendar month `offset` months from the one holding local day `today`.
+    static func calendarMonth(today: String, offset: Int) -> SpendPeriod {
+        let (year, month, _) = SpendDates.parts(SpendDates.adding(months: offset, to: today))
+        return SpendPeriod(
+            periodStart: SpendDates.iso(year, month, 1), periodEnd: SpendDates.lastDay(year, month))
     }
 
     /// The first day of the financial year holding local day `day`.
@@ -98,6 +114,16 @@ struct BudgetSpendPeriods: Equatable, Hashable, Sendable {
         let run = from > through ? 0 : SpendDates.days(from: from, through: through)
         guard total > 0 else { return 0 }
         return Int64((Double(annualCents) * Double(run) / Double(total)).rounded())
+    }
+}
+
+extension SpendingRange {
+    /// The window as long as the range.
+    var window: SpendWindow {
+        switch self {
+        case .payCycle: .fortnight
+        case .calendarMonth: .month
+        }
     }
 }
 

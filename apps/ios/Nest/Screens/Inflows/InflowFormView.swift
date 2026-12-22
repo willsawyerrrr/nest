@@ -119,7 +119,7 @@ struct InflowFormView: View {
         InflowField(
             label: "Frequency",
             description:
-                "The period the figure below covers. A salary defined as a yearly number is Annually here however often it is paid — say the pay cycle under Paid. The app converts everything to fortnightly and annual."
+                "The period the figure below covers. A salary defined as a yearly number is Annually here however often it is paid — say the pay cycle under Paid. Enter it however you're paid. Nest works out the other periods."
         ) { InflowSelect(options: frequencyOptions, selection: $form.schedule) }
         if form.isEveryN {
             InflowField(

@@ -20,6 +20,9 @@ struct MoneyFormatTests {
 
     @Test func formatsRates() {
         #expect(MoneyFormat.perFortnight(123_456) == "$1,234.56 / fn")
+        #expect(
+            PlanPeriod.allCases.map { MoneyFormat.per($0, 123_456) }
+                == ["$1,234.56 / wk", "$1,234.56 / fn", "$1,234.56 / mo"])
         #expect(MoneyFormat.perYear(123_456) == "$1,234.56 / year")
     }
 

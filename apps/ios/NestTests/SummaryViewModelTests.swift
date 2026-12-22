@@ -71,7 +71,7 @@ private enum Fixtures {
         }
     ) -> SummaryViewModel {
         SummaryViewModel(
-            data: data, summarise: summarise, cashFlow: { _ in Self.cashFlow },
+            data: data, summarise: summarise, cashFlow: { _, _ in Self.cashFlow },
             now: { Date(timeIntervalSince1970: 1_796_083_200) }, defaults: defaults,
             planning: planning)
     }
@@ -117,7 +117,9 @@ private enum Fixtures {
     @Test func carriesTheCashFlowGraphs() async {
         let model = model(makeData(Server(), directory: directory()))
         await model.load()
-        #expect(model.state.value?.cashFlow == Self.cashFlow)
+        #expect(
+            model.state.value?.cashFlow
+                == Dictionary(uniqueKeysWithValues: PlanPeriod.allCases.map { ($0, Self.cashFlow) }))
         #expect(Self.cashFlow.takeHome.grouped.descriptions == ["Available to Buffer: $100.00"])
     }
 
@@ -260,6 +262,14 @@ private enum Fixtures {
     @Test func reviewDetailPluralisesTheTransactions() {
         #expect(SummaryPresentation.reviewDetail(1) == "Confirm the category of your new Up transaction.")
         #expect(SummaryPresentation.reviewDetail(2) == "Confirm the category of your new Up transactions.")
+    }
+
+    @Test func amountsFollowThePeriodAndSharesDoNot() {
+        let monthly = SummaryPresentation(summary: Fixtures.summary, period: .monthly)
+        let needs = monthly.segments(.takeHome)[0]
+        #expect(needs.cents == Fixtures.summary.groups.needs.monthlyCents)
+        #expect(
+            monthly.segments(.gross).map(\.portion) == presentation.segments(.gross).map(\.portion))
     }
 
     @Test func portionsDivideByTheBasis() {

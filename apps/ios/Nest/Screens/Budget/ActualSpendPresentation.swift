@@ -3,9 +3,9 @@ import Foundation
 /// The Spending and Allowance screens' copy and figures: each item, allowance and
 /// group against its plan, and the spend counting toward Not budgeted.
 enum ActualSpendPresentation {
-    /// What the bar's period is: this fortnight's spend or an earlier one's.
-    static func heading(isCurrent: Bool) -> String {
-        isCurrent ? "Spent this fortnight" : "Spent that fortnight"
+    /// What the bar's period is: this fortnight's or calendar month's spend, or an earlier one's.
+    static func heading(_ range: SpendingRange, isCurrent: Bool) -> String {
+        "Spent \(isCurrent ? "this" : "that") \(range.noun)"
     }
 
     /// `12 Nov 2026 – 25 Nov 2026`.
@@ -47,7 +47,7 @@ enum ActualSpendPresentation {
             ? "" : " (incl. \(MoneyFormat.cents(Int(totals.pendingCents))) pending)"
     }
 
-    /// A group's spend beside its planned fortnightly subtotal.
+    /// A group's spend beside its planned subtotal.
     struct GroupSpend: Equatable {
         /// `$412.50 spent`, with any pending part.
         let spent: String
@@ -112,14 +112,14 @@ struct BudgetSpendPresentation {
     private var rows: BudgetRows { presentation.content.rows }
     private var overview: BudgetOverview { presentation.content.overview }
 
-    /// The spend counting toward Not budgeted this fortnight; nil until it has loaded.
+    /// The spend counting toward Not budgeted over the span shown; nil until it has loaded.
     var notBudgeted: String? {
-        spend.spend(.fortnight).map { ActualSpendPresentation.notBudgeted($0[.notBudgeted]) }
+        spend.spend(spend.periods.range.window).map { ActualSpendPresentation.notBudgeted($0[.notBudgeted]) }
     }
 
     /// The line `id`'s spend over its window and the year to date; nil for a
     /// line not yet started or until its window's spend has loaded. Viewing an
-    /// earlier fortnight, the plan is the share of the window the line was in it.
+    /// earlier span, the plan is the share of the window the line was in it.
     func line(id: String) -> ActualSpendPresentation.ItemSpend? {
         guard let index = rows.budgetLines.firstIndex(where: { $0.id == id }) else { return nil }
         let line = rows.budgetLines[index]
@@ -141,15 +141,15 @@ struct BudgetSpendPresentation {
             amounts: summary.allowance, startsOn: nil, retiredOn: nil, spent: { allowanceSpend(memberID, in: $0) })
     }
 
-    /// A group's fortnight spend: its lines' (a drawn line's counting in its
+    /// A group's spend over the span shown: its lines' (a drawn line's counting in its
     /// allowance) and, for Discretionary, every allowance's.
     func group(_ section: BudgetGroupSection) -> ActualSpendPresentation.GroupSpend? {
-        guard let fortnight = spend.spend(.fortnight) else { return nil }
+        guard let shown = spend.spend(spend.periods.range.window) else { return nil }
         var total = rows.budgetLines
             .filter { $0.lineGroup == section.group && $0.allowanceMemberId == nil }
-            .reduce(SpendTotals()) { $0 + fortnight[.budgetLine($1.id)] }
+            .reduce(SpendTotals()) { $0 + shown[.budgetLine($1.id)] }
         if section.group == .discretionary {
-            total = rows.allowances.reduce(total) { $0 + allowanceSpend($1.memberId, in: fortnight) }
+            total = rows.allowances.reduce(total) { $0 + allowanceSpend($1.memberId, in: shown) }
         }
         return ActualSpendPresentation.groupSpend(plannedCents: section.subtotalCents, spent: total)
     }
@@ -163,8 +163,9 @@ struct BudgetSpendPresentation {
         _ window: SpendWindow, amounts: BudgetSummary.Amounts, startsOn: String?, retiredOn: String?,
         prorating line: BudgetLine? = nil, spent: (TargetSpend) -> SpendTotals
     ) -> ActualSpendPresentation.ItemSpend? {
-        guard let period = spend.spend(window) else { return nil }
         let periods = spend.periods
+        let window = window.within(periods.range)
+        guard let period = spend.spend(window) else { return nil }
         let planned = window.plannedCents(amounts)
         return ActualSpendPresentation.itemSpend(
             window: ActualSpendPresentation.windowLabel(window, periods: periods, isCurrent: isCurrent),

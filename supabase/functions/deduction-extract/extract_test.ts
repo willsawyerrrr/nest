@@ -5,14 +5,18 @@ import {
   householdSegment,
   normaliseCategory,
   normaliseFinancialYear,
+  normaliseMemberId,
   normalisePath,
   runExtract,
 } from './extract.ts'
+import type { CandidateGroup, GroupScope } from './groups.ts'
 import { DEDUCTION_MODEL, MAX_IMAGE_BYTES } from './model.ts'
 
 const HOUSEHOLD = 'hh-1'
 const PATH = `${HOUSEHOLD}/deduction-1/receipt.pdf`
 const FINANCIAL_YEAR = 2026
+const MEMBER = '3f0c2f5e-6a3b-4a53-9d3e-0a4f6f1b2c3d'
+const GROUP: CandidateGroup = { id: 'group-1', name: 'Adobe', payments: [] }
 
 /** Reported fields for a receipt with everything on it, overridable per test. */
 function fields(overrides: Partial<RawDeductionFields> = {}): RawDeductionFields {
@@ -51,6 +55,7 @@ function deps(overrides: Partial<ExtractDeps> = {}): ExtractDeps & { calls: stri
       'downloadObject',
       () => Promise.resolve({ bytes: new Uint8Array([1, 2, 3]), contentType: 'application/pdf' }),
     ),
+    loadGroups: wrap('loadGroups', () => Promise.resolve([])),
     extract: wrap('extract', () => Promise.resolve({ ok: true as const, fields: fields() })),
   }
 }
@@ -521,4 +526,96 @@ Deno.test('runExtract maps a model timeout to a gateway timeout', async () => {
     (result.body as Record<string, unknown>).error,
     'Reading the receipt took too long. Try again, or enter it by hand.',
   )
+})
+
+Deno.test('normaliseMemberId accepts a uuid and nothing else', () => {
+  assertEquals(normaliseMemberId(MEMBER), MEMBER)
+  for (const raw of [undefined, null, 42, '', 'member-1', `${MEMBER} `]) {
+    assertEquals(normaliseMemberId(raw), null)
+  }
+})
+
+Deno.test('runExtract offers the member groups to the model and returns the matched one', async () => {
+  const scopes: GroupScope[] = []
+  const offered: CandidateGroup[][] = []
+  const d = deps({
+    loadGroups: (scope) => {
+      scopes.push(scope)
+      return Promise.resolve([GROUP])
+    },
+    extract: (_file, _apiKey, _category, _financialYear, groups) => {
+      offered.push(groups)
+      return Promise.resolve({ ok: true as const, fields: fields(), groupId: GROUP.id })
+    },
+  })
+  const result = await runExtract(PATH, 'work_expense', FINANCIAL_YEAR, d, MEMBER)
+
+  // The household is the caller's own, never anything the request named.
+  assertEquals(scopes, [{
+    householdId: HOUSEHOLD,
+    memberId: MEMBER,
+    financialYear: FINANCIAL_YEAR,
+  }])
+  assertEquals(offered, [[GROUP]])
+  assertEquals((result.body as { fields: Record<string, unknown> }).fields, {
+    description: 'Officeworks',
+    deduction_date: '2026-07-06',
+    amount_cents: 12450,
+    group_id: GROUP.id,
+  })
+})
+
+Deno.test('runExtract leaves group_id out when no group matched', async () => {
+  const d = deps({ loadGroups: () => Promise.resolve([GROUP]) })
+  const result = await runExtract(PATH, 'work_expense', FINANCIAL_YEAR, d, MEMBER)
+
+  assertEquals(result.status, 200)
+  assertEquals('group_id' in (result.body as { fields: object }).fields, false)
+})
+
+Deno.test('runExtract looks up no groups for a donation or without a usable member', async () => {
+  for (
+    const [category, member] of [
+      ['donation', MEMBER],
+      ['work_expense', undefined],
+      ['work_expense', 'not-a-uuid'],
+    ]
+  ) {
+    const d = deps()
+    const result = await runExtract(PATH, category, FINANCIAL_YEAR, d, member)
+    assertEquals(result.status, 200)
+    assertEquals(d.calls, ['resolveHousehold', 'apiKey', 'downloadObject', 'extract'])
+  }
+})
+
+Deno.test('runExtract looks up no groups for a request rejected before the download', async () => {
+  const foreign = deps()
+  await runExtract('hh-2/d/r.pdf', 'work_expense', FINANCIAL_YEAR, foreign, MEMBER)
+  assertEquals(foreign.calls, ['resolveHousehold'])
+
+  const unconfigured = deps({ apiKey: () => Promise.resolve(null) })
+  await runExtract(PATH, 'work_expense', FINANCIAL_YEAR, unconfigured, MEMBER)
+  assertEquals(unconfigured.calls, ['resolveHousehold', 'apiKey'])
+})
+
+Deno.test('runExtract reads the receipt without a suggestion when the group lookup fails', async () => {
+  const offered: CandidateGroup[][] = []
+  const logged: unknown[][] = []
+  const original = console.error
+  console.error = (...args: unknown[]) => logged.push(args)
+  try {
+    const d = deps({
+      loadGroups: () => Promise.reject(new Error('timeout')),
+      extract: (_file, _apiKey, _category, _financialYear, groups) => {
+        offered.push(groups)
+        return Promise.resolve({ ok: true as const, fields: fields() })
+      },
+    })
+    const result = await runExtract(PATH, 'work_expense', FINANCIAL_YEAR, d, MEMBER)
+    assertEquals(result.status, 200)
+  } finally {
+    console.error = original
+  }
+  assertEquals(offered, [[]])
+  assertEquals(logged.length, 1)
 })

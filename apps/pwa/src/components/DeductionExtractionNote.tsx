@@ -1,19 +1,22 @@
 import { Alert, Group, Loader, Text } from '@mantine/core'
 import type { ExtractionState } from '../hooks/useDeductionAttachment'
+import type { PrefillSummary } from '../hooks/useDeductionFields'
 
 /**
  * What a successful read did, in one line. Every field it filled is already on
  * screen in the field it filled, so the note attributes the lot to the model
  * and asks for a check against the receipt rather than restating values the
- * member is looking at.
+ * member is looking at. A preselected group is attributed to the model too.
  */
-export function ReadFromReceipt({ filledNothing }: { filledNothing: boolean }) {
+export function ReadFromReceipt({ filledNothing, suggestedGroup = false }: PrefillSummary) {
   return (
     <Alert color="info" variant="light" p="xs" title="Read from the receipt">
       <Text size="xs">
         {filledNothing
-          ? 'Nothing on the receipt could be filled in for you.'
-          : 'The details below were extracted from the receipt by AI — check them against it before saving.'}
+          ? suggestedGroup
+            ? 'The group below was suggested from the receipt by AI — check it before saving.'
+            : 'Nothing on the receipt could be filled in for you.'
+          : `The details below were extracted from the receipt by AI${suggestedGroup ? ', which also suggested the group' : ''} — check them against it before saving.`}
       </Text>
     </Alert>
   )
@@ -72,5 +75,7 @@ export function ExtractionNote({ state }: { state: ExtractionState }) {
       </Alert>
     )
   }
-  return <ReadFromReceipt filledNothing={state.filledNothing} />
+  return (
+    <ReadFromReceipt filledNothing={state.filledNothing} suggestedGroup={state.suggestedGroup} />
+  )
 }

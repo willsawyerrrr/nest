@@ -8,6 +8,8 @@ struct OnDeviceRequest: Sendable {
     var financialYear: Int
     /// The expected kind of receipt; set for deductions only.
     var category: DeductionCategory?
+    /// The groups the receipt may belong to; set for deductions only.
+    var groups: [ReceiptGroup] = []
 }
 
 /// Why an on-device extractor gave no reading, in the terms the server path reports
@@ -94,13 +96,15 @@ struct OnDeviceExtraction<Extraction: Sendable>: Sendable {
     /// could not be fetched, or the extractor failed.
     func read(
         path: String, financialYear: Int, category: DeductionCategory? = nil,
+        groups: [ReceiptGroup] = [],
         download: @Sendable () async throws -> Data
     ) async -> OnDeviceResult<Extraction>? {
         guard let extractor = extractors.first, isEnabled(), isModelReady(), UploadRules.canExtract(path),
             let data = try? await download()
         else { return nil }
         let request = OnDeviceRequest(
-            name: path, data: data, financialYear: financialYear, category: category)
+            name: path, data: data, financialYear: financialYear, category: category,
+            groups: groups)
         do {
             return .read(try await extractor.extract(request))
         } catch OnDeviceExtractionError.notADocument(let reason) {

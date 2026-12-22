@@ -61,7 +61,11 @@ describe('useDeductionAttachment', () => {
     const [deductionId, uploaded] = upload.mock.calls[0]!
     expect(deductionId).toBe(result.current.deductionId)
     expect(uploaded).toBe(file)
-    expect(read).toHaveBeenCalledWith(`h1/${deductionId}/uuid-receipt.pdf`, 'work_expense')
+    expect(read).toHaveBeenCalledWith(
+      `h1/${deductionId}/uuid-receipt.pdf`,
+      'work_expense',
+      undefined,
+    )
     expect(onExtracted).toHaveBeenCalledWith(extraction)
     expect(result.current.state).toEqual({ status: 'read', ...summary })
     expect(result.current.path).toBe(`h1/${deductionId}/uuid-receipt.pdf`)
@@ -73,7 +77,7 @@ describe('useDeductionAttachment', () => {
 
     await act(async () => await result.current.addFile(receipt()))
 
-    expect(read).toHaveBeenCalledWith(expect.any(String), 'donation')
+    expect(read).toHaveBeenCalledWith(expect.any(String), 'donation', undefined)
   })
 
   it('mints one id for the form, so a replacement lands under the same prefix', async () => {

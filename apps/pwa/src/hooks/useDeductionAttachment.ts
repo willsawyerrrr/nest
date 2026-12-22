@@ -31,11 +31,13 @@ export interface DeductionAttachments {
   discard: (path: string) => Promise<void>
   /**
    * Reads an uploaded receipt through `deduction-extract` so the form can
-   * pre-fill, primed for the category's expected kind of document.
+   * pre-fill, primed for the category's expected kind of document. Given
+   * `memberId`, it also suggests one of that member's groups.
    */
   read: (
     path: string,
     category: DeductionCategory,
+    memberId?: string,
   ) => Promise<{ status: 'read'; extraction: DeductionExtraction } | ExtractionFailure>
 }
 
@@ -68,6 +70,8 @@ interface UseDeductionAttachmentOptions {
    * below), so a render that changes it before the read completes is not lost.
    */
   category: DeductionCategory
+  /** Whose groups the read may suggest one of; omitted, it suggests none. */
+  memberId?: string | undefined
   /** Applies a successful read to the form's fields, reporting what it did. */
   onExtracted: (extraction: DeductionExtraction) => PrefillSummary
 }
@@ -96,6 +100,7 @@ interface UseDeductionAttachmentOptions {
 export function useDeductionAttachment({
   attachments,
   category,
+  memberId,
   onExtracted,
 }: UseDeductionAttachmentOptions): UseDeductionAttachmentResult {
   const [deductionId] = useState(() => crypto.randomUUID())
@@ -168,7 +173,7 @@ export function useDeductionAttachment({
       }
 
       setState({ status: 'reading' })
-      const outcome = await attachments.read(stored, categoryRef.current)
+      const outcome = await attachments.read(stored, categoryRef.current, memberId)
       if (gone.current || pending.current !== stored) {
         return
       }
@@ -178,7 +183,7 @@ export function useDeductionAttachment({
       }
       setState({ status: 'read', ...extracted.current(outcome.extraction) })
     },
-    [attachments, deductionId],
+    [attachments, deductionId, memberId],
   )
 
   const removeFile = useCallback(async () => {

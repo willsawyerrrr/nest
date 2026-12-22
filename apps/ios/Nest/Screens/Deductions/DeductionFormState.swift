@@ -7,7 +7,7 @@ import Observation
 /// group decide the saved figures. The engine supplies the derived amounts.
 @MainActor @Observable
 final class DeductionFormState {
-    enum Field { case description, amount, date }
+    enum Field { case description, amount, date, group }
 
     let memberID: String
     let financialYear: Int
@@ -26,7 +26,7 @@ final class DeductionFormState {
     var distance: String
     var hours: String
     var workUse: String
-    var pickedGroupID: String?
+    private(set) var pickedGroupID: String?
     var figures: DeductionFigures = .zero
     /// The ledger transaction the form was opened from; saved with a new deduction.
     let transactionID: String?
@@ -62,6 +62,7 @@ final class DeductionFormState {
         pickedGroupID = groups.contains { $0.kind == "standard" && $0.id == start } ? start : nil
         // A receipt read never overwrites what the transaction supplied.
         if transaction != nil { claimed = [.description, .amount, .date] }
+        if let extraction { suggestGroup(extraction.groupID) }
     }
 
     static func todayISO(_ date: Date = Date()) -> String {
@@ -87,9 +88,10 @@ final class DeductionFormState {
     func setDescription(_ value: String) { description = value; claimed.insert(.description) }
     func setAmount(_ value: String) { amount = value; claimed.insert(.amount) }
     func setDate(_ value: String) { date = value; claimed.insert(.date) }
+    func setGroup(_ id: String?) { pickedGroupID = id; claimed.insert(.group) }
 
     /// Writes a read over the fields the member has left alone; returns whether it
-    /// filled in anything. A value the member typed is never replaced.
+    /// filled in anything besides the group. A value the member entered is never replaced.
     @discardableResult
     func prefill(_ extraction: DeductionExtraction) -> Bool {
         var filled = false
@@ -105,7 +107,22 @@ final class DeductionFormState {
             date = value
             filled = true
         }
+        suggestGroup(extraction.groupID)
         return filled
+    }
+
+    /// Selects the group a read suggested when it is one the form offers, and otherwise
+    /// clears an earlier read's. A group the member picked, None included, is never
+    /// replaced, nor is that of a form opened from a group or on a saved deduction.
+    private func suggestGroup(_ id: String?) {
+        guard adding, openedFrom == nil, !claimed.contains(.group) else { return }
+        let offered = !isDonation && standardGroups.contains { $0.id == id }
+        pickedGroupID = offered ? id : nil
+    }
+
+    /// Whether the selected group came from a read rather than the member.
+    var groupSuggested: Bool {
+        adding && openedFrom == nil && !isDonation && pickedGroupID != nil && !claimed.contains(.group)
     }
 
     // MARK: Derived

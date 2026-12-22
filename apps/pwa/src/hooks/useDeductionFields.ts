@@ -13,6 +13,8 @@ export interface DeductionFieldValues {
 export interface PrefillSummary {
   /** Whether the read filled in anything at all. */
   filledNothing: boolean
+  /** Whether the form's group was preselected from the read. */
+  suggestedGroup?: boolean | undefined
 }
 
 export interface DeductionFields {

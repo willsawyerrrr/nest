@@ -31,6 +31,10 @@ same queue to `TradeDocumentReview` (`BulkUploadPanel` with the trade drafts'
 A deduction batch is read for one kind at a time (work expense, donation receipt,
 tax agent invoice), the kind chosen on the Add deduction card before the files are
 picked; it primes `deduction-extract` and is each draft's starting category, still editable per draft.
+Each receipt is read for the member it was added to, so a draft other than a
+donation also opens with its Group picker on the existing group the receipt
+clearly belongs to, or None. To match one, the member's group names and their
+payments' descriptions and dates are sent to Anthropic with the receipt.
 
 ## Receipts shared from other iOS apps
 

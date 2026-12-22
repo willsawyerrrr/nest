@@ -94,7 +94,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   `list_breakdowns`, `list_member_allowances`, `list_temporary_items`,
   `list_pay_splits`), deduction tools (`list_deductions`, `add_deduction` on the amount, distance, and hours bases with snapshotted rates, `update_deduction`, `delete_deduction`, receipt attach and remove, and deduction-group CRUD with the donations group read-only), the trade tools `add_trade`, `update_trade`, `delete_trade` (prices in integer microdollars) and `create_trades_from_document` (upload to `receipts`, `trade-extract`, `create_trades_with_document`), and `create_deduction_from_document` (upload to
   `receipts`, `deduction-extract` prefill, `create_deduction_with_receipt`,
-  following the Uploads rules), the payslip tools `create_payslip`,
+  following the Uploads rules and filing it in the existing group the read matched), the payslip tools `create_payslip`,
   `update_payslip`, `delete_payslip`, `attach_payslip_document`,
   `remove_payslip_document`, and `create_payslip_from_document` (lines through
   `upsert_payslip_with_lines`, `payslip-extract` prefill, `payslips` bucket), the gift tracker's add / update / delete tools for
@@ -513,7 +513,15 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   under one and a payment can be moved or taken back out. The picker is offered wherever
   the group is a question — editing any deduction, or adding a standalone one —
   and withheld where it is already answered, namely adding a payment from a
-  group's own row, which is what that control means. Editing is a plain field
+  group's own row, which is what that control means. Reading a new non-donation's
+  receipt on the server also suggests a group: `deduction-extract`, given
+  `memberId`, sends Anthropic the names of that member's standard groups for the
+  year and the descriptions and dates of some of their payments along with the
+  receipt, and returns `group_id` only when the receipt clearly belongs to one. An
+  on-device read matches among the same groups on the device, sending nothing. The
+  picker preselects it for the member to confirm, never over a choice they made
+  (None included); no clear match is no group, and no group is ever created. A form
+  opened from a group asks for no suggestion. Editing is a plain field
   update rather than `create_deduction_with_receipt`, so the group it writes
   cannot be dropped the way the add path's was.
   **A donation is grouped automatically, into a group of donations alone.** A

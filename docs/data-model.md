@@ -432,6 +432,11 @@ and so without the trigger.
     update, so nothing passes through `create_deduction_with_receipt`. On an edit
     the picker sits behind the form's "More details" toggle, open from the start
     only when the deduction is already in a standard group.
+  - Reading a new non-donation's receipt on the server can preselect the picker.
+    `deduction-extract` reads the member's `standard` groups for the year and
+    their payments' `description` and `deduction_date`, sends them to Anthropic
+    with the receipt, and names a group only on a clear match. Nothing is filed
+    until the member saves, and no group is created.
   - The Deductions tab also files by drag and drop (`@dnd-kit`, pointer and
     touch; the Group picker stays the keyboard path). A payment's grip handle
     drags it onto a group to file it, onto another group to move it, or onto the

@@ -148,7 +148,7 @@ function MemberDeductions({
   // A second confirm dialog for a deduction's receipt; the deduction's own
   // delete is owned by the EditableList. Only one is ever open at a time.
   const { confirm, modal } = useConfirmDelete()
-  const queue = useDeductionReceiptQueue(attachments)
+  const queue = useDeductionReceiptQueue(attachments, member.id)
   // A receipt shared from another app is a work expense to start with, as the
   // Add card's kind defaults to; each draft's category stays editable.
   useSharedFiles(receivesSharedFiles, (files) => queue.add(files, 'work_expense'))

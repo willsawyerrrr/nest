@@ -828,7 +828,7 @@ describe('DeductionsScreen shared files', () => {
 
     await waitFor(() => expect(upload).toHaveBeenCalledTimes(1))
     expect(upload.mock.calls[0]![1].name).toBe('shared.pdf')
-    expect(attachments.read).toHaveBeenCalledWith('h1/new/uuid-shared.pdf', 'work_expense')
+    expect(attachments.read).toHaveBeenCalledWith('h1/new/uuid-shared.pdf', 'work_expense', 'm1')
     expect(postMessage).toHaveBeenCalledWith({ type: 'queued', ids: ['s1'] })
   })
 

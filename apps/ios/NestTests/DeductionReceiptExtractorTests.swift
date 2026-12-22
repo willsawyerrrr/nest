@@ -79,6 +79,115 @@ import UniformTypeIdentifiers
         #expect(result == nil)
     }
 
+    /// Only the second is plausible for `ReceiptCheckTests.receipt`.
+    private let groups = [
+        ReceiptGroup(id: "g1", name: "Melbourne trip"),
+        ReceiptGroup(
+            id: "g2", name: "Stationery",
+            payments: [.init(description: "Officeworks", date: "2025-07-01")]),
+    ]
+
+    private func matched(
+        category: DeductionCategory = .workExpense, groups: [ReceiptGroup]? = nil,
+        choose: @escaping @Sendable (ReceiptGroupPrompt) async throws -> Int
+    ) async throws -> DeductionExtraction {
+        var extractor = extractor(model: good)
+        extractor.chooseGroup = choose
+        var request = request(category: category)
+        request.groups = groups ?? self.groups
+        return try await extractor.extract(request)
+    }
+
+    private var ungrouped: DeductionExtraction {
+        DeductionExtraction(
+            description: "Officeworks", deductionDate: "2025-07-06", amountCents: 112450)
+    }
+
+    @Test func theChosenGroupIsAddedToTheReading() async throws {
+        var expected = ungrouped
+        expected.groupID = "g2"
+        let result = try await matched { prompt in
+            #expect(!prompt.request.contains("Melbourne"))
+            return 1
+        }
+        #expect(result == expected)
+    }
+
+    @Test(arguments: [0, -1, 2, Int.max, Int.min])
+    func noChoiceOrAnUnknownNumberIsNoGroup(number: Int) async throws {
+        #expect(try await matched { _ in number } == ungrouped)
+    }
+
+    @Test func aFailedMatchLeavesTheReadingAsItIs() async throws {
+        #expect(try await matched { _ in throw Boom() } == ungrouped)
+        #expect(try await matched { _ in throw ReceiptReadError.tooLong } == ungrouped)
+    }
+
+    @Test func noGroupIsAskedForWithoutAPlausibleOneOrOnADonation() async throws {
+        let asked: @Sendable (ReceiptGroupPrompt) async throws -> Int = { _ in
+            Issue.record("asked for a group")
+            return 1
+        }
+        #expect(try await matched(groups: [], choose: asked) == ungrouped)
+        #expect(try await matched(groups: [groups[0]], choose: asked) == ungrouped)
+        #expect(try await matched(category: .donation, choose: asked) == ungrouped)
+    }
+
+    @Test func groupsNeverChangeTheReceiptPrompt() async throws {
+        for groups in [[], groups] {
+            var extractor = extractor(model: good)
+            let raw = good
+            extractor.generate = { prompt in
+                #expect(
+                    prompt
+                        == ReceiptPrompt(category: .workExpense, document: ReceiptCheckTests.receipt))
+                return raw
+            }
+            extractor.chooseGroup = { _ in 0 }
+            var request = request()
+            request.groups = groups
+            _ = try await extractor.extract(request)
+        }
+    }
+
+    @Test func theGroupPromptNumbersEachGroupWithItsPayments() {
+        let prompt = ReceiptGroupPrompt(
+            extraction: ungrouped, document: "Total $1,124.50",
+            groups: groups + [ReceiptGroup(id: "g3", name: "Two\nlines")])
+        #expect(prompt.request.contains("Merchant: Officeworks\nDate: 2025-07-06"))
+        #expect(prompt.request.contains("\n1. Melbourne trip (no payments yet)"))
+        #expect(prompt.request.contains("\n0. No group\n"))
+        #expect(prompt.request.contains("\n2. Stationery (payments: Officeworks on 2025-07-01)"))
+        #expect(prompt.request.contains("\n3. Two lines (no payments yet)"))
+        #expect(!prompt.request.contains("g1"))
+    }
+
+    @Test func onlyGroupsTheReceiptPointsToArePlausible() {
+        func plausible(_ group: ReceiptGroup, _ merchant: String?, _ document: String = "") -> Bool {
+            !ReceiptGroupCheck.plausible([group], merchant: merchant, document: document).isEmpty
+        }
+        func paid(_ description: String) -> ReceiptGroup {
+            ReceiptGroup(id: "g", name: "x", payments: [.init(description: description, date: "2026-08-01")])
+        }
+        #expect(plausible(paid("Adobe Systems"), "ADOBE SYSTEMS SOFTWARE IRELAND LTD"))
+        #expect(plausible(paid("JB HiFi"), "JB Hi-Fi"))
+        #expect(!plausible(paid("Adobe Systems Pty Ltd"), "Figma Systems Pty Ltd"))
+        #expect(!plausible(paid("Adobe"), nil, "Adobe"))
+        #expect(plausible(ReceiptGroup(id: "g", name: "Melbourne trip"), nil, "Collins St MELBOURNE"))
+        #expect(!plausible(ReceiptGroup(id: "g", name: "Phone bill 2026"), "Optus", "Phone bill 2026"))
+    }
+
+    @Test func groupsThatDoNotFitTheContextWindowAreNotAskedAbout() {
+        let document = String(repeating: "x", count: 20_000)
+        #expect(
+            ReceiptGroupPrompt(extraction: ungrouped, document: document, groups: groups)
+                .fits(contextSize: 4096))
+        let many = (1...400).map { ReceiptGroup(id: "\($0)", name: String(repeating: "n", count: 80)) }
+        #expect(
+            !ReceiptGroupPrompt(extraction: ungrouped, document: "", groups: many)
+                .fits(contextSize: 8192))
+    }
+
     @Test func theCategoryShapesThePrompt() {
         let donation = ReceiptPrompt(category: .donation, document: "d")
         #expect(donation.instructions.contains("deductible gift recipient"))

@@ -8,7 +8,6 @@ import {
   FileInput,
   Group,
   NumberInput,
-  Select,
   Stack,
   Text,
   TextInput,
@@ -22,6 +21,7 @@ import {
   type DeductionAttachments,
 } from '../hooks/useDeductionAttachment'
 import { useDeductionFields } from '../hooks/useDeductionFields'
+import { useDeductionGroupChoice } from '../hooks/useDeductionGroupChoice'
 import type { DeductionGroupRow } from '../hooks/useDeductionGroups'
 import type { DeductionReceiptRow } from '../hooks/useDeductionReceipts'
 import type { DeductionCategory, DeductionRow, DeductionSubmission } from '../hooks/useDeductions'
@@ -42,6 +42,7 @@ import type { TransactionDeductionDraft } from '../lib/transactionDeduction'
 import { prepareUpload } from '../lib/uploadFile'
 import { ConditionalDropArea } from './ConditionalDropArea'
 import { ExtractionNote, ReadFromReceipt } from './DeductionExtractionNote'
+import { DeductionGroupPicker } from './DeductionGroupPicker'
 import { EnumSegmentedControl } from './EnumSelect'
 import { FormShell } from './FormShell'
 import { MoneyInput } from './MoneyInput'
@@ -112,15 +113,6 @@ const CATEGORY_OPTIONS: { value: DeductionCategory; label: string }[] = [
 ]
 
 /**
- * The group picker's "no group" option. A Select's value is a
- * string, and null is what the column holds, so standing on its own needs an
- * option of its own — leaving it to the placeholder would make clearing the
- * picker the only way back out, which nothing on screen says is possible. No
- * group id can collide: they are uuids.
- */
-const NO_GROUP = 'none'
-
-/**
  * Presentational add/edit form for a single deduction, tagged to the member the
  * section belongs to.
  *
@@ -172,6 +164,10 @@ const NO_GROUP = 'none'
  * group for the year, and it can sit in no other. A donation therefore has no
  * group picker, and the picker lists only the member's standard groups, since a
  * donations group holds donations alone.
+ *
+ * Reading a receipt may also suggest which of those groups it belongs to, which
+ * the picker preselects until the member chooses for themselves, None included.
+ * A form opened from a group asks for no suggestion.
  *
  * A **work expense** is entered on an **amount** basis (a dollar figure, typed
  * directly), a **distance** basis (kilometres travelled for a work-related car
@@ -280,10 +276,10 @@ export function DeductionForm({
   // Otherwise the picker starts wherever the deduction already sits, a
   // donations group reading as no group (it is not offered, and a donation
   // leaving it for another category stands alone).
-  const [pickedGroupId, setPickedGroupId] = useState<string | null>(() => {
-    const start = groupId ?? initial?.group_id ?? null
-    return standardGroups.some((group) => group.id === start) ? start : null
-  })
+  const group = useDeductionGroupChoice(
+    standardGroups,
+    groupId ?? initial?.group_id ?? draft?.extraction?.groupId,
+  )
   const [distanceKm, setDistanceKm] = useState<number | string>(
     toNumericValue(initial?.distance_km),
   )
@@ -311,7 +307,12 @@ export function DeductionForm({
   const receipts = useDeductionAttachment({
     attachments,
     category,
-    onExtracted: (extraction) => fields.prefill(extraction),
+    memberId: groupId === undefined ? member.id : undefined,
+    onExtracted: (extraction) => ({
+      ...fields.prefill(extraction),
+      suggestedGroup:
+        groupId === undefined && category !== 'donation' && group.suggest(extraction.groupId),
+    }),
   })
 
   const { values } = fields
@@ -420,7 +421,7 @@ export function DeductionForm({
         basis: effectiveBasis,
         distance_km: isDistance ? derivedNumber : null,
         work_from_home_hours: isHours ? derivedNumber : null,
-        group_id: isDonation ? null : (groupId ?? pickedGroupId),
+        group_id: isDonation ? null : (groupId ?? group.groupId),
         category,
         // Pinned at 100% wherever it cannot be apportioned, regardless of
         // whatever the percentage field last held from an earlier
@@ -467,7 +468,10 @@ export function DeductionForm({
       {draft && (
         <Stack gap={6}>
           {draft.extraction !== null && (
-            <ReadFromReceipt filledNothing={Object.keys(draft.extraction.fields).length === 0} />
+            <ReadFromReceipt
+              filledNothing={Object.keys(draft.extraction.fields).length === 0}
+              suggestedGroup={!isDonation && group.offers(draft.extraction.groupId)}
+            />
           )}
         </Stack>
       )}
@@ -627,20 +631,10 @@ export function DeductionForm({
                 />
               )}
               {showGroupPicker && (
-                <Select
-                  label="Group"
-                  size="sm"
-                  description="File this under a group, or leave it on its own."
-                  allowDeselect={false}
-                  data={[
-                    { value: NO_GROUP, label: 'None' },
-                    ...standardGroups.map((group) => ({ value: group.id, label: group.name })),
-                  ]}
-                  value={pickedGroupId ?? NO_GROUP}
-                  onChange={(value) =>
-                    setPickedGroupId(value === null || value === NO_GROUP ? null : value)
-                  }
-                  style={{ flex: '1 1 12rem' }}
+                <DeductionGroupPicker
+                  groups={standardGroups}
+                  value={group.groupId}
+                  onPick={group.pick}
                 />
               )}
             </Group>

@@ -258,10 +258,14 @@ which can differ from the Summary by that interest.
    `<household_id>/<deduction_id>/<uuid>-<name>` under a minted id.
 3. Unless `description`, `amount_cents`, and `deduction_date` are all given,
    calls `deduction-extract` (primed with the category) to fill the rest.
-   Given values always win.
+   Given values always win. For anything but a donation, the member's group names
+   and their payments' descriptions and dates are sent to Anthropic with the
+   document, to match it to one of those groups.
 4. Writes the deduction and its receipt in one transaction with
    `create_deduction_with_receipt`. The financial year is the one the date
-   falls in.
+   falls in. A matched group is saved with it and returned as `group_id` and
+   `group`, unless that year is not the group's; both are null otherwise, and
+   whenever nothing was read. `update_deduction` changes it.
 
 MCP document tools always read on the server (Claude); the on-device path is
 native-app only. Values read from the document are AI-extracted and should be checked against

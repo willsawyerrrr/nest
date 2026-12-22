@@ -6,8 +6,10 @@ struct DeductionExtraction: Equatable, Sendable {
     var description: String?
     var deductionDate: String?
     var amountCents: Int?
+    /// The member's group the receipt clearly belongs to, for them to confirm.
+    var groupID: String?
 
-    /// Whether the read gave nothing to fill in.
+    /// Whether the read gave nothing to fill in; a group alone does not count.
     var isEmpty: Bool { description == nil && deductionDate == nil && amountCents == nil }
 }
 
@@ -55,6 +57,7 @@ enum DeductionExtractor {
         if let cents = fields["amount_cents"] as? NSNumber, !(cents is Bool), cents.doubleValue >= 0 {
             extraction.amountCents = cents.intValue
         }
+        extraction.groupID = fields["group_id"] as? String
         return extraction
     }
 

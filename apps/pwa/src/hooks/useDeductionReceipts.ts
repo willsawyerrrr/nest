@@ -60,8 +60,14 @@ export interface UseDeductionReceiptsResult {
    * pre-fill. `category` primes the model for the kind of document that
    * category expects — a purchase receipt/invoice for `work_expense`, a
    * donation tax receipt for `donation`, an invoice for `tax_agent_fees`.
+   * Given `memberId`, the read also suggests which of that member's groups the
+   * receipt belongs to.
    */
-  extract: (path: string, category: DeductionCategory) => Promise<ExtractionOutcome>
+  extract: (
+    path: string,
+    category: DeductionCategory,
+    memberId?: string,
+  ) => Promise<ExtractionOutcome>
 }
 
 /** How long a receipt's signed URL stays valid, in seconds (one hour). */
@@ -137,10 +143,14 @@ export function useDeductionReceipts(financialYearArg?: number): UseDeductionRec
   const uploadPending = uploadFile
 
   const extract = useCallback(
-    async (path: string, category: DeductionCategory): Promise<ExtractionOutcome> => {
+    async (
+      path: string,
+      category: DeductionCategory,
+      memberId?: string,
+    ): Promise<ExtractionOutcome> => {
       const { data, error, response } = await supabase.functions.invoke<unknown>(
         'deduction-extract',
-        { body: { path, category, financialYear } },
+        { body: { path, category, financialYear, ...(memberId !== undefined && { memberId }) } },
       )
       if (error) {
         // A non-2xx carries the function's own specific message as JSON; a

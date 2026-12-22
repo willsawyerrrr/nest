@@ -473,7 +473,7 @@ export function createServer(ctx: NestContext, transport: 'stdio' | 'http' = 'st
   )
 
   const readingNote =
-    'is stored as the deduction receipt and, if readable (PDF, JPEG, PNG, GIF, WebP), read by AI to fill any of description, amount_cents (integer cents) and deduction_date (YYYY-MM-DD) that are not given. Given values override read ones; read values should be checked against the document.'
+    'is stored as the deduction receipt and, if readable (PDF, JPEG, PNG, GIF, WebP), read by AI to fill any of description, amount_cents (integer cents) and deduction_date (YYYY-MM-DD) that are not given. Given values override read ones; read values should be checked against the document. A read also files the deduction in the existing group it clearly belongs to, if any, returned as group_id and group; change it with update_deduction.'
   if (transport === 'stdio') {
     server.registerTool(
       'create_deduction_from_document',

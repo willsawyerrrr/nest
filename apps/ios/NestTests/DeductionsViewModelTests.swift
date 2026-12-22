@@ -235,6 +235,67 @@ private enum Fixtures {
         #expect(queue.items.count == 1)
         #expect(queue.items.first?.file.name == "receipt.pdf")
         #expect(model.ledger.category(forID: queue.items[0].id) == .workExpense)
+        while queue.items.first?.status == .queued || queue.items.first?.status == .reading {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(try memberRead(server) == "m1")
+    }
+
+    /// The `memberId` the last server read named.
+    private func memberRead(_ server: Server) throws -> String? {
+        let call = try #require(
+            server.requests.last { $0.url!.path.hasSuffix("functions/v1/deduction-extract") })
+        let body = try JSONSerialization.jsonObject(with: try #require(call.httpBody))
+        return (body as? [String: Any])?["memberId"] as? String
+    }
+
+    @Test func aSingleReceiptsReadNamesTheFormsMemberUnlessItsGroupIsSettled() async throws {
+        let server = Server()
+        let model = model(makeData(server, directory: directory()))
+        await model.load()
+        _ = await model.attachmentHandlers(suggestingFor: "m2").read("h/r/a.pdf", .workExpense)
+        #expect(try memberRead(server) == "m2")
+        _ = await model.attachmentHandlers(suggestingFor: nil).read("h/r/a.pdf", .workExpense)
+        #expect(try memberRead(server) == nil)
+    }
+}
+
+@Suite struct ReceiptGroupTests {
+    private func rows<Row: Decodable>(_ json: String) throws -> [Row] {
+        try JSONDecoder().decode([Row].self, from: Data(json.utf8))
+    }
+
+    private func group(_ id: String, member: String = "m1", kind: String = "standard") throws
+        -> [DeductionGroup]
+    {
+        try rows(
+            Fixtures.group.replacingOccurrences(of: "\"g1\"", with: "\"\(id)\"")
+                .replacingOccurrences(of: "\"m1\"", with: "\"\(member)\"")
+                .replacingOccurrences(of: "\"standard\"", with: "\"\(kind)\""))
+    }
+
+    private func payment(_ description: String, _ date: String) throws -> [Deduction] {
+        try rows(
+            Fixtures.deduction.replacingOccurrences(of: "Laptop", with: description)
+                .replacingOccurrences(of: "2026-08-01", with: date)
+                .replacingOccurrences(of: "\"group_id\":null", with: "\"group_id\":\"g1\""))
+    }
+
+    @Test func offersTheMembersStandardGroupsWithTheirLatestDistinctPayments() throws {
+        var all = DeductionsRows()
+        all.groups =
+            try group("g1") + group("g2") + group("g3", member: "m2")
+            + group("g4", kind: "donations")
+        all.deductions = try (1...7).flatMap { try payment("Shop \($0)", "2026-08-0\($0)") }
+            + payment("SHOP 7", "2026-07-02")
+        let candidates = ReceiptGroup.candidates(in: all, memberID: "m1")
+        #expect(candidates.map(\.id) == ["g1", "g2"])
+        #expect(
+            candidates[0].payments.map(\.description)
+                == ["Shop 7", "Shop 6", "Shop 5", "Shop 4", "Shop 3"])
+        #expect(candidates[0].payments[0].date == "2026-08-07")
+        #expect(candidates[1].payments.isEmpty)
+        #expect(ReceiptGroup.candidates(in: all, memberID: "m3").isEmpty)
     }
 }
 
@@ -348,6 +409,102 @@ private enum Fixtures {
         #expect(!state.prefill(DeductionExtraction()))
     }
 
+    private func group(_ id: String, kind: String = "standard") throws -> DeductionGroup {
+        try JSONDecoder().decode(
+            DeductionGroup.self,
+            from: Data(
+                Fixtures.group.dropFirst().dropLast()
+                    .replacingOccurrences(of: "\"g1\"", with: "\"\(id)\"")
+                    .replacingOccurrences(of: "\"standard\"", with: "\"\(kind)\"").utf8))
+    }
+
+    private func groupedForm(
+        openedFrom: DeductionGroup? = nil, category: DeductionCategory? = nil,
+        extraction: DeductionExtraction? = nil, transaction: TransactionDeductionDraft? = nil
+    ) throws -> DeductionFormState {
+        DeductionFormState(
+            memberID: "m1", financialYear: 2027, openedFrom: openedFrom,
+            groups: [try group("g1"), try group("g2"), try group("gd", kind: "donations")],
+            category: category, extraction: extraction, transaction: transaction,
+            today: "2026-08-01")
+    }
+
+    @Test func aReadPreselectsAnOfferedGroupWithoutCountingAsAFilledField() throws {
+        let state = try groupedForm()
+        #expect(!state.prefill(DeductionExtraction(groupID: "g1")))
+        #expect(state.pickedGroupID == "g1")
+        #expect(state.groupSuggested)
+        #expect(state.write().groupID == "g1")
+        #expect(DeductionExtraction(groupID: "g1").isEmpty)
+    }
+
+    @Test func aGroupTheFormDoesNotOfferIsIgnored() throws {
+        for id in ["elsewhere", "gd"] {
+            let state = try groupedForm()
+            state.prefill(DeductionExtraction(groupID: id))
+            #expect(state.pickedGroupID == nil)
+            #expect(try groupedForm(extraction: DeductionExtraction(groupID: id)).pickedGroupID == nil)
+        }
+    }
+
+    @Test func aReadNeverReplacesTheGroupTheMemberPickedNoneIncluded() throws {
+        for picked in ["g2", nil] {
+            let state = try groupedForm()
+            state.setGroup(picked)
+            state.prefill(DeductionExtraction(groupID: "g1"))
+            #expect(state.pickedGroupID == picked)
+            #expect(!state.groupSuggested)
+        }
+    }
+
+    @Test func aReplacementReceiptClearsOnlyASuggestedGroup() throws {
+        let state = try groupedForm()
+        state.prefill(DeductionExtraction(groupID: "g1"))
+        state.prefill(DeductionExtraction(description: "Read"))
+        #expect(state.pickedGroupID == nil)
+        state.prefill(DeductionExtraction(groupID: "g1"))
+        state.setGroup("g1")
+        state.prefill(DeductionExtraction(description: "Read"))
+        #expect(state.pickedGroupID == "g1")
+    }
+
+    @Test func aQueuedDraftOpensOnItsSuggestedGroup() throws {
+        let extraction = DeductionExtraction(description: "Pens", groupID: "g2")
+        #expect(try groupedForm(extraction: extraction).pickedGroupID == "g2")
+        let donation = try groupedForm(category: .donation, extraction: extraction)
+        #expect(donation.pickedGroupID == nil)
+    }
+
+    @Test func aFormOpenedFromAGroupKeepsIt() throws {
+        let state = try groupedForm(openedFrom: try group("g2"))
+        state.prefill(DeductionExtraction(groupID: "g1"))
+        #expect(state.pickedGroupID == "g2")
+        #expect(!state.groupSuggested)
+        #expect(state.write().groupID == "g2")
+    }
+
+    @Test func aDonationTakesNoSuggestion() throws {
+        let state = try groupedForm(category: .donation)
+        state.prefill(DeductionExtraction(groupID: "g1"))
+        #expect(state.pickedGroupID == nil)
+        #expect(state.write().groupID == nil)
+    }
+
+    @Test func aFormFromATransactionTakesTheSuggestion() throws {
+        let state = try groupedForm(
+            transaction: TransactionDeductionDraft(
+                transactionID: "t1", description: "Bunnings", amountCents: 4_250, date: "2026-11-20"))
+        #expect(!state.prefill(DeductionExtraction(description: "Read", groupID: "g1")))
+        #expect(state.description == "Bunnings")
+        #expect(state.pickedGroupID == "g1")
+    }
+
+    @Test func theReadNoteOwnsUpToASuggestedGroup() {
+        #expect(ReadNote.text(filledNothing: true, groupSuggested: true).hasPrefix("The group below"))
+        #expect(ReadNote.text(filledNothing: false, groupSuggested: true).contains("suggested the group"))
+        #expect(!ReadNote.text(filledNothing: false, groupSuggested: false).contains("group"))
+    }
+
     @Test func aDollarWorkExpenseApportionsByWorkUse() {
         let state = form()
         state.setAmount("1000")
@@ -415,6 +572,9 @@ private enum Fixtures {
             DeductionExtractor.read(body)
                 == DeductionExtraction(
                     description: "Pens", deductionDate: "2026-08-01", amountCents: 1_250))
+        #expect(
+            DeductionExtractor.read(Data(#"{"model":"m","fields":{"group_id":"g1"}}"#.utf8))
+                == DeductionExtraction(groupID: "g1"))
         #expect(DeductionExtractor.read(Data(#"{"fields":{}}"#.utf8)) == nil)
         #expect(DeductionExtractor.read(Data(#"{"model":"m","fields":{"amount_cents":-1}}"#.utf8))?.isEmpty == true)
     }

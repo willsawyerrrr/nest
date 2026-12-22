@@ -527,7 +527,7 @@ describe('DeductionForm receipt extraction', () => {
     // The receipt was stored before it was read, so the save carries the same
     // storage path the deduction id is filed under.
     expect(submission.receiptPath).toBe(`h1/${submission.id}/uuid-receipt.pdf`)
-    expect(read).toHaveBeenCalledWith(submission.receiptPath, 'work_expense')
+    expect(read).toHaveBeenCalledWith(submission.receiptPath, 'work_expense', 'm1')
   })
 
   it('says the details were extracted and asks for a check, without restating them', async () => {
@@ -695,7 +695,11 @@ describe('DeductionForm receipt extraction', () => {
 
     expect(discard).toHaveBeenCalledWith(first)
     expect(read).toHaveBeenCalledTimes(2)
-    expect(read).toHaveBeenLastCalledWith(expect.stringContaining('second.pdf'), 'work_expense')
+    expect(read).toHaveBeenLastCalledWith(
+      expect.stringContaining('second.pdf'),
+      'work_expense',
+      'm1',
+    )
     expect(screen.getAllByText('Receipt attached')).toHaveLength(1)
   })
 
@@ -1215,7 +1219,7 @@ describe('DeductionForm category', () => {
     await user.click(screen.getByText('Donation'))
     await attach(user)
 
-    expect(read).toHaveBeenCalledWith(expect.any(String), 'donation')
+    expect(read).toHaveBeenCalledWith(expect.any(String), 'donation', 'm1')
   })
 
   it('keeps an existing deduction on its category, with no control to change it', async () => {
@@ -1623,5 +1627,158 @@ describe('DeductionForm receipt-first start', () => {
 
     await screen.findByLabelText(/description/i)
     expect(upload).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('DeductionForm suggested group', () => {
+  const groups = [
+    makeGroup({ id: 'g1', name: 'Adobe Creative Cloud' }),
+    makeGroup({ id: 'g2', name: 'Sydney trip' }),
+    makeGroup({ id: 'gd', name: 'Donations', kind: 'donations' }),
+  ]
+  const suggesting = (groupId?: string): ExtractionOutcome => ({
+    status: 'read',
+    extraction: { ...extraction(), ...(groupId !== undefined && { groupId }) },
+  })
+  function renderForm(props: Partial<ComponentProps<typeof DeductionForm>> = {}) {
+    const onSubmit = vi.fn()
+    render(
+      <DeductionForm
+        member={member}
+        attachments={attachments}
+        financialYear={2027}
+        groups={groups}
+        onSubmit={onSubmit}
+        {...props}
+      />,
+    )
+    return { onSubmit, user: userEvent.setup({ delay: null }) }
+  }
+  const picker = () => screen.getByRole('combobox', { name: 'Group' })
+  const pick = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    await user.click(picker())
+    await user.click(await screen.findByRole('option', { name }))
+  }
+
+  it('preselects the suggested group and saves it', async () => {
+    read.mockResolvedValue(suggesting('g2'))
+    const { onSubmit, user } = renderForm()
+    await attach(user)
+
+    expect(read).toHaveBeenCalledWith(expect.any(String), 'work_expense', 'm1')
+    expect(picker()).toHaveValue('Sydney trip')
+    expect(screen.getByText(/by AI, which also suggested the group/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /add deduction/i }))
+    await waitFor(() => expect(submitted(onSubmit).input.group_id).toBe('g2'))
+  })
+
+  it.each([
+    ['no group', undefined],
+    ['a group that is not offered', 'elsewhere'],
+    ['the donations group', 'gd'],
+  ])('leaves the picker on None for %s', async (_, groupId) => {
+    read.mockResolvedValue(suggesting(groupId))
+    const { user } = renderForm()
+    await attach(user)
+
+    expect(picker()).toHaveValue('None')
+    expect(screen.queryByText(/suggested the group/i)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['another group', 'Adobe Creative Cloud'],
+    ['None', 'None'],
+  ])('keeps %s picked while the read was running', async (_, name) => {
+    let finishRead!: (outcome: ExtractionOutcome) => void
+    read.mockReturnValue(
+      new Promise<ExtractionOutcome>((resolve) => {
+        finishRead = resolve
+      }),
+    )
+    const { user } = renderForm()
+    await user.click(screen.getByRole('button', { name: /enter details manually/i }))
+    await user.upload(filePicker(), new File(['x'], 'r.pdf', { type: 'application/pdf' }))
+    await screen.findByText('Reading the receipt…')
+    await pick(user, name)
+    finishRead(suggesting('g2'))
+
+    await waitFor(() => expect(screen.getByLabelText(/description/i)).toHaveValue('Officeworks'))
+    expect(picker()).toHaveValue(name)
+    expect(screen.queryByText(/suggested the group/i)).not.toBeInTheDocument()
+  })
+
+  it('clears a suggested group when the replacement receipt matches none', async () => {
+    read.mockResolvedValueOnce(suggesting('g2')).mockResolvedValueOnce(suggesting())
+    const { user } = renderForm()
+    await attach(user)
+    expect(picker()).toHaveValue('Sydney trip')
+    await attach(user, 'second.pdf')
+
+    await waitFor(() => expect(picker()).toHaveValue('None'))
+  })
+
+  it('keeps the suggested group, like the other fields, when the receipt is removed', async () => {
+    read.mockResolvedValue(suggesting('g2'))
+    const { user } = renderForm()
+    await attach(user)
+    await user.click(screen.getByRole('button', { name: /remove receipt/i }))
+
+    expect(screen.getByLabelText(/description/i)).toHaveValue('Officeworks')
+    expect(picker()).toHaveValue('Sydney trip')
+  })
+
+  it('takes the suggestion on a form opened from a transaction, saying what it did', async () => {
+    read.mockResolvedValue(suggesting('g2'))
+    const { user } = renderForm({
+      transaction: {
+        transactionId: 't1',
+        description: 'QANTAS',
+        amountCents: 300_00,
+        deductionDate: '2026-08-01',
+        financialYear: 2027,
+      },
+    })
+    await attach(user)
+
+    expect(screen.getByLabelText(/description/i)).toHaveValue('QANTAS')
+    expect(picker()).toHaveValue('Sydney trip')
+    expect(screen.getByText(/the group below was suggested/i)).toBeInTheDocument()
+  })
+
+  it('asks for no suggestion from inside a group, and ignores one', async () => {
+    read.mockResolvedValue(suggesting('g2'))
+    const { onSubmit, user } = renderForm({ groupId: 'g1' })
+    await attach(user)
+
+    expect(read).toHaveBeenCalledWith(expect.any(String), 'work_expense', undefined)
+    await user.click(screen.getByRole('button', { name: /add payment/i }))
+    await waitFor(() => expect(submitted(onSubmit).input.group_id).toBe('g1'))
+  })
+
+  it('ignores a suggestion for a donation', async () => {
+    read.mockResolvedValue(suggesting('g2'))
+    const { onSubmit, user } = renderForm()
+    await user.click(screen.getByText('Donation'))
+    await attach(user)
+
+    expect(screen.queryByText(/suggested the group/i)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /add deduction/i }))
+    await waitFor(() => expect(submitted(onSubmit).input.group_id).toBeNull())
+  })
+
+  it('opens a bulk draft on its suggested group', async () => {
+    const { onSubmit, user } = renderForm({
+      draft: {
+        id: 'd9',
+        path: 'h1/d9/r.pdf',
+        extraction: { ...extraction(), groupId: 'g2' },
+        category: 'work_expense',
+      },
+    })
+
+    expect(picker()).toHaveValue('Sydney trip')
+    expect(screen.getByText(/which also suggested the group/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /add deduction/i }))
+    await waitFor(() => expect(submitted(onSubmit).input.group_id).toBe('g2'))
   })
 })

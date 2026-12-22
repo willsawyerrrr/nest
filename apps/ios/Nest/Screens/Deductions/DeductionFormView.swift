@@ -94,7 +94,7 @@ struct DeductionFormView: View {
                     selection: $form.category)
             }
             if let draft, let extraction = draft.extraction {
-                ReadNote(filledNothing: extraction.isEmpty)
+                ReadNote(filledNothing: extraction.isEmpty, groupSuggested: form.groupSuggested)
             }
             if form.adding && draft == nil { receiptPrompt }
             if showFields { fields }
@@ -137,7 +137,9 @@ struct DeductionFormView: View {
                     : "\(onAddFiles != nil ? "Add a receipt or several, or drop them here. " : "")We'll read the details for you to check — no typing needed. Any file, up to 25 MB.",
                 placeholder: onAddFiles != nil ? "Attach a receipt or several" : "Attach a receipt",
                 multiple: onAddFiles != nil, disabled: receiptBusy, onFiles: handleFiles)
-            if let attachment { DeductionExtractionNote(state: attachment.state) }
+            if let attachment {
+                DeductionExtractionNote(state: attachment.state, groupSuggested: form.groupSuggested)
+            }
             if attachment?.path != nil {
                 HStack {
                     Text("Receipt attached").font(.system(size: 12)).foregroundStyle(NestColor.text)
@@ -255,7 +257,8 @@ struct DeductionFormView: View {
                         label: "Group",
                         description: "File this under a group, or leave it on its own.",
                         options: groupOptions,
-                        selection: $form.pickedGroupID)
+                        selection: Binding(
+                            get: { form.pickedGroupID }, set: { form.setGroup($0) }))
                 }
             }
         }
@@ -340,17 +343,28 @@ struct DeductionFormView: View {
     }
 }
 
-/// The note under the receipt input saying a read filled the fields.
+/// The note under the receipt input saying what a read filled in or suggested.
 struct ReadNote: View {
     let filledNothing: Bool
+    var groupSuggested = false
 
     var body: some View {
         Callout(
             tone: .info, title: "Read from the receipt",
-            text: filledNothing
-                ? "Nothing on the receipt could be filled in for you."
-                : "The details below were extracted from the receipt by AI — check them against it before saving."
-        )
+            text: Self.text(filledNothing: filledNothing, groupSuggested: groupSuggested))
+    }
+
+    static func text(filledNothing: Bool, groupSuggested: Bool) -> String {
+        switch (filledNothing, groupSuggested) {
+        case (true, true):
+            "The group below was suggested from the receipt by AI — check it before saving."
+        case (true, false):
+            "Nothing on the receipt could be filled in for you."
+        case (false, true):
+            "The details below were extracted from the receipt by AI, which also suggested the group — check them against it before saving."
+        case (false, false):
+            "The details below were extracted from the receipt by AI — check them against it before saving."
+        }
     }
 }
 
@@ -358,6 +372,8 @@ struct ReadNote: View {
 /// failure reads as what it is and none of them blocks the save.
 struct DeductionExtractionNote: View {
     let state: ReceiptAttachment.State
+    /// Whether the form shows a group the read suggested.
+    var groupSuggested = false
 
     var body: some View {
         switch state {
@@ -370,7 +386,7 @@ struct DeductionExtractionNote: View {
                     .font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
             }
         case .read(let filledNothing):
-            ReadNote(filledNothing: filledNothing)
+            ReadNote(filledNothing: filledNothing, groupSuggested: groupSuggested)
         case .failure(let outcome):
             switch outcome {
             case .notConfigured(let message), .outOfCredit(let message), .keyRejected(let message),

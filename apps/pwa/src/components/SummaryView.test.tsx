@@ -2,7 +2,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { useMediaQuery } from '@mantine/hooks'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BudgetSummary, GroupSummary } from '@nest/plan'
+import { amountsFromAnnual, ZERO_AMOUNTS, type BudgetSummary, type GroupSummary } from '@nest/plan'
 import { planningStorageKey } from '../lib/planningMode'
 import { render, screen, within } from '../test/render'
 import { PlanningModeProvider } from './PlanningModeProvider'
@@ -20,14 +20,14 @@ beforeEach(() => {
 })
 
 const group = (fortnightlyCents: number, annualCents: number, portion: number): GroupSummary => ({
+  ...amountsFromAnnual(annualCents),
   fortnightlyCents,
-  annualCents,
   portion,
 })
 
 const summary: BudgetSummary = {
   oneOffCents: 0,
-  available: { fortnightlyCents: 500_000, annualCents: 13_000_000 },
+  available: amountsFromAnnual(13_000_000),
   groups: {
     needs: group(200_000, 5_200_000, 0.4),
     wants: group(100_000, 2_600_000, 0.2),
@@ -37,19 +37,19 @@ const summary: BudgetSummary = {
     investments: group(25_000, 650_000, 0.05),
   },
   allowances: [],
-  outgoings: { fortnightlyCents: 375_000, annualCents: 9_750_000 },
-  savingsBlock: { fortnightlyCents: 100_000, annualCents: 2_600_000 },
-  afterOutgoing: { fortnightlyCents: 125_000, annualCents: 3_250_000 },
-  afterSaving: { fortnightlyCents: 25_000, annualCents: 650_000 },
-  tax: { fortnightlyCents: 150_000, annualCents: 3_900_000 },
-  salarySacrifice: { fortnightlyCents: 50_000, annualCents: 1_300_000 },
+  outgoings: amountsFromAnnual(9_750_000),
+  savingsBlock: amountsFromAnnual(2_600_000),
+  afterOutgoing: amountsFromAnnual(3_250_000),
+  afterSaving: amountsFromAnnual(650_000),
+  tax: amountsFromAnnual(3_900_000),
+  salarySacrifice: amountsFromAnnual(1_300_000),
 }
 
 describe('SummaryView', () => {
   it('shows a real → proposed move on the buffer while planning mode is active', () => {
     const baseline: BudgetSummary = {
       ...summary,
-      afterSaving: { fortnightlyCents: 10_000, annualCents: 260_000 },
+      afterSaving: amountsFromAnnual(260_000),
     }
     localStorage.setItem(planningStorageKey('h1'), JSON.stringify({ active: true, overrides: {} }))
     render(
@@ -67,7 +67,7 @@ describe('SummaryView', () => {
   it('stays a plain figure when a baseline is supplied but planning mode is off', () => {
     const baseline: BudgetSummary = {
       ...summary,
-      afterSaving: { fortnightlyCents: 10_000, annualCents: 260_000 },
+      afterSaving: amountsFromAnnual(260_000),
     }
     render(<SummaryView summary={summary} baseline={baseline} />)
     expect(screen.queryByText(/→/)).not.toBeInTheDocument()
@@ -239,10 +239,10 @@ describe('SummaryView', () => {
   })
 
   it('omits the allocation donut when nothing is allocated but there is still data', () => {
-    const zero = { fortnightlyCents: 0, annualCents: 0 }
+    const zero = ZERO_AMOUNTS
     const noAllocation: BudgetSummary = {
       oneOffCents: 0,
-      available: { fortnightlyCents: 500_000, annualCents: 13_000_000 },
+      available: amountsFromAnnual(13_000_000),
       groups: {
         needs: group(0, 0, 0),
         wants: group(0, 0, 0),
@@ -254,7 +254,7 @@ describe('SummaryView', () => {
       allowances: [],
       outgoings: zero,
       savingsBlock: zero,
-      afterOutgoing: { fortnightlyCents: 500_000, annualCents: 13_000_000 },
+      afterOutgoing: amountsFromAnnual(13_000_000),
       afterSaving: zero,
       tax: zero,
       salarySacrifice: zero,
@@ -269,8 +269,8 @@ describe('SummaryView', () => {
   it('shows a zero portion when there is no available cash to divide by', () => {
     // Budget lines but no income: available is zero, so each running portion
     // takes the divide-by-zero guard and reads 0.0%.
-    const zero = { fortnightlyCents: 0, annualCents: 0 }
-    const negative = { fortnightlyCents: -375_000, annualCents: -9_750_000 }
+    const zero = ZERO_AMOUNTS
+    const negative = amountsFromAnnual(-9_750_000)
     const noAvailable: BudgetSummary = {
       oneOffCents: 0,
       available: zero,
@@ -283,7 +283,7 @@ describe('SummaryView', () => {
         investments: group(0, 0, 0),
       },
       allowances: [],
-      outgoings: { fortnightlyCents: 375_000, annualCents: 9_750_000 },
+      outgoings: amountsFromAnnual(9_750_000),
       savingsBlock: zero,
       afterOutgoing: negative,
       afterSaving: negative,
@@ -297,7 +297,7 @@ describe('SummaryView', () => {
   })
 
   it('shows an empty state when there is nothing to reconcile', () => {
-    const zero = { fortnightlyCents: 0, annualCents: 0 }
+    const zero = ZERO_AMOUNTS
     const empty: BudgetSummary = {
       oneOffCents: 0,
       available: zero,
@@ -336,7 +336,7 @@ describe('SummaryView', () => {
   })
 
   it('reconciles a year whose only money is a one-off, rather than reading as empty', () => {
-    const zero = { fortnightlyCents: 0, annualCents: 0 }
+    const zero = ZERO_AMOUNTS
     render(
       <SummaryView
         summary={{
@@ -395,8 +395,8 @@ describe('SummaryView', () => {
     it('names a negative buffer as a Shortfall', () => {
       const over: BudgetSummary = {
         ...summary,
-        available: { fortnightlyCents: 300_000, annualCents: 7_800_000 },
-        afterSaving: { fortnightlyCents: -75_000, annualCents: -1_950_000 },
+        available: amountsFromAnnual(7_800_000),
+        afterSaving: amountsFromAnnual(-1_950_000),
       }
       render(<SummaryView summary={over} />)
       expect(flows().getByText('Shortfall to Savings: $750.00')).toBeInTheDocument()

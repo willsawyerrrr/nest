@@ -10,8 +10,8 @@
  * Two tax estimates run over the inflows: the whole-year one, which prorates
  * each dated inflow by its FY-active share and drives every ANNUAL figure; and a
  * second over only the taxable inflows active at `now`, each at its full annual
- * rate ({@link activeNowTaxableInflows}), which drives the FORTNIGHTLY figures —
- * so the buffer reflects the income landing this fortnight rather than a
+ * rate ({@link activeNowTaxableInflows}), which drives the WEEKLY, FORTNIGHTLY and
+ * MONTHLY figures — so the buffer reflects the income landing now rather than a
  * fraction of pay that has stopped or not yet started. Projected savings
  * interest feeds both. The after-tax cash is then reconciled against the budget
  * lines and temporary items by `@nest/plan`'s `summarise`.
@@ -156,25 +156,26 @@ export function toSummaryInput({
 
 /**
  * Combines two reconciliations of the same plan into the figures the Summary
- * reports: every ANNUAL figure from `wholeYear`, every FORTNIGHTLY figure (and
- * the group portions that divide by fortnightly available cash) from
- * `activeNow`. Budget lines, allowances, temporary items, and one-off money are identical in
+ * reports: every ANNUAL figure from `wholeYear`, every WEEKLY, FORTNIGHTLY and
+ * MONTHLY figure (and the group portions that divide by fortnightly available
+ * cash) from `activeNow`. Budget lines, allowances, temporary items, and one-off money are identical in
  * both runs and pass straight through.
  *
  * The two bases deliberately disagree for a dated inflow exactly as they already
- * do for one-off money: an annual figure is a whole-year truth, a fortnightly
- * one is what the household can count on landing each fortnight right now, so a
+ * do for one-off money: an annual figure is a whole-year truth, a per-period
+ * one is what the household can count on landing each period right now, so a
  * salary that ended in March feeds the annual take-home its part-year share and
- * the fortnightly buffer nothing.
+ * the fortnightly buffer nothing. For such an inflow a monthly figure is therefore
+ * not a twelfth of the annual one reported beside it.
  */
 function reportedSummary(wholeYear: BudgetSummary, activeNow: BudgetSummary): BudgetSummary {
-  const merge = (annual: Amounts, fortnightly: Amounts): Amounts => ({
-    fortnightlyCents: fortnightly.fortnightlyCents,
+  const merge = (annual: Amounts, perPeriod: Amounts): Amounts => ({
+    ...perPeriod,
     annualCents: annual.annualCents,
   })
-  const mergeGroup = (annual: GroupSummary, fortnightly: GroupSummary): GroupSummary => ({
-    ...merge(annual, fortnightly),
-    portion: fortnightly.portion,
+  const mergeGroup = (annual: GroupSummary, perPeriod: GroupSummary): GroupSummary => ({
+    ...perPeriod,
+    annualCents: annual.annualCents,
   })
   const groupKeys = Object.keys(wholeYear.groups) as (keyof BudgetSummary['groups'])[]
   return {

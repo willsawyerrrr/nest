@@ -68,10 +68,17 @@ Fixed frequencies: annual amount = `amount × periods_per_year`. The `every N
 weeks` cadence — an amount received once every N weeks, where N is a
 user-supplied positive integer — annualises to `round(amount × 52 ÷ N)`, and the
 `every N months` cadence — once every N months — to `round(amount × 12 ÷ N)`.
-Fortnightly amount = `round(annual ÷ 26)` in every case.
+Each period's amount is drawn from the annual one and rounded on its own: weekly =
+`round(annual ÷ 52)`, fortnightly = `round(annual ÷ 26)`, monthly =
+`round(annual ÷ 12)`. A month is a twelfth of the year, not two fortnights, so a
+monthly figure is an average rather than what lands in a given month. An amount
+stored per fortnight (a temporary item's contribution) keeps its fortnightly figure
+exact and annualises at ×26. `Amounts` in `@nest/plan` carries all four figures, and
+`amountIn` picks one by `PlanPeriod`. The clients show the fortnightly and annual
+figures.
 
 **A one-off normalises to nothing.** Its amount is already the whole payment, so
-annualising takes it unchanged and there is no fortnightly reading of it at all: a
+annualising takes it unchanged and there is no per-period reading of it at all: a
 $40,000 redundancy is $40,000 of money in, and dividing it by 26 would tell the plan
 it had $1,538.46 more to spend in every fortnight of the year on the strength of one
 payment. It is reported on its own instead — see [Summary /
@@ -500,20 +507,22 @@ money against outgoings and money set aside, leaving a buffer.
   `now` is within `[starts_on, ends_on]` (either side open-ended), excluded
   entirely otherwise — the same active-at-`now` test that expires a temporary
   item.
-  - The **fortnightly** after-tax figure gates taxable inflows the same way. A
+  - The **weekly, fortnightly and monthly** after-tax figures gate taxable inflows
+    the same way. A
     second tax estimate runs over only the taxable inflows active at `now` —
     each active recurring inflow at its **full** annual rate (its `starts_on` /
     `ends_on` cleared), each inactive one dropped, one-offs already excluded — and
     that estimate's after-tax (and, for the gross basis, its tax and salary
-    sacrifice) is what the fortnightly slices divide by 26. A $130k salary that
+    sacrifice) is what the slices divide by 52, 26 or 12. A $130k salary that
     ended in March feeds the fortnightly buffer nothing; one that starts in three
     months feeds it nothing yet.
   - The **annual** after-tax figure stays the whole-year estimate, which prorates
     each dated taxable inflow by its FY-active share — the right basis for a
-    whole-of-year progressive assessment. So the annual and fortnightly figures
+    whole-of-year progressive assessment. So the annual and per-period figures
     **deliberately disagree** for a dated inflow, exactly as they already do for
-    one-off money: an annual figure is a whole-year truth, a fortnightly one is
-    the income the household can count on landing right now. See
+    one-off money: an annual figure is a whole-year truth, a per-period one is
+    the income the household can count on landing right now. For such an
+    inflow a monthly figure is therefore not the reported annual one ÷ 12. See
     [`tax.md`](tax.md#effective-dated-income).
 - **Outgoings** = Needs + Wants + Discretionary + Temporary, where Discretionary
   counts a member's allowance once, with the items drawn from it inside it (see
@@ -675,7 +684,7 @@ income tables.
 
 ### Derived / computed (not stored)
 
-- Fortnightly and annual normalization of every recurring inflow and budget line.
+- Weekly, fortnightly, monthly and annual normalization of every recurring inflow and budget line.
 - Summary reconciliation (Available, Outgoings, Savings block, buffer, portions,
   and the year's one-off money reported beside them).
 - Goal progress and ETA; temporary-item active/expired state from its target
@@ -687,7 +696,8 @@ Budget, summary, and goal math lives in a **new pure package, `@nest/plan`** —
 unit-tested and consumed by the PWA, mirroring `@nest/tax`. It has no I/O and no
 database access. It handles:
 
-- **Schedule normalization** — any frequency → fortnightly and annual.
+- **Schedule normalization** — any frequency → weekly, fortnightly, monthly and
+  annual.
 - **Summary reconciliation** — Available, Outgoings, Savings block, remaining
   buffer, and per-group portions.
 - **Goal projection** — progress and ETA from current balance, summed

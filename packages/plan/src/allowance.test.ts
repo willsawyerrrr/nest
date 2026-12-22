@@ -51,16 +51,37 @@ describe('summariseAllowances', () => {
     const [ada] = summariseAllowances([drawn(60_00), drawn(40_00)], [ADA])
     expect(ada).toEqual({
       memberId: 'ada',
-      allowance: { fortnightlyCents: 200_00, annualCents: 5_200_00 },
-      drawn: { fortnightlyCents: 100_00, annualCents: 2_600_00 },
-      remaining: { fortnightlyCents: 100_00, annualCents: 2_600_00 },
+      allowance: {
+        weeklyCents: 100_00,
+        fortnightlyCents: 200_00,
+        monthlyCents: 433_33,
+        annualCents: 5_200_00,
+      },
+      drawn: {
+        weeklyCents: 50_00,
+        fortnightlyCents: 100_00,
+        // $60 and $40 a fortnight round to $130.00 and $86.67 a month.
+        monthlyCents: 216_67,
+        annualCents: 2_600_00,
+      },
+      remaining: {
+        weeklyCents: 50_00,
+        fortnightlyCents: 100_00,
+        monthlyCents: 216_66,
+        annualCents: 2_600_00,
+      },
     })
   })
 
   it('normalises drawn lines on their own cadence', () => {
     // $100 monthly = $1,200 a year, $46.15 a fortnight.
     const [ada] = summariseAllowances([drawn(100_00, { frequency: 'monthly' })], [ADA])
-    expect(ada!.drawn).toEqual({ fortnightlyCents: 46_15, annualCents: 1_200_00 })
+    expect(ada!.drawn).toEqual({
+      weeklyCents: 23_08,
+      fortnightlyCents: 46_15,
+      monthlyCents: 100_00,
+      annualCents: 1_200_00,
+    })
   })
 
   it('normalises an every-N-weeks allowance by its interval', () => {

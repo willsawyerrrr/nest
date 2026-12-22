@@ -1,4 +1,11 @@
-import { annualCents, fortnightlyCents, type Frequency } from '@nest/plan'
+import {
+  amountsFromAnnual,
+  annualCents,
+  periodAmountsFromAnnual,
+  type Amounts,
+  type Frequency,
+  type PeriodAmounts,
+} from '@nest/plan'
 
 /** A breakdown item as the roll-up reads it. */
 export interface BreakdownItemInput {
@@ -16,21 +23,18 @@ export interface BreakdownsInput {
 }
 
 /** One breakdown's rolled-up total, in cents. */
-export interface BreakdownTotal {
+export interface BreakdownTotal extends Amounts {
   breakdownId: string
-  annualCents: number
-  fortnightlyCents: number
 }
 
-/** One item's fortnightly figure, in cents. */
-export interface ItemFortnightly {
+/** One item's figure in each period, in cents. */
+export interface ItemAmounts extends PeriodAmounts {
   itemId: string
-  fortnightlyCents: number
 }
 
 /**
- * Each breakdown's rolled-up annual and fortnightly totals, and each item's
- * fortnightly figure: the summed annualised items, then drawn per fortnight, as
+ * Each breakdown's rolled-up total and each item's figure in every period: the
+ * summed annualised items, then drawn per period, as
  * the PWA's Breakdowns screens show them.
  */
 export function summariseBreakdowns(input: BreakdownsInput) {
@@ -44,16 +48,13 @@ export function summariseBreakdowns(input: BreakdownsInput) {
       )
     return {
       breakdownId,
-      annualCents: annual,
-      fortnightlyCents: fortnightlyCents(annual, 'annual'),
+      ...amountsFromAnnual(annual),
     }
   })
-  const items: ItemFortnightly[] = input.items.map((item) => ({
+  const items: ItemAmounts[] = input.items.map((item) => ({
     itemId: item.id,
-    fortnightlyCents: fortnightlyCents(
-      item.amount_cents,
-      item.frequency,
-      item.interval_count ?? undefined,
+    ...periodAmountsFromAnnual(
+      annualCents(item.amount_cents, item.frequency, item.interval_count ?? undefined),
     ),
   }))
   return { totals, items }

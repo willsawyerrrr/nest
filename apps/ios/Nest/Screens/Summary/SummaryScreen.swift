@@ -251,10 +251,14 @@ private struct LedgerCard: View {
 #Preview("Summary") {
     @Previewable @State var basis = IncomeBasis.takeHome
     func amounts(_ fortnightly: Int64) -> BudgetSummary.Amounts {
-        .init(fortnightlyCents: fortnightly, annualCents: fortnightly * 26)
+        .init(
+            weeklyCents: fortnightly / 2, fortnightlyCents: fortnightly,
+            monthlyCents: fortnightly * 26 / 12, annualCents: fortnightly * 26)
     }
     func group(_ fortnightly: Int64) -> BudgetSummary.Group {
-        .init(fortnightlyCents: fortnightly, annualCents: fortnightly * 26, portion: 0)
+        .init(
+            weeklyCents: fortnightly / 2, fortnightlyCents: fortnightly,
+            monthlyCents: fortnightly * 26 / 12, annualCents: fortnightly * 26, portion: 0)
     }
     let summary = BudgetSummary(
         oneOffCents: 0,

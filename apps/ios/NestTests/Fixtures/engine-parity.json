@@ -47,9 +47,15 @@
       "annualDeductionsCents": 0,
       "annualOneOffGrossCents": 0,
       "annualOneOffAfterTaxCents": 0,
+      "weeklyGrossCents": 230769,
       "fortnightlyGrossCents": 461538,
+      "monthlyGrossCents": 1000000,
+      "weeklyTaxCents": 57923,
       "fortnightlyTaxCents": 115846,
+      "monthlyTaxCents": 251000,
+      "weeklyAfterTaxCents": 172846,
       "fortnightlyAfterTaxCents": 345692,
+      "monthlyAfterTaxCents": 749000,
       "members": [
         {
           "memberId": "m1",
@@ -112,9 +118,15 @@
       "annualDeductionsCents": 0,
       "annualOneOffGrossCents": 0,
       "annualOneOffAfterTaxCents": 0,
+      "weeklyGrossCents": 230769,
       "fortnightlyGrossCents": 461538,
+      "monthlyGrossCents": 1000000,
+      "weeklyTaxCents": 59015,
       "fortnightlyTaxCents": 118031,
+      "monthlyTaxCents": 255733,
+      "weeklyAfterTaxCents": 171754,
       "fortnightlyAfterTaxCents": 343508,
+      "monthlyAfterTaxCents": 744267,
       "members": [
         {
           "memberId": "m1",
@@ -222,9 +234,15 @@
       "annualDeductionsCents": 0,
       "annualOneOffGrossCents": 0,
       "annualOneOffAfterTaxCents": 0,
+      "weeklyGrossCents": 384616,
       "fortnightlyGrossCents": 769230,
+      "monthlyGrossCents": 1666666,
+      "weeklyTaxCents": 86616,
       "fortnightlyTaxCents": 173230,
+      "monthlyTaxCents": 375334,
+      "weeklyAfterTaxCents": 298000,
       "fortnightlyAfterTaxCents": 596000,
+      "monthlyAfterTaxCents": 1291334,
       "members": [
         {
           "memberId": "m1",
@@ -315,9 +333,15 @@
       "annualDeductionsCents": 0,
       "annualOneOffGrossCents": 12000000,
       "annualOneOffAfterTaxCents": 9465664,
+      "weeklyGrossCents": 384615,
       "fortnightlyGrossCents": 769231,
+      "monthlyGrossCents": 1666667,
+      "weeklyTaxCents": 123188,
       "fortnightlyTaxCents": 246377,
+      "monthlyTaxCents": 533816,
+      "weeklyAfterTaxCents": 261427,
       "fortnightlyAfterTaxCents": 522854,
+      "monthlyAfterTaxCents": 1132850,
       "members": [
         {
           "memberId": "m1",
@@ -380,9 +404,15 @@
       "annualDeductionsCents": 0,
       "annualOneOffGrossCents": 0,
       "annualOneOffAfterTaxCents": 0,
+      "weeklyGrossCents": 192308,
       "fortnightlyGrossCents": 384615,
+      "monthlyGrossCents": 833333,
+      "weeklyTaxCents": 52098,
       "fortnightlyTaxCents": 104195,
+      "monthlyTaxCents": 225757,
+      "weeklyAfterTaxCents": 140210,
       "fortnightlyAfterTaxCents": 280420,
+      "monthlyAfterTaxCents": 607577,
       "members": [
         {
           "memberId": "m1",
@@ -468,9 +498,15 @@
       "annualDeductionsCents": 350000,
       "annualOneOffGrossCents": 0,
       "annualOneOffAfterTaxCents": 0,
+      "weeklyGrossCents": 250000,
       "fortnightlyGrossCents": 500000,
+      "monthlyGrossCents": 1083333,
+      "weeklyTaxCents": 56256,
       "fortnightlyTaxCents": 112513,
+      "monthlyTaxCents": 243777,
+      "weeklyAfterTaxCents": 173744,
       "fortnightlyAfterTaxCents": 347488,
+      "monthlyAfterTaxCents": 752890,
       "members": [
         {
           "memberId": "m1",
@@ -547,9 +583,15 @@
       "annualDeductionsCents": 0,
       "annualOneOffGrossCents": 0,
       "annualOneOffAfterTaxCents": 0,
+      "weeklyGrossCents": 237692,
       "fortnightlyGrossCents": 475385,
+      "monthlyGrossCents": 1030000,
+      "weeklyTaxCents": 60802,
       "fortnightlyTaxCents": 121604,
+      "monthlyTaxCents": 263475,
+      "weeklyAfterTaxCents": 176890,
       "fortnightlyAfterTaxCents": 353781,
+      "monthlyAfterTaxCents": 766525,
       "members": [
         {
           "memberId": "m1",
@@ -632,9 +674,15 @@
       "annualDeductionsCents": 0,
       "annualOneOffGrossCents": 0,
       "annualOneOffAfterTaxCents": 0,
+      "weeklyGrossCents": 288462,
       "fortnightlyGrossCents": 576923,
+      "monthlyGrossCents": 1250000,
+      "weeklyTaxCents": 224671,
       "fortnightlyTaxCents": 449343,
+      "monthlyTaxCents": 973576,
+      "weeklyAfterTaxCents": 63790,
       "fortnightlyAfterTaxCents": 127580,
+      "monthlyAfterTaxCents": 276424,
       "members": [
         {
           "memberId": "m1",
@@ -702,64 +750,90 @@
     "expected": {
       "oneOffCents": 0,
       "available": {
+        "weeklyCents": 172846,
         "fortnightlyCents": 345692,
+        "monthlyCents": 749000,
         "annualCents": 8988000
       },
       "groups": {
         "needs": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "wants": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "discretionary": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "temporary": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "savings": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "investments": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         }
       },
       "allowances": [],
       "outgoings": {
+        "weeklyCents": 0,
         "fortnightlyCents": 0,
+        "monthlyCents": 0,
         "annualCents": 0
       },
       "savingsBlock": {
+        "weeklyCents": 0,
         "fortnightlyCents": 0,
+        "monthlyCents": 0,
         "annualCents": 0
       },
       "afterOutgoing": {
+        "weeklyCents": 172846,
         "fortnightlyCents": 345692,
+        "monthlyCents": 749000,
         "annualCents": 8988000
       },
       "afterSaving": {
+        "weeklyCents": 172846,
         "fortnightlyCents": 345692,
+        "monthlyCents": 749000,
         "annualCents": 8988000
       },
       "tax": {
+        "weeklyCents": 57923,
         "fortnightlyCents": 115846,
+        "monthlyCents": 251000,
         "annualCents": 3012000
       },
       "salarySacrifice": {
+        "weeklyCents": 0,
         "fortnightlyCents": 0,
+        "monthlyCents": 0,
         "annualCents": 0
       }
     }
@@ -830,64 +904,90 @@
     "expected": {
       "oneOffCents": 0,
       "available": {
+        "weeklyCents": 172846,
         "fortnightlyCents": 345692,
+        "monthlyCents": 749000,
         "annualCents": 8988000
       },
       "groups": {
         "needs": {
+          "weeklyCents": 100000,
           "fortnightlyCents": 200000,
+          "monthlyCents": 433333,
           "annualCents": 5200000,
           "portion": 0.5785496916330144
         },
         "wants": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "discretionary": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "temporary": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "savings": {
+          "weeklyCents": 20000,
           "fortnightlyCents": 40000,
+          "monthlyCents": 86667,
           "annualCents": 1040000,
           "portion": 0.11570993832660287
         },
         "investments": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         }
       },
       "allowances": [],
       "outgoings": {
+        "weeklyCents": 100000,
         "fortnightlyCents": 200000,
+        "monthlyCents": 433333,
         "annualCents": 5200000
       },
       "savingsBlock": {
+        "weeklyCents": 20000,
         "fortnightlyCents": 40000,
+        "monthlyCents": 86667,
         "annualCents": 1040000
       },
       "afterOutgoing": {
+        "weeklyCents": 72846,
         "fortnightlyCents": 145692,
+        "monthlyCents": 315667,
         "annualCents": 3788000
       },
       "afterSaving": {
+        "weeklyCents": 52846,
         "fortnightlyCents": 105692,
+        "monthlyCents": 229000,
         "annualCents": 2748000
       },
       "tax": {
+        "weeklyCents": 57923,
         "fortnightlyCents": 115846,
+        "monthlyCents": 251000,
         "annualCents": 3012000
       },
       "salarySacrifice": {
+        "weeklyCents": 0,
         "fortnightlyCents": 0,
+        "monthlyCents": 0,
         "annualCents": 0
       }
     }
@@ -952,64 +1052,90 @@
     "expected": {
       "oneOffCents": 0,
       "available": {
+        "weeklyCents": 0,
         "fortnightlyCents": 0,
+        "monthlyCents": 0,
         "annualCents": 2891603
       },
       "groups": {
         "needs": {
+          "weeklyCents": 100000,
           "fortnightlyCents": 200000,
+          "monthlyCents": 433333,
           "annualCents": 5200000,
           "portion": 0
         },
         "wants": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "discretionary": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "temporary": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "savings": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "investments": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         }
       },
       "allowances": [],
       "outgoings": {
+        "weeklyCents": 100000,
         "fortnightlyCents": 200000,
+        "monthlyCents": 433333,
         "annualCents": 5200000
       },
       "savingsBlock": {
+        "weeklyCents": 0,
         "fortnightlyCents": 0,
+        "monthlyCents": 0,
         "annualCents": 0
       },
       "afterOutgoing": {
+        "weeklyCents": -100000,
         "fortnightlyCents": -200000,
+        "monthlyCents": -433333,
         "annualCents": -2308397
       },
       "afterSaving": {
+        "weeklyCents": -100000,
         "fortnightlyCents": -200000,
+        "monthlyCents": -433333,
         "annualCents": -2308397
       },
       "tax": {
+        "weeklyCents": 0,
         "fortnightlyCents": 0,
+        "monthlyCents": 0,
         "annualCents": 133055
       },
       "salarySacrifice": {
+        "weeklyCents": 0,
         "fortnightlyCents": 0,
+        "monthlyCents": 0,
         "annualCents": 0
       }
     }
@@ -1092,64 +1218,90 @@
     "expected": {
       "oneOffCents": 1200000,
       "available": {
+        "weeklyCents": 171981,
         "fortnightlyCents": 343962,
+        "monthlyCents": 745250,
         "annualCents": 8943000
       },
       "groups": {
         "needs": {
+          "weeklyCents": 100000,
           "fortnightlyCents": 200000,
+          "monthlyCents": 433333,
           "annualCents": 5200000,
           "portion": 0.5814595798373076
         },
         "wants": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "discretionary": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "temporary": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "savings": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "investments": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         }
       },
       "allowances": [],
       "outgoings": {
+        "weeklyCents": 100000,
         "fortnightlyCents": 200000,
+        "monthlyCents": 433333,
         "annualCents": 5200000
       },
       "savingsBlock": {
+        "weeklyCents": 0,
         "fortnightlyCents": 0,
+        "monthlyCents": 0,
         "annualCents": 0
       },
       "afterOutgoing": {
+        "weeklyCents": 71981,
         "fortnightlyCents": 143962,
+        "monthlyCents": 311917,
         "annualCents": 3743000
       },
       "afterSaving": {
+        "weeklyCents": 71981,
         "fortnightlyCents": 143962,
+        "monthlyCents": 311917,
         "annualCents": 3743000
       },
       "tax": {
+        "weeklyCents": 58788,
         "fortnightlyCents": 117577,
+        "monthlyCents": 254750,
         "annualCents": 3057000
       },
       "salarySacrifice": {
+        "weeklyCents": 0,
         "fortnightlyCents": 0,
+        "monthlyCents": 0,
         "annualCents": 0
       }
     }
@@ -1220,64 +1372,90 @@
     "expected": {
       "oneOffCents": 0,
       "available": {
+        "weeklyCents": 181897,
         "fortnightlyCents": 363793,
+        "monthlyCents": 788219,
         "annualCents": 9458625
       },
       "groups": {
         "needs": {
+          "weeklyCents": 100000,
           "fortnightlyCents": 200000,
+          "monthlyCents": 433333,
           "annualCents": 5200000,
           "portion": 0.5497631895061202
         },
         "wants": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "discretionary": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "temporary": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "savings": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "investments": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         }
       },
       "allowances": [],
       "outgoings": {
+        "weeklyCents": 100000,
         "fortnightlyCents": 200000,
+        "monthlyCents": 433333,
         "annualCents": 5200000
       },
       "savingsBlock": {
+        "weeklyCents": 0,
         "fortnightlyCents": 0,
+        "monthlyCents": 0,
         "annualCents": 0
       },
       "afterOutgoing": {
+        "weeklyCents": 81897,
         "fortnightlyCents": 163793,
+        "monthlyCents": 354886,
         "annualCents": 4258625
       },
       "afterSaving": {
+        "weeklyCents": 81897,
         "fortnightlyCents": 163793,
+        "monthlyCents": 354886,
         "annualCents": 4258625
       },
       "tax": {
+        "weeklyCents": 63296,
         "fortnightlyCents": 126591,
+        "monthlyCents": 274281,
         "annualCents": 3291375
       },
       "salarySacrifice": {
+        "weeklyCents": 0,
         "fortnightlyCents": 0,
+        "monthlyCents": 0,
         "annualCents": 0
       }
     }
@@ -1378,64 +1556,90 @@
     "expected": {
       "oneOffCents": 500000,
       "available": {
+        "weeklyCents": 187846,
         "fortnightlyCents": 375692,
+        "monthlyCents": 814000,
         "annualCents": 9768000
       },
       "groups": {
         "needs": {
+          "weeklyCents": 100000,
           "fortnightlyCents": 200000,
+          "monthlyCents": 433333,
           "annualCents": 5200000,
           "portion": 0.5323509683464114
         },
         "wants": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "discretionary": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "temporary": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "savings": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "investments": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         }
       },
       "allowances": [],
       "outgoings": {
+        "weeklyCents": 100000,
         "fortnightlyCents": 200000,
+        "monthlyCents": 433333,
         "annualCents": 5200000
       },
       "savingsBlock": {
+        "weeklyCents": 0,
         "fortnightlyCents": 0,
+        "monthlyCents": 0,
         "annualCents": 0
       },
       "afterOutgoing": {
+        "weeklyCents": 87846,
         "fortnightlyCents": 175692,
+        "monthlyCents": 380667,
         "annualCents": 4568000
       },
       "afterSaving": {
+        "weeklyCents": 87846,
         "fortnightlyCents": 175692,
+        "monthlyCents": 380667,
         "annualCents": 4568000
       },
       "tax": {
+        "weeklyCents": 57923,
         "fortnightlyCents": 115846,
+        "monthlyCents": 251000,
         "annualCents": 3012000
       },
       "salarySacrifice": {
+        "weeklyCents": 0,
         "fortnightlyCents": 0,
+        "monthlyCents": 0,
         "annualCents": 0
       }
     }
@@ -1531,37 +1735,51 @@
     "expected": {
       "oneOffCents": 0,
       "available": {
+        "weeklyCents": 172846,
         "fortnightlyCents": 345692,
+        "monthlyCents": 749000,
         "annualCents": 8988000
       },
       "groups": {
         "needs": {
+          "weeklyCents": 100000,
           "fortnightlyCents": 200000,
+          "monthlyCents": 433333,
           "annualCents": 5200000,
           "portion": 0.5785496916330144
         },
         "wants": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "discretionary": {
+          "weeklyCents": 11000,
           "fortnightlyCents": 22000,
+          "monthlyCents": 47666,
           "annualCents": 572000,
           "portion": 0.06364046607963159
         },
         "temporary": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "savings": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         },
         "investments": {
+          "weeklyCents": 0,
           "fortnightlyCents": 0,
+          "monthlyCents": 0,
           "annualCents": 0,
           "portion": 0
         }
@@ -1570,43 +1788,1402 @@
         {
           "memberId": "m1",
           "allowance": {
+            "weeklyCents": 10000,
             "fortnightlyCents": 20000,
+            "monthlyCents": 43333,
             "annualCents": 520000
           },
           "drawn": {
+            "weeklyCents": 8000,
             "fortnightlyCents": 16000,
+            "monthlyCents": 34667,
             "annualCents": 416000
           },
           "remaining": {
+            "weeklyCents": 2000,
             "fortnightlyCents": 4000,
+            "monthlyCents": 8666,
             "annualCents": 104000
           }
         }
       ],
       "outgoings": {
+        "weeklyCents": 111000,
         "fortnightlyCents": 222000,
+        "monthlyCents": 480999,
         "annualCents": 5772000
       },
       "savingsBlock": {
+        "weeklyCents": 0,
         "fortnightlyCents": 0,
+        "monthlyCents": 0,
         "annualCents": 0
       },
       "afterOutgoing": {
+        "weeklyCents": 61846,
         "fortnightlyCents": 123692,
+        "monthlyCents": 268001,
         "annualCents": 3216000
       },
       "afterSaving": {
+        "weeklyCents": 61846,
         "fortnightlyCents": 123692,
+        "monthlyCents": 268001,
         "annualCents": 3216000
       },
       "tax": {
+        "weeklyCents": 57923,
         "fortnightlyCents": 115846,
+        "monthlyCents": 251000,
         "annualCents": 3012000
       },
       "salarySacrifice": {
+        "weeklyCents": 0,
         "fortnightlyCents": 0,
+        "monthlyCents": 0,
         "annualCents": 0
       }
+    }
+  },
+  {
+    "name": "cash flow: weekly",
+    "entry": "cashFlow",
+    "input": {
+      "bundle": {
+        "inflows": [
+          {
+            "member_id": "m1",
+            "taxable": true,
+            "attracts_super": true,
+            "type": "salary",
+            "schedule": "annual",
+            "interval_count": null,
+            "amount_cents": 15000000,
+            "hourly_rate_cents": null,
+            "hours_per_period": null,
+            "starts_on": null,
+            "ends_on": null,
+            "paid_on": null,
+            "one_off_tax_treatment": null,
+            "years_of_service": null,
+            "is_joint": false,
+            "member_split_percent": null,
+            "id": "i1",
+            "name": "Salary"
+          },
+          {
+            "member_id": "m1",
+            "taxable": false,
+            "attracts_super": true,
+            "type": "other",
+            "schedule": "monthly",
+            "interval_count": null,
+            "amount_cents": 100000,
+            "hourly_rate_cents": null,
+            "hours_per_period": null,
+            "starts_on": null,
+            "ends_on": null,
+            "paid_on": null,
+            "one_off_tax_treatment": null,
+            "years_of_service": null,
+            "is_joint": false,
+            "member_split_percent": null,
+            "id": "i2",
+            "name": "Rent"
+          }
+        ],
+        "taxProfiles": [
+          {
+            "member_id": "m1",
+            "residency": "resident",
+            "has_private_hospital_cover": false
+          }
+        ],
+        "contributions": [],
+        "helpDebts": [],
+        "deductions": [],
+        "members": [
+          {
+            "id": "m1",
+            "name": "Ada",
+            "date_of_birth": null
+          }
+        ],
+        "budgetLines": [
+          {
+            "name": "Phone",
+            "line_group": "needs",
+            "amount_cents": 4500,
+            "frequency": "monthly",
+            "interval_count": null
+          },
+          {
+            "name": "Groceries",
+            "line_group": "needs",
+            "amount_cents": 10101,
+            "frequency": "weekly",
+            "interval_count": null
+          }
+        ],
+        "memberAllowances": [],
+        "temporaryItems": [
+          {
+            "name": "Trip",
+            "contribution_cents": 3333,
+            "target_date": "2027-06-30"
+          }
+        ],
+        "savingsGoals": [],
+        "savers": [],
+        "timeZone": "Australia/Sydney"
+      },
+      "now": "2026-12-01T00:00:00Z",
+      "period": "weekly"
+    },
+    "expected": {
+      "takeHome": {
+        "grouped": {
+          "nodes": [
+            {
+              "name": "Rent",
+              "color": "buffer",
+              "valueCents": 23077
+            },
+            {
+              "name": "Available",
+              "color": "buffer",
+              "valueCents": 231837
+            },
+            {
+              "name": "Salary",
+              "color": "buffer",
+              "valueCents": 208760
+            },
+            {
+              "name": "Needs",
+              "color": "needs",
+              "valueCents": 11139
+            },
+            {
+              "name": "Temporary",
+              "color": "temporary",
+              "valueCents": 1667
+            },
+            {
+              "name": "Buffer",
+              "color": "buffer",
+              "valueCents": 219031
+            }
+          ],
+          "links": [
+            {
+              "source": 0,
+              "target": 1,
+              "value": 23077
+            },
+            {
+              "source": 2,
+              "target": 1,
+              "value": 208760
+            },
+            {
+              "source": 1,
+              "target": 3,
+              "value": 11139
+            },
+            {
+              "source": 1,
+              "target": 4,
+              "value": 1667
+            },
+            {
+              "source": 1,
+              "target": 5,
+              "value": 219031
+            }
+          ]
+        },
+        "drilled": {
+          "nodes": [
+            {
+              "name": "Rent",
+              "color": "buffer",
+              "valueCents": 23077
+            },
+            {
+              "name": "Available",
+              "color": "buffer",
+              "valueCents": 231837
+            },
+            {
+              "name": "Salary",
+              "color": "buffer",
+              "valueCents": 208760
+            },
+            {
+              "name": "Needs",
+              "color": "needs",
+              "valueCents": 11139
+            },
+            {
+              "name": "Phone",
+              "color": "needs",
+              "valueCents": 1038
+            },
+            {
+              "name": "Groceries",
+              "color": "needs",
+              "valueCents": 10101
+            },
+            {
+              "name": "Temporary",
+              "color": "temporary",
+              "valueCents": 1667
+            },
+            {
+              "name": "Trip",
+              "color": "temporary",
+              "valueCents": 1667
+            },
+            {
+              "name": "Buffer",
+              "color": "buffer",
+              "valueCents": 219031
+            }
+          ],
+          "links": [
+            {
+              "source": 0,
+              "target": 1,
+              "value": 23077
+            },
+            {
+              "source": 2,
+              "target": 1,
+              "value": 208760
+            },
+            {
+              "source": 1,
+              "target": 3,
+              "value": 11139
+            },
+            {
+              "source": 3,
+              "target": 4,
+              "value": 1038
+            },
+            {
+              "source": 3,
+              "target": 5,
+              "value": 10101
+            },
+            {
+              "source": 1,
+              "target": 6,
+              "value": 1667
+            },
+            {
+              "source": 6,
+              "target": 7,
+              "value": 1667
+            },
+            {
+              "source": 1,
+              "target": 8,
+              "value": 219031
+            }
+          ]
+        }
+      },
+      "gross": {
+        "grouped": {
+          "nodes": [
+            {
+              "name": "Rent",
+              "color": "buffer",
+              "valueCents": 23077
+            },
+            {
+              "name": "Gross income",
+              "color": "buffer",
+              "valueCents": 311539
+            },
+            {
+              "name": "Salary",
+              "color": "buffer",
+              "valueCents": 288462
+            },
+            {
+              "name": "Tax",
+              "color": "tax",
+              "valueCents": 79702
+            },
+            {
+              "name": "Available",
+              "color": "buffer",
+              "valueCents": 231837
+            },
+            {
+              "name": "Needs",
+              "color": "needs",
+              "valueCents": 11139
+            },
+            {
+              "name": "Temporary",
+              "color": "temporary",
+              "valueCents": 1667
+            },
+            {
+              "name": "Buffer",
+              "color": "buffer",
+              "valueCents": 219031
+            }
+          ],
+          "links": [
+            {
+              "source": 0,
+              "target": 1,
+              "value": 23077
+            },
+            {
+              "source": 2,
+              "target": 1,
+              "value": 288462
+            },
+            {
+              "source": 1,
+              "target": 3,
+              "value": 79702
+            },
+            {
+              "source": 1,
+              "target": 4,
+              "value": 231837
+            },
+            {
+              "source": 4,
+              "target": 5,
+              "value": 11139
+            },
+            {
+              "source": 4,
+              "target": 6,
+              "value": 1667
+            },
+            {
+              "source": 4,
+              "target": 7,
+              "value": 219031
+            }
+          ]
+        },
+        "drilled": {
+          "nodes": [
+            {
+              "name": "Rent",
+              "color": "buffer",
+              "valueCents": 23077
+            },
+            {
+              "name": "Gross income",
+              "color": "buffer",
+              "valueCents": 311539
+            },
+            {
+              "name": "Salary",
+              "color": "buffer",
+              "valueCents": 288462
+            },
+            {
+              "name": "Tax",
+              "color": "tax",
+              "valueCents": 79702
+            },
+            {
+              "name": "Available",
+              "color": "buffer",
+              "valueCents": 231837
+            },
+            {
+              "name": "Needs",
+              "color": "needs",
+              "valueCents": 11139
+            },
+            {
+              "name": "Phone",
+              "color": "needs",
+              "valueCents": 1038
+            },
+            {
+              "name": "Groceries",
+              "color": "needs",
+              "valueCents": 10101
+            },
+            {
+              "name": "Temporary",
+              "color": "temporary",
+              "valueCents": 1667
+            },
+            {
+              "name": "Trip",
+              "color": "temporary",
+              "valueCents": 1667
+            },
+            {
+              "name": "Buffer",
+              "color": "buffer",
+              "valueCents": 219031
+            }
+          ],
+          "links": [
+            {
+              "source": 0,
+              "target": 1,
+              "value": 23077
+            },
+            {
+              "source": 2,
+              "target": 1,
+              "value": 288462
+            },
+            {
+              "source": 1,
+              "target": 3,
+              "value": 79702
+            },
+            {
+              "source": 1,
+              "target": 4,
+              "value": 231837
+            },
+            {
+              "source": 4,
+              "target": 5,
+              "value": 11139
+            },
+            {
+              "source": 5,
+              "target": 6,
+              "value": 1038
+            },
+            {
+              "source": 5,
+              "target": 7,
+              "value": 10101
+            },
+            {
+              "source": 4,
+              "target": 8,
+              "value": 1667
+            },
+            {
+              "source": 8,
+              "target": 9,
+              "value": 1667
+            },
+            {
+              "source": 4,
+              "target": 10,
+              "value": 219031
+            }
+          ]
+        }
+      },
+      "hasLines": true
+    }
+  },
+  {
+    "name": "cash flow: fortnightly",
+    "entry": "cashFlow",
+    "input": {
+      "bundle": {
+        "inflows": [
+          {
+            "member_id": "m1",
+            "taxable": true,
+            "attracts_super": true,
+            "type": "salary",
+            "schedule": "annual",
+            "interval_count": null,
+            "amount_cents": 15000000,
+            "hourly_rate_cents": null,
+            "hours_per_period": null,
+            "starts_on": null,
+            "ends_on": null,
+            "paid_on": null,
+            "one_off_tax_treatment": null,
+            "years_of_service": null,
+            "is_joint": false,
+            "member_split_percent": null,
+            "id": "i1",
+            "name": "Salary"
+          },
+          {
+            "member_id": "m1",
+            "taxable": false,
+            "attracts_super": true,
+            "type": "other",
+            "schedule": "monthly",
+            "interval_count": null,
+            "amount_cents": 100000,
+            "hourly_rate_cents": null,
+            "hours_per_period": null,
+            "starts_on": null,
+            "ends_on": null,
+            "paid_on": null,
+            "one_off_tax_treatment": null,
+            "years_of_service": null,
+            "is_joint": false,
+            "member_split_percent": null,
+            "id": "i2",
+            "name": "Rent"
+          }
+        ],
+        "taxProfiles": [
+          {
+            "member_id": "m1",
+            "residency": "resident",
+            "has_private_hospital_cover": false
+          }
+        ],
+        "contributions": [],
+        "helpDebts": [],
+        "deductions": [],
+        "members": [
+          {
+            "id": "m1",
+            "name": "Ada",
+            "date_of_birth": null
+          }
+        ],
+        "budgetLines": [
+          {
+            "name": "Phone",
+            "line_group": "needs",
+            "amount_cents": 4500,
+            "frequency": "monthly",
+            "interval_count": null
+          },
+          {
+            "name": "Groceries",
+            "line_group": "needs",
+            "amount_cents": 10101,
+            "frequency": "weekly",
+            "interval_count": null
+          }
+        ],
+        "memberAllowances": [],
+        "temporaryItems": [
+          {
+            "name": "Trip",
+            "contribution_cents": 3333,
+            "target_date": "2027-06-30"
+          }
+        ],
+        "savingsGoals": [],
+        "savers": [],
+        "timeZone": "Australia/Sydney"
+      },
+      "now": "2026-12-01T00:00:00Z",
+      "period": "fortnightly"
+    },
+    "expected": {
+      "takeHome": {
+        "grouped": {
+          "nodes": [
+            {
+              "name": "Rent",
+              "color": "buffer",
+              "valueCents": 46154
+            },
+            {
+              "name": "Available",
+              "color": "buffer",
+              "valueCents": 463673
+            },
+            {
+              "name": "Salary",
+              "color": "buffer",
+              "valueCents": 417519
+            },
+            {
+              "name": "Needs",
+              "color": "needs",
+              "valueCents": 22279
+            },
+            {
+              "name": "Temporary",
+              "color": "temporary",
+              "valueCents": 3333
+            },
+            {
+              "name": "Buffer",
+              "color": "buffer",
+              "valueCents": 438061
+            }
+          ],
+          "links": [
+            {
+              "source": 0,
+              "target": 1,
+              "value": 46154
+            },
+            {
+              "source": 2,
+              "target": 1,
+              "value": 417519
+            },
+            {
+              "source": 1,
+              "target": 3,
+              "value": 22279
+            },
+            {
+              "source": 1,
+              "target": 4,
+              "value": 3333
+            },
+            {
+              "source": 1,
+              "target": 5,
+              "value": 438061
+            }
+          ]
+        },
+        "drilled": {
+          "nodes": [
+            {
+              "name": "Rent",
+              "color": "buffer",
+              "valueCents": 46154
+            },
+            {
+              "name": "Available",
+              "color": "buffer",
+              "valueCents": 463673
+            },
+            {
+              "name": "Salary",
+              "color": "buffer",
+              "valueCents": 417519
+            },
+            {
+              "name": "Needs",
+              "color": "needs",
+              "valueCents": 22279
+            },
+            {
+              "name": "Phone",
+              "color": "needs",
+              "valueCents": 2077
+            },
+            {
+              "name": "Groceries",
+              "color": "needs",
+              "valueCents": 20202
+            },
+            {
+              "name": "Temporary",
+              "color": "temporary",
+              "valueCents": 3333
+            },
+            {
+              "name": "Trip",
+              "color": "temporary",
+              "valueCents": 3333
+            },
+            {
+              "name": "Buffer",
+              "color": "buffer",
+              "valueCents": 438061
+            }
+          ],
+          "links": [
+            {
+              "source": 0,
+              "target": 1,
+              "value": 46154
+            },
+            {
+              "source": 2,
+              "target": 1,
+              "value": 417519
+            },
+            {
+              "source": 1,
+              "target": 3,
+              "value": 22279
+            },
+            {
+              "source": 3,
+              "target": 4,
+              "value": 2077
+            },
+            {
+              "source": 3,
+              "target": 5,
+              "value": 20202
+            },
+            {
+              "source": 1,
+              "target": 6,
+              "value": 3333
+            },
+            {
+              "source": 6,
+              "target": 7,
+              "value": 3333
+            },
+            {
+              "source": 1,
+              "target": 8,
+              "value": 438061
+            }
+          ]
+        }
+      },
+      "gross": {
+        "grouped": {
+          "nodes": [
+            {
+              "name": "Rent",
+              "color": "buffer",
+              "valueCents": 46154
+            },
+            {
+              "name": "Gross income",
+              "color": "buffer",
+              "valueCents": 623077
+            },
+            {
+              "name": "Salary",
+              "color": "buffer",
+              "valueCents": 576923
+            },
+            {
+              "name": "Tax",
+              "color": "tax",
+              "valueCents": 159404
+            },
+            {
+              "name": "Available",
+              "color": "buffer",
+              "valueCents": 463673
+            },
+            {
+              "name": "Needs",
+              "color": "needs",
+              "valueCents": 22279
+            },
+            {
+              "name": "Temporary",
+              "color": "temporary",
+              "valueCents": 3333
+            },
+            {
+              "name": "Buffer",
+              "color": "buffer",
+              "valueCents": 438061
+            }
+          ],
+          "links": [
+            {
+              "source": 0,
+              "target": 1,
+              "value": 46154
+            },
+            {
+              "source": 2,
+              "target": 1,
+              "value": 576923
+            },
+            {
+              "source": 1,
+              "target": 3,
+              "value": 159404
+            },
+            {
+              "source": 1,
+              "target": 4,
+              "value": 463673
+            },
+            {
+              "source": 4,
+              "target": 5,
+              "value": 22279
+            },
+            {
+              "source": 4,
+              "target": 6,
+              "value": 3333
+            },
+            {
+              "source": 4,
+              "target": 7,
+              "value": 438061
+            }
+          ]
+        },
+        "drilled": {
+          "nodes": [
+            {
+              "name": "Rent",
+              "color": "buffer",
+              "valueCents": 46154
+            },
+            {
+              "name": "Gross income",
+              "color": "buffer",
+              "valueCents": 623077
+            },
+            {
+              "name": "Salary",
+              "color": "buffer",
+              "valueCents": 576923
+            },
+            {
+              "name": "Tax",
+              "color": "tax",
+              "valueCents": 159404
+            },
+            {
+              "name": "Available",
+              "color": "buffer",
+              "valueCents": 463673
+            },
+            {
+              "name": "Needs",
+              "color": "needs",
+              "valueCents": 22279
+            },
+            {
+              "name": "Phone",
+              "color": "needs",
+              "valueCents": 2077
+            },
+            {
+              "name": "Groceries",
+              "color": "needs",
+              "valueCents": 20202
+            },
+            {
+              "name": "Temporary",
+              "color": "temporary",
+              "valueCents": 3333
+            },
+            {
+              "name": "Trip",
+              "color": "temporary",
+              "valueCents": 3333
+            },
+            {
+              "name": "Buffer",
+              "color": "buffer",
+              "valueCents": 438061
+            }
+          ],
+          "links": [
+            {
+              "source": 0,
+              "target": 1,
+              "value": 46154
+            },
+            {
+              "source": 2,
+              "target": 1,
+              "value": 576923
+            },
+            {
+              "source": 1,
+              "target": 3,
+              "value": 159404
+            },
+            {
+              "source": 1,
+              "target": 4,
+              "value": 463673
+            },
+            {
+              "source": 4,
+              "target": 5,
+              "value": 22279
+            },
+            {
+              "source": 5,
+              "target": 6,
+              "value": 2077
+            },
+            {
+              "source": 5,
+              "target": 7,
+              "value": 20202
+            },
+            {
+              "source": 4,
+              "target": 8,
+              "value": 3333
+            },
+            {
+              "source": 8,
+              "target": 9,
+              "value": 3333
+            },
+            {
+              "source": 4,
+              "target": 10,
+              "value": 438061
+            }
+          ]
+        }
+      },
+      "hasLines": true
+    }
+  },
+  {
+    "name": "cash flow: monthly",
+    "entry": "cashFlow",
+    "input": {
+      "bundle": {
+        "inflows": [
+          {
+            "member_id": "m1",
+            "taxable": true,
+            "attracts_super": true,
+            "type": "salary",
+            "schedule": "annual",
+            "interval_count": null,
+            "amount_cents": 15000000,
+            "hourly_rate_cents": null,
+            "hours_per_period": null,
+            "starts_on": null,
+            "ends_on": null,
+            "paid_on": null,
+            "one_off_tax_treatment": null,
+            "years_of_service": null,
+            "is_joint": false,
+            "member_split_percent": null,
+            "id": "i1",
+            "name": "Salary"
+          },
+          {
+            "member_id": "m1",
+            "taxable": false,
+            "attracts_super": true,
+            "type": "other",
+            "schedule": "monthly",
+            "interval_count": null,
+            "amount_cents": 100000,
+            "hourly_rate_cents": null,
+            "hours_per_period": null,
+            "starts_on": null,
+            "ends_on": null,
+            "paid_on": null,
+            "one_off_tax_treatment": null,
+            "years_of_service": null,
+            "is_joint": false,
+            "member_split_percent": null,
+            "id": "i2",
+            "name": "Rent"
+          }
+        ],
+        "taxProfiles": [
+          {
+            "member_id": "m1",
+            "residency": "resident",
+            "has_private_hospital_cover": false
+          }
+        ],
+        "contributions": [],
+        "helpDebts": [],
+        "deductions": [],
+        "members": [
+          {
+            "id": "m1",
+            "name": "Ada",
+            "date_of_birth": null
+          }
+        ],
+        "budgetLines": [
+          {
+            "name": "Phone",
+            "line_group": "needs",
+            "amount_cents": 4500,
+            "frequency": "monthly",
+            "interval_count": null
+          },
+          {
+            "name": "Groceries",
+            "line_group": "needs",
+            "amount_cents": 10101,
+            "frequency": "weekly",
+            "interval_count": null
+          }
+        ],
+        "memberAllowances": [],
+        "temporaryItems": [
+          {
+            "name": "Trip",
+            "contribution_cents": 3333,
+            "target_date": "2027-06-30"
+          }
+        ],
+        "savingsGoals": [],
+        "savers": [],
+        "timeZone": "Australia/Sydney"
+      },
+      "now": "2026-12-01T00:00:00Z",
+      "period": "monthly"
+    },
+    "expected": {
+      "takeHome": {
+        "grouped": {
+          "nodes": [
+            {
+              "name": "Rent",
+              "color": "buffer",
+              "valueCents": 100000
+            },
+            {
+              "name": "Available",
+              "color": "buffer",
+              "valueCents": 1004625
+            },
+            {
+              "name": "Salary",
+              "color": "buffer",
+              "valueCents": 904625
+            },
+            {
+              "name": "Needs",
+              "color": "needs",
+              "valueCents": 48271
+            },
+            {
+              "name": "Temporary",
+              "color": "temporary",
+              "valueCents": 7222
+            },
+            {
+              "name": "Buffer",
+              "color": "buffer",
+              "valueCents": 949132
+            }
+          ],
+          "links": [
+            {
+              "source": 0,
+              "target": 1,
+              "value": 100000
+            },
+            {
+              "source": 2,
+              "target": 1,
+              "value": 904625
+            },
+            {
+              "source": 1,
+              "target": 3,
+              "value": 48271
+            },
+            {
+              "source": 1,
+              "target": 4,
+              "value": 7222
+            },
+            {
+              "source": 1,
+              "target": 5,
+              "value": 949132
+            }
+          ]
+        },
+        "drilled": {
+          "nodes": [
+            {
+              "name": "Rent",
+              "color": "buffer",
+              "valueCents": 100000
+            },
+            {
+              "name": "Available",
+              "color": "buffer",
+              "valueCents": 1004625
+            },
+            {
+              "name": "Salary",
+              "color": "buffer",
+              "valueCents": 904625
+            },
+            {
+              "name": "Needs",
+              "color": "needs",
+              "valueCents": 48271
+            },
+            {
+              "name": "Phone",
+              "color": "needs",
+              "valueCents": 4500
+            },
+            {
+              "name": "Groceries",
+              "color": "needs",
+              "valueCents": 43771
+            },
+            {
+              "name": "Temporary",
+              "color": "temporary",
+              "valueCents": 7222
+            },
+            {
+              "name": "Trip",
+              "color": "temporary",
+              "valueCents": 7222
+            },
+            {
+              "name": "Buffer",
+              "color": "buffer",
+              "valueCents": 949132
+            }
+          ],
+          "links": [
+            {
+              "source": 0,
+              "target": 1,
+              "value": 100000
+            },
+            {
+              "source": 2,
+              "target": 1,
+              "value": 904625
+            },
+            {
+              "source": 1,
+              "target": 3,
+              "value": 48271
+            },
+            {
+              "source": 3,
+              "target": 4,
+              "value": 4500
+            },
+            {
+              "source": 3,
+              "target": 5,
+              "value": 43771
+            },
+            {
+              "source": 1,
+              "target": 6,
+              "value": 7222
+            },
+            {
+              "source": 6,
+              "target": 7,
+              "value": 7222
+            },
+            {
+              "source": 1,
+              "target": 8,
+              "value": 949132
+            }
+          ]
+        }
+      },
+      "gross": {
+        "grouped": {
+          "nodes": [
+            {
+              "name": "Rent",
+              "color": "buffer",
+              "valueCents": 100000
+            },
+            {
+              "name": "Gross income",
+              "color": "buffer",
+              "valueCents": 1350000
+            },
+            {
+              "name": "Salary",
+              "color": "buffer",
+              "valueCents": 1250000
+            },
+            {
+              "name": "Tax",
+              "color": "tax",
+              "valueCents": 345375
+            },
+            {
+              "name": "Available",
+              "color": "buffer",
+              "valueCents": 1004625
+            },
+            {
+              "name": "Needs",
+              "color": "needs",
+              "valueCents": 48271
+            },
+            {
+              "name": "Temporary",
+              "color": "temporary",
+              "valueCents": 7222
+            },
+            {
+              "name": "Buffer",
+              "color": "buffer",
+              "valueCents": 949132
+            }
+          ],
+          "links": [
+            {
+              "source": 0,
+              "target": 1,
+              "value": 100000
+            },
+            {
+              "source": 2,
+              "target": 1,
+              "value": 1250000
+            },
+            {
+              "source": 1,
+              "target": 3,
+              "value": 345375
+            },
+            {
+              "source": 1,
+              "target": 4,
+              "value": 1004625
+            },
+            {
+              "source": 4,
+              "target": 5,
+              "value": 48271
+            },
+            {
+              "source": 4,
+              "target": 6,
+              "value": 7222
+            },
+            {
+              "source": 4,
+              "target": 7,
+              "value": 949132
+            }
+          ]
+        },
+        "drilled": {
+          "nodes": [
+            {
+              "name": "Rent",
+              "color": "buffer",
+              "valueCents": 100000
+            },
+            {
+              "name": "Gross income",
+              "color": "buffer",
+              "valueCents": 1350000
+            },
+            {
+              "name": "Salary",
+              "color": "buffer",
+              "valueCents": 1250000
+            },
+            {
+              "name": "Tax",
+              "color": "tax",
+              "valueCents": 345375
+            },
+            {
+              "name": "Available",
+              "color": "buffer",
+              "valueCents": 1004625
+            },
+            {
+              "name": "Needs",
+              "color": "needs",
+              "valueCents": 48271
+            },
+            {
+              "name": "Phone",
+              "color": "needs",
+              "valueCents": 4500
+            },
+            {
+              "name": "Groceries",
+              "color": "needs",
+              "valueCents": 43771
+            },
+            {
+              "name": "Temporary",
+              "color": "temporary",
+              "valueCents": 7222
+            },
+            {
+              "name": "Trip",
+              "color": "temporary",
+              "valueCents": 7222
+            },
+            {
+              "name": "Buffer",
+              "color": "buffer",
+              "valueCents": 949132
+            }
+          ],
+          "links": [
+            {
+              "source": 0,
+              "target": 1,
+              "value": 100000
+            },
+            {
+              "source": 2,
+              "target": 1,
+              "value": 1250000
+            },
+            {
+              "source": 1,
+              "target": 3,
+              "value": 345375
+            },
+            {
+              "source": 1,
+              "target": 4,
+              "value": 1004625
+            },
+            {
+              "source": 4,
+              "target": 5,
+              "value": 48271
+            },
+            {
+              "source": 5,
+              "target": 6,
+              "value": 4500
+            },
+            {
+              "source": 5,
+              "target": 7,
+              "value": 43771
+            },
+            {
+              "source": 4,
+              "target": 8,
+              "value": 7222
+            },
+            {
+              "source": 8,
+              "target": 9,
+              "value": 7222
+            },
+            {
+              "source": 4,
+              "target": 10,
+              "value": 949132
+            }
+          ]
+        }
+      },
+      "hasLines": true
     }
   },
   {
@@ -1809,56 +3386,80 @@
       "totals": [
         {
           "breakdownId": "b1",
-          "annualCents": 650000,
-          "fortnightlyCents": 25000
+          "weeklyCents": 12500,
+          "fortnightlyCents": 25000,
+          "monthlyCents": 54167,
+          "annualCents": 650000
         },
         {
           "breakdownId": "b2",
-          "annualCents": 986437,
-          "fortnightlyCents": 37940
+          "weeklyCents": 18970,
+          "fortnightlyCents": 37940,
+          "monthlyCents": 82203,
+          "annualCents": 986437
         },
         {
           "breakdownId": "b3",
-          "annualCents": 0,
-          "fortnightlyCents": 0
+          "weeklyCents": 0,
+          "fortnightlyCents": 0,
+          "monthlyCents": 0,
+          "annualCents": 0
         }
       ],
       "items": [
         {
           "itemId": "i1",
-          "fortnightlyCents": 13846
+          "weeklyCents": 6923,
+          "fortnightlyCents": 13846,
+          "monthlyCents": 30000
         },
         {
           "itemId": "i2",
-          "fortnightlyCents": 6154
+          "weeklyCents": 3077,
+          "fortnightlyCents": 6154,
+          "monthlyCents": 13333
         },
         {
           "itemId": "i3",
-          "fortnightlyCents": 5000
+          "weeklyCents": 2500,
+          "fortnightlyCents": 5000,
+          "monthlyCents": 10833
         },
         {
           "itemId": "i4",
-          "fortnightlyCents": 3846
+          "weeklyCents": 1923,
+          "fortnightlyCents": 3846,
+          "monthlyCents": 8333
         },
         {
           "itemId": "i5",
-          "fortnightlyCents": 22222
+          "weeklyCents": 11111,
+          "fortnightlyCents": 22222,
+          "monthlyCents": 48148
         },
         {
           "itemId": "i6",
-          "fortnightlyCents": 7179
+          "weeklyCents": 3590,
+          "fortnightlyCents": 7179,
+          "monthlyCents": 15555
         },
         {
           "itemId": "i7",
-          "fortnightlyCents": 0
+          "weeklyCents": 0,
+          "fortnightlyCents": 0,
+          "monthlyCents": 0
         },
         {
           "itemId": "i8",
-          "fortnightlyCents": 692
+          "weeklyCents": 346,
+          "fortnightlyCents": 692,
+          "monthlyCents": 1500
         },
         {
           "itemId": "i9",
-          "fortnightlyCents": 4000
+          "weeklyCents": 2000,
+          "fortnightlyCents": 4000,
+          "monthlyCents": 8667
         }
       ]
     }
@@ -2012,23 +3613,33 @@
     "expected": {
       "lines": [
         {
+          "weeklyCents": 23077,
           "fortnightlyCents": 46154,
+          "monthlyCents": 100000,
           "annualCents": 1200000
         },
         {
+          "weeklyCents": 2500,
           "fortnightlyCents": 5000,
+          "monthlyCents": 10833,
           "annualCents": 130000
         },
         {
+          "weeklyCents": 4000,
           "fortnightlyCents": 8000,
+          "monthlyCents": 17333,
           "annualCents": 208000
         },
         {
+          "weeklyCents": 10000,
           "fortnightlyCents": 20000,
+          "monthlyCents": 43333,
           "annualCents": 520000
         },
         {
+          "weeklyCents": 2308,
           "fortnightlyCents": 4615,
+          "monthlyCents": 10000,
           "annualCents": 120000
         }
       ],
@@ -2039,19 +3650,57 @@
         "savings": 20000,
         "investments": 4615
       },
+      "groupAmounts": {
+        "needs": {
+          "weeklyCents": 23077,
+          "fortnightlyCents": 46154,
+          "monthlyCents": 100000,
+          "annualCents": 1200000
+        },
+        "wants": {
+          "weeklyCents": 0,
+          "fortnightlyCents": 0,
+          "monthlyCents": 0,
+          "annualCents": 0
+        },
+        "discretionary": {
+          "weeklyCents": 12500,
+          "fortnightlyCents": 25000,
+          "monthlyCents": 54166,
+          "annualCents": 650000
+        },
+        "savings": {
+          "weeklyCents": 10000,
+          "fortnightlyCents": 20000,
+          "monthlyCents": 43333,
+          "annualCents": 520000
+        },
+        "investments": {
+          "weeklyCents": 2308,
+          "fortnightlyCents": 4615,
+          "monthlyCents": 10000,
+          "annualCents": 120000
+        }
+      },
       "allowances": [
         {
           "memberId": "ada",
           "allowance": {
+            "weeklyCents": 10000,
             "fortnightlyCents": 20000,
+            "monthlyCents": 43333,
             "annualCents": 520000
           },
           "drawn": {
+            "weeklyCents": 4000,
             "fortnightlyCents": 8000,
+            "monthlyCents": 17333,
             "annualCents": 208000
           },
           "remaining": {
+            "weeklyCents": 6000,
             "fortnightlyCents": 12000,
+            "monthlyCents": 26000,
             "annualCents": 312000
           }
         }

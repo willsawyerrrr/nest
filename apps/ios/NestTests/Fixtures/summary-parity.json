@@ -379,37 +379,51 @@
     "expected": {
       "oneOffCents": 800000,
       "available": {
+        "weeklyCents": 354061,
         "fortnightlyCents": 708121,
+        "monthlyCents": 1534262,
         "annualCents": 18411146
       },
       "groups": {
         "needs": {
+          "weeklyCents": 65385,
           "fortnightlyCents": 130769,
+          "monthlyCents": 283333,
           "annualCents": 3400000,
           "portion": 0.1846704164966157
         },
         "wants": {
+          "weeklyCents": 2500,
           "fortnightlyCents": 5000,
+          "monthlyCents": 10833,
           "annualCents": 130000,
           "portion": 0.0070609401500591005
         },
         "discretionary": {
+          "weeklyCents": 7500,
           "fortnightlyCents": 15000,
+          "monthlyCents": 32500,
           "annualCents": 390000,
           "portion": 0.0211828204501773
         },
         "temporary": {
+          "weeklyCents": 4000,
           "fortnightlyCents": 8000,
+          "monthlyCents": 17333,
           "annualCents": 208000,
           "portion": 0.01129750424009456
         },
         "savings": {
+          "weeklyCents": 15000,
           "fortnightlyCents": 30000,
+          "monthlyCents": 65000,
           "annualCents": 780000,
           "portion": 0.0423656409003546
         },
         "investments": {
+          "weeklyCents": 11538,
           "fortnightlyCents": 23077,
+          "monthlyCents": 50000,
           "annualCents": 600000,
           "portion": 0.03258906316858277
         }
@@ -418,41 +432,59 @@
         {
           "memberId": "m1",
           "allowance": {
+            "weeklyCents": 7500,
             "fortnightlyCents": 15000,
+            "monthlyCents": 32500,
             "annualCents": 390000
           },
           "drawn": {
+            "weeklyCents": 2000,
             "fortnightlyCents": 4000,
+            "monthlyCents": 8667,
             "annualCents": 104000
           },
           "remaining": {
+            "weeklyCents": 5500,
             "fortnightlyCents": 11000,
+            "monthlyCents": 23833,
             "annualCents": 286000
           }
         }
       ],
       "outgoings": {
+        "weeklyCents": 79385,
         "fortnightlyCents": 158769,
+        "monthlyCents": 343999,
         "annualCents": 4128000
       },
       "savingsBlock": {
+        "weeklyCents": 26538,
         "fortnightlyCents": 53077,
+        "monthlyCents": 115000,
         "annualCents": 1380000
       },
       "afterOutgoing": {
+        "weeklyCents": 274676,
         "fortnightlyCents": 549352,
+        "monthlyCents": 1190263,
         "annualCents": 14283146
       },
       "afterSaving": {
+        "weeklyCents": 248138,
         "fortnightlyCents": 496275,
+        "monthlyCents": 1075263,
         "annualCents": 12903146
       },
       "tax": {
+        "weeklyCents": 136009,
         "fortnightlyCents": 272017,
+        "monthlyCents": 589371,
         "annualCents": 7072454
       },
       "salarySacrifice": {
+        "weeklyCents": 8500,
         "fortnightlyCents": 17000,
+        "monthlyCents": 36833,
         "annualCents": 442000
       }
     }

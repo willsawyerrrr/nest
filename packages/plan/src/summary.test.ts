@@ -3,6 +3,7 @@ import {
   isActiveOn,
   isTemporaryActive,
   summarise,
+  ZERO_AMOUNTS,
   type SummaryInput,
   type TemporaryItem,
 } from './index.ts'
@@ -167,8 +168,31 @@ describe('summarise', () => {
   })
 
   it('yields zero tax and salary sacrifice when those inputs are omitted', () => {
-    expect(summary.tax).toEqual({ fortnightlyCents: 0, annualCents: 0 })
-    expect(summary.salarySacrifice).toEqual({ fortnightlyCents: 0, annualCents: 0 })
+    expect(summary.tax).toEqual(ZERO_AMOUNTS)
+    expect(summary.salarySacrifice).toEqual(ZERO_AMOUNTS)
+  })
+
+  it('reads every figure weekly and monthly, a temporary item from its fortnightly amount', () => {
+    const read = summarise(
+      {
+        afterTaxIncomeAnnualCents: 52_000_00,
+        nonTaxableInflows: [{ amountCents: 150_00, frequency: 'monthly' }],
+        budgetLines: [{ group: 'needs', amountCents: 45_00, frequency: 'monthly' }],
+        temporaryItems: [{ contributionCents: 33_33, targetDate: '2999-01-01' }],
+      },
+      NOW,
+    )
+    expect(read.available.weeklyCents).toBe(1_000_00 + 34_62)
+    expect(read.available.monthlyCents).toBe(4_333_33 + 150_00)
+    expect(read.groups.needs.monthlyCents).toBe(45_00)
+    expect(read.groups.temporary).toEqual({
+      weeklyCents: 16_67,
+      fortnightlyCents: 33_33,
+      monthlyCents: 72_22,
+      annualCents: 866_58,
+      portion: read.groups.temporary.portion,
+    })
+    expect(read.afterSaving.monthlyCents).toBe(4_483_33 - 45_00 - 72_22)
   })
 
   it('reports one-off money beside the plan, out of available and every total', () => {

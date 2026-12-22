@@ -115,7 +115,7 @@ actor Engine {
         try call(.projectGoalQueue, input)
     }
 
-    /// Each breakdown's rolled-up totals and each item's fortnightly figure.
+    /// Each breakdown's rolled-up totals and each item's figure in every period.
     func summariseBreakdowns(_ input: some Encodable) throws -> BreakdownRollups {
         try call(.summariseBreakdowns, input)
     }
@@ -151,7 +151,7 @@ actor Engine {
         try call(.householdYear, input)
     }
 
-    /// Each inflow's fortnightly figure; `nil` for a one-off.
+    /// Each inflow's figure in every period; `nil` for a one-off.
     func summariseInflows(_ input: some Encodable) throws -> InflowFortnightlies {
         try call(.summariseInflows, input)
     }

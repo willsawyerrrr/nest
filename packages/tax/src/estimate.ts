@@ -1,6 +1,6 @@
 /**
  * Household tax-estimate layer over the pure per-person engine. Turns a
- * household's projection-based incomes into annual and fortnightly gross, tax,
+ * household's projection-based incomes into annual and per-period gross, tax,
  * and after-tax figures per member and for the household as a whole.
  *
  * DB-independent by design: the PWA maps database rows to these domain inputs;
@@ -11,7 +11,7 @@
  * owing once it is.
  */
 
-import { annualCents, perPeriodCents, type Frequency } from '@nest/plan'
+import { annualCents, periodAmountsFromAnnual, type Frequency } from '@nest/plan'
 import {
   activeFractionOfFinancialYear,
   computeTax,
@@ -100,16 +100,16 @@ export interface TaxProfileInput {
 }
 
 /**
- * A single member's annual and fortnightly estimate, with the full breakdown.
+ * A single member's annual and per-period estimate, with the full breakdown.
  * `annualConcessionalContributionsCents` is the pre-tax super diverted from cash;
  * after-tax figures are gross less those contributions less tax, so they reflect
  * the cash actually available to budget. `annualNetConcessionalSuperCents` is what
  * of those contributions lands in the fund after the 15% contributions tax — the
  * beneficial amount actually saved into super.
  *
- * **The annual and fortnightly figures deliberately disagree about one-off money.**
+ * **The annual and per-period figures deliberately disagree about one-off money.**
  * The annual figures are whole-year truths and INCLUDE every one-off landing in the
- * year; the fortnightly figures are derived from the same figures NET of one-offs,
+ * year; the weekly, fortnightly and monthly figures derive from the same figures NET of one-offs,
  * so `fortnightlyGrossCents × 26` falls short of `annualGrossCents` by
  * `annualOneOffGrossCents` (and the tax and after-tax pairs by their own one-off
  * parts). This is not a rounding artefact: a fortnightly figure funds the budget,
@@ -150,9 +150,15 @@ export interface MemberTaxEstimate {
   readonly annualNetCapitalGainCents: Money
   /** The tax the net capital gain itself adds: the liability with it less the liability without. */
   readonly annualCapitalGainTaxCents: Money
+  readonly weeklyGrossCents: Money
   readonly fortnightlyGrossCents: Money
+  readonly monthlyGrossCents: Money
+  readonly weeklyTaxCents: Money
   readonly fortnightlyTaxCents: Money
+  readonly monthlyTaxCents: Money
+  readonly weeklyAfterTaxCents: Money
   readonly fortnightlyAfterTaxCents: Money
+  readonly monthlyAfterTaxCents: Money
   readonly breakdown: TaxBreakdown
   /** The engine input the breakdown was computed from, for re-running what-ifs (e.g. salary sacrifice). */
   readonly input: TaxInput
@@ -160,7 +166,7 @@ export interface MemberTaxEstimate {
 
 /**
  * The household total, with each field the sum of its members' fields — including
- * the annual/fortnightly asymmetry over one-off money that `MemberTaxEstimate`
+ * the annual/per-period asymmetry over one-off money that `MemberTaxEstimate`
  * documents.
  */
 export interface HouseholdTaxEstimate {
@@ -175,9 +181,15 @@ export interface HouseholdTaxEstimate {
   readonly annualOneOffAfterTaxCents: Money
   readonly annualNetCapitalGainCents: Money
   readonly annualCapitalGainTaxCents: Money
+  readonly weeklyGrossCents: Money
   readonly fortnightlyGrossCents: Money
+  readonly monthlyGrossCents: Money
+  readonly weeklyTaxCents: Money
   readonly fortnightlyTaxCents: Money
+  readonly monthlyTaxCents: Money
+  readonly weeklyAfterTaxCents: Money
   readonly fortnightlyAfterTaxCents: Money
+  readonly monthlyAfterTaxCents: Money
 }
 
 /** Profile applied to a member who has income but no explicit tax profile. */
@@ -185,11 +197,6 @@ const DEFAULT_PROFILE: Omit<TaxProfileInput, 'memberId'> = {
   residency: 'resident',
   privateHospitalCover: false,
   helpDebtCents: 0,
-}
-
-/** Converts an annual cent figure to its per-fortnight share, to whole cents. */
-function fortnightlyOf(annual: Money): Money {
-  return perPeriodCents(annual, 'fortnightly')
 }
 
 /**
@@ -499,8 +506,13 @@ export function estimateHouseholdTax(
     const oneOffTax = withoutGain.totalLiabilityCents - withoutOneOffs.totalLiabilityCents
     const annualOneOffAfterTax = oneOffs.grossCents - oneOffTax
     const capitalGainAfterTax = capitalGainCents - capitalGainTax
-    // The fortnightly figures fund the budget, so they are derived from the year NET
-    // of one-off money: what lands once has no fortnightly share to plan against.
+    // The per-period figures fund the budget, so they are derived from the year NET
+    // of one-off money: what lands once has no recurring share to plan against.
+    const gross = periodAmountsFromAnnual(annualGross - oneOffs.grossCents - capitalGainCents)
+    const tax = periodAmountsFromAnnual(annualTax - oneOffTax - capitalGainTax)
+    const afterTax = periodAmountsFromAnnual(
+      annualAfterTax - annualOneOffAfterTax - capitalGainAfterTax,
+    )
     return {
       memberId,
       annualGrossCents: annualGross,
@@ -513,11 +525,15 @@ export function estimateHouseholdTax(
       annualOneOffAfterTaxCents: annualOneOffAfterTax,
       annualNetCapitalGainCents: capitalGainCents,
       annualCapitalGainTaxCents: capitalGainTax,
-      fortnightlyGrossCents: fortnightlyOf(annualGross - oneOffs.grossCents - capitalGainCents),
-      fortnightlyTaxCents: fortnightlyOf(annualTax - oneOffTax - capitalGainTax),
-      fortnightlyAfterTaxCents: fortnightlyOf(
-        annualAfterTax - annualOneOffAfterTax - capitalGainAfterTax,
-      ),
+      weeklyGrossCents: gross.weeklyCents,
+      weeklyTaxCents: tax.weeklyCents,
+      weeklyAfterTaxCents: afterTax.weeklyCents,
+      fortnightlyGrossCents: gross.fortnightlyCents,
+      fortnightlyTaxCents: tax.fortnightlyCents,
+      fortnightlyAfterTaxCents: afterTax.fortnightlyCents,
+      monthlyGrossCents: gross.monthlyCents,
+      monthlyTaxCents: tax.monthlyCents,
+      monthlyAfterTaxCents: afterTax.monthlyCents,
       breakdown,
       input,
     } satisfies MemberTaxEstimate
@@ -540,8 +556,14 @@ export function estimateHouseholdTax(
     annualOneOffAfterTaxCents: sum((member) => member.annualOneOffAfterTaxCents),
     annualNetCapitalGainCents: sum((member) => member.annualNetCapitalGainCents),
     annualCapitalGainTaxCents: sum((member) => member.annualCapitalGainTaxCents),
+    weeklyGrossCents: sum((member) => member.weeklyGrossCents),
     fortnightlyGrossCents: sum((member) => member.fortnightlyGrossCents),
+    monthlyGrossCents: sum((member) => member.monthlyGrossCents),
+    weeklyTaxCents: sum((member) => member.weeklyTaxCents),
     fortnightlyTaxCents: sum((member) => member.fortnightlyTaxCents),
+    monthlyTaxCents: sum((member) => member.monthlyTaxCents),
+    weeklyAfterTaxCents: sum((member) => member.weeklyAfterTaxCents),
     fortnightlyAfterTaxCents: sum((member) => member.fortnightlyAfterTaxCents),
+    monthlyAfterTaxCents: sum((member) => member.monthlyAfterTaxCents),
   }
 }

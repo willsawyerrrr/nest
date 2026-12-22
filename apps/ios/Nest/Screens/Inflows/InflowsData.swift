@@ -49,11 +49,13 @@ struct InflowsInput: Codable, Sendable, Equatable {
     let inflows: [Inflow]
 }
 
-/// The engine's per-inflow fortnightly figures; `nil` for a one-off.
+/// The engine's per-inflow figures in every period; `nil` for a one-off.
 struct InflowFortnightlies: Codable, Sendable, Equatable {
     struct Item: Codable, Sendable, Equatable {
         var inflowId: String
+        var weeklyCents: Int64?
         var fortnightlyCents: Int64?
+        var monthlyCents: Int64?
     }
 
     var items: [Item]

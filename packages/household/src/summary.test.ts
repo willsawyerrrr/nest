@@ -268,6 +268,27 @@ describe('summariseHouseholdFromRows', () => {
     assert(summary.available.annualCents > 0)
   })
 
+  it('reads weekly and monthly from the income active now, not the prorated year', () => {
+    // A $120,000 salary starting mid-year: the year holds part of it, each month now all of it.
+    const started = summariseHouseholdFromRows(
+      bundle({ inflows: [inflow({ starts_on: '2026-11-01' })] }),
+      NOW,
+    )
+    const alwaysOn = summariseHouseholdFromRows(bundle(), NOW)
+    expect(started.available.monthlyCents).toBe(alwaysOn.available.monthlyCents)
+    expect(started.available.weeklyCents).toBe(alwaysOn.available.weeklyCents)
+    expect(alwaysOn.available.monthlyCents).toBe(Math.round(alwaysOn.available.annualCents / 12))
+    assert(started.available.monthlyCents > Math.round(started.available.annualCents / 12))
+
+    const ended = summariseHouseholdFromRows(
+      bundle({ inflows: [inflow({ ends_on: '2026-09-30' })] }),
+      NOW,
+    )
+    expect(ended.available.monthlyCents).toBe(0)
+    expect(ended.tax.monthlyCents).toBe(0)
+    assert(ended.available.annualCents > 0)
+  })
+
   it("adds a goal's projected interest to available cash and its tax", () => {
     const withInterest = bundle({
       savingsGoals: [

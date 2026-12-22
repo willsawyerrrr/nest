@@ -7,8 +7,9 @@ import {
 import {
   annualInflowGrossCents,
   describePerPayment,
-  fortnightlyCents,
+  periodAmountsFromAnnual,
   type Frequency,
+  type PeriodAmounts,
   type PerPayment,
 } from '@nest/plan'
 import {
@@ -19,7 +20,7 @@ import {
   type OneOffPaymentSplit,
 } from '@nest/tax'
 
-/** An inflow as the list reads it: the row's columns the fortnightly figure depends on. */
+/** An inflow as the list reads it: the row's columns its figures depend on. */
 export interface InflowListRow extends InflowRow {
   id: string
 }
@@ -29,24 +30,24 @@ export interface InflowsInput {
   inflows: InflowListRow[]
 }
 
-/** One inflow's fortnightly-normalised gross, null for a one-off, which has none. */
-export interface InflowFortnightly {
-  inflowId: string
-  fortnightlyCents: number | null
+/** One inflow's gross in each period, every figure null for a one-off, which has none. */
+export type InflowAmounts = { inflowId: string } & {
+  [Period in keyof PeriodAmounts]: number | null
 }
 
+const ONE_OFF_AMOUNTS = { weeklyCents: null, fortnightlyCents: null, monthlyCents: null }
+
 /**
- * Each inflow's fortnightly figure, as the Inflows list shows it: its annualised gross
- * drawn per fortnight, or null for a ONE-OFF, which has no fortnightly reading at all
+ * Each inflow's figure in every period, as the Inflows list shows it: its annualised
+ * gross drawn per period, or null for a ONE-OFF, which has no per-period reading at all
  * (dividing a payment that lands once by 26 states a figure 25 fortnights never see).
  */
 export function summariseInflows(input: InflowsInput) {
-  const items: InflowFortnightly[] = input.inflows.map((inflow) => ({
+  const items: InflowAmounts[] = input.inflows.map((inflow) => ({
     inflowId: inflow.id,
-    fortnightlyCents:
-      inflow.paid_on != null
-        ? null
-        : fortnightlyCents(annualGrossCents(toIncomeInput(inflow)), 'annual'),
+    ...(inflow.paid_on != null
+      ? ONE_OFF_AMOUNTS
+      : periodAmountsFromAnnual(annualGrossCents(toIncomeInput(inflow)))),
   }))
   return { items }
 }

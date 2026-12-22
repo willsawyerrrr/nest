@@ -16,7 +16,7 @@ buyer-account funding, per-line groups, and privacy — is described alongside t
 generic breakdown below, since both feed derived `budget_line` rows.
 
 Amounts are integer minor units (cents). Every item carries an amount + frequency,
-normalised to fortnightly and annual exactly as a budget line is.
+normalised to every period exactly as a budget line is.
 
 ## Decisions (locked)
 

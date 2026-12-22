@@ -18,7 +18,12 @@ const lines: BudgetLine[] = [
 describe('budgetOverview', () => {
   it('normalises each line in input order', () => {
     const overview = budgetOverview(lines, [ADA])
-    expect(overview.lines[0]).toEqual({ fortnightlyCents: 461_54, annualCents: 12_000_00 })
+    expect(overview.lines[0]).toEqual({
+      weeklyCents: 230_77,
+      fortnightlyCents: 461_54,
+      monthlyCents: 1_000_00,
+      annualCents: 12_000_00,
+    })
     expect(overview.lines[3]!.annualCents).toBe(5_200_00)
   })
 
@@ -27,6 +32,22 @@ describe('budgetOverview', () => {
     expect(groups.discretionary).toBe(50_00 + 200_00)
     expect(groups.needs).toBe(461_54)
     expect(groups.wants).toBe(0)
+  })
+
+  it('subtotals each group in every period', () => {
+    const { groups, groupAmounts } = budgetOverview(lines, [ADA])
+    expect(groupAmounts.needs.monthlyCents).toBe(1_000_00)
+    expect(groupAmounts.needs.weeklyCents).toBe(230_77)
+    expect(groupAmounts.discretionary).toEqual({
+      weeklyCents: 125_00,
+      fortnightlyCents: 250_00,
+      // $50 and $200 a fortnight round to $108.33 and $433.33 a month.
+      monthlyCents: 541_66,
+      annualCents: 6_500_00,
+    })
+    for (const [group, amounts] of Object.entries(groupAmounts)) {
+      expect(groups[group as keyof typeof groups]).toBe(amounts.fortnightlyCents)
+    }
   })
 
   it('treats a line naming a member with no allowance as ordinary', () => {

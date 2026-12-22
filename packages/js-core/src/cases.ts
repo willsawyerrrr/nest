@@ -12,6 +12,7 @@ import {
   type TaxParityCase,
 } from '../../household/src/goldenCases.ts'
 import type { BreakdownItemInput, BreakdownsInput } from './breakdowns.ts'
+import type { CashFlowInput } from './cashFlow.ts'
 import type { EquityInput } from './equity.ts'
 import type { EstimateInput } from './estimate.ts'
 import type { GoalQueueInput } from './index.ts'
@@ -19,6 +20,7 @@ import type { GoalQueueInput } from './index.ts'
 export type ParityEntry =
   | 'estimateTax'
   | 'summariseHousehold'
+  | 'cashFlow'
   | 'projectGoalQueue'
   | 'summariseBreakdowns'
   | 'summariseEquity'
@@ -101,6 +103,51 @@ const microdollarTradeCase: EstimateInput = {
 }
 
 const NOW = '2026-12-01T00:00:00Z'
+
+/** A salary and rent money against two lines and a temporary item, on amounts that round per period. */
+const cashFlowCase: CashFlowInput = {
+  bundle: {
+    inflows: [
+      { ...salary, id: 'i1', name: 'Salary' },
+      {
+        ...salary,
+        id: 'i2',
+        name: 'Rent',
+        type: 'other',
+        taxable: false,
+        schedule: 'monthly',
+        amount_cents: 1_000_00,
+      },
+    ],
+    taxProfiles: [{ member_id: 'm1', residency: 'resident', has_private_hospital_cover: false }],
+    contributions: [],
+    helpDebts: [],
+    deductions: [],
+    members: [{ id: 'm1', name: 'Ada', date_of_birth: null }],
+    budgetLines: [
+      {
+        name: 'Phone',
+        line_group: 'needs',
+        amount_cents: 45_00,
+        frequency: 'monthly',
+        interval_count: null,
+      },
+      {
+        name: 'Groceries',
+        line_group: 'needs',
+        amount_cents: 101_01,
+        frequency: 'weekly',
+        interval_count: null,
+      },
+    ],
+    memberAllowances: [],
+    temporaryItems: [{ name: 'Trip', contribution_cents: 33_33, target_date: '2027-06-30' }],
+    savingsGoals: [],
+    savers: [],
+    timeZone: 'Australia/Sydney',
+  },
+  now: NOW,
+}
 
 const goalQueueCases: GoalQueueInput[] = [
   {
@@ -270,6 +317,11 @@ export const parityCases: ParityCase[] = [
     name: `fortnightly buffer: ${parityCase.label}`,
     entry: 'summariseHousehold' as const,
     input: summaryInput(parityCase),
+  })),
+  ...(['weekly', 'fortnightly', 'monthly'] as const).map((period) => ({
+    name: `cash flow: ${period}`,
+    entry: 'cashFlow' as const,
+    input: { ...cashFlowCase, period },
   })),
   ...goalQueueCases.map((input, index) => ({
     name: `goal queue: case ${index + 1}`,

@@ -302,10 +302,9 @@ private struct ItemCard: View {
                 VStack(alignment: .leading, spacing: NestSpacing.xxs) {
                     Text(item.name).font(NestFont.body).fontWeight(.semibold)
                         .foregroundStyle(NestColor.text)
-                    HStack(spacing: NestSpacing.xs) {
-                        MoneyText(cents: item.amountCents, colouring: false)
-                            .font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
-                        NestPill(text: item.frequencyLabel)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: NestSpacing.xs) { enteredAmount }
+                        VStack(alignment: .leading, spacing: NestSpacing.xxs) { enteredAmount }
                     }
                 }
                 Spacer(minLength: NestSpacing.sm)
@@ -313,5 +312,11 @@ private struct ItemCard: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var enteredAmount: some View {
+        MoneyText(cents: item.amountCents, colouring: false)
+            .font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
+        NestPill(text: item.frequencyLabel).fixedSize()
     }
 }

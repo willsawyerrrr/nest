@@ -12,9 +12,15 @@ import Testing
     }
 
     @Test func aNeverConfirmedSplitAlwaysNeedsAnUpdate() {
-        #expect(SplitsPresentation.needsUpdate(300_00, configured: nil))
-        #expect(SplitsPresentation.needsUpdate(300_00, configured: 295_00))
-        #expect(!SplitsPresentation.needsUpdate(300_00, configured: 300_00))
+        let recommended = ConfirmedSplit(cents: 300_00, cadence: .fortnightly)
+        #expect(SplitsPresentation.needsUpdate(recommended, configured: nil))
+        #expect(
+            SplitsPresentation.needsUpdate(
+                recommended, configured: .init(cents: 295_00, cadence: .fortnightly)))
+        #expect(!SplitsPresentation.needsUpdate(recommended, configured: recommended))
+        #expect(
+            SplitsPresentation.needsUpdate(
+                recommended, configured: .init(cents: 300_00, cadence: .monthly)))
     }
 
     @Test func withAPayAccountEveryOtherAccountIsRecommended() {
@@ -38,7 +44,7 @@ import Testing
     private func row(_ id: String, _ label: String, exact: Int) -> SplitRow {
         SplitRow(
             id: id, emoji: nil, label: label, deletedAtSource: false, exactCents: exact,
-            roundedCents: exact, configuredCents: nil, needsUpdate: true, lines: [])
+            roundedCents: exact, configured: nil, needsUpdate: true, lines: [])
     }
 
     @Test func sortsByTitleOrAmountAndReversesForDescending() {
@@ -57,16 +63,26 @@ import Testing
     @Test func labelsTheDriftLineAndItsAction() {
         let drifted = SplitRow(
             id: "a", emoji: nil, label: "Japan", deletedAtSource: false, exactCents: 396_00,
-            roundedCents: 400_00, configuredCents: 350_00, needsUpdate: true, lines: [])
+            roundedCents: 400_00, configured: .init(cents: 350_00, cadence: .fortnightly), needsUpdate: true, lines: [])
         #expect(drifted.driftNote == "was $350.00 → $400.00 / fn")
         #expect(drifted.confirmLabel == "Confirm")
         #expect(drifted.exactNote == "$396.00 exact")
         let unset = SplitRow(
             id: "a", emoji: nil, label: "Japan", deletedAtSource: false, exactCents: 400_00,
-            roundedCents: 400_00, configuredCents: nil, needsUpdate: true, lines: [])
+            roundedCents: 400_00, configured: nil, needsUpdate: true, lines: [])
         #expect(unset.driftNote == "Not set yet")
         #expect(unset.confirmLabel == "Mark as set")
         #expect(unset.exactNote == nil)
+    }
+
+    @Test func aSplitConfirmedForAnotherCycleHasToBeSetAgain() {
+        let row = SplitRow(
+            id: "a", emoji: nil, label: "Japan", deletedAtSource: false, exactCents: 866_67,
+            roundedCents: 870_00, configured: .init(cents: 400_00, cadence: .fortnightly),
+            needsUpdate: true, lines: [], cadence: .monthly)
+        #expect(row.badge == "Set again")
+        #expect(row.driftNote == "was $400.00 / fn → $870.00 / mo")
+        #expect(row.confirmLabel == "Confirm")
     }
 
     @Test func aClearedPayAccountEncodesAsAnExplicitNull() throws {

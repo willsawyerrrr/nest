@@ -39,15 +39,12 @@ import { payCycleOfferOf, payCyclePeriodOf } from './payCycle.ts'
 import { payslipsOverview } from './payslips.ts'
 import { portfolioOf, tradeFigures } from './portfolio.ts'
 import { serialise } from './serialise.ts'
-import { spendFortnightOf } from './spendFortnight.ts'
 import { projectSuper, summariseSuper } from './super.ts'
 import { householdYear, mlsWhatIf, salarySacrifice, taxScreen } from './taxScreen.ts'
 
 export type { EstimateInput, EstimateProjection } from './estimate.ts'
 export { projectEstimate } from './estimate.ts'
 export { serialise } from './serialise.ts'
-export { spendFortnightOf } from './spendFortnight.ts'
-export type { SpendFortnightInput } from './spendFortnight.ts'
 export { payCycleOfferOf, payCyclePeriodOf } from './payCycle.ts'
 export type { PayCycleOfferInput, PayCyclePeriodInput } from './payCycle.ts'
 export { summariseBreakdowns } from './breakdowns.ts'
@@ -159,22 +156,22 @@ export interface PaySplitRoutesInput {
 
 /**
  * The pay-split routing the Pay splits screen lists: each account the budget
- * routes money to, in routing order, with its exact fortnightly total and the
- * lines behind it, and the total of lines routed nowhere.
+ * routes money to, in routing order, with its exact total and the lines behind
+ * it, and the total of lines routed nowhere, each in every period.
  */
 export function paySplitRoutes(input: PaySplitRoutesInput) {
-  const { byAccount, linesByAccount, unassignedFortnightlyCents } = assignmentsByAccount(
+  const { amountsByAccount, linesByAccount, unassigned } = assignmentsByAccount(
     input.lines,
     input.goals,
     input.allowances,
   )
   return {
-    accounts: Object.entries(byAccount).map(([accountId, fortnightlyCents]) => ({
+    accounts: Object.entries(amountsByAccount).map(([accountId, amounts]) => ({
       accountId,
-      fortnightlyCents,
+      ...amounts,
       lines: linesByAccount[accountId] ?? [],
     })),
-    unassignedFortnightlyCents,
+    unassigned,
   }
 }
 
@@ -207,7 +204,6 @@ export const entryPoints = {
   projectGoalQueue: entry(projectGoalQueueAt),
   summariseBreakdowns: entry(summariseBreakdowns),
   budgetOverview: entry(budgetOverviewOf),
-  spendFortnight: entry(spendFortnightOf),
   payCyclePeriod: entry(payCyclePeriodOf),
   payCycleOffer: entry(payCycleOfferOf),
   taxScreen: entry(taxScreen),

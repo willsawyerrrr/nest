@@ -83,17 +83,22 @@ import Testing
         #expect(
             entries == [
                 "estimateTax", "summariseHousehold", "projectGoalQueue", "summariseBreakdowns",
-                "budgetOverview", "summariseEquity", "spendFortnight", "cashFlow",
+                "budgetOverview", "summariseEquity", "cashFlow",
                 "payCyclePeriod", "payCycleOffer",
             ])
     }
 
-    @Test func decodesTheSpendFortnightIntoATypedResult() async throws {
+    @Test func aHouseholdOnItsFirstFortnightlyCycleKeepsThePaydayGrid() async throws {
         let engine = try await Self.engine.value
         let current = try #require(
-            Self.fixtures.first { $0.name == "spend fortnight: the current fortnight from a payday" })
-        let period: SpendPeriod = try await engine.call(.spendFortnight, current.input)
-        #expect(period == SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-11-25"))
+            Self.fixtures.first { $0.name == "pay cycle period: the current fortnight from a payday" })
+        let period: PayCyclePeriod = try await engine.call(.payCyclePeriod, current.input)
+        let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-11-25")
+        #expect(
+            period
+                == PayCyclePeriod(
+                    periodStart: fortnight.periodStart, periodEnd: fortnight.periodEnd,
+                    cadence: .fortnightly, turn: fortnight))
     }
 
     @Test func readsAPayCyclePeriodFromStoredRows() async throws {

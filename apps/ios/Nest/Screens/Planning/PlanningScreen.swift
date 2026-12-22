@@ -49,6 +49,7 @@ struct PlanningContentView: View {
         .sheet(item: $editing) { item in
             PlanningEditSheet(item: item, planning: planning)
         }
+        .payCycleOffer(Bindable(model).payCycleOffer, store: model.payCycles)
     }
 
     private var offCard: some View {

@@ -303,6 +303,10 @@ instance and can also be run locally.
   the cycle already in force; a cadence other than weekly, fortnightly or
   monthly and a day before today are refused; members cannot write the table
   directly; and no household reads or changes another's.
+- `pay_split_cadence.sql` — the assertions that `confirm_pay_split` records an
+  amount with the pay cycle it is for and its fortnightly equivalent, refuses
+  any other cadence and another household's account; and that a client writing
+  only `confirmed_fortnightly_cents` always leaves a fortnightly confirmation.
 - `sole_member_allowance.sql` — the assertions that a household with one
   member budgets with plain items: `convert_sole_member_allowance` (not
   callable by clients) makes drawn items ordinary (live ones funded from the
@@ -326,7 +330,8 @@ instance and can also be run locally.
 `member_vault_cleanup.sql` → `redbark_connection.sql` → `wishlist_item.sql` → `calendar_feed.sql` →
 `inflow_joint_split.sql` → `trade.sql` → `trade_unit_price.sql` →
 `equity_exercise_sale.sql` → `leave_household.sql` → `household_name.sql` →
-`household_pay_cycle.sql` → `sole_member_allowance.sql`.
+`household_pay_cycle.sql` → `pay_split_cadence.sql` →
+`sole_member_allowance.sql`.
 Because the real migrations and policies are applied, the assertions test the
 actual security boundary and trigger behaviour, not a reimplementation.
 

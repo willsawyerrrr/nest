@@ -604,6 +604,8 @@ struct PaySplit: NestRow {
 
     let accountId: String
     let confirmedAt: String
+    let confirmedCadence: PlanPeriod
+    let confirmedCents: Int?
     let confirmedFortnightlyCents: Int
     let createdAt: String
     let householdId: String
@@ -613,6 +615,8 @@ struct PaySplit: NestRow {
     enum CodingKeys: String, CodingKey, CaseIterable {
         case accountId = "account_id"
         case confirmedAt = "confirmed_at"
+        case confirmedCadence = "confirmed_cadence"
+        case confirmedCents = "confirmed_cents"
         case confirmedFortnightlyCents = "confirmed_fortnightly_cents"
         case createdAt = "created_at"
         case householdId = "household_id"

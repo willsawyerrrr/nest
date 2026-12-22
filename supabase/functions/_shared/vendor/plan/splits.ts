@@ -16,8 +16,8 @@
  */
 
 import { isDrawnFromAllowance, summariseAllowances, type MemberAllowance } from './allowance.ts'
+import { amountsOf, type PeriodAmounts } from './amounts.ts'
 import type { BudgetGroup, BudgetLine, Money } from './index.ts'
-import { fortnightlyCents } from './normalize.ts'
 
 /** A budget line with its optional routing: a funding goal, or a direct destination account. */
 export interface AssignableLine extends BudgetLine {
@@ -31,11 +31,10 @@ export interface AssignableLine extends BudgetLine {
   readonly destinationAccountId?: string | null
 }
 
-/** One budget line behind an account's split: its identity and its fortnightly share of the total. */
-export interface AssignmentLine {
+/** One budget line behind an account's split: its identity and its share of the total in each period. */
+export interface AssignmentLine extends PeriodAmounts {
   readonly id: string
   readonly name: string
-  readonly fortnightlyCents: Money
 }
 
 /** A member's allowance with its display name and the account that funds it. */
@@ -52,15 +51,20 @@ export interface RoutableGoal {
   readonly linkedAccountId?: string | null
 }
 
-/** Per-account fortnightly totals, plus the total of lines that resolve to no account. */
+/** Per-account totals, plus the total of lines that resolve to no account. */
 export interface AccountAssignments {
+  /** Each account's fortnightly total. */
   readonly byAccount: Readonly<Record<string, Money>>
+  /** Each account's total in every period, keyed as `byAccount`. */
+  readonly amountsByAccount: Readonly<Record<string, PeriodAmounts>>
   /**
    * The budget lines behind each account's total, keyed by account id and in
-   * input order. Each account's lines sum to its `byAccount` total.
+   * input order. Each account's lines sum to its total in every period.
    */
   readonly linesByAccount: Readonly<Record<string, readonly AssignmentLine[]>>
   readonly unassignedFortnightlyCents: Money
+  /** What is routed nowhere, in every period. */
+  readonly unassigned: PeriodAmounts
 }
 
 /** The two groups whose destination is derived from their goal, not set directly. */
@@ -87,10 +91,33 @@ export function resolveDestinationAccountId(
   return line.destinationAccountId ?? null
 }
 
+function assignmentLine(
+  id: string,
+  name: string,
+  { weeklyCents, fortnightlyCents, monthlyCents }: PeriodAmounts,
+): AssignmentLine {
+  return { id, name, weeklyCents, fortnightlyCents, monthlyCents }
+}
+
+function totalOf(lines: readonly PeriodAmounts[]): PeriodAmounts {
+  return {
+    weeklyCents: lines.reduce((total, line) => total + line.weeklyCents, 0),
+    fortnightlyCents: lines.reduce((total, line) => total + line.fortnightlyCents, 0),
+    monthlyCents: lines.reduce((total, line) => total + line.monthlyCents, 0),
+  }
+}
+
+function mapValues<In, Out>(
+  record: Readonly<Record<string, In>>,
+  map: (value: In) => Out,
+): Record<string, Out> {
+  return Object.fromEntries(Object.entries(record).map(([key, value]) => [key, map(value)]))
+}
+
 /**
  * Groups lines by their resolved funding account, summing each group's
- * fortnightly amount and keeping the contributing lines behind it. Lines that
- * resolve to no account fall into `unassignedFortnightlyCents`. Routing is
+ * amounts and keeping the contributing lines behind it. Lines that
+ * resolve to no account fall into `unassigned`. Routing is
  * date-independent, so no `now` is needed.
  *
  * Each of `allowances` contributes one line, `allowance:<memberId>`, for its
@@ -101,25 +128,20 @@ export function assignmentsByAccount(
   goals: readonly RoutableGoal[],
   allowances: readonly AssignableAllowance[] = [],
 ): AccountAssignments {
-  const byAccount: Record<string, Money> = {}
   const linesByAccount: Record<string, AssignmentLine[]> = {}
-  let unassignedFortnightlyCents = 0
+  const unassignedLines: AssignmentLine[] = []
   const assign = (line: AssignmentLine, accountId: string | null): void => {
-    if (accountId === null) {
-      unassignedFortnightlyCents += line.fortnightlyCents
-    } else {
-      byAccount[accountId] = (byAccount[accountId] ?? 0) + line.fortnightlyCents
-      ;(linesByAccount[accountId] ??= []).push(line)
-    }
+    const routed = accountId === null ? unassignedLines : (linesByAccount[accountId] ??= [])
+    routed.push(line)
   }
   for (const line of lines) {
     if (!isDrawnFromAllowance(line, allowances)) {
       assign(
-        {
-          id: line.id,
-          name: line.name,
-          fortnightlyCents: fortnightlyCents(line.amountCents, line.frequency, line.interval),
-        },
+        assignmentLine(
+          line.id,
+          line.name,
+          amountsOf(line.amountCents, line.frequency, line.interval),
+        ),
         resolveDestinationAccountId(line, goals),
       )
     }
@@ -127,15 +149,19 @@ export function assignmentsByAccount(
   for (const summary of summariseAllowances(lines, allowances)) {
     const allowance = allowances.find((candidate) => candidate.memberId === summary.memberId)!
     assign(
-      {
-        id: `allowance:${summary.memberId}`,
-        name: allowance.name,
-        fortnightlyCents: summary.allowance.fortnightlyCents,
-      },
+      assignmentLine(`allowance:${summary.memberId}`, allowance.name, summary.allowance),
       allowance.destinationAccountId ?? null,
     )
   }
-  return { byAccount, linesByAccount, unassignedFortnightlyCents }
+  const amountsByAccount = mapValues(linesByAccount, totalOf)
+  const unassigned = totalOf(unassignedLines)
+  return {
+    byAccount: mapValues(amountsByAccount, (amounts) => amounts.fortnightlyCents),
+    amountsByAccount,
+    linesByAccount,
+    unassignedFortnightlyCents: unassigned.fortnightlyCents,
+    unassigned,
+  }
 }
 
 /**

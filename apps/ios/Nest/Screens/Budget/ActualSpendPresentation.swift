@@ -3,10 +3,15 @@ import Foundation
 /// The Spending and Allowance screens' copy and figures: each item, allowance and
 /// group against its plan, and the spend counting toward Not budgeted.
 enum ActualSpendPresentation {
-    /// What the bar's period is: this fortnight's or calendar month's spend, or an earlier one's.
-    static func heading(_ range: SpendingRange, isCurrent: Bool) -> String {
-        "Spent \(isCurrent ? "this" : "that") \(range.noun)"
+    /// What the bar's period is: this pay cycle's or calendar month's spend, or an
+    /// earlier one's, by its `noun`.
+    static func heading(_ noun: String, isCurrent: Bool) -> String {
+        "Spent \(isCurrent ? "this" : "that") \(noun)"
     }
+
+    /// What the bar says of a period shorter than a whole pay cycle.
+    static let cutNote = "Shorter than usual, from a change of pay cycle"
+
 
     /// `12 Nov 2026 – 25 Nov 2026`.
     static func periodLabel(_ period: SpendPeriod) -> String {
@@ -18,7 +23,8 @@ enum ActualSpendPresentation {
         -> String
     {
         switch window {
-        case .fortnight: isCurrent ? "This fortnight" : "That fortnight"
+        case .payCycle:
+            "\(isCurrent ? "This" : "That") \(SpendingRange.payCycle.noun(payCycle: periods.cadence))"
         case .month: monthLabel(periods.month.periodStart, withYear: true)
         case .quarter:
             "\(monthLabel(periods.quarter.periodStart, withYear: false)) – \(monthLabel(periods.quarter.periodEnd, withYear: true))"
@@ -57,10 +63,14 @@ enum ActualSpendPresentation {
         let sign: MoneySign
     }
 
-    static func groupSpend(plannedCents: Int64, spent: SpendTotals) -> GroupSpend {
+    /// `partOfPlan` states the plan, for a period covering only part of the subtotal above.
+    static func groupSpend(plannedCents: Int64, spent: SpendTotals, partOfPlan: Bool = false)
+        -> GroupSpend
+    {
         let left = plannedCents - spent.totalCents
         return GroupSpend(
-            spent: "\(MoneyFormat.cents(Int(spent.totalCents))) spent\(pendingSuffix(spent))",
+            spent:
+                "\(MoneyFormat.cents(Int(spent.totalCents)))\(partOfPlan ? " of \(MoneyFormat.cents(Int(plannedCents)))" : "") spent\(pendingSuffix(spent))",
             remaining: remaining(left, under: "left"),
             sign: MoneySign(cents: Int(left)))
     }
@@ -125,7 +135,8 @@ struct BudgetSpendPresentation {
         let line = rows.budgetLines[index]
         guard !line.isUpcoming(on: presentation.today) else { return nil }
         return item(
-            SpendWindow(line.frequency, interval: line.intervalCount),
+            SpendWindow(
+                line.frequency, interval: line.intervalCount, payCycle: spend.periods.cadence),
             amounts: overview.lines[index], startsOn: line.startsOn, retiredOn: line.retiredOn,
             prorating: presentation.viewing == nil ? nil : line, spent: { $0[.budgetLine(id)] })
     }
@@ -137,7 +148,9 @@ struct BudgetSpendPresentation {
             let summary = overview.allowances.first(where: { $0.memberId == memberID })
         else { return nil }
         return item(
-            SpendWindow(allowance.frequency, interval: allowance.intervalCount),
+            SpendWindow(
+                allowance.frequency, interval: allowance.intervalCount,
+                payCycle: spend.periods.cadence),
             amounts: summary.allowance, startsOn: nil, retiredOn: nil, spent: { allowanceSpend(memberID, in: $0) })
     }
 
@@ -151,7 +164,9 @@ struct BudgetSpendPresentation {
         if section.group == .discretionary {
             total = rows.allowances.reduce(total) { $0 + allowanceSpend($1.memberId, in: shown) }
         }
-        return ActualSpendPresentation.groupSpend(plannedCents: section.subtotalCents, spent: total)
+        return ActualSpendPresentation.groupSpend(
+            plannedCents: spend.periods.ofTurn(section.subtotalCents), spent: total,
+            partOfPlan: spend.periods.isCut)
     }
 
     private func allowanceSpend(_ memberID: String, in spend: TargetSpend) -> SpendTotals {
@@ -166,7 +181,7 @@ struct BudgetSpendPresentation {
         let periods = spend.periods
         let window = window.within(periods.range)
         guard let period = spend.spend(window) else { return nil }
-        let planned = window.plannedCents(amounts)
+        let planned = window.plannedCents(amounts, over: periods)
         return ActualSpendPresentation.itemSpend(
             window: ActualSpendPresentation.windowLabel(window, periods: periods, isCurrent: isCurrent),
             spent: spent(period),

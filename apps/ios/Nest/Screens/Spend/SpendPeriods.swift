@@ -1,34 +1,47 @@
 import Foundation
 
 /// The period an item's actual spend is compared over: the shortest of the
-/// pay-cycle fortnight, calendar month, quarter and financial year holding a
-/// whole turn of its cadence.
+/// household's pay cycle, the calendar month, quarter and financial year holding
+/// a whole turn of its cadence.
 enum SpendWindow: Equatable, Sendable {
-    case fortnight, month, quarter, year
+    case payCycle, month, quarter, year
 
-    init(_ frequency: Frequency, interval: Int?) {
+    /// The window for a cadence in a household paid every `payCycle`.
+    init(_ frequency: Frequency, interval: Int?, payCycle: PlanPeriod) {
         let turns = max(1, interval ?? 1)
-        switch frequency {
-        case .weekly, .fortnightly: self = .fortnight
-        case .monthly: self = .month
-        case .quarterly: self = .quarter
-        case .biannual, .annual: self = .year
-        case .everyNWeeks:
-            self = turns <= 2 ? .fortnight : turns <= 4 ? .month : turns <= 13 ? .quarter : .year
-        case .everyNMonths: self = turns == 1 ? .month : turns <= 3 ? .quarter : .year
+        /// The shortest pay cycle holding a whole turn; `nil` past a month.
+        let shortest: PlanPeriod? =
+            switch frequency {
+            case .weekly: .weekly
+            case .fortnightly: .fortnightly
+            case .monthly: .monthly
+            case .quarterly, .biannual, .annual: nil
+            case .everyNWeeks:
+                turns == 1 ? .weekly : turns == 2 ? .fortnightly : turns <= 4 ? .monthly : nil
+            case .everyNMonths: turns == 1 ? .monthly : nil
+            }
+        if let shortest {
+            self = shortest.perYear >= payCycle.perYear ? .payCycle : .month
+        } else {
+            switch frequency {
+            case .quarterly: self = .quarter
+            case .everyNWeeks: self = turns <= 13 ? .quarter : .year
+            case .everyNMonths: self = turns <= 3 ? .quarter : .year
+            default: self = .year
+            }
         }
     }
 
-    /// The window over `range`: a fortnight's items are compared over the month
-    /// when Spending shows a calendar month.
+    /// The window over `range`: the items compared over a pay cycle are compared
+    /// over the month when Spending shows a calendar month.
     func within(_ range: SpendingRange) -> SpendWindow {
-        self == .fortnight ? range.window : self
+        self == .payCycle ? range.window : self
     }
 
-    /// What an item planned at `amounts` expects over one window.
-    func plannedCents(_ amounts: BudgetSummary.Amounts) -> Int64 {
+    /// What an item planned at `amounts` expects over its window of `periods`.
+    func plannedCents(_ amounts: BudgetSummary.Amounts, over periods: BudgetSpendPeriods) -> Int64 {
         switch self {
-        case .fortnight: amounts.fortnightlyCents
+        case .payCycle: periods.ofTurn(amounts.cents(in: periods.cadence))
         case .month: Self.share(amounts.annualCents, of: 12)
         case .quarter: Self.share(amounts.annualCents, of: 4)
         case .year: amounts.annualCents
@@ -40,13 +53,18 @@ enum SpendWindow: Equatable, Sendable {
     }
 }
 
-/// The periods the Spending screen reads spend over for the fortnight or calendar
+/// The periods the Spending screen reads spend over for the pay cycle or calendar
 /// month shown. The month, quarter and financial year are the ones holding
 /// `reference`: the shown span's last day, or today within the current one.
 struct BudgetSpendPeriods: Equatable, Hashable, Sendable {
     let range: SpendingRange
-    /// The pay-cycle fortnight or calendar month being reconciled.
+    /// The pay-cycle period or calendar month being reconciled.
     let shown: SpendPeriod
+    /// The pay cycle's cadence over `shown`.
+    let cadence: PlanPeriod
+    /// The whole turn of the pay cycle `shown` belongs to, longer than it where a
+    /// change of cycle cut it short.
+    let turn: SpendPeriod
     let reference: String
     let month: SpendPeriod
     let quarter: SpendPeriod
@@ -54,9 +72,14 @@ struct BudgetSpendPeriods: Equatable, Hashable, Sendable {
     /// The financial year from its first day through `reference`.
     let yearToDate: SpendPeriod
 
-    init(_ range: SpendingRange, shown: SpendPeriod, today: String) {
+    init(
+        _ range: SpendingRange, shown: SpendPeriod, today: String,
+        cadence: PlanPeriod = .fortnightly, turn: SpendPeriod? = nil
+    ) {
         self.range = range
         self.shown = shown
+        self.cadence = cadence
+        self.turn = turn ?? shown
         reference = min(shown.periodEnd, today)
         let (y, m, _) = SpendDates.parts(reference)
         month = SpendPeriod(
@@ -71,9 +94,17 @@ struct BudgetSpendPeriods: Equatable, Hashable, Sendable {
         yearToDate = SpendPeriod(periodStart: year.periodStart, periodEnd: reference)
     }
 
+    /// Whether a change of pay cycle cut the period shown short.
+    var isCut: Bool { shown != turn }
+
+    /// The part of `cents`, planned over a whole turn, that the period shown covers.
+    func ofTurn(_ cents: Int64) -> Int64 {
+        isCut ? Int64((Double(cents) * Double(shown.days) / Double(turn.days)).rounded()) : cents
+    }
+
     func period(_ window: SpendWindow) -> SpendPeriod {
         switch window.within(range) {
-        case .fortnight: shown
+        case .payCycle: shown
         case .month: month
         case .quarter: quarter
         case .year: year
@@ -121,7 +152,7 @@ extension SpendingRange {
     /// The window as long as the range.
     var window: SpendWindow {
         switch self {
-        case .payCycle: .fortnight
+        case .payCycle: .payCycle
         case .calendarMonth: .month
         }
     }

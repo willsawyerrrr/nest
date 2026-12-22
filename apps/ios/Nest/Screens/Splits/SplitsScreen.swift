@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The native Pay splits route: the pay account chooser, each account's
-/// recommended fortnightly split with its drift flag, confirm and clear
+/// recommended split per pay cycle with its drift flag, confirm and clear
 /// controls, and the budget lines behind every total.
 struct SplitsScreen: View {
     @State private var model: SplitsViewModel
@@ -25,8 +25,8 @@ struct SplitsScreen: View {
                 actionError: model.actionError,
                 actions: SplitsActions(
                     setPayAccount: { id in Task { await model.setPayAccount(id) } },
-                    confirm: { id, cents in
-                        Task { await model.confirm(accountID: id, fortnightlyCents: cents) }
+                    confirm: { id, split in
+                        Task { await model.confirm(accountID: id, split) }
                     },
                     clear: { id in Task { await model.clear(accountID: id) } }))
         }
@@ -37,7 +37,7 @@ struct SplitsScreen: View {
 /// The screen's writes, as closures the views call.
 struct SplitsActions {
     var setPayAccount: (String?) -> Void = { _ in }
-    var confirm: (_ accountID: String, _ fortnightlyCents: Int) -> Void = { _, _ in }
+    var confirm: (_ accountID: String, _ split: ConfirmedSplit) -> Void = { _, _ in }
     var clear: (String) -> Void = { _ in }
 }
 
@@ -92,7 +92,7 @@ struct SplitsContentView: View {
                 .font(.system(size: 38, weight: .bold, design: .rounded))
                 .tracking(-0.76)
                 .foregroundStyle(NestColor.text)
-            Text(SplitsPresentation.intro)
+            Text(presentation.intro)
                 .font(.system(size: 14)).foregroundStyle(NestColor.dimmedText)
         }
     }
@@ -235,12 +235,15 @@ private struct SplitRowView: View {
 
     private var driftNote: some View {
         HStack(spacing: NestSpacing.xs) {
-            SplitsBadge(text: "Update")
+            SplitsBadge(text: row.badge)
             Text(row.driftNote).font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
-                .lineLimit(1)
+                .lineLimit(row.isForAnotherCycle ? 2 : 1)
             Spacer(minLength: 0)
-            Button(row.confirmLabel) { actions.confirm(row.id, row.roundedCents) }
-                .buttonStyle(SplitsLightButtonStyle())
+            Button(row.confirmLabel) {
+                actions.confirm(
+                    row.id, ConfirmedSplit(cents: row.roundedCents, cadence: row.cadence))
+            }
+            .buttonStyle(SplitsLightButtonStyle())
         }
     }
 
@@ -250,7 +253,7 @@ private struct SplitRowView: View {
                 HStack(spacing: NestSpacing.sm) {
                     Text(line.name).font(.system(size: 12)).lineLimit(1)
                     Spacer(minLength: 0)
-                    Text(MoneyFormat.perFortnight(line.fortnightlyCents))
+                    Text(MoneyFormat.per(row.cadence, line.cents(in: row.cadence)))
                         .font(.system(size: 12)).monospacedDigit()
                 }
                 .foregroundStyle(NestColor.dimmedText)
@@ -267,8 +270,8 @@ private struct SplitRowView: View {
                     if let note = row.exactNote {
                         Text(note).font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
                     }
-                    SplitsFortnightlyAmount(cents: row.roundedCents)
-                    if recommended && row.configuredCents != nil { clearButton }
+                    SplitsAmount(cents: row.roundedCents, cadence: row.cadence)
+                    if recommended && row.configured != nil { clearButton }
                 }
                 .fixedSize()
             }
@@ -303,9 +306,9 @@ private struct SplitRowView: View {
                     if let note = row.exactNote {
                         Text(note).font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
                     }
-                    SplitsFortnightlyAmount(cents: row.roundedCents)
+                    SplitsAmount(cents: row.roundedCents, cadence: row.cadence)
                         .frame(width: 112, alignment: .trailing)
-                    if recommended && row.configuredCents != nil { clearButton }
+                    if recommended && row.configured != nil { clearButton }
                 }
                 if flagged { driftNote }
             }
@@ -334,19 +337,20 @@ private struct SplitsHeading: View {
     }
 }
 
-/// The emphasised figure with a dimmed `/ fn` suffix, baseline-aligned.
-private struct SplitsFortnightlyAmount: View {
+/// The emphasised figure with its dimmed period suffix, baseline-aligned.
+private struct SplitsAmount: View {
     let cents: Int
+    let cadence: PlanPeriod
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 2) {
             Text(MoneyFormat.cents(cents)).font(.system(size: 14, weight: .bold))
                 .monospacedDigit().foregroundStyle(NestColor.text)
-            Text("/ fn").font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
+            Text(cadence.suffix).font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
         }
         .lineLimit(1)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(MoneyFormat.cents(cents)) per fortnight")
+        .accessibilityLabel("\(MoneyFormat.cents(cents)) per \(cadence.noun)")
     }
 }
 

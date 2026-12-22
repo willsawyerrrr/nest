@@ -267,13 +267,13 @@ The decisions behind each rule are in
 
 The Spending screen (`/spending`) in the Review nav group holds the
 reconciliation and the Budget screen shows the plan alone, natively and in the
-PWA. Above the groups, Spending names a
-fortnight on the household's pay cycle — the one holding today, with steppers back through earlier ones and
+PWA. Above the groups, Spending names a period of
+the household's pay cycle (a fortnight in the PWA) — the one holding today, with steppers back through earlier ones and
 forward again, never past today's — and each group shows what was spent in it,
-and what is left or by how much it went over its fortnightly subtotal: the sum
+and what is left or by how much it went over its subtotal for the period: the sum
 of its items' spend. Beside its plan, each item and allowance shows its actual
-over its own cadence's period — the pay-cycle fortnight for weekly and
-fortnightly items, the calendar month for monthly ones, the quarter for
+over its own cadence's period — the pay-cycle period for items on its cadence or a
+shorter one, the calendar month for longer ones up to monthly, the quarter for
 quarterly ones, the financial year for annual ones — and the financial year to
 date against what should have accrued by then. Not budgeted shows as its own
 total. Each item, the member's own allowance and Not budgeted has its rules,
@@ -287,17 +287,19 @@ left, and each item's and allowance's window and year-to-date lines
 Spending switches between the pay cycle, payday to payday, and a calendar month, 1st
 to last day. Over a calendar month each group is compared with its monthly subtotal,
 and weekly and fortnightly items with their monthly planned amount; longer cadences
-keep their own period. Allowance follows the same choice.
+keep their own period. Allowance follows the same choice. A period cut short by a change
+of pay cycle is compared with that share of the cycle's planned amounts.
 
 ### View period
 
 Summary, Planning, Budget, Allowance, Inflows, Breakdowns and Tax estimate share one
 Week / Fortnight / Month choice, and Spending has its own Pay cycle / Calendar month.
-Both start on the household's pay cycle, fortnightly for every household. They are one
+Both start on the household's pay cycle, or fortnightly in the PWA. They are one
 member's temporary view: held in memory, never stored, and back on the pay cycle after a
 fresh launch or page load, a sign-out, or 30 minutes or more away. Shares of income and
 the order of an amount sort come from the fortnightly figures, so they are the same in
-every period. Goals, Pay splits, Net worth and notifications are fortnightly.
+every period. Goals, Net worth and notifications are fortnightly, as are Pay splits in the
+PWA; natively [Pay splits](pay-splits.md) follows the pay cycle.
 
 In the PWA, `viewPeriod` (`lib/viewPeriod.ts`) holds both, read through
 `hooks/useViewPeriod.ts` and switched by `PeriodSwitch` and `SpendingRangeSwitch`.
@@ -310,8 +312,10 @@ between the visible page's minute-by-minute check-ins. Natively, see
 Each household has a stored pay cycle, weekly, fortnightly or monthly, dated so
 past periods keep the cycle that applied then. Every household opens on
 fortnightly. `payCyclePeriod` (`@nest/plan`) works out its payday-to-payday
-periods; the screens read the fortnight from `spendFortnight`, which gives the
-same periods for an unanchored fortnightly cycle.
+periods, which native Spending and Allowance reconcile over. The PWA reads the fortnight
+from `spendFortnight`, which gives the same periods for an unanchored fortnightly cycle.
+Any member changes the cycle on the native Household screen; see
+[Pay cycle](native-screens.md#pay-cycle).
 
 - **Weekly and fortnightly** periods step in days from the cycle's payday.
 - **Monthly** periods open on the payday's day of the month, or the month's last
@@ -325,7 +329,8 @@ same periods for an unanchored fortnightly cycle.
   short; the period names the whole turn it belongs to.
 
 `payCycleOffer` gives the pay cycle a recurring salary or wage arrives on where it
-differs from the household's. Cadences no cycle matches, such as quarterly or
+differs from the household's, and the native app offers the switch once the inflow is
+saved. Cadences no cycle matches, such as quarterly or
 every three weeks, give none.
 
 ### Member spending allowances

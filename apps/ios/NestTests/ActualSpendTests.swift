@@ -101,19 +101,23 @@ private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-
     ) -> ActualSpendViewModel {
         ActualSpendViewModel(
             data: data ?? server.data(),
-            fortnight: { input in
+            place: { input in
                 offsets.record(input)
-                return input.offset == 0
+                let period =
+                    input.offset == 0
                     ? fortnight : SpendPeriod(periodStart: "2026-10-29", periodEnd: "2026-11-11")
+                return PayCyclePeriod(
+                    periodStart: period.periodStart, periodEnd: period.periodEnd,
+                    cadence: .fortnightly, turn: period)
             },
             now: { now }, periods: ViewPeriodStore())
     }
 
     final class OffsetLog: @unchecked Sendable {
         private let lock = NSLock()
-        private var inputs: [SpendFortnightInput] = []
-        func record(_ input: SpendFortnightInput) { lock.withLock { inputs.append(input) } }
-        var last: SpendFortnightInput? { lock.withLock { inputs.last } }
+        private var inputs: [PayCyclePeriodInput] = []
+        func record(_ input: PayCyclePeriodInput) { lock.withLock { inputs.append(input) } }
+        var last: PayCyclePeriodInput? { lock.withLock { inputs.last } }
     }
 
     @Test func readsEachTargetsSpendOverTheFortnightMonthQuarterYearAndYearToDate() async throws {
@@ -145,9 +149,9 @@ private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-
             ])
         let spend = try #require(model.spend)
         #expect(
-            spend.spend(.fortnight)?[.budgetLine("b1")]
+            spend.spend(.payCycle)?[.budgetLine("b1")]
                 == SpendTotals(settledCents: 200_00, pendingCents: 15_00))
-        #expect(spend.spend(.fortnight)?[.notBudgeted].totalCents == 45_10)
+        #expect(spend.spend(.payCycle)?[.notBudgeted].totalCents == 45_10)
         #expect(spend.spend(.quarter)?[.budgetLine("b2")].settledCents == 550_00)
         #expect(spend.spend(.month)?[.budgetLine("b1")] == SpendTotals())
     }
@@ -214,7 +218,7 @@ private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-
         let model = model(server)
         await model.load()
         #expect(model.period != nil)
-        #expect(model.spend?.spend(.fortnight) == nil)
+        #expect(model.spend?.spend(.payCycle) == nil)
         #expect(model.error?.code == .server)
     }
 
@@ -228,7 +232,7 @@ private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-
         server.failing = [SpendReads.byTarget]
         let model = model(server, data: server.data(directory: directory))
         await model.load()
-        #expect(model.spend?.spend(.fortnight)?[.budgetLine("b1")].settledCents == 8_00)
+        #expect(model.spend?.spend(.payCycle)?[.budgetLine("b1")].settledCents == 8_00)
         #expect(model.error?.code == .server)
     }
 
@@ -242,24 +246,24 @@ private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-
 
 @Suite struct SpendWindowTests {
     @Test func comparesEachCadenceOverTheShortestPeriodHoldingAWholeTurn() {
-        #expect(SpendWindow(.weekly, interval: nil) == .fortnight)
-        #expect(SpendWindow(.fortnightly, interval: nil) == .fortnight)
-        #expect(SpendWindow(.monthly, interval: nil) == .month)
-        #expect(SpendWindow(.quarterly, interval: nil) == .quarter)
-        #expect(SpendWindow(.biannual, interval: nil) == .year)
-        #expect(SpendWindow(.annual, interval: nil) == .year)
-        #expect(SpendWindow(.everyNWeeks, interval: 2) == .fortnight)
-        #expect(SpendWindow(.everyNWeeks, interval: 4) == .month)
-        #expect(SpendWindow(.everyNWeeks, interval: 8) == .quarter)
-        #expect(SpendWindow(.everyNWeeks, interval: 26) == .year)
-        #expect(SpendWindow(.everyNMonths, interval: 1) == .month)
-        #expect(SpendWindow(.everyNMonths, interval: 3) == .quarter)
-        #expect(SpendWindow(.everyNMonths, interval: 6) == .year)
+        #expect(SpendWindow(.weekly, interval: nil, payCycle: .fortnightly) == .payCycle)
+        #expect(SpendWindow(.fortnightly, interval: nil, payCycle: .fortnightly) == .payCycle)
+        #expect(SpendWindow(.monthly, interval: nil, payCycle: .fortnightly) == .month)
+        #expect(SpendWindow(.quarterly, interval: nil, payCycle: .fortnightly) == .quarter)
+        #expect(SpendWindow(.biannual, interval: nil, payCycle: .fortnightly) == .year)
+        #expect(SpendWindow(.annual, interval: nil, payCycle: .fortnightly) == .year)
+        #expect(SpendWindow(.everyNWeeks, interval: 2, payCycle: .fortnightly) == .payCycle)
+        #expect(SpendWindow(.everyNWeeks, interval: 4, payCycle: .fortnightly) == .month)
+        #expect(SpendWindow(.everyNWeeks, interval: 8, payCycle: .fortnightly) == .quarter)
+        #expect(SpendWindow(.everyNWeeks, interval: 26, payCycle: .fortnightly) == .year)
+        #expect(SpendWindow(.everyNMonths, interval: 1, payCycle: .fortnightly) == .month)
+        #expect(SpendWindow(.everyNMonths, interval: 3, payCycle: .fortnightly) == .quarter)
+        #expect(SpendWindow(.everyNMonths, interval: 6, payCycle: .fortnightly) == .year)
     }
 
     @Test func aCalendarMonthComparesShorterCadencesOverTheMonth() {
-        #expect(SpendWindow.fortnight.within(.calendarMonth) == .month)
-        #expect(SpendWindow.fortnight.within(.payCycle) == .fortnight)
+        #expect(SpendWindow.payCycle.within(.calendarMonth) == .month)
+        #expect(SpendWindow.payCycle.within(.payCycle) == .payCycle)
         for window in [SpendWindow.month, .quarter, .year] {
             #expect(window.within(.calendarMonth) == window)
         }
@@ -267,10 +271,11 @@ private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-
 
     @Test func plansTheFortnightlyFigureOrAShareOfTheYear() {
         let amounts = BudgetSummary.Amounts(fortnightlyCents: 230_77, annualCents: 6000_00)
-        #expect(SpendWindow.fortnight.plannedCents(amounts) == 230_77)
-        #expect(SpendWindow.month.plannedCents(amounts) == 500_00)
-        #expect(SpendWindow.quarter.plannedCents(amounts) == 1500_00)
-        #expect(SpendWindow.year.plannedCents(amounts) == 6000_00)
+        let periods = BudgetSpendPeriods(.payCycle, shown: fortnight, today: "2026-11-23")
+        #expect(SpendWindow.payCycle.plannedCents(amounts, over: periods) == 230_77)
+        #expect(SpendWindow.month.plannedCents(amounts, over: periods) == 500_00)
+        #expect(SpendWindow.quarter.plannedCents(amounts, over: periods) == 1500_00)
+        #expect(SpendWindow.year.plannedCents(amounts, over: periods) == 6000_00)
     }
 }
 
@@ -458,10 +463,11 @@ private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-
     }
 
     @Test func headingsNameTheSpanShown() {
-        #expect(ActualSpendPresentation.heading(.payCycle, isCurrent: true) == "Spent this fortnight")
-        #expect(ActualSpendPresentation.heading(.payCycle, isCurrent: false) == "Spent that fortnight")
+        #expect(ActualSpendPresentation.heading(SpendingRange.payCycle.noun(payCycle: .fortnightly), isCurrent: true) == "Spent this fortnight")
+        #expect(ActualSpendPresentation.heading(SpendingRange.payCycle.noun(payCycle: .fortnightly), isCurrent: false) == "Spent that fortnight")
         #expect(
-            ActualSpendPresentation.heading(.calendarMonth, isCurrent: true)
+            ActualSpendPresentation.heading(
+                SpendingRange.calendarMonth.noun(payCycle: .monthly), isCurrent: true)
                 == "Spent this calendar month")
         #expect(SpendingRange.allCases.map(\.label) == ["Pay cycle", "Calendar month"])
     }

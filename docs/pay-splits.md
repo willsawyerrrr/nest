@@ -3,15 +3,16 @@
 Keeping the household's Up pay splits aligned with the budget. Each budget line
 is routed to the account or saver that funds it; the household designates the one
 spending account its **pay lands in** (the source), and the app then recommends,
-per other account, the fortnightly amount to configure as that account's Up pay
-split. Pay stays in the pay account, so every other routed account — the other
+per other account, the amount to configure as that account's Up pay
+split each pay. Pay stays in the pay account, so every other routed account — the other
 spending accounts and the savers — is a recommended split. The household sets
 those splits in Up by hand and **confirms** the amount it set, so the app can
 flag when the recommendation later drifts from the confirmed amount and prompt a
 re-confirm.
 
-Amounts are integer minor units (cents). The fortnight is the primary period, as
-everywhere in the plan-only app.
+Amounts are integer minor units (cents), per the household's
+[pay cycle](budget-and-savings.md#pay-cycle) in the native app and per fortnight in the
+PWA.
 
 ## Up cannot expose pay splits — so the app holds the confirmed split
 
@@ -29,8 +30,9 @@ drift, offering a Confirm to record the new amount and clear the alert.
 
 ## Decisions (locked)
 
-- **Confirmed split, app-side today.** The app stores the fortnightly split the
-  household has confirmed as set in Up (one `pay_split` row per account),
+- **Confirmed split, app-side today.** The app stores the split the
+  household has confirmed as set in Up (one `pay_split` row per account), with the
+  pay cycle it was confirmed for,
   compares it to the recommendation to surface drift, and offers a Confirm to
   record the new amount. The confirmation is app-side — it is not read from Up.
 - **Clearing a confirmed split.** A confirmed account carries a quiet inline
@@ -41,6 +43,9 @@ drift, offering a Confirm to record the new amount and clear the alert.
   establishing, as when the splits an employer paid are gone after a job change.
   A plain delete, one account at a time: no bulk "clear all", no separate
   paused or inactive state.
+- **A split belongs to its pay cycle.** When the cycle changes, a split confirmed for
+  another cadence needs setting again. The native screen says so with a "Set again"
+  badge, naming the old amount and cadence beside the new, never as drift.
 - **One household pay account.** The household designates a single spending
   (`type = 'transaction'`) account as the source pay lands in
   (`households.pay_account_id`). It affects the Splits view only — pay stays
@@ -63,7 +68,8 @@ drift, offering a Confirm to record the new amount and clear the alert.
   so the allowance's line covers them and nothing is added on top; the account's
   breakdown lists the allowance, not its items.
 - **Fixed-dollar splits.** Up splits are treated as fixed dollar amounts (not
-  percentages), so recommendations are the summed fortnightly amount per account.
+  percentages), so recommendations are the summed amount per account for one
+  pay.
   No pay-base / percentage math.
 - **Rounded up to the nearest $5.** Cents-exact figures add no value when typed
   into Up, and rounding up (never down) keeps a recommended split from funding a
@@ -88,8 +94,11 @@ One column on `budget_line` routes a line to its funding account:
 One `pay_split` row per account holds the confirmed split:
 
 - `pay_split (household_id, account_id, confirmed_fortnightly_cents,
-  confirmed_at, …)` — the fortnightly split the household has confirmed as set in
-  Up for an account. `unique (household_id, account_id)` keeps it one-per-account;
+  confirmed_cadence, confirmed_cents, confirmed_at, …)` — the split the household has
+  confirmed as set in Up for an account, written by `confirm_pay_split`.
+  `confirmed_fortnightly_cents` always holds a fortnightly amount, so a client reading
+  or writing only that column stays right; see
+  [`data-model.md`](data-model.md#pay-splits). `unique (household_id, account_id)` keeps it one-per-account;
   the composite FK `(account_id, household_id) → accounts (id, household_id)` on
   delete cascade keeps it within the household. RLS gates on household membership,
   like the rest of the ledger. It is the source-agnostic "configured split" the
@@ -116,7 +125,8 @@ spending account is `type = 'transaction'`. Both are valid destinations.
   through its goal's `linkedAccountId`; every other line uses its own
   `destinationAccountId`; unresolved → `null`.
 - `assignmentsByAccount(lines, goals)` — groups lines by resolved destination and
-  sums each group's `fortnightlyCents`, returning per-account totals (`byAccount`),
+  sums each group's `fortnightlyCents`, returning per-account totals (`byAccount`, and
+  `amountsByAccount` and `unassigned` in every period),
   the contributing lines behind each total (`linesByAccount` — id, name, and
   fortnightly share, each account's lines summing to its `byAccount` total), and an
   `unassignedFortnightlyCents` bucket for unrouted lines. Each `AssignableLine`
@@ -201,7 +211,7 @@ splits and drift are not part of the answer. See [`ios.md`](ios.md).
   (`paySplitNeedsUpdate`) is unchanged, and the manual confirmation step falls
   away.
 - Percentage-based splits (would need a pay base from take-home).
-- Per-member pay cadence mapping (fortnightly is the common denominator today).
+- Per-member pay cadence mapping (the household has one pay cycle).
 - Pushing splits to Up (no API).
 
 ## Status
@@ -211,7 +221,7 @@ FK plus the `budget_line_destination_group` check) carries a line's destination;
 `households.pay_account_id` (the nullable composite FK, written through
 `set_household_pay_account`) names the account pay lands in; `pay_split` (one row
 per account, `unique (household_id, account_id)`) holds the household's confirmed
-fortnightly split; `@nest/plan` exposes the pure `resolveDestinationAccountId`,
+split and its cadence; `@nest/plan` exposes the pure `resolveDestinationAccountId`,
 `assignmentsByAccount`, `isRecommendedSplitAccount`, `roundCentsUpToStep`, and
 `paySplitNeedsUpdate`; the budget-line form offers a "Funded from" picker on
 non-Savings/Investments lines (Savings/Investments show the goal-derived route);

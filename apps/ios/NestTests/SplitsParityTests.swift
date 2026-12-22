@@ -44,7 +44,7 @@ import Testing
         rows.map {
             ExpectedRow(
                 accountId: $0.id, label: $0.label, exactCents: $0.exactCents,
-                roundedCents: $0.roundedCents, configuredCents: $0.configuredCents,
+                roundedCents: $0.roundedCents, configuredCents: $0.configured?.cents,
                 needsUpdate: $0.needsUpdate, lines: $0.lines)
         }
     }
@@ -66,6 +66,22 @@ import Testing
         }
     }
 
+    @Test func aMonthlyHouseholdSplitsPerMonthAndSetsEveryFortnightlySplitAgain() async throws {
+        let engine = try Engine(bundle: Bundle(for: Engine.self))
+        let rows = Self.fixtures[0].rows
+        let routes = try await engine.paySplitRoutes(rows.input(today: "2026-12-01"))
+        let presentation = SplitsPresentation(
+            content: SplitsContent(rows: rows, routes: routes, cadence: .monthly))
+        // Rent $2,400.00 and an allowance of $600.00, both monthly.
+        let bills = try #require(presentation.recommended.first { $0.label == "Bills" })
+        #expect(bills.exactCents == 3_000_00 && bills.roundedCents == 3_000_00)
+        #expect(bills.driftNote == "was $1,385.00 / fn → $3,000.00 / mo")
+        #expect(bills.lines.map { $0.cents(in: .monthly) }.reduce(0, +) == bills.exactCents)
+        #expect(presentation.rowsToUpdate == presentation.recommended.count)
+        #expect(presentation.intro.contains("Amounts are the monthly total"))
+        #expect(presentation.unassignedMessage.hasPrefix("$130.00 / mo"))
+    }
+
     @Test func theFirstHouseholdFlagsDriftAndOffersTheChooser() async throws {
         let engine = try Engine(bundle: Bundle(for: Engine.self))
         let rows = Self.fixtures[0].rows
@@ -75,6 +91,7 @@ import Testing
         #expect(presentation.staysTitle == "Stays in your pay account")
         #expect(presentation.spendingAccounts.map(\.label) == ["Bills", "Spending"])
         #expect(presentation.unassignedCents == 6_000)
+        #expect(presentation.intro.contains("Amounts are the fortnightly total"))
         // The super-linked account never appears as a split target.
         #expect(!presentation.recommended.contains { $0.label == "Super" })
     }

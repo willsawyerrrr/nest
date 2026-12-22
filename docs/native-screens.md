@@ -64,7 +64,8 @@ between members:
   follows it.
 
 Both start on the household's pay cycle, which the store reads through its `payCycle`
-closure (`.fortnightly` for every household). `reset()` returns both there: on a fresh
+closure from `PayCycleStore.shared`, so a cycle that loads or changes moves the default
+until the member chooses a period. `reset()` returns both there: on a fresh
 launch, on sign-out, and on coming back after 30 minutes or more away
 (`left(_:at:)` / `returned(from:at:)`). Away is time in the background on iOS. On the
 Mac (`AbsenceObserver`) it is time with another app in front, asleep, or with the screen
@@ -73,8 +74,30 @@ from the first to begin until the last to end.
 
 The engine returns every period's figure, so presentations take a `period` and pick
 one; switching runs no engine call. Annual companions, shares of income and the
-order of an amount sort are the same in every period. Goals, Pay splits, Net worth,
-Siri, Spotlight and notifications are fortnightly.
+order of an amount sort are the same in every period. Goals, Net worth, Siri, Spotlight
+and notifications are fortnightly; [Pay splits](#pay-splits) follows the pay cycle.
+
+## Pay cycle
+
+`PayCycleStore.shared` (`Screens/PayCycle/`) holds the household's
+`household_pay_cycle` rows, the engine's `payCyclePeriod` over them, and the change to
+come, if any. It loads on sign-in, on becoming active and on a change of household, and
+clears on sign-out. `change(to:payday:)` calls `set_household_pay_cycle` from the payday,
+or from today where that has passed, keeping the payday as the anchor;
+`cancelPending()` drops a coming change.
+
+- **Setting.** `PayCycleCard` on Household shows the cadence, the next payday and any
+  coming change with its start date. Any member may change it.
+- **Offer.** `.payCycleOffer(_:store:)` asks to switch after a recurring salary or wage
+  is added, or edited to another pay cadence, where the engine's `payCycleOffer` gives a
+  cadence. It is compared with the coming cycle where a change is pending. The inflow is
+  saved first and stays saved if the switch is declined or fails. An inflow that has
+  ended, a one-off, any other type, and an edit leaving the cadence alone never ask.
+  The payday starts as the confirmed payday, else a start date from today on, else the
+  member picks it. Drafts in planning mode never ask; saving the plan offers once, for
+  the first inflow that qualifies.
+
+`PayCycleTests` covers the store, the offers and periods cut short by a change.
 
 ## Parity
 
@@ -324,34 +347,40 @@ Allowance, and temporary items are not listed.
 
 At the top sits the actual-spend bar (`ActualSpendBar`): the Pay cycle / Calendar
 month switch (see [View period](#view-period)), "Spent this fortnight"
-(or "Spent that fortnight") over the reconciled pay-cycle fortnight
-(`12 Nov 2026 – 25 Nov 2026`), outlined back and forward steppers (forward
-disabled on the current fortnight), the fortnight's "$… not budgeted" total
+(or "Spent that fortnight"; "week" or "pay month" on those cycles) over the reconciled
+pay-cycle period (`12 Nov 2026 – 25 Nov 2026`), outlined back and forward steppers
+(forward disabled on the current period), the period's "$… not budgeted" total
 (with any pending part), and a "Not budgeted rules" button. Each group card shows
 "$… spent" and "$… left" (positive colour) or "$… over" (negative) beneath its
 subtotal once the spend has loaded (`GroupSpendLine`): the sum of its items'
-fortnight spend, a drawn item counting in its allowance and Discretionary adding
+spend in the period, a drawn item counting in its allowance and Discretionary adding
 every allowance's.
 
 Calendar month reconciles the 1st to the last day ("Spent this calendar
 month"), steps by month, and compares groups with their monthly subtotals. Items on a
 cadence shorter than a month are compared over the month at their monthly planned
 amount (`SpendWindow.within`). Each range keeps its own place when stepped back.
-Everything below about the fortnight holds for the month.
+Everything below about the period holds for the month.
 
-Stepping the bar back to an earlier fortnight (`ActualSpendViewModel.viewing`)
+A change of pay cycle cuts a period short (`BudgetSpendPeriods.isCut`). The bar notes
+"Shorter than usual, from a change of pay cycle", planned amounts are the cycle's
+prorated to the days the period holds of its whole `turn`, and each group states what
+it is compared with ("$120.00 of $300.00 spent").
+
+Stepping the bar back to an earlier period (`ActualSpendViewModel.viewing`)
 lists the lines in the plan on any of its days (`BudgetPresentation(viewing:)`,
 `BudgetLine.overlaps`), each group's subtotal and each item's window plan
 prorated by the days each line was in it (`BudgetLine.activeShare`), a line
 starting or stopping inside it noted "Started <date>" or "Stopped <date>", and a
 line retired by today without a rules button.
 
-Beneath each item started by the fortnight, and each allowance, `ItemSpendLine`
-compares its actual with its plan over its own window (`SpendWindow`): weekly and
-fortnightly cadences per pay-cycle fortnight, monthly per calendar month,
+Beneath each item started by the period, and each allowance, `ItemSpendLine`
+compares its actual with its plan over its own window (`SpendWindow`): cadences no
+longer than the pay cycle per pay-cycle period, longer ones up to monthly per calendar
+month,
 quarterly per quarter, biannual and annual per financial year, every-N cadences
 per the shortest of those holding a whole turn. The month, quarter and year are
-the ones holding the fortnight's last day, or today in the current fortnight
+the ones holding the period's last day, or today in the current period
 (`BudgetSpendPeriods`). A second line compares the financial year to date with
 what should have accrued: the annual amount's share of the year's days run, from
 the item's start where that falls in the year, through the day before it retired. Pending spend counts and is named
@@ -398,8 +427,8 @@ spend (`SpendReads.lineWrites`).
 
 `ActualSpendViewModel` loads independently of `BudgetViewModel`, so a failed
 spend read shows `NestError`'s fixed copy in the bar and leaves the items in
-place. The fortnight comes from the engine's `spendFortnight` entry over the
-stored `inflows` (planning mode cannot move it), a calendar month from today alone, and the spend from
+place. The period comes from the engine's `payCyclePeriod` entry over the
+stored pay cycles and `inflows` (planning mode cannot move it), a calendar month from today alone, and the spend from
 `actual_spend_by_target` for each distinct period at once via
 `NestData.rpcRows`; see
 [`up-ledger-sync.md`](up-ledger-sync.md#3-reconcile-actual-spend-vs-budget).
@@ -608,7 +637,8 @@ fresh) whenever the sandbox moves.
   Budget and Spending while the sandbox is on and links to Planning.
 - **Save** calls `commit_planning_changes` with the same nine arguments as the web
   app (`CommitPlanningParams`), invalidating the three tables' cached rows. A
-  failed save keeps every pending change and shows the error's fixed message.
+  failed save keeps every pending change and shows the error's fixed message. A saved
+  salary or wage may offer a [pay cycle](#pay-cycle) switch.
 - Goals creates, edits, deletes and reorders into the sandbox, Budget and
   Allowance create, edit and delete manual budget lines in it, and Inflows creates,
   edits and deletes inflows in it; Planning lists, applies and saves each created row.
@@ -698,7 +728,8 @@ columns a save writes) as the PWA's `InflowForm` does, so a save sends the same
 the household id; an edit patches by id; a delete removes by id. While planning mode
 is on the three writes go into the sandbox's `inflows` layer instead (`PlanningStore.create`
 holds a created row), as the web app's household collection does, and the screen shows
-the sandboxed rows.
+the sandboxed rows. A saved salary or wage may offer a
+[pay cycle](#pay-cycle) switch.
 
 Figures come from two engine entry points in `packages/js-core`: `summariseInflows`
 (each inflow's figure in every period from its annualised gross, `null` for a one-off) and
@@ -788,20 +819,21 @@ update" badge, and the Unassigned alert. Rows render as bordered cards on
 compact widths and as dense ruled rows on regular widths, each expanding to the
 budget lines behind its total. A drifted or never-confirmed row has the warning
 stripe, an "Update" badge, the change (`was $350.00 → $400.00 / fn` or
-`Not set yet`) and Confirm / Mark as set; a confirmed row has the subdued clear
+`Not set yet`) and Confirm / Mark as set; one confirmed for another pay cycle has a
+"Set again" badge and names both (`was $400.00 / fn → $870.00 / mo`); a confirmed row has the subdued clear
 control.
 
 Routing comes from the engine's `paySplitRoutes` (in `packages/js-core`), which
 runs `@nest/plan`'s `assignmentsByAccount` over the budget lines, goals and
-allowances and returns accounts in routing order. `SplitsPresentation` mirrors
+allowances and returns accounts in routing order, each with weekly, fortnightly and
+monthly amounts; the screen shows the pay cycle's. `SplitsPresentation` mirrors
 the rest of `SplitsScreen` in pure functions: rounding up to $5, drift,
 recommended-versus-stays, sorting, and the PWA's copy. Rows are `budget_line`,
 `savings_goal`, `account_directory`, `super_profile` (current financial year;
 super-linked accounts are not split targets), `pay_split`, `households`
-(`pay_account_id`), `members` and `member_allowance`.
+(`pay_account_id`), `members`, `member_allowance` and `household_pay_cycle`.
 
-Writes mirror `usePaySplits` and `usePayAccount`: Confirm upserts `pay_split` on
-`household_id,account_id`, clear deletes by `account_id`, and the chooser calls
+Confirm calls `confirm_pay_split` with the amount and the pay cycle's cadence, clear deletes by `account_id`, and the chooser calls
 `set_household_pay_account` (a cleared account is sent as `null`). Each
 invalidates its table's cache and reloads; a failed write shows a fixed message
 and leaves the screen as it was. Nothing is left on the web.

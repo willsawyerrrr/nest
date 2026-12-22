@@ -118,19 +118,56 @@ describe('assignmentsByAccount', () => {
         goalId: 'goal-linked',
       }),
     ]
-    const { linesByAccount, byAccount } = assignmentsByAccount(lines, GOALS)
+    const { linesByAccount, byAccount, amountsByAccount } = assignmentsByAccount(lines, GOALS)
 
     expect(linesByAccount).toEqual({
       txn: [
-        { id: 'rent', name: 'Rent', fortnightlyCents: 100_00 },
-        { id: 'sub', name: 'Subscriptions', fortnightlyCents: 120_00 },
+        {
+          id: 'rent',
+          name: 'Rent',
+          weeklyCents: 50_00,
+          fortnightlyCents: 100_00,
+          monthlyCents: 216_67,
+        },
+        {
+          id: 'sub',
+          name: 'Subscriptions',
+          weeklyCents: 60_00,
+          fortnightlyCents: 120_00,
+          monthlyCents: 260_00,
+        },
       ],
-      'saver-emergency': [{ id: 'save', name: 'Emergency fund', fortnightlyCents: 500_00 }],
+      'saver-emergency': [
+        {
+          id: 'save',
+          name: 'Emergency fund',
+          weeklyCents: 250_00,
+          fortnightlyCents: 500_00,
+          monthlyCents: 1_083_33,
+        },
+      ],
     })
-    for (const [accountId, accountLines] of Object.entries(linesByAccount)) {
-      const summed = accountLines.reduce((total, line) => total + line.fortnightlyCents, 0)
-      expect(summed).toBe(byAccount[accountId])
-    }
+    expect(byAccount).toEqual({ txn: 220_00, 'saver-emergency': 500_00 })
+    expect(amountsByAccount).toEqual({
+      txn: { weeklyCents: 110_00, fortnightlyCents: 220_00, monthlyCents: 476_67 },
+      'saver-emergency': {
+        weeklyCents: 250_00,
+        fortnightlyCents: 500_00,
+        monthlyCents: 1_083_33,
+      },
+    })
+  })
+
+  it('totals unrouted lines in every period', () => {
+    const { unassigned } = assignmentsByAccount(
+      [makeLine({ amountCents: 260_00, frequency: 'monthly' })],
+      GOALS,
+    )
+    expect(unassigned).toEqual({
+      weeklyCents: 60_00,
+      fortnightlyCents: 120_00,
+      monthlyCents: 260_00,
+    })
   })
 
   it('collects unrouted lines into the unassigned bucket', () => {
@@ -149,8 +186,10 @@ describe('assignmentsByAccount', () => {
   it('returns empty totals for no lines', () => {
     expect(assignmentsByAccount([], GOALS)).toEqual({
       byAccount: {},
+      amountsByAccount: {},
       linesByAccount: {},
       unassignedFortnightlyCents: 0,
+      unassigned: { weeklyCents: 0, fortnightlyCents: 0, monthlyCents: 0 },
     })
   })
 })

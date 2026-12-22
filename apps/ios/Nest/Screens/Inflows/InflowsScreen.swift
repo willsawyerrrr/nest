@@ -92,6 +92,7 @@ struct InflowsListView: View {
         } message: { row in
             Text("Delete \(row.name)? This cannot be undone.")
         }
+        .payCycleOffer(Bindable(model).payCycleOffer, store: model.payCycles)
     }
 
     private func start(editing id: String) {

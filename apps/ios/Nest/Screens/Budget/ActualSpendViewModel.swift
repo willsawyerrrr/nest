@@ -1,10 +1,10 @@
 import Foundation
 import Observation
 
-/// The Spending and Allowance screens' actual spend: the pay-cycle fortnight or
+/// The Spending and Allowance screens' actual spend: the pay-cycle period or
 /// calendar month being reconciled, the month, quarter and financial year holding
-/// it, and each target's spend over each from `actual_spend_by_target`. The fortnight steps from the
-/// household's stored inflows, never planning mode's sandbox, so planning cannot
+/// it, and each target's spend over each from `actual_spend_by_target`. The pay cycle steps from the
+/// household's stored cycle and inflows, never planning mode's sandbox, so planning cannot
 /// move it.
 @MainActor @Observable
 final class ActualSpendViewModel {
@@ -18,20 +18,20 @@ final class ActualSpendViewModel {
     private(set) var revision = 0
 
     private let data: NestData
-    private let fortnight: @Sendable (SpendFortnightInput) async throws -> SpendPeriod
+    private let place: @Sendable (PayCyclePeriodInput) async throws -> PayCyclePeriod
     private let now: @Sendable () -> Date
     private let periods: ViewPeriodStore
 
     init(
         data: NestData = .live,
-        fortnight: @escaping @Sendable (SpendFortnightInput) async throws -> SpendPeriod =
-            ScreenEngine.spendFortnight,
+        place: @escaping @Sendable (PayCyclePeriodInput) async throws -> PayCyclePeriod =
+            ScreenEngine.payCyclePeriod,
         now: @escaping @Sendable () -> Date = Date.init,
         periods: ViewPeriodStore = .shared
     ) {
         self.periods = periods
         self.data = data
-        self.fortnight = fortnight
+        self.place = place
         self.now = now
     }
 
@@ -41,13 +41,19 @@ final class ActualSpendViewModel {
         set { periods.spendingRange = newValue }
     }
 
+    /// The pay cycle's cadence over the span shown; the household's current one until it is placed.
+    private var cadence: PlanPeriod { spend?.periods.cadence ?? periods.payCycle }
+
     /// The period plans are compared over in `range`.
-    var planPeriod: PlanPeriod { range.planPeriod(payCycle: periods.payCycle) }
+    var planPeriod: PlanPeriod { range.planPeriod(payCycle: cadence) }
+
+    /// One of the spans shown, as in "Spent this fortnight".
+    var noun: String { range.noun(payCycle: cadence) }
 
     /// The periods' spend; nil while the first of `range`'s loads.
     var spend: BudgetSpend? { loaded?.periods.range == range ? loaded : nil }
 
-    /// The fortnight or calendar month shown; nil until it is placed.
+    /// The pay-cycle period or calendar month shown; nil until it is placed.
     var period: SpendPeriod? { spend?.periods.shown }
 
     /// Whole spans of `range` back from the current one: 0 or negative.
@@ -77,28 +83,37 @@ final class ActualSpendViewModel {
     /// Reloads the spend, as after a write that moves it.
     func refresh() { revision += 1 }
 
-    /// Places the fortnight from the inflows, or the calendar month from today
+    /// Places the pay cycle from its history and the inflows, or the calendar month from today
     /// alone, then streams each period's spend, cached first. Call from `.task(id: request)`.
     func load() async {
         let request = request
         let today = InflowsPresentation.isoDate(
             now(), in: await data.householdCalendar(.current).timeZone)
-        var placed: SpendPeriod?
+        var placed: PayCyclePeriod?
         error = nil
         do {
             if request.range == .calendarMonth {
                 return try await show(
-                    BudgetSpendPeriods.calendarMonth(today: today, offset: request.offset),
-                    in: .calendarMonth, today: today)
+                    BudgetSpendPeriods(
+                        .calendarMonth,
+                        shown: BudgetSpendPeriods.calendarMonth(today: today, offset: request.offset),
+                        today: today))
             }
-            for try await snapshot in data.rows(Inflow.self) {
-                let period = try await fortnight(
-                    SpendFortnightInput(
-                        inflows: snapshot.rows.map(SpendFortnightInput.PayCycleInflow.init),
-                        today: today, offset: request.offset))
+            let stream = RowsCombiner.stream(
+                initial: PayCycleRows(), sources: PayCycleRows.sources, data: data)
+            for try await snapshot in stream {
+                let period = try await place(
+                    PayCyclePeriodInput(
+                        cycles: snapshot.rows.cycles, inflows: snapshot.rows.inflows, today: today,
+                        offset: request.offset))
                 guard period != placed else { continue }
                 placed = period
-                try await show(period, in: .payCycle, today: today)
+                try await show(
+                    BudgetSpendPeriods(
+                        .payCycle,
+                        shown: SpendPeriod(
+                            periodStart: period.periodStart, periodEnd: period.periodEnd),
+                        today: today, cadence: period.cadence, turn: period.turn))
             }
         } catch is CancellationError {
             return
@@ -107,9 +122,8 @@ final class ActualSpendViewModel {
         }
     }
 
-    /// Shows `period` of `range`, keeping any spend already loaded for it, and reads its spend.
-    private func show(_ period: SpendPeriod, in range: SpendingRange, today: String) async throws {
-        let periods = BudgetSpendPeriods(range, shown: period, today: today)
+    /// Shows `periods`, keeping any spend already loaded for them, and reads their spend.
+    private func show(_ periods: BudgetSpendPeriods) async throws {
         if loaded?.periods != periods { loaded = BudgetSpend(periods: periods) }
         try await read(periods)
     }

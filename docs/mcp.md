@@ -147,7 +147,7 @@ Money is always integer cents.
 | `list_temporary_items` | read | Temporary items with their fortnightly contribution and target date. |
 | `add_temporary_item` / `update_temporary_item` / `delete_temporary_item` | write | `name`, `contribution_cents`, `target_date`. |
 | `update_wishlist_item` / `delete_wishlist_item` | write | `id` plus any of `name`, `amount_cents` (positive), `member`, `note`; `null` clears `member` or `note`. |
-| `list_pay_splits` | read | The pay account and each account's confirmed fortnightly split. |
+| `list_pay_splits` | read | The pay account and each account's confirmed fortnightly split (the fortnightly equivalent of one confirmed for another pay cycle). |
 | `confirm_pay_split` / `clear_pay_split` | write | Records (or clears) the fortnightly cents the household has set in Up for `account_id`. |
 | `list_accounts` | read | Accounts from `accounts_with_balance` and `account_directory`: type, source, owner name (null when joint), `balance_cents`, and `exclude_from_net_worth`. A co-member's spending account shows by name only (`balance_visible: false`, null balance); their savers are absent. |
 | `set_account_net_worth_exclusion` | write | `account` (id or name), `excluded`. The household-wide flag leaving an account out of net-worth totals only. |

@@ -5,6 +5,8 @@ import Observation
 struct SplitsContent: Equatable, Sendable {
     let rows: SplitsRows
     let routes: PaySplitRoutes
+    /// The household's pay cycle on the day the routes were read for.
+    var cadence = PlanPeriod.fortnightly
 }
 
 /// Loads the household's routing rows through the cache, routes them in the
@@ -40,10 +42,12 @@ final class SplitsViewModel {
             data: data)
         do {
             for try await snapshot in stream {
-                let routes = try await route(
-                    snapshot.rows.input(today: snapshot.rows.today(at: now())))
+                let today = snapshot.rows.today(at: now())
+                let routes = try await route(snapshot.rows.input(today: today))
                 state = .loaded(
-                    SplitsContent(rows: snapshot.rows, routes: routes),
+                    SplitsContent(
+                        rows: snapshot.rows, routes: routes,
+                        cadence: snapshot.rows.payCycles.cadence(on: today)),
                     isRefreshing: snapshot.isCached, refreshError: nil)
             }
         } catch is CancellationError {
@@ -73,16 +77,12 @@ final class SplitsViewModel {
         }
     }
 
-    /// Records `fortnightlyCents` as the split the household has set for the account.
-    func confirm(accountID: String, fortnightlyCents: Int) async {
-        guard let householdID = state.value?.rows.household?.id else { return }
-        let values = PaySplitValues(
-            householdID: householdID, accountID: accountID,
-            confirmedFortnightlyCents: fortnightlyCents,
-            confirmedAt: SummaryRows.iso(now()))
+    /// Records `split` as what the household has set for the account.
+    func confirm(accountID: String, _ split: ConfirmedSplit) async {
         await write {
-            try await data.upsert(
-                PaySplit.self, values: values, onConflict: "household_id,account_id")
+            try await data.call(
+                "confirm_pay_split", params: ConfirmSplitParams(accountID: accountID, split: split),
+                invalidating: [PaySplit.table])
         }
     }
 
@@ -117,17 +117,21 @@ struct PayAccountParams: Encodable, Sendable, Equatable {
     }
 }
 
-/// The `pay_split` row an upsert writes.
-struct PaySplitValues: Encodable, Sendable, Equatable {
-    let householdID: String
+/// `confirm_pay_split`'s arguments.
+struct ConfirmSplitParams: Encodable, Sendable, Equatable {
     let accountID: String
-    let confirmedFortnightlyCents: Int
-    let confirmedAt: String
+    let split: ConfirmedSplit
 
     enum CodingKeys: String, CodingKey {
-        case householdID = "household_id"
-        case accountID = "account_id"
-        case confirmedFortnightlyCents = "confirmed_fortnightly_cents"
-        case confirmedAt = "confirmed_at"
+        case accountID = "p_account_id"
+        case cents = "p_cents"
+        case cadence = "p_cadence"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(accountID, forKey: .accountID)
+        try container.encode(split.cents, forKey: .cents)
+        try container.encode(split.cadence, forKey: .cadence)
     }
 }

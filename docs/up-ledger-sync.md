@@ -663,12 +663,12 @@ the buffer moves with spend.
   between the two. The default item is dated: retiring it names the item that
   takes over from the retirement day, and changing it from a date hands the
   default to the replacement.
-- **Period: the pay-cycle fortnight.** The plan is fortnightly, so the
-  reconciled period is a fortnight on a 14-day grid stepped from the
-  household's earliest confirmed payday (`pay_anchor_date`) among its recurring
-  salary and wage inflows, else from the calendar feed's `2020-07-01` epoch
-  (`payCycleAnchor`, `spendFortnight` in `@nest/plan`). Planning mode never moves
-  the grid. The per-target reads take any local date range.
+- **Period: the pay cycle.** The native app reconciles the household's payday-to-payday
+  period over its stored [pay cycles](budget-and-savings.md#pay-cycle)
+  (`payCyclePeriod` in `@nest/plan`), and the PWA a fortnight (`spendFortnight`). A cycle
+  with no payday steps from the household's earliest confirmed payday
+  (`pay_anchor_date`) among its recurring salary and wage inflows, else from the calendar
+  feed's `2020-07-01` epoch. Planning mode never moves the grid. The per-target reads take any local date range.
 - **Days are local.** A transaction counts on its `posted_at` date in the
   household's `timezone`, so a purchase at 11pm counts that day.
 - **Pending counts, marked as pending.** The per-target reads always include
@@ -727,10 +727,9 @@ the buffer moves with spend.
   allowance and their allowance choices are not counted.
 - The native Spending (`apps/ios/Nest/Screens/Spend`) and Allowance
   (`apps/ios/Nest/Screens/Budget`) screens read the per-target view. `ActualSpendViewModel` reads the household's stored
-  `inflows` (never the planning sandbox), asks the engine's `spendFortnight`
-  entry (`payCycleAnchor` + `spendFortnight`) for the fortnight at the chosen
-  offset, then reads `actual_spend_by_target` through `NestData.rpcRows` (cached
-  first, keyed by its arguments) for that fortnight and the month, quarter,
+  `household_pay_cycle` and `inflows` (never the planning sandbox), asks the engine's
+  `payCyclePeriod` entry for the period at the chosen offset, then reads `actual_spend_by_target` through `NestData.rpcRows` (cached
+  first, keyed by its arguments) for that period and the month, quarter,
   financial year and year to date holding it (`BudgetSpendPeriods`).
   `BudgetSpendPresentation` compares each item and allowance over its cadence's
   period (`SpendWindow`) and the year to date against its accrual, sums each

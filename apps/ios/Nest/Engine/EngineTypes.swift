@@ -378,17 +378,27 @@ struct PaySplitRoutes: Codable, Equatable, Sendable {
     struct Line: Codable, Equatable, Sendable {
         var id: String
         var name: String
+        var weeklyCents: Int
         var fortnightlyCents: Int
+        var monthlyCents: Int
     }
 
     struct Account: Codable, Equatable, Sendable {
         var accountId: String
+        var weeklyCents: Int
         var fortnightlyCents: Int
+        var monthlyCents: Int
         var lines: [Line]
     }
 
+    struct Unassigned: Codable, Equatable, Sendable {
+        var weeklyCents: Int
+        var fortnightlyCents: Int
+        var monthlyCents: Int
+    }
+
     var accounts: [Account]
-    var unassignedFortnightlyCents: Int
+    var unassigned: Unassigned
 }
 
 /// How an expectation is measured, as `@nest/plan` names the bases.

@@ -342,7 +342,7 @@ struct BudgetPresentation: Sendable {
     func emptyText(_ section: BudgetGroupSection) -> String {
         viewing == nil
             ? "No \(section.title.lowercased()) items yet."
-            : "No \(section.title.lowercased()) items that \(range.noun)."
+            : "No \(section.title.lowercased()) items that \(range.noun(payCycle: period))."
     }
 
     /// `groups` as the PWA's `BudgetLineList` lists them for `search` and `sort`:

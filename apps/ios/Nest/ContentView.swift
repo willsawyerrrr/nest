@@ -24,6 +24,10 @@ struct ContentView: View {
             case .signedIn:
                 NavigationShell().sharedReceiptsHandoff().householdTimeZone()
                     .id(auth.householdGeneration)
+                    .onChange(of: auth.householdGeneration) {
+                        PayCycleStore.shared.clear()
+                        Task { await PayCycleStore.shared.load() }
+                    }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The native Spending route: actual spend against the plan for the pay-cycle
-/// fortnight or calendar month shown. Each group shows its spend over it, each item and
+/// The native Spending route: actual spend against the plan for the pay
+/// cycle or calendar month shown. Each group shows its spend over it, each item and
 /// allowance its spend over its own cadence and the year to date, beside Not
 /// budgeted's total and each target's spend rules. An earlier span lists
 /// the items in the plan then. The plan itself is edited on Budget.

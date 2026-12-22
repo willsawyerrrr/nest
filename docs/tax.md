@@ -26,15 +26,15 @@ per-inflow display figure and the base for percent-of-salary super contributions
 which apply to the current rate rather than the part-year figure.
 
 FY-share proration is a whole-of-year concept. The Tax tab and every annual
-figure use it. The **fortnightly budget basis does not**: the Summary runs a
-second estimate over only the taxable inflows active at `now`, each at its full
-annual rate, so the fortnightly buffer reflects the income landing this fortnight
-rather than a fraction of pay that has stopped or not yet started. The annual and
-fortnightly after-tax figures therefore diverge for a dated inflow, exactly as
-they already do for one-off money. A non-taxable inflow carries the same
-`starts_on` / `ends_on` dates but never reaches the tax engine; the fortnightly
-budget gates it fully in or out by whether it is active now. See
-[`budget-and-savings.md`](budget-and-savings.md).
+figure use it. The **weekly, fortnightly and monthly budget basis does not**:
+the Summary runs a second estimate over only the taxable inflows active at
+`now`, each at its full annual rate, so the fortnightly buffer reflects the
+income landing this fortnight rather than a fraction of pay that has stopped or
+not yet started. The annual and per-period after-tax figures therefore diverge
+for a dated inflow, exactly as they already do for one-off money. A non-taxable
+inflow carries the same `starts_on` / `ends_on` dates but never reaches the tax
+engine; the fortnightly budget gates it fully in or out by whether it is active
+now. See [`budget-and-savings.md`](budget-and-savings.md).
 
 ## One-off payments and termination concessions
 
@@ -100,13 +100,14 @@ levy, the surcharge, the HELP repayment, and Division 293 untouched.
 themselves add, computed by running the member twice and differencing, the same shape
 as the salary-sacrifice what-if.
 
-The annual and fortnightly figures **deliberately disagree** about that money. The
-annual figures are whole-year truths and include it; the fortnightly figures are
-derived from the same year net of it, so `fortnightly_gross_cents × 26` falls short of
-`annual_gross_cents` by the one-off gross. Money that lands once has no fortnightly
-share to plan against — smearing a redundancy across 26 fortnights would promise cash
-in 25 of them that never arrives — so the budget plans against recurring money and the
-one-off is shown as the separate figure it is.
+The annual and per-period figures **deliberately disagree** about that money.
+The annual figures are whole-year truths and include it; the weekly, fortnightly
+and monthly figures are derived from the same year net of it, so
+`fortnightly_gross_cents × 26` falls short of `annual_gross_cents` by the
+one-off gross. Money that lands once has no fortnightly share to plan against —
+smearing a redundancy across 26 fortnights would promise cash in 25 of them that
+never arrives — so the budget plans against recurring money and the one-off is
+shown as the separate figure it is.
 
 > **Termination-concession simplifications.** The part of a payment above the ETP cap
 > is left to the marginal brackets rather than lifted to `above_cap_rate`: the top

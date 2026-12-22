@@ -41,9 +41,15 @@ export interface EstimateProjection {
   annualDeductionsCents: number
   annualOneOffGrossCents: number
   annualOneOffAfterTaxCents: number
+  weeklyGrossCents: number
   fortnightlyGrossCents: number
+  monthlyGrossCents: number
+  weeklyTaxCents: number
   fortnightlyTaxCents: number
+  monthlyTaxCents: number
+  weeklyAfterTaxCents: number
   fortnightlyAfterTaxCents: number
+  monthlyAfterTaxCents: number
   members: {
     memberId: string
     annualGrossCents: number
@@ -67,9 +73,15 @@ export function projectEstimate(estimate: HouseholdTaxEstimate): EstimateProject
     annualDeductionsCents: estimate.annualDeductionsCents,
     annualOneOffGrossCents: estimate.annualOneOffGrossCents,
     annualOneOffAfterTaxCents: estimate.annualOneOffAfterTaxCents,
+    weeklyGrossCents: estimate.weeklyGrossCents,
     fortnightlyGrossCents: estimate.fortnightlyGrossCents,
+    monthlyGrossCents: estimate.monthlyGrossCents,
+    weeklyTaxCents: estimate.weeklyTaxCents,
     fortnightlyTaxCents: estimate.fortnightlyTaxCents,
+    monthlyTaxCents: estimate.monthlyTaxCents,
+    weeklyAfterTaxCents: estimate.weeklyAfterTaxCents,
     fortnightlyAfterTaxCents: estimate.fortnightlyAfterTaxCents,
+    monthlyAfterTaxCents: estimate.monthlyAfterTaxCents,
     members: estimate.members.map((member) => ({
       memberId: member.memberId,
       annualGrossCents: member.annualGrossCents,

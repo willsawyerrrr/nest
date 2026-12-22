@@ -62,9 +62,15 @@ const will: MemberTaxEstimate = {
   annualOneOffAfterTaxCents: 0,
   annualNetCapitalGainCents: 0,
   annualCapitalGainTaxCents: 0,
+  weeklyGrossCents: 192_308,
   fortnightlyGrossCents: 384_615,
+  monthlyGrossCents: 833_332,
+  weeklyTaxCents: 48_077,
   fortnightlyTaxCents: 96_154,
+  monthlyTaxCents: 208_334,
+  weeklyAfterTaxCents: 144_230,
   fortnightlyAfterTaxCents: 288_461,
+  monthlyAfterTaxCents: 624_999,
   breakdown,
   input: inputFor(10_000_000),
 }
@@ -81,9 +87,15 @@ const sam: MemberTaxEstimate = {
   annualOneOffAfterTaxCents: 0,
   annualNetCapitalGainCents: 0,
   annualCapitalGainTaxCents: 0,
+  weeklyGrossCents: 115_384,
   fortnightlyGrossCents: 230_769,
+  monthlyGrossCents: 500_000,
+  weeklyTaxCents: 19_231,
   fortnightlyTaxCents: 38_462,
+  monthlyTaxCents: 83_334,
+  weeklyAfterTaxCents: 96_154,
   fortnightlyAfterTaxCents: 192_307,
+  monthlyAfterTaxCents: 416_665,
   breakdown,
   input: inputFor(6_000_000),
 }
@@ -100,9 +112,15 @@ const estimate: HouseholdTaxEstimate = {
   annualOneOffAfterTaxCents: 0,
   annualNetCapitalGainCents: 0,
   annualCapitalGainTaxCents: 0,
+  weeklyGrossCents: 307_692,
   fortnightlyGrossCents: 615_384,
+  monthlyGrossCents: 1_333_332,
+  weeklyTaxCents: 67_308,
   fortnightlyTaxCents: 134_616,
+  monthlyTaxCents: 291_668,
+  weeklyAfterTaxCents: 240_384,
   fortnightlyAfterTaxCents: 480_768,
+  monthlyAfterTaxCents: 1_041_664,
 }
 
 const memberName = (id: string) => ({ m1: 'Will', m2: 'Sam' })[id] ?? 'Unknown'
@@ -230,9 +248,15 @@ describe('TaxEstimateView', () => {
       annualOneOffAfterTaxCents: 0,
       annualNetCapitalGainCents: 0,
       annualCapitalGainTaxCents: 0,
+      weeklyGrossCents: 0,
       fortnightlyGrossCents: 0,
+      monthlyGrossCents: 0,
+      weeklyTaxCents: 0,
       fortnightlyTaxCents: 0,
+      monthlyTaxCents: 0,
+      weeklyAfterTaxCents: 0,
       fortnightlyAfterTaxCents: 0,
+      monthlyAfterTaxCents: 0,
     }
     const withZero: HouseholdTaxEstimate = { ...estimate, members: [zero, sam] }
     render(
@@ -886,9 +910,15 @@ describe('TaxEstimateView', () => {
       annualOneOffAfterTaxCents: 0,
       annualNetCapitalGainCents: 0,
       annualCapitalGainTaxCents: 0,
+      weeklyGrossCents: 0,
       fortnightlyGrossCents: 0,
+      monthlyGrossCents: 0,
+      weeklyTaxCents: 0,
       fortnightlyTaxCents: 0,
+      monthlyTaxCents: 0,
+      weeklyAfterTaxCents: 0,
       fortnightlyAfterTaxCents: 0,
+      monthlyAfterTaxCents: 0,
     }
     render(
       <TaxEstimateView

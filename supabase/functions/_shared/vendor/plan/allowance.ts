@@ -10,9 +10,8 @@
  * to draw more than the allowance provides, so a member never overdraws.
  */
 
+import { addAmounts, amountsOf, subtractAmounts, ZERO_AMOUNTS, type Amounts } from './amounts.ts'
 import type { BudgetLine, Frequency, Money } from './index.ts'
-import { annualCents, fortnightlyCents } from './normalize.ts'
-import type { Amounts } from './summary.ts'
 
 /** A member's allowance: an amount on a frequency, the Discretionary outgoing for that person. */
 export interface MemberAllowance {
@@ -63,13 +62,6 @@ export function isDrawnFromAllowance(
   )
 }
 
-function amountsOf(line: Pick<DrawableLine, 'amountCents' | 'frequency' | 'interval'>): Amounts {
-  return {
-    fortnightlyCents: fortnightlyCents(line.amountCents, line.frequency, line.interval),
-    annualCents: annualCents(line.amountCents, line.frequency, line.interval),
-  }
-}
-
 /**
  * Reconciles each allowance against the lines drawn from it, in allowance order.
  */
@@ -78,25 +70,16 @@ export function summariseAllowances(
   allowances: readonly MemberAllowance[],
 ): AllowanceSummary[] {
   return allowances.map((member) => {
-    const allowance = amountsOf(member)
+    const allowance = amountsOf(member.amountCents, member.frequency, member.interval)
     const drawn = lines
       .filter((line) => line.allowanceMemberId === member.memberId)
-      .map(amountsOf)
-      .reduce(
-        (total, amounts) => ({
-          fortnightlyCents: total.fortnightlyCents + amounts.fortnightlyCents,
-          annualCents: total.annualCents + amounts.annualCents,
-        }),
-        { fortnightlyCents: 0, annualCents: 0 },
-      )
+      .map((line) => amountsOf(line.amountCents, line.frequency, line.interval))
+      .reduce(addAmounts, ZERO_AMOUNTS)
     return {
       memberId: member.memberId,
       allowance,
       drawn,
-      remaining: {
-        fortnightlyCents: allowance.fortnightlyCents - drawn.fortnightlyCents,
-        annualCents: allowance.annualCents - drawn.annualCents,
-      },
+      remaining: subtractAmounts(allowance, drawn),
     }
   })
 }

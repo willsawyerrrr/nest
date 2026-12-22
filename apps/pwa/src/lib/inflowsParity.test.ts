@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   annualInflowGrossCents,
   describePerPayment,
-  fortnightlyCents,
+  periodAmountsFromAnnual,
   type Frequency,
 } from '@nest/plan'
 import { annualGrossCents, FY2027_CONFIG } from '@nest/tax'
@@ -100,8 +100,9 @@ const inflows = [
 const expectedFortnightly = {
   items: inflows.map((row) => ({
     inflowId: row.id,
-    fortnightlyCents:
-      row.paid_on != null ? null : fortnightlyCents(annualGrossCents(toIncomeInput(row)), 'annual'),
+    ...(row.paid_on != null
+      ? { weeklyCents: null, fortnightlyCents: null, monthlyCents: null }
+      : periodAmountsFromAnnual(annualGrossCents(toIncomeInput(row)))),
   })),
 }
 

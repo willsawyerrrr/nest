@@ -11,8 +11,9 @@ private enum TaxFixtures {
         balanceCents: 0, repaymentIncomeCents: 1)
     static let household = TaxHouseholdFigures(
         annualGrossCents: 100, annualTaxCents: 20, annualAfterTaxCents: 80,
-        annualOneOffGrossCents: 0, fortnightlyGrossCents: 4, fortnightlyTaxCents: 1,
-        fortnightlyAfterTaxCents: 3, members: [])
+        annualOneOffGrossCents: 0, weeklyGrossCents: 2, fortnightlyGrossCents: 4,
+        monthlyGrossCents: 8, weeklyTaxCents: 0, fortnightlyTaxCents: 1, monthlyTaxCents: 2,
+        weeklyAfterTaxCents: 2, fortnightlyAfterTaxCents: 3, monthlyAfterTaxCents: 6, members: [])
     static let figures = TaxScreenFigures(
         financialYear: 2027, availableFinancialYears: [2027, 2026],
         deductionRates: .init(centsPerKm: 88, centsPerHour: 70), estimate: household,

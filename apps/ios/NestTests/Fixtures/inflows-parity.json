@@ -198,31 +198,45 @@
       "items": [
         {
           "inflowId": "salary",
-          "fortnightlyCents": 461538
+          "weeklyCents": 230769,
+          "fortnightlyCents": 461538,
+          "monthlyCents": 1000000
         },
         {
           "inflowId": "wage",
-          "fortnightlyCents": 341250
+          "weeklyCents": 170625,
+          "fortnightlyCents": 341250,
+          "monthlyCents": 739375
         },
         {
           "inflowId": "every-3-weeks",
-          "fortnightlyCents": 22222
+          "weeklyCents": 11111,
+          "fortnightlyCents": 22222,
+          "monthlyCents": 48148
         },
         {
           "inflowId": "joint-interest",
-          "fortnightlyCents": 9692
+          "weeklyCents": 4846,
+          "fortnightlyCents": 9692,
+          "monthlyCents": 21000
         },
         {
           "inflowId": "ended",
-          "fortnightlyCents": 150000
+          "weeklyCents": 75000,
+          "fortnightlyCents": 150000,
+          "monthlyCents": 325000
         },
         {
           "inflowId": "redundancy",
-          "fortnightlyCents": null
+          "weeklyCents": null,
+          "fortnightlyCents": null,
+          "monthlyCents": null
         },
         {
           "inflowId": "gift",
-          "fortnightlyCents": null
+          "weeklyCents": null,
+          "fortnightlyCents": null,
+          "monthlyCents": null
         }
       ]
     },

@@ -239,10 +239,10 @@ JSON-in, JSON-out entry points: `estimateTax`
 (`estimateHouseholdTaxFromRows`, projected onto its scalar cents figures),
 `summariseHousehold` (`summariseHouseholdFromRows`, the fortnightly buffer
 included), `projectGoalQueue` (the savings-goal queue), `summariseBreakdowns`
-(each breakdown's annual and fortnightly roll-up and each item's fortnightly
-figure, from `@nest/plan`'s `annualCents` / `fortnightlyCents`) and `budgetOverview`
-(`@nest/plan`'s `budgetOverview`: each budget line's fortnightly and annual
-amounts, each group's fortnightly subtotal, each allowance reconciled, and which
+(each breakdown's roll-up and each item's figure in every period, from
+`@nest/plan`'s `annualCents` / `periodAmountsFromAnnual`) and `budgetOverview`
+(`@nest/plan`'s `budgetOverview`: each budget line's amounts and each group's
+subtotal in every period, each allowance reconciled, and which
 temporary items are active) and, for the Tax estimate and EOFY screens, `taxScreen`
 (the household and per-member estimate with each member's whole tax breakdown, super
 cap summary, HELP payoff, projected interest and payslip count), `salarySacrifice`,
@@ -250,9 +250,11 @@ cap summary, HELP payoff, projected interest and payslip count), `salarySacrific
 in its components) and `paySplitRoutes` (`@nest/plan`'s `assignmentsByAccount`: each
 routed account's exact fortnightly total with the lines behind it, and what is routed
 nowhere), `spendFortnight` (`@nest/plan`'s `payCycleAnchor` and `spendFortnight`:
-the pay-cycle fortnight the Spending screen reconciles) and `summariseEquity` (each equity grant's vested, exercised, sold and
+the pay-cycle fortnight the Spending screen reconciles), `cashFlow` (the Summary's
+cash-flow graphs for one `period`, fortnightly when absent) and `summariseEquity` (each equity grant's vested, exercised, sold and
 held units and gross, exercise-cost and net values, from `@nest/plan`'s equity
-functions). The inputs are the
+functions). Tax, summary, breakdown, budget and inflow figures come weekly,
+fortnightly and monthly. The inputs are the
 rows those functions already take (see `packages/js-core/src/index.ts`).
 
 - **The bundle ships in the app, not fetched.** It is committed, so the Xcode
@@ -271,12 +273,12 @@ rows those functions already take (see `packages/js-core/src/index.ts`).
   any `bigint` it would return as a decimal string (`serialise`), since
   `JSON.stringify` throws on one.
 - **Parity.** `packages/js-core`'s vitest suite builds cases from the household
-  golden fixtures (tax estimate, fortnightly buffer) plus goal-queue and
+  golden fixtures (tax estimate, fortnightly buffer) plus cash-flow, goal-queue and
   microdollar-trade cases, writes the TypeScript output to
   `NestTests/Fixtures/engine-parity.json` (`pnpm update:js-core-fixtures`
   regenerates it; the suite fails when it drifts), and runs the committed bundle
   against it. `EngineParityTests` feeds the same inputs through the Swift `Engine`
-  and asserts identical output.
+  and asserts identical output, and that the typed results carry every key it returns.
 
 The App Intents below read their figures from edge functions, not a Swift
 computation, so they do not use `Engine`.

@@ -1,7 +1,7 @@
 /**
  * Shared, framework-agnostic plan-only budget domain. Imported by the PWA to
  * turn a household's budget lines, inflows, temporary items, and savings goals
- * into the fortnightly/annual reconciliation Summary and goal projections. Pure
+ * into the weekly/fortnightly/monthly/annual reconciliation Summary and goal projections. Pure
  * — no I/O, no database access, no dependency on the tax package (the PWA feeds
  * this package the after-tax income the tax engine produces).
  */
@@ -19,6 +19,18 @@ export {
   WEEKS_PER_YEAR,
 } from './normalize.ts'
 
+export {
+  addAmounts,
+  amountIn,
+  amountsFromAnnual,
+  amountsFromFortnightly,
+  amountsOf,
+  periodAmountsFromAnnual,
+  subtractAmounts,
+  ZERO_AMOUNTS,
+} from './amounts.ts'
+export type { Amounts, PeriodAmounts, PlanPeriod } from './amounts.ts'
+
 export { MS_PER_DAY } from './constants.ts'
 
 export { isBudgetLineActive, isBudgetLineRetired, localIsoDate } from './lifespan.ts'
@@ -34,13 +46,7 @@ export { PAY_CYCLE_EPOCH, payCycleAnchor, spendFortnight } from './spendFortnigh
 export type { PayCycleInflow } from './spendFortnight.ts'
 
 export { isActiveOn, isTemporaryActive, summarise } from './summary.ts'
-export type {
-  Amounts,
-  BudgetSummary,
-  EffectiveWindow,
-  GroupSummary,
-  SummaryInput,
-} from './summary.ts'
+export type { BudgetSummary, EffectiveWindow, GroupSummary, SummaryInput } from './summary.ts'
 
 export { projectGoal } from './goal.ts'
 export type { GoalProjection } from './goal.ts'

@@ -51,8 +51,12 @@ struct SummaryPresentation: Sendable {
     /// Take-home available cash plus the tax and salary-sacrifice slices ahead of it.
     var gross: BudgetSummary.Amounts {
         .init(
+            weeklyCents: summary.available.weeklyCents + summary.tax.weeklyCents
+                + summary.salarySacrifice.weeklyCents,
             fortnightlyCents: summary.available.fortnightlyCents + summary.tax.fortnightlyCents
                 + summary.salarySacrifice.fortnightlyCents,
+            monthlyCents: summary.available.monthlyCents + summary.tax.monthlyCents
+                + summary.salarySacrifice.monthlyCents,
             annualCents: summary.available.annualCents + summary.tax.annualCents
                 + summary.salarySacrifice.annualCents)
     }
@@ -98,7 +102,8 @@ struct SummaryPresentation: Sendable {
                 return LedgerRow(
                     label: $0.label,
                     amounts: .init(
-                        fortnightlyCents: group.fortnightlyCents, annualCents: group.annualCents),
+                        weeklyCents: group.weeklyCents, fortnightlyCents: group.fortnightlyCents,
+                        monthlyCents: group.monthlyCents, annualCents: group.annualCents),
                     running: false)
             }
         }

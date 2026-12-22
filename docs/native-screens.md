@@ -156,7 +156,7 @@ mode, so their writes are always real.
 
 Totals come from the engine's `summariseBreakdowns` (in `packages/js-core`), which
 annualises every item with `@nest/plan`'s `annualCents`, sums per breakdown, and
-draws the fortnightly figure with `fortnightlyCents`, the PWA's own roll-up.
+draws each period's figure with `periodAmountsFromAnnual`.
 `BreakdownsPresentation` only looks the figures up and labels them (group and
 cadence labels mirror `groupLabel` and `formatFrequency`). Parity is held by
 `apps/pwa/src/lib/breakdownsParity.test.ts`, which computes the totals with the
@@ -652,13 +652,13 @@ holds a created row), as the web app's household collection does, and the screen
 the sandboxed rows.
 
 Figures come from two engine entry points in `packages/js-core`: `summariseInflows`
-(each inflow's fortnightly figure from its annualised gross, `null` for a one-off) and
+(each inflow's figure in every period from its annualised gross, `null` for a one-off) and
 `previewInflowDraft` (the stated annual total, the per-payment note and a one-off's
 tax-free, assessable and concessional split, shown under the fields as the web form
 does). `describePerPayment` and `previewOneOffPaymentSplit` live in `@nest/plan` and
 `@nest/household` so the web form and the engine share them. `InflowsPresentation`
 mirrors `InflowList`'s labels and captions. Parity is held by
-`apps/pwa/src/lib/inflowsParity.test.ts`, which computes the fortnightly figures and
+`apps/pwa/src/lib/inflowsParity.test.ts`, which computes the per-period figures and
 the form's draft figures with the PWA's own functions and snapshots rows and figures
 into `apps/ios/NestTests/Fixtures/inflows-parity.json`; `InflowsParityTests` runs the
 same rows and drafts through the bundled engine and asserts identical figures.

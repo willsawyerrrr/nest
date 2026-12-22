@@ -14,7 +14,7 @@ import {
   VisuallyHidden,
 } from '@mantine/core'
 import { useLocalStorage } from '@mantine/hooks'
-import type { Amounts, BudgetSummary } from '@nest/plan'
+import { addAmounts, type Amounts, type BudgetSummary } from '@nest/plan'
 import { useIsWide } from '../hooks/useIsWide'
 import {
   cashFlowGraph,
@@ -127,14 +127,7 @@ interface Segment {
  * sacrifice slices that precede it.
  */
 function grossAmounts(summary: BudgetSummary): Amounts {
-  return {
-    fortnightlyCents:
-      summary.available.fortnightlyCents +
-      summary.tax.fortnightlyCents +
-      summary.salarySacrifice.fortnightlyCents,
-    annualCents:
-      summary.available.annualCents + summary.tax.annualCents + summary.salarySacrifice.annualCents,
-  }
+  return addAmounts(addAmounts(summary.available, summary.tax), summary.salarySacrifice)
 }
 
 /** The gross income basis in fortnightly cents. */

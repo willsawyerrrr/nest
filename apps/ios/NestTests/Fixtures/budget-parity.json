@@ -265,27 +265,39 @@
     "expected": {
       "lines": [
         {
+          "weeklyCents": 55385,
           "fortnightlyCents": 110769,
+          "monthlyCents": 240000,
           "annualCents": 2880000
         },
         {
+          "weeklyCents": 2500,
           "fortnightlyCents": 5000,
+          "monthlyCents": 10833,
           "annualCents": 130000
         },
         {
+          "weeklyCents": 3000,
           "fortnightlyCents": 6000,
+          "monthlyCents": 13000,
           "annualCents": 156000
         },
         {
+          "weeklyCents": 2000,
           "fortnightlyCents": 4000,
+          "monthlyCents": 8667,
           "annualCents": 104000
         },
         {
+          "weeklyCents": 15000,
           "fortnightlyCents": 30000,
+          "monthlyCents": 65000,
           "annualCents": 780000
         },
         {
+          "weeklyCents": 11538,
           "fortnightlyCents": 23077,
+          "monthlyCents": 50000,
           "annualCents": 600000
         }
       ],
@@ -296,34 +308,78 @@
         "savings": 30000,
         "investments": 23077
       },
+      "groupAmounts": {
+        "needs": {
+          "weeklyCents": 55385,
+          "fortnightlyCents": 110769,
+          "monthlyCents": 240000,
+          "annualCents": 2880000
+        },
+        "wants": {
+          "weeklyCents": 2500,
+          "fortnightlyCents": 5000,
+          "monthlyCents": 10833,
+          "annualCents": 130000
+        },
+        "discretionary": {
+          "weeklyCents": 24346,
+          "fortnightlyCents": 48692,
+          "monthlyCents": 105500,
+          "annualCents": 1266000
+        },
+        "savings": {
+          "weeklyCents": 15000,
+          "fortnightlyCents": 30000,
+          "monthlyCents": 65000,
+          "annualCents": 780000
+        },
+        "investments": {
+          "weeklyCents": 11538,
+          "fortnightlyCents": 23077,
+          "monthlyCents": 50000,
+          "annualCents": 600000
+        }
+      },
       "allowances": [
         {
           "memberId": "m1",
           "allowance": {
+            "weeklyCents": 7500,
             "fortnightlyCents": 15000,
+            "monthlyCents": 32500,
             "annualCents": 390000
           },
           "drawn": {
+            "weeklyCents": 2000,
             "fortnightlyCents": 4000,
+            "monthlyCents": 8667,
             "annualCents": 104000
           },
           "remaining": {
+            "weeklyCents": 5500,
             "fortnightlyCents": 11000,
+            "monthlyCents": 23833,
             "annualCents": 286000
           }
         },
         {
           "memberId": "m2",
           "allowance": {
+            "weeklyCents": 13846,
             "fortnightlyCents": 27692,
+            "monthlyCents": 60000,
             "annualCents": 720000
           },
           "drawn": {
+            "weeklyCents": 0,
             "fortnightlyCents": 0,
+            "monthlyCents": 0,
             "annualCents": 0
           },
           "remaining": {
+            "weeklyCents": 13846,
             "fortnightlyCents": 27692,
+            "monthlyCents": 60000,
             "annualCents": 720000
           }
         }

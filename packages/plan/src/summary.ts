@@ -9,15 +9,17 @@ import {
   type AllowanceSummary,
   type MemberAllowance,
 } from './allowance.ts'
+import {
+  addAmounts,
+  amountsFromAnnual,
+  amountsFromFortnightly,
+  amountsOf,
+  subtractAmounts,
+  ZERO_AMOUNTS,
+  type Amounts,
+} from './amounts.ts'
 import type { BudgetGroup, BudgetLine, Money, NonTaxableInflow, TemporaryItem } from './index.ts'
 import { isBudgetLineActive } from './lifespan.ts'
-import { annualCents, fortnightlyCents, FORTNIGHTS_PER_YEAR } from './normalize.ts'
-
-/** A figure expressed in both the plan's primary fortnightly period and annually. */
-export interface Amounts {
-  readonly fortnightlyCents: Money
-  readonly annualCents: Money
-}
 
 /** A group's totals plus its `portion`: its share of available fortnightly cash. */
 export interface GroupSummary extends Amounts {
@@ -130,18 +132,10 @@ export function isTemporaryActive(item: TemporaryItem, now: Date): boolean {
   return isActiveOn({ endsOn: item.targetDate }, now)
 }
 
-/** Sums two `Amounts` field-wise. */
-function addAmounts(a: Amounts, b: Amounts): Amounts {
-  return {
-    fortnightlyCents: a.fortnightlyCents + b.fortnightlyCents,
-    annualCents: a.annualCents + b.annualCents,
-  }
-}
-
 /**
- * Reconciles a household's plan into fortnightly and annual figures at `now`.
+ * Reconciles a household's plan into weekly, fortnightly, monthly and annual figures at `now`.
  * Each group total sums its lines' normalized amounts; the Temporary group sums
- * only active temporary items' fortnightly contributions. A group's `portion`
+ * only active temporary items' contributions. A group's `portion`
  * is its fortnightly total over available fortnightly cash, guarded to 0 when no
  * cash is available. `now` is taken as a parameter for deterministic results.
  * One-off money passes straight through to `oneOffCents`, entering no total: it is
@@ -157,28 +151,16 @@ export function summarise(input: SummaryInput, now: Date): BudgetSummary {
   // right now" reading, deliberately not the FY-share proration the tax estimate
   // applies to a taxable inflow.
   const activeInflows = input.nonTaxableInflows.filter((inflow) => isActiveOn(inflow, now))
-  const inflowFortnightly = activeInflows.reduce(
-    (total, inflow) =>
-      total + fortnightlyCents(inflow.amountCents, inflow.frequency, inflow.interval),
-    0,
-  )
-  const inflowAnnual = activeInflows.reduce(
-    (total, inflow) => total + annualCents(inflow.amountCents, inflow.frequency, inflow.interval),
-    0,
-  )
-  const available: Amounts = {
-    fortnightlyCents:
-      Math.round(input.afterTaxIncomeAnnualCents / FORTNIGHTS_PER_YEAR) + inflowFortnightly,
-    annualCents: input.afterTaxIncomeAnnualCents + inflowAnnual,
-  }
+  const available = activeInflows
+    .map((inflow) => amountsOf(inflow.amountCents, inflow.frequency, inflow.interval))
+    .reduce(addAmounts, amountsFromAnnual(input.afterTaxIncomeAnnualCents))
 
-  const zero: Amounts = { fortnightlyCents: 0, annualCents: 0 }
   const lineTotals: Record<BudgetGroup, Amounts> = {
-    needs: zero,
-    wants: zero,
-    discretionary: zero,
-    savings: zero,
-    investments: zero,
+    needs: ZERO_AMOUNTS,
+    wants: ZERO_AMOUNTS,
+    discretionary: ZERO_AMOUNTS,
+    savings: ZERO_AMOUNTS,
+    investments: ZERO_AMOUNTS,
   }
   const memberAllowances = input.memberAllowances ?? []
   const { today } = input
@@ -194,20 +176,17 @@ export function summarise(input: SummaryInput, now: Date): BudgetSummary {
     if (isDrawnFromAllowance(line, memberAllowances)) {
       continue
     }
-    lineTotals[line.group] = addAmounts(lineTotals[line.group], {
-      fortnightlyCents: fortnightlyCents(line.amountCents, line.frequency, line.interval),
-      annualCents: annualCents(line.amountCents, line.frequency, line.interval),
-    })
+    lineTotals[line.group] = addAmounts(
+      lineTotals[line.group],
+      amountsOf(line.amountCents, line.frequency, line.interval),
+    )
   }
 
   const temporaryFortnightly = input.temporaryItems.reduce(
     (total, item) => total + (isTemporaryActive(item, now) ? item.contributionCents : 0),
     0,
   )
-  const temporary: Amounts = {
-    fortnightlyCents: temporaryFortnightly,
-    annualCents: temporaryFortnightly * FORTNIGHTS_PER_YEAR,
-  }
+  const temporary = amountsFromFortnightly(temporaryFortnightly)
 
   const portionOf = (amounts: Amounts): number =>
     available.fortnightlyCents === 0 ? 0 : amounts.fortnightlyCents / available.fortnightlyCents
@@ -230,23 +209,13 @@ export function summarise(input: SummaryInput, now: Date): BudgetSummary {
     lineTotals.wants,
     lineTotals.discretionary,
     temporary,
-  ].reduce(addAmounts, zero)
+  ].reduce(addAmounts, ZERO_AMOUNTS)
   const savingsBlock = addAmounts(lineTotals.savings, lineTotals.investments)
-  const afterOutgoing: Amounts = {
-    fortnightlyCents: available.fortnightlyCents - outgoings.fortnightlyCents,
-    annualCents: available.annualCents - outgoings.annualCents,
-  }
-  const afterSaving: Amounts = {
-    fortnightlyCents: afterOutgoing.fortnightlyCents - savingsBlock.fortnightlyCents,
-    annualCents: afterOutgoing.annualCents - savingsBlock.annualCents,
-  }
+  const afterOutgoing = subtractAmounts(available, outgoings)
+  const afterSaving = subtractAmounts(afterOutgoing, savingsBlock)
 
-  const annualToAmounts = (annual: Money): Amounts => ({
-    fortnightlyCents: Math.round(annual / FORTNIGHTS_PER_YEAR),
-    annualCents: annual,
-  })
-  const tax = annualToAmounts(input.taxAnnualCents ?? 0)
-  const salarySacrifice = annualToAmounts(input.salarySacrificeAnnualCents ?? 0)
+  const tax = amountsFromAnnual(input.taxAnnualCents ?? 0)
+  const salarySacrifice = amountsFromAnnual(input.salarySacrificeAnnualCents ?? 0)
 
   return {
     oneOffCents: input.oneOffCents ?? 0,

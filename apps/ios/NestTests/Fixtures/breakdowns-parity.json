@@ -104,44 +104,62 @@
       "totals": [
         {
           "breakdownId": "b1",
-          "annualCents": 650000,
-          "fortnightlyCents": 25000
+          "weeklyCents": 12500,
+          "fortnightlyCents": 25000,
+          "monthlyCents": 54167,
+          "annualCents": 650000
         },
         {
           "breakdownId": "b2",
-          "annualCents": 782437,
-          "fortnightlyCents": 30094
+          "weeklyCents": 15047,
+          "fortnightlyCents": 30094,
+          "monthlyCents": 65203,
+          "annualCents": 782437
         },
         {
           "breakdownId": "b3",
-          "annualCents": 0,
-          "fortnightlyCents": 0
+          "weeklyCents": 0,
+          "fortnightlyCents": 0,
+          "monthlyCents": 0,
+          "annualCents": 0
         }
       ],
       "items": [
         {
           "itemId": "power",
-          "fortnightlyCents": 13846
+          "weeklyCents": 6923,
+          "fortnightlyCents": 13846,
+          "monthlyCents": 30000
         },
         {
           "itemId": "water",
-          "fortnightlyCents": 6154
+          "weeklyCents": 3077,
+          "fortnightlyCents": 6154,
+          "monthlyCents": 13333
         },
         {
           "itemId": "internet",
-          "fortnightlyCents": 5000
+          "weeklyCents": 2500,
+          "fortnightlyCents": 5000,
+          "monthlyCents": 10833
         },
         {
           "itemId": "script",
-          "fortnightlyCents": 22222
+          "weeklyCents": 11111,
+          "fortnightlyCents": 22222,
+          "monthlyCents": 48148
         },
         {
           "itemId": "vitamins",
-          "fortnightlyCents": 7179
+          "weeklyCents": 3590,
+          "fortnightlyCents": 7179,
+          "monthlyCents": 15555
         },
         {
           "itemId": "checkup",
-          "fortnightlyCents": 692
+          "weeklyCents": 346,
+          "fortnightlyCents": 692,
+          "monthlyCents": 1500
         }
       ]
     }

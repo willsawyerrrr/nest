@@ -3,8 +3,8 @@
 // changing the package, or CI (`pnpm check:vendor-edge`) will fail.
 
 /**
- * The Budget screen's figures: each line's fortnightly and annual amounts, each
- * group's fortnightly subtotal, and each allowance reconciled against the lines
+ * The Budget screen's figures: each line's amounts in every period, each group's
+ * subtotal, and each allowance reconciled against the lines
  * drawn from it. The PWA and the native app both read them from here.
  */
 
@@ -14,10 +14,9 @@ import {
   type AllowanceSummary,
   type MemberAllowance,
 } from './allowance.ts'
+import { addAmounts, amountsOf, ZERO_AMOUNTS, type Amounts } from './amounts.ts'
 import type { BudgetGroup, BudgetLine } from './index.ts'
 import { isBudgetLineActive } from './lifespan.ts'
-import { annualCents, fortnightlyCents } from './normalize.ts'
-import type { Amounts } from './summary.ts'
 
 /** The budget groups in display order. */
 const GROUPS: readonly BudgetGroup[] = ['needs', 'wants', 'discretionary', 'savings', 'investments']
@@ -26,12 +25,14 @@ const GROUPS: readonly BudgetGroup[] = ['needs', 'wants', 'discretionary', 'savi
 export interface BudgetOverview {
   /** Each input line's amounts, in input order, whether or not it is active. */
   readonly lines: readonly Amounts[]
+  /** Each group's fortnightly subtotal: the fortnightly figure of {@link groupAmounts}. */
+  readonly groups: Readonly<Record<BudgetGroup, number>>
   /**
-   * Each group's fortnightly subtotal. A line drawn from an allowance counts
+   * Each group's subtotal in every period. A line drawn from an allowance counts
    * inside the allowance, which joins Discretionary in full, so the subtotals
    * agree with the Summary.
    */
-  readonly groups: Readonly<Record<BudgetGroup, number>>
+  readonly groupAmounts: Readonly<Record<BudgetGroup, Amounts>>
   readonly allowances: readonly AllowanceSummary[]
 }
 
@@ -46,24 +47,24 @@ export function budgetOverview(
   allowances: readonly MemberAllowance[],
   today?: string,
 ): BudgetOverview {
-  const amounts = lines.map((line) => ({
-    fortnightlyCents: fortnightlyCents(line.amountCents, line.frequency, line.interval),
-    annualCents: annualCents(line.amountCents, line.frequency, line.interval),
-  }))
+  const amounts = lines.map((line) => amountsOf(line.amountCents, line.frequency, line.interval))
   const counts = (line: BudgetLine) => today === undefined || isBudgetLineActive(line, today)
   const summaries = summariseAllowances(lines.filter(counts), allowances)
-  const groups = Object.fromEntries(GROUPS.map((group) => [group, 0])) as Record<
+  const groupAmounts = Object.fromEntries(GROUPS.map((group) => [group, ZERO_AMOUNTS])) as Record<
     BudgetGroup,
-    number
+    Amounts
   >
   lines.forEach((line, index) => {
     if (counts(line) && !isDrawnFromAllowance(line, allowances)) {
-      groups[line.group] += amounts[index]!.fortnightlyCents
+      groupAmounts[line.group] = addAmounts(groupAmounts[line.group], amounts[index]!)
     }
   })
-  groups.discretionary += summaries.reduce(
-    (total, summary) => total + summary.allowance.fortnightlyCents,
-    0,
+  groupAmounts.discretionary = summaries.reduce(
+    (total, summary) => addAmounts(total, summary.allowance),
+    groupAmounts.discretionary,
   )
-  return { lines: amounts, groups, allowances: summaries }
+  const groups = Object.fromEntries(
+    GROUPS.map((group) => [group, groupAmounts[group].fortnightlyCents]),
+  ) as Record<BudgetGroup, number>
+  return { lines: amounts, groups, groupAmounts, allowances: summaries }
 }

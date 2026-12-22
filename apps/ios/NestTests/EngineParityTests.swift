@@ -83,7 +83,7 @@ import Testing
         #expect(
             entries == [
                 "estimateTax", "summariseHousehold", "projectGoalQueue", "summariseBreakdowns",
-                "budgetOverview", "summariseEquity", "spendFortnight",
+                "budgetOverview", "summariseEquity", "spendFortnight", "cashFlow",
             ])
     }
 
@@ -110,6 +110,9 @@ import Testing
         let buffer: BudgetSummary = try await engine.call(.summariseHousehold, summary.input)
         #expect(buffer.available.fortnightlyCents == 3_456_92)
         #expect(buffer.afterSaving.fortnightlyCents == 3_456_92 - 2_000_00 - 400_00)
+        #expect(buffer.available.weeklyCents == 1_728_46)
+        #expect(buffer.available.monthlyCents == 7_490_00)
+        #expect(buffer.groups.needs.monthlyCents == 4_333_33)
 
         let queue = try #require(Self.fixtures.first { $0.name == "goal queue: case 1" })
         let projection: GoalQueueProjection = try await engine.call(.projectGoalQueue, queue.input)
@@ -118,6 +121,21 @@ import Testing
         #expect(projection.queued[1].alreadyMet)
         #expect(projection.queued[0].projectedStartDate == "2027-09-07")
         #expect(projection.active[0].requiredFortnightlyContributionCents == nil)
+    }
+
+    /// The typed results carry every key the engine returns, so encoding one gives the output back.
+    @Test func typedResultsCarryEveryPeriodTheEngineReturns() async throws {
+        let engine = try await Self.engine.value
+        func check<Output: Codable & Sendable>(_ entry: Engine.Entry, as type: Output.Type) async throws {
+            let fixture = try #require(Self.fixtures.first { $0.entry == entry.rawValue })
+            let typed: Output = try await engine.call(entry, fixture.input)
+            let encoded = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(typed))
+            #expect(encoded == fixture.expected, "\(entry.rawValue)")
+        }
+        try await check(.estimateTax, as: TaxEstimate.self)
+        try await check(.summariseHousehold, as: BudgetSummary.self)
+        try await check(.budgetOverview, as: BudgetOverview.self)
+        try await check(.summariseBreakdowns, as: BreakdownRollups.self)
     }
 
     @Test func aBundleWithoutTheScriptFails() throws {

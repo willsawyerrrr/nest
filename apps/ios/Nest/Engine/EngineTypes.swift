@@ -22,22 +22,32 @@ struct TaxEstimate: Codable, Equatable, Sendable {
     var annualDeductionsCents: Int64
     var annualOneOffGrossCents: Int64
     var annualOneOffAfterTaxCents: Int64
+    var weeklyGrossCents: Int64
     var fortnightlyGrossCents: Int64
+    var monthlyGrossCents: Int64
+    var weeklyTaxCents: Int64
     var fortnightlyTaxCents: Int64
+    var monthlyTaxCents: Int64
+    var weeklyAfterTaxCents: Int64
     var fortnightlyAfterTaxCents: Int64
+    var monthlyAfterTaxCents: Int64
     var members: [Member]
 }
 
 /// The household's reconciled Summary; `afterSaving` is the fortnightly buffer.
 struct BudgetSummary: Codable, Equatable, Sendable {
     struct Amounts: Codable, Equatable, Sendable {
+        var weeklyCents: Int64
         var fortnightlyCents: Int64
+        var monthlyCents: Int64
         var annualCents: Int64
     }
 
     /// A group's totals and its share of available fortnightly cash.
     struct Group: Codable, Equatable, Sendable {
+        var weeklyCents: Int64
         var fortnightlyCents: Int64
+        var monthlyCents: Int64
         var annualCents: Int64
         var portion: Double
     }
@@ -96,21 +106,25 @@ struct GoalQueueProjection: Codable, Equatable, Sendable {
     var queued: [QueuedGoalProjection]
 }
 
-/// The breakdowns' roll-up: each breakdown's totals and each item's fortnightly figure.
+/// The breakdowns' roll-up: each breakdown's totals and each item's figure in every period.
 struct BreakdownRollups: Codable, Equatable, Sendable {
     struct Total: Codable, Equatable, Sendable {
         var breakdownId: String
         var annualCents: Int64
+        var weeklyCents: Int64
         var fortnightlyCents: Int64
+        var monthlyCents: Int64
     }
 
-    struct ItemFortnightly: Codable, Equatable, Sendable {
+    struct ItemAmounts: Codable, Equatable, Sendable {
         var itemId: String
+        var weeklyCents: Int64
         var fortnightlyCents: Int64
+        var monthlyCents: Int64
     }
 
     var totals: [Total]
-    var items: [ItemFortnightly]
+    var items: [ItemAmounts]
 }
 
 /// The Budget screen's figures at an instant. `lines` and `temporaryActive`
@@ -142,8 +156,18 @@ struct BudgetOverview: Codable, Equatable, Sendable {
         }
     }
 
+    /// The same subtotals in every period.
+    struct GroupAmounts: Codable, Equatable, Sendable {
+        var needs: BudgetSummary.Amounts
+        var wants: BudgetSummary.Amounts
+        var discretionary: BudgetSummary.Amounts
+        var savings: BudgetSummary.Amounts
+        var investments: BudgetSummary.Amounts
+    }
+
     var lines: [BudgetSummary.Amounts]
     var groups: Groups
+    var groupAmounts: GroupAmounts
     var allowances: [BudgetSummary.Allowance]
     var temporaryActive: [Bool]
 }
@@ -175,9 +199,15 @@ struct TaxMemberFigures: Codable, Equatable, Sendable {
     var annualAfterTaxCents: Int
     var annualOneOffGrossCents: Int
     var annualNetCapitalGainCents: Int
+    var weeklyGrossCents: Int
     var fortnightlyGrossCents: Int
+    var monthlyGrossCents: Int
+    var weeklyTaxCents: Int
     var fortnightlyTaxCents: Int
+    var monthlyTaxCents: Int
+    var weeklyAfterTaxCents: Int
     var fortnightlyAfterTaxCents: Int
+    var monthlyAfterTaxCents: Int
     var employmentTerminationCents: Int
     var breakdown: TaxBreakdown
 }
@@ -188,9 +218,15 @@ struct TaxHouseholdFigures: Codable, Equatable, Sendable {
     var annualTaxCents: Int
     var annualAfterTaxCents: Int
     var annualOneOffGrossCents: Int
+    var weeklyGrossCents: Int
     var fortnightlyGrossCents: Int
+    var monthlyGrossCents: Int
+    var weeklyTaxCents: Int
     var fortnightlyTaxCents: Int
+    var monthlyTaxCents: Int
+    var weeklyAfterTaxCents: Int
     var fortnightlyAfterTaxCents: Int
+    var monthlyAfterTaxCents: Int
     var members: [TaxMemberFigures]
 }
 

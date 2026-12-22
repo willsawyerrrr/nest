@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BudgetSummary, GroupSummary } from '@nest/plan'
+import { amountsFromFortnightly, type BudgetSummary, type GroupSummary } from '@nest/plan'
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import type { TemporaryItem } from '../hooks/useTemporaryItems'
 import { makeInflow, makeOneOffInflow } from '../test/fixtures'
@@ -14,14 +14,10 @@ import {
 } from './cashFlow'
 
 const group = (fortnightlyCents: number): GroupSummary => ({
-  fortnightlyCents,
-  annualCents: fortnightlyCents * 26,
+  ...amountsFromFortnightly(fortnightlyCents),
   portion: 0,
 })
-const amounts = (fortnightlyCents: number) => ({
-  fortnightlyCents,
-  annualCents: fortnightlyCents * 26,
-})
+const amounts = amountsFromFortnightly
 
 const summary: BudgetSummary = {
   oneOffCents: 0,

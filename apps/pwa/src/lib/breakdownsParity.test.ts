@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fortnightlyCents } from '@nest/plan'
+import { amountsFromAnnual, annualCents, periodAmountsFromAnnual, ZERO_AMOUNTS } from '@nest/plan'
 import { breakdownTotalsByBreakdownId, derivedAmountContext } from './breakdowns'
 import type { Tables } from './database.types'
 
@@ -59,15 +59,12 @@ const totals = breakdownTotalsByBreakdownId(
 const expected = {
   totals: breakdowns.map(({ id }) => ({
     breakdownId: id,
-    annualCents: totals.get(id) ?? 0,
-    fortnightlyCents: fortnightlyCents(totals.get(id) ?? 0, 'annual'),
+    ...amountsFromAnnual(totals.get(id) ?? 0),
   })),
   items: items.map((row) => ({
     itemId: row.id,
-    fortnightlyCents: fortnightlyCents(
-      row.amount_cents,
-      row.frequency,
-      row.interval_count ?? undefined,
+    ...periodAmountsFromAnnual(
+      annualCents(row.amount_cents, row.frequency, row.interval_count ?? undefined),
     ),
   })),
 }
@@ -80,7 +77,7 @@ describe('the native Breakdowns parity fixture', () => {
   })
 
   it('exercises interval frequencies, rounding and an empty breakdown', () => {
-    expect(expected.totals[2]).toEqual({ breakdownId: 'b3', annualCents: 0, fortnightlyCents: 0 })
+    expect(expected.totals[2]).toEqual({ breakdownId: 'b3', ...ZERO_AMOUNTS })
     expect(expected.totals[1]?.annualCents).toBeGreaterThan(0)
   })
 })

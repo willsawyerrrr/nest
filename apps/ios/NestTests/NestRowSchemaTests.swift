@@ -58,6 +58,7 @@ import Testing
         check(Account.self)
         check(BudgetLine.self)
         check(HouseholdDefaultBudgetLine.self)
+        check(HouseholdPayCycle.self)
         check(ExchangeRate.self)
         check(SavingsGoal.self)
         check(Inflow.self)

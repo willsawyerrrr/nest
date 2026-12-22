@@ -135,6 +135,37 @@ struct SpendPeriod: Codable, Hashable, Sendable {
     var periodEnd: String
 }
 
+/// One payday-to-payday period of the household's pay cycle.
+struct PayCyclePeriod: Codable, Equatable, Sendable {
+    var periodStart: String
+    var periodEnd: String
+    /// The cadence in force over the period.
+    var cadence: PlanPeriod
+    /// The whole turn of the cycle the period belongs to; it differs only where
+    /// a change of cycle cuts the period short.
+    var turn: SpendPeriod
+}
+
+/// The engine's `PayCyclePeriodInput`: the whole pay cycle history, the stored
+/// inflows an unanchored cycle takes its payday from, and the periods to step.
+struct PayCyclePeriodInput: Encodable, Sendable {
+    let cycles: [HouseholdPayCycle]
+    let inflows: [Inflow]
+    let today: String
+    let offset: Int
+}
+
+/// The engine's `PayCycleOfferInput`: an inflow and the cadence the household is on.
+struct PayCycleOfferInput: Encodable, Sendable {
+    let inflow: Inflow
+    let cadence: PlanPeriod
+}
+
+/// The pay cycle to offer the household for an inflow; `nil` for none.
+struct PayCycleOffer: Codable, Equatable, Sendable {
+    var cadence: PlanPeriod?
+}
+
 struct BudgetOverview: Codable, Equatable, Sendable {
     /// Fortnightly subtotals; a line drawn from an allowance counts inside the
     /// allowance, which joins Discretionary in full.

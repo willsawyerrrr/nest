@@ -68,6 +68,17 @@ and so without the trigger.
     `set_household_default_budget_line` and `retire_budget_line` /
     `change_budget_line_from`. The 20261125010000 migration seeded each
     household's default from the line it named, from that line's start.
+- **household_pay_cycle** — the household's **pay cycle** over time: how often
+  its pay arrives and the payday its periods step from.
+  - `household_id`, `valid_from` (a local date; together the primary key),
+    `cadence` (`frequency`, held to weekly, fortnightly or monthly),
+    `payday_anchor` (nullable), `created_at`. A row is in force from
+    `valid_from` until the next row's, so past periods keep the cycle that
+    applied then. A null anchor takes the earliest payday confirmed on the
+    household's recurring salary and wage inflows, else 2020-07-01. An
+    `add_pay_cycle` trigger opens every new household on fortnightly from
+    1970-01-01. Members read it; it is written through
+    `set_household_pay_cycle`.
 - **members** — a person in a household, linked to an auth user.
   - `id`, `household_id`, `user_id` (→ `auth.users`), `name`, `email`
     (nullable), `date_of_birth` (date, nullable), `up_connected_at` (nullable),
@@ -1732,6 +1743,12 @@ that live in Vault:
   day `p_from` (today when null) on, superseding any later row;
   `default_budget_line_invalid` for a line outside the household, drawn from an
   allowance, retired, or starting after `p_from`.
+- `set_household_pay_cycle(p_cadence, p_payday_anchor date default null, p_from date default null)`
+  — change the caller's household pay cycle from local day `p_from` (today when
+  null) on. It replaces a change made that day and any still to come, so at most
+  one is pending; setting the cycle already in force only cancels those.
+  `pay_cycle_cadence_invalid` for a cadence other than weekly, fortnightly or
+  monthly; `pay_cycle_from_past` for a day before today.
 - `retire_budget_line(p_budget_line_id, p_retire_on date default null, p_new_default_budget_line_id uuid default null)`
   — stops budgeting for a manual line the caller can manage from local day
   `p_retire_on` (today when null), which must fall after its start: every

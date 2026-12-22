@@ -1,12 +1,8 @@
 import Foundation
 import Observation
 
-/// A period the plan's figures are normalised to, named as the engine's `PlanPeriod`.
-enum PlanPeriod: String, CaseIterable, Codable, Identifiable, Sendable {
-    case weekly, fortnightly, monthly
-
-    var id: Self { self }
-
+/// How a period is worded and picked from on screen.
+extension PlanPeriod {
     /// `Week`, as the switch offers it.
     var label: String { noun.prefix(1).uppercased() + noun.dropFirst() }
 

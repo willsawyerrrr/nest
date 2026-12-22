@@ -358,4 +358,23 @@ describe('useUploadQueue', () => {
     await act(async () => gate.resolve('h1/late.pdf'))
     expect(discard).toHaveBeenCalledWith('h1/late.pdf')
   })
+
+  it('starts none of the waiting files once it unmounts', async () => {
+    const gate = deferred<ReadResult<string>>()
+    read.mockReturnValue(gate.promise)
+    const { result, unmount } = renderQueue()
+    act(
+      () =>
+        void result.current.add(
+          Array.from({ length: READ_CONCURRENCY + 1 }, () => pdf()),
+          'm',
+        ),
+    )
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(READ_CONCURRENCY))
+
+    unmount()
+    await act(async () => gate.resolve({ status: 'read', value: 'v' }))
+    expect(upload).toHaveBeenCalledTimes(READ_CONCURRENCY)
+    expect(read).toHaveBeenCalledTimes(READ_CONCURRENCY)
+  })
 })

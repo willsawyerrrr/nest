@@ -14,6 +14,13 @@ extension NestRow {
     static var columns: String { "*" }
 }
 
+/// A period the plan's figures are normalised to, named as the engine's `PlanPeriod`.
+enum PlanPeriod: String, CaseIterable, Codable, Identifiable, Sendable {
+    case weekly, fortnightly, monthly
+
+    var id: Self { self }
+}
+
 /// Postgres enum `frequency`.
 enum Frequency: String, Codable, CaseIterable, Sendable {
     case weekly

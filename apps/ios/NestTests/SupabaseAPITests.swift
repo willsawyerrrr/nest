@@ -189,4 +189,54 @@ import Testing
             send: { _ in throw URLError(.notConnectedToInternet) })
         await #expect(throws: NestError(.offline)) { try await offline.select(SavingsGoal.self) }
     }
+
+    /// An API whose first `failures` sends throw `code`; later ones answer 200.
+    private func flaky(_ code: URLError.Code, failures: Int, box: RequestBox) -> SupabaseAPI {
+        SupabaseAPI(
+            baseURL: base, anonKey: "a", accessToken: { "t" },
+            send: { request in
+                box.requests.append(request)
+                if box.requests.count <= failures { throw URLError(code) }
+                return (
+                    Data("{}".utf8),
+                    HTTPURLResponse(
+                        url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+                )
+            })
+    }
+
+    @Test func invokeRawResendsOnceWhenTheConnectionIsLost() async throws {
+        let box = RequestBox()
+        let response = try await flaky(.networkConnectionLost, failures: 1, box: box)
+            .invokeRaw("deduction-extract", body: ["path": "p"])
+        #expect(response.status == 200)
+        #expect(box.requests.count == 2)
+        #expect(box.requests.first == box.requests.last)
+        #expect(box.last?.httpBody == box.requests.first?.httpBody)
+    }
+
+    @Test func invokeRawGivesUpWhenTheConnectionIsLostTwice() async {
+        let box = RequestBox()
+        await #expect(throws: NestError(.offline)) {
+            try await flaky(.networkConnectionLost, failures: 2, box: box).invokeRaw("deduction-extract")
+        }
+        #expect(box.requests.count == 2)
+    }
+
+    @Test func invokeRawDoesNotResendOtherFailures() async {
+        let box = RequestBox()
+        await #expect(throws: NestError(.offline)) {
+            try await flaky(.notConnectedToInternet, failures: 1, box: box).invokeRaw("deduction-extract")
+        }
+        #expect(box.requests.count == 1)
+    }
+
+    @Test func aWriteIsNotResentWhenTheConnectionIsLost() async {
+        let box = RequestBox()
+        await #expect(throws: NestError(.offline)) {
+            try await flaky(.networkConnectionLost, failures: 1, box: box)
+                .invoke("budget-line", as: SupabaseAPI.EmptyBody.self)
+        }
+        #expect(box.requests.count == 1)
+    }
 }

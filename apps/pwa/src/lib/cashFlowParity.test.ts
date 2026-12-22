@@ -10,6 +10,7 @@ import {
   type CashFlowGraph,
   type IncomeBasis,
 } from './cashFlow'
+import { formatCents } from './money'
 import {
   LABEL_GAP,
   sankeyFrame,
@@ -116,7 +117,12 @@ function layoutCase(
 ) {
   const [basis, level] = graph.split('.') as ['takeHome' | 'gross', 'grouped' | 'drilled']
   const { nodes, links } = cashFlow[basis][level]
-  const { height, margin, maxChars, options } = sankeyFrame(nodes.length, links, width, order)
+  const { height, margin, maxChars, options } = sankeyFrame(
+    nodes.map(({ name, valueCents }) => ({ name, value: formatCents(valueCents) })),
+    links,
+    width,
+    order,
+  )
   return {
     graph,
     width,

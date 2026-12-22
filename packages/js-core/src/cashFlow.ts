@@ -31,6 +31,7 @@ import {
   sankeyFrame,
   sankeyLayout,
   VERTICAL_MARGIN,
+  type SankeyLabel,
   type SankeyLinkInput,
   type SankeyOrder,
 } from './sankeyLayout.ts'
@@ -364,19 +365,19 @@ export function cashFlowOf({ bundle, now, period }: CashFlowInput) {
   return { takeHome: basis('take-home'), gross: basis('gross'), hasLines: lines.length > 0 }
 }
 
-/** The input of {@link layoutSankey}: a graph's node count and links, the chart's width, and the order. */
+/** The input of {@link layoutSankey}: a graph's node labels and links, the chart's width, and the order. */
 export interface SankeyLayoutInput {
-  nodeCount: number
+  labels: SankeyLabel[]
   links: SankeyLinkInput[]
   width: number
   order?: SankeyOrder
 }
 
 /** A Sankey graph's frame at `width` and its layout in pixels within it. */
-export function layoutSankey({ nodeCount, links, width, order = 'input' }: SankeyLayoutInput) {
-  const { height, margin, maxChars, options } = sankeyFrame(nodeCount, links, width, order)
+export function layoutSankey({ labels, links, width, order = 'input' }: SankeyLayoutInput) {
+  const { height, margin, maxChars, options } = sankeyFrame(labels, links, width, order)
   return {
     frame: { height, margin, maxChars, labelGap: LABEL_GAP, verticalMargin: VERTICAL_MARGIN },
-    layout: sankeyLayout(nodeCount, links, options),
+    layout: sankeyLayout(labels.length, links, options),
   }
 }

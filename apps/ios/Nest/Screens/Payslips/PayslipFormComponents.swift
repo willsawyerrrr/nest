@@ -50,7 +50,7 @@ struct AmountField: View {
         FieldLabel(label: label, description: description) {
             HStack(spacing: NestSpacing.xxs) {
                 Text("$").foregroundStyle(NestColor.dimmedText)
-                TextField(placeholder, text: $text)
+                TextField(placeholder, text: $text, prompt: .placeholder(placeholder))
                     .textFieldStyle(.plain)
                     #if os(iOS)
                         .keyboardType(.decimalPad)

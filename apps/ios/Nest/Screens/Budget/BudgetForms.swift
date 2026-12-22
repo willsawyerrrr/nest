@@ -323,7 +323,7 @@ private struct ManagementLinkInput: View {
     @Binding var text: String
 
     var body: some View {
-        TextField("netflix.com/account", text: $text)
+        TextField("netflix.com/account", text: $text, prompt: .placeholder("netflix.com/account"))
             #if os(iOS)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)

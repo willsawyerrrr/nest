@@ -238,6 +238,7 @@ struct BreakdownDetailView: View {
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button(showsSettings ? "Done" : "Edit") { showsSettings.toggle() }
+                        .buttonStyle(.automatic)
                         .accessibilityIdentifier("breakdown-edit-toggle")
                 }
             }

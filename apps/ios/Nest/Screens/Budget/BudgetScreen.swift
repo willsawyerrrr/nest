@@ -263,7 +263,7 @@ struct BudgetSearchField: View {
 
     var body: some View {
         HStack(spacing: NestSpacing.xs) {
-            TextField("Search budget items", text: $text)
+            TextField("Search budget items", text: $text, prompt: .placeholder("Search budget items"))
                 .accessibilityLabel("Search budget items")
             if !text.isEmpty {
                 Button { text = "" } label: {

@@ -199,7 +199,7 @@ struct CountField: View {
 
     var body: some View {
         TaxField(label: label) {
-            TextField("0", text: $text)
+            TextField("0", text: $text, prompt: .placeholder("0"))
                 .textFieldStyle(NestTextFieldStyle())
                 #if os(iOS)
                     .keyboardType(.numberPad)
@@ -224,7 +224,7 @@ struct DollarField: View {
         TaxField(label: label) {
             HStack(spacing: NestSpacing.xxs) {
                 Text("$").foregroundStyle(NestColor.dimmedText)
-                TextField("0.00", text: $text)
+                TextField("0.00", text: $text, prompt: .placeholder("0.00"))
                     #if os(iOS)
                         .keyboardType(.decimalPad)
                     #endif

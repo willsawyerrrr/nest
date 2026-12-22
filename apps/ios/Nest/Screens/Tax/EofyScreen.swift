@@ -187,7 +187,7 @@ struct EofyShareControl: View {
 
     private var emailField: some View {
         TaxField(label: "Tax agent's email") {
-            TextField("agent@example.com", text: $email)
+            TextField("agent@example.com", text: $email, prompt: .placeholder("agent@example.com"))
                 .textFieldStyle(NestTextFieldStyle())
                 .autocorrectionDisabled()
                 #if os(iOS)

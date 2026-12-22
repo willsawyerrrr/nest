@@ -111,7 +111,7 @@ struct PayslipFormView: View {
                     AmountField(label: slot.label, text: amountBinding(slot.field))
                 }
                 FieldLabel(label: "Note") {
-                    TextField("e.g. Includes back-pay", text: $draft.note)
+                    TextField("e.g. Includes back-pay", text: $draft.note, prompt: .placeholder("e.g. Includes back-pay"))
                         .textFieldStyle(.plain).modifier(FieldChrome())
                 }
                 if let error {

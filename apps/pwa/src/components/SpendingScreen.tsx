@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom'
 import { Anchor, Group, Stack, Text } from '@mantine/core'
 import { IconChevronRight } from '@tabler/icons-react'
-import { budgetOverview } from '@nest/plan'
+import { amountIn, budgetOverview } from '@nest/plan'
 import type { ActualSpend } from '../hooks/useActualSpend'
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import type { MemberAllowance } from '../hooks/useMemberAllowances'
+import { useSpendingPeriod } from '../hooks/useViewPeriod'
 import { allowanceName, toPlanAllowance, toPlanBudgetLine } from '../lib/allowances'
 import { BUDGET_GROUPS } from '../lib/budgetGroups'
 import { lifespanNote } from '../lib/budgetLineLifespan'
@@ -19,6 +20,7 @@ import {
   type BudgetSpendContext,
   type ItemSpend,
 } from '../lib/spend'
+import { RANGE_COPY } from '../lib/viewPeriod'
 import { ActualSpendBar, ItemSpendLine } from './ActualSpend'
 import { BudgetLineFilters, useBudgetLineFilters } from './BudgetLineFilters'
 import { EmptyState } from './EmptyState'
@@ -33,7 +35,7 @@ interface SpendingScreenProps {
   lines: BudgetLine[]
   /**
    * Every budget line, retired and not yet started included: an earlier
-   * fortnight lists the lines in the plan during it, and spend counts toward
+   * span lists the lines in the plan during it, and spend counts toward
    * them all.
    */
   allLines: BudgetLine[]
@@ -43,17 +45,17 @@ interface SpendingScreenProps {
   allowances: MemberAllowance[]
   /** The signed-in member: only their own allowance opens Allowance and takes rules. */
   currentMemberId: string | null
-  /** The actual spend over the fortnight shown. */
+  /** The actual spend over the fortnight or calendar month shown. */
   actual: ActualSpend
   /** Opens a target's spend rules; omitted, as in planning mode, shows no rules controls. */
   onOpenRules?: ((rules: SpendRulesTarget) => void) | undefined
 }
 
 /**
- * Actual spend against the plan for the pay-cycle fortnight shown: each group
- * its spend that fortnight, each item and allowance its spend over its own
+ * Actual spend against the plan for the pay-cycle fortnight or calendar month
+ * shown: each group its spend over it, each item and allowance its spend over its own
  * cadence and the year to date, beside Not budgeted's total and each target's
- * spend rules. An earlier fortnight lists the items in the plan then. The plan
+ * spend rules. An earlier span lists the items in the plan then. The plan
  * itself is edited on Budget.
  */
 export function SpendingScreen({
@@ -66,6 +68,7 @@ export function SpendingScreen({
   actual,
   onOpenRules,
 }: SpendingScreenProps) {
+  const planPeriod = useSpendingPeriod()
   const filters = useBudgetLineFilters()
   const { search } = filters
   const searching = search !== ''
@@ -75,7 +78,7 @@ export function SpendingScreen({
     isCurrent: actual.isCurrent,
     today: actual.today,
   }
-  const viewing = context && !context.isCurrent ? context.periods.fortnight : null
+  const viewing = context && !context.isCurrent ? context.periods.shown : null
   const listed = viewing ? allLines.filter((line) => overlaps(line, viewing)) : lines
   const overview = budgetOverview(
     lines.map(toPlanBudgetLine),
@@ -103,7 +106,8 @@ export function SpendingScreen({
   return (
     <PageSection title="Spending">
       <ActualSpendBar
-        period={actual.periods?.fortnight ?? null}
+        range={actual.range}
+        period={actual.periods?.shown ?? null}
         isCurrent={actual.isCurrent}
         notBudgeted={context && notBudgetedSpend(context)}
         failed={actual.failed}
@@ -123,13 +127,14 @@ export function SpendingScreen({
         const visibleLines = visibleBudgetLines(groupLines, search, filters.key, filters.direction)
         if (searching && visibleLines.length === 0) return null
         const subtotal = viewing
-          ? viewedSubtotal(group, viewing, listed, allowances)
-          : overview.groups[group]
+          ? viewedSubtotal(group, viewing, planPeriod, listed, allowances)
+          : amountIn(overview.groupAmounts[group], planPeriod)
         return (
           <GroupSection
             key={group}
             title={label}
             subtotalCents={subtotal}
+            period={planPeriod}
             spend={
               context &&
               groupSpendOf(
@@ -143,7 +148,11 @@ export function SpendingScreen({
           >
             {group === 'discretionary' && !searching && allowanceRows}
             {!searching && groupLines.length === 0 && (
-              <EmptyState>No {label.toLowerCase()} items yet.</EmptyState>
+              <EmptyState>
+                {viewing
+                  ? `No ${label.toLowerCase()} items that ${RANGE_COPY[actual.range].noun}.`
+                  : `No ${label.toLowerCase()} items yet.`}
+              </EmptyState>
             )}
             {visibleLines.map((line) => (
               <SpendingRow

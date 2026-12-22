@@ -120,4 +120,15 @@ describe('BreakdownsScreen', () => {
       '/breakdowns/b1',
     )
   })
+
+  it('shows totals in the period picked, offering no switch while empty', async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderScreen()
+    await user.click(screen.getByRole('radio', { name: 'Week' }))
+    expect(screen.getByText('$5.00')).toBeInTheDocument()
+    expect(screen.getByText('/ wk')).toBeInTheDocument()
+    unmount()
+    renderScreen({ breakdowns: [] })
+    expect(screen.queryByRole('radio', { name: 'Week' })).toBeNull()
+  })
 })

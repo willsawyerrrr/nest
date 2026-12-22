@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { amountsFromFortnightly, periodAmountsFromAnnual } from '@nest/plan'
 import {
   makeBudgetLine,
   makeGiftDiscretionaryBudget,
@@ -221,7 +222,7 @@ describe('SummarySection', () => {
     hooks.useMembers.mockReturnValue({ loading: false, members: [{ id: 'm1', name: 'Alex' }] })
     render(<SummarySection />)
     expect(hooks.screenProps!.sources).toEqual([
-      { id: 'i1', name: 'Day job', taxable: true, fortnightlyCents: 4_000_00 },
+      { id: 'i1', name: 'Day job', taxable: true, ...periodAmountsFromAnnual(26 * 4_000_00) },
     ])
   })
 
@@ -356,7 +357,7 @@ describe('SummarySection', () => {
     }
     expect(summary.groups.discretionary.fortnightlyCents).toBe(200_00)
     expect(hooks.screenProps?.lines).toEqual([
-      { group: 'discretionary', name: 'Ada’s allowance', fortnightlyCents: 200_00 },
+      { group: 'discretionary', name: 'Ada’s allowance', ...amountsFromFortnightly(200_00) },
     ])
   })
 })

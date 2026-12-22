@@ -191,4 +191,20 @@ describe('AllowanceScreen', () => {
       expect(screen.queryByRole('button', { name: 'Save from that day' })).toBeNull(),
     )
   })
+
+  it('shows the plan in the period picked, the drawn share unchanged', async () => {
+    const user = userEvent.setup()
+    renderScreen({
+      lines: [
+        makeBudgetLine({ id: 'l1', name: 'Gym', allowance_member_id: 'm1', amount_cents: 60_00 }),
+      ],
+    })
+    const drawn = () => screen.getByRole('progressbar').getAttribute('aria-valuenow')
+    expect(drawn()).toBe('30')
+    await user.click(screen.getByRole('radio', { name: 'Month' }))
+    expect(screen.getByText(/\$433\.33 \/ mo/)).toBeInTheDocument()
+    expect(screen.getByText('Drawn $130.00 / mo · Left $303.33 / mo')).toBeInTheDocument()
+    expect(screen.getByLabelText('Items monthly subtotal')).toHaveTextContent('$130.00 / mo')
+    expect(drawn()).toBe('30')
+  })
 })

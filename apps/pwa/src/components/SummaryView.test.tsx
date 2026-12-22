@@ -2,7 +2,13 @@ import { MemoryRouter } from 'react-router-dom'
 import { useMediaQuery } from '@mantine/hooks'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { amountsFromAnnual, ZERO_AMOUNTS, type BudgetSummary, type GroupSummary } from '@nest/plan'
+import {
+  amountsFromAnnual,
+  amountsFromFortnightly,
+  ZERO_AMOUNTS,
+  type BudgetSummary,
+  type GroupSummary,
+} from '@nest/plan'
 import { planningStorageKey } from '../lib/planningMode'
 import { render, screen, within } from '../test/render'
 import { PlanningModeProvider } from './PlanningModeProvider'
@@ -372,8 +378,8 @@ describe('SummaryView', () => {
         <SummaryView
           summary={summary}
           sources={[
-            { id: 'a', name: 'Salary', taxable: true, fortnightlyCents: 600_000 },
-            { id: 'b', name: 'Rent', taxable: false, fortnightlyCents: 50_000 },
+            { id: 'a', name: 'Salary', taxable: true, ...amountsFromFortnightly(600_000) },
+            { id: 'b', name: 'Rent', taxable: false, ...amountsFromFortnightly(50_000) },
           ]}
         />,
       )
@@ -407,7 +413,7 @@ describe('SummaryView', () => {
       render(
         <SummaryView
           summary={summary}
-          lines={[{ group: 'needs', name: 'Rent', fortnightlyCents: 200_000 }]}
+          lines={[{ group: 'needs', name: 'Rent', ...amountsFromFortnightly(200_000) }]}
         />,
       )
       expect(flows().queryByText(/Rent/)).not.toBeInTheDocument()
@@ -419,7 +425,7 @@ describe('SummaryView', () => {
       render(
         <SummaryView
           summary={summary}
-          lines={[{ group: 'needs', name: 'Rent', fortnightlyCents: 200_000 }]}
+          lines={[{ group: 'needs', name: 'Rent', ...amountsFromFortnightly(200_000) }]}
         />,
       )
       expect(screen.queryByRole('combobox', { name: 'Order budget lines' })).not.toBeInTheDocument()
@@ -440,5 +446,40 @@ describe('SummaryView', () => {
       render(<SummaryView summary={summary} />)
       expect(screen.queryByRole('switch', { name: 'Show budget lines' })).not.toBeInTheDocument()
     })
+  })
+
+  it('shows the plan per week or month at the figures landing now, percentages unchanged', async () => {
+    const user = userEvent.setup()
+    vi.mocked(useMediaQuery).mockReturnValue(true)
+    // Income landing now runs above the annual figure's twelfth.
+    render(
+      <SummaryView
+        summary={{
+          ...summary,
+          oneOffCents: 1_000_00,
+          available: {
+            weeklyCents: 300_000,
+            fortnightlyCents: 600_000,
+            monthlyCents: 1_300_000,
+            annualCents: 13_000_000,
+          },
+        }}
+      />,
+    )
+    const portions = () => screen.getAllByText(/%$/).map((node) => node.textContent)
+    const before = portions()
+    expect(screen.getByRole('radio', { name: 'Fortnight' })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'Month' }))
+    expect(screen.getByRole('heading', { name: 'Monthly allocation' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Monthly cash flow' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Monthly' })).toBeInTheDocument()
+    expect(screen.getByText(/has no monthly share to plan against/)).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('row', { name: /^Available/ })).getByText('$13,000.00'),
+    ).toBeInTheDocument()
+    expect(portions()).toEqual(before)
+    await user.click(screen.getByRole('radio', { name: 'Week' }))
+    expect(screen.getByRole('heading', { name: 'Weekly allocation' })).toBeInTheDocument()
+    expect(portions()).toEqual(before)
   })
 })

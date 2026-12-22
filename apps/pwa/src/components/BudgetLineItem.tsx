@@ -6,9 +6,10 @@ import {
   IconExternalLink,
   IconWallet,
 } from '@tabler/icons-react'
-import { fortnightlyCents } from '@nest/plan'
+import { amountIn, amountsOf } from '@nest/plan'
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import { useIsWide } from '../hooks/useIsWide'
+import { useViewPeriod } from '../hooks/useViewPeriod'
 import { startsLabel } from '../lib/budgetLineLifespan'
 import type { LineRoute } from '../lib/budgetLineRoute'
 import { foreignPriceLabel } from '../lib/foreignPrice'
@@ -19,9 +20,9 @@ import { ItemSpendLine } from './ActualSpend'
 import { AppCard } from './AppCard'
 import { EditAction } from './EditAction'
 import { EditDeleteActions } from './EditDeleteActions'
-import { FortnightlyAmount } from './FortnightlyAmount'
 import { ListRow } from './ListRow'
 import { MoneyText } from './MoneyText'
+import { PeriodAmount } from './PeriodAmount'
 import { RulesAction } from './RulesAction'
 
 /** What a derived line links through to: a gift line to the Gifts tab, a generic line to its breakdown. */
@@ -162,7 +163,7 @@ function RouteBadge({ route }: { route: LineRoute }) {
 
 /**
  * One budget line as a single dense table-like row for desktop: the name grows
- * to fill, with the amount, frequency, and fortnightly figure right-aligned in
+ * to fill, with the amount, frequency, and view-period figure right-aligned in
  * fixed columns and the controls at the end, separated by a light rule rather
  * than a bordered card so many lines fit and scan as a table. A derived line
  * shows an edit pencil and its breakdown chevron in place of the edit/delete controls,
@@ -188,11 +189,8 @@ function BudgetLineRow({
   startsOn?: string | undefined
   onRules?: (() => void) | undefined
 }) {
-  const fortnightly = fortnightlyCents(
-    line.amount_cents,
-    line.frequency,
-    line.interval_count ?? undefined,
-  )
+  const period = useViewPeriod()
+  const amounts = amountsOf(line.amount_cents, line.frequency, line.interval_count ?? undefined)
   return (
     <ListRow>
       <Group gap="xs" wrap="nowrap" style={{ flex: 1, minWidth: 0 }}>
@@ -216,8 +214,9 @@ function BudgetLineRow({
           {formatFrequency(line.frequency, line.interval_count)}
         </Badge>
       </Box>
-      <FortnightlyAmount
-        cents={fortnightly}
+      <PeriodAmount
+        cents={amountIn(amounts, period)}
+        period={period}
         justify="flex-end"
         style={{ width: '7rem', flexShrink: 0 }}
       />
@@ -266,11 +265,8 @@ function BudgetLineCard({
   startsOn?: string | undefined
   onRules?: (() => void) | undefined
 }) {
-  const fortnightly = fortnightlyCents(
-    line.amount_cents,
-    line.frequency,
-    line.interval_count ?? undefined,
-  )
+  const period = useViewPeriod()
+  const amounts = amountsOf(line.amount_cents, line.frequency, line.interval_count ?? undefined)
   return (
     <AppCard withBorder padding="xs">
       <Group justify="space-between" wrap="nowrap" gap="sm">
@@ -292,7 +288,7 @@ function BudgetLineCard({
           </Group>
         </Stack>
         <Group gap="xxs" wrap="nowrap" style={{ flexShrink: 0 }}>
-          <FortnightlyAmount cents={fortnightly} />
+          <PeriodAmount cents={amountIn(amounts, period)} period={period} />
           {onRules && <RulesAction name={line.name} onClick={onRules} />}
           {source ? (
             <DerivedLineControls source={source} onEdit={onEdit} />

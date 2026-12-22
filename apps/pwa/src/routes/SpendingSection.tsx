@@ -11,7 +11,7 @@ import { useMemberAllowances } from '../hooks/useMemberAllowances'
 import { useMembers } from '../hooks/useMembers'
 import { applyBreakdownAmounts } from '../lib/derivedBudget'
 
-/** `/spending`: actual spend against the plan, by pay-cycle fortnight, with each target's rules. */
+/** `/spending`: actual spend against the plan, by pay-cycle fortnight or calendar month, with each target's rules. */
 export function SpendingSection() {
   const budgetLines = useBudgetLines()
   const { context, loading: derivedAmountsLoading } = useDerivedAmounts()

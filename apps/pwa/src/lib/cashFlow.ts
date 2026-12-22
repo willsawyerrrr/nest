@@ -1,12 +1,18 @@
 import { toIncomeInput } from '@nest/household'
 import {
-  fortnightlyCents,
+  amountIn,
+  amountsFromFortnightly,
+  amountsOf,
   isActiveOn,
   isDrawnFromAllowance,
   isTemporaryActive,
+  periodAmountsFromAnnual,
   summariseAllowances,
   type AssignableAllowance,
   type BudgetSummary,
+  type Frequency,
+  type PeriodAmounts,
+  type PlanPeriod,
 } from '@nest/plan'
 import { annualGrossCents } from '@nest/tax'
 import type { BudgetLine } from '../hooks/useBudgetLines'
@@ -34,24 +40,22 @@ export const GROUP_ORDER: { key: GroupKey; label: string }[] = [
   { key: 'investments', label: 'Investments' },
 ]
 
-/** One budget line (or active temporary item) with its fortnightly amount, for the drill-down. */
-export interface CashFlowLine {
+/** One budget line (or active temporary item) with its amount in each period, for the drill-down. */
+export interface CashFlowLine extends PeriodAmounts {
   group: GroupKey
   name: string
-  fortnightlyCents: number
 }
 
-/** One recurring inflow landing now, at its gross fortnightly amount, for the Sankey's source nodes. */
-export interface InflowSource {
+/** One recurring inflow landing now, at its gross amount in each period, for the Sankey's source nodes. */
+export interface InflowSource extends PeriodAmounts {
   id: string
   name: string
   taxable: boolean
-  fortnightlyCents: number
 }
 
 /**
- * The recurring inflows landing at `now`, each at its full gross fortnightly
- * amount — the same active-now reading the Summary's fortnightly figures use. A
+ * The recurring inflows landing at `now`, each at its full gross amount in each
+ * period — the same active-now reading the Summary's period figures use. A
  * one-off is left out, as it is of `available`.
  */
 export function inflowSources(inflows: readonly Inflow[], now: Date): InflowSource[] {
@@ -65,7 +69,7 @@ export function inflowSources(inflows: readonly Inflow[], now: Date): InflowSour
       id: inflow.id,
       name: inflow.name,
       taxable: inflow.taxable,
-      fortnightlyCents: fortnightlyCents(annualGrossCents(toIncomeInput(inflow)), 'annual'),
+      ...periodAmountsFromAnnual(annualGrossCents(toIncomeInput(inflow))),
     }))
 }
 
@@ -110,7 +114,7 @@ export interface CashFlowGraph {
 }
 
 /**
- * The fortnightly figure of every budget line and active temporary item,
+ * Every period's figure of every budget line and active temporary item,
  * computed exactly as the reconciliation sums them, so each group's lines add up
  * to its `BudgetSummary` total. A line drawn from a member's allowance is left
  * out and the allowance appears in its place as a Discretionary line, for what it
@@ -133,16 +137,16 @@ export function cashFlowLines(
       .map((line) => ({
         group: line.line_group,
         name: line.name,
-        fortnightlyCents: fortnightlyCents(
+        ...amountsOf(
           line.amount_cents,
-          line.frequency as Parameters<typeof fortnightlyCents>[1],
+          line.frequency as Frequency,
           line.interval_count ?? undefined,
         ),
       })),
     ...summariseAllowances(lines.map(toPlanDrawableLine), allowances).map((summary) => ({
       group: 'discretionary' as const,
       name: allowances.find((allowance) => allowance.memberId === summary.memberId)!.name,
-      fortnightlyCents: summary.allowance.fortnightlyCents,
+      ...summary.allowance,
     })),
     ...temporaryItems
       .filter((item) =>
@@ -154,13 +158,13 @@ export function cashFlowLines(
       .map((item) => ({
         group: 'temporary' as const,
         name: item.name,
-        fortnightlyCents: item.contribution_cents,
+        ...amountsFromFortnightly(item.contribution_cents),
       })),
   ]
 }
 
 /**
- * The fortnightly cash flow as Sankey nodes and links, reconciling to the
+ * The cash flow over `period` as Sankey nodes and links, reconciling to the
  * `BudgetSummary` ledger: income flows to each non-empty group, then to the
  * leftover Buffer.
  *
@@ -171,7 +175,7 @@ export function cashFlowLines(
  * - With `sources`, each inflow is its own source node feeding Gross income
  *   (`gross`) or Available (`take-home`). A non-taxable inflow carries its own
  *   amount; the rest of the basis is divided across the taxable inflows in
- *   proportion to their gross fortnightly amounts, so tax and salary sacrifice
+ *   proportion to their gross amounts, so tax and salary sacrifice
  *   fall on them pro rata. Basis left over once no taxable inflow remains, such
  *   as projected savings interest, flows from an Other income node.
  * - With `lines`, each group fans out to its lines; any part of the group they do
@@ -184,7 +188,9 @@ export function cashFlowGraph(
   mode: IncomeBasis,
   lines: readonly CashFlowLine[] = [],
   sources: readonly InflowSource[] = [],
+  period: PlanPeriod = 'fortnightly',
 ): CashFlowGraph {
+  const cents = (amounts: PeriodAmounts): number => amountIn(amounts, period)
   const nodes: CashFlowNode[] = []
   const links: CashFlowLink[] = []
   const indexByKey = new Map<string, number>()
@@ -203,7 +209,7 @@ export function cashFlowGraph(
     }
   }
 
-  const available = summary.available.fortnightlyCents
+  const available = cents(summary.available)
   const { tax, salarySacrifice } = summary
   const availableNode = (): number => node('available', 'Available', chartColors.buffer)
 
@@ -211,15 +217,14 @@ export function cashFlowGraph(
     mode === 'gross' ? node('gross', 'Gross income', chartColors.buffer) : availableNode()
   if (sources.length > 0) {
     const nonTaxable = sources.filter((source) => !source.taxable)
-    const taxable = sources.filter((source) => source.taxable && source.fortnightlyCents > 0)
-    const basis =
-      available + (mode === 'gross' ? tax.fortnightlyCents + salarySacrifice.fortnightlyCents : 0)
-    const pool = Math.max(basis - nonTaxable.reduce((sum, s) => sum + s.fortnightlyCents, 0), 0)
+    const taxable = sources.filter((source) => source.taxable && cents(source) > 0)
+    const basis = available + (mode === 'gross' ? cents(tax) + cents(salarySacrifice) : 0)
+    const pool = Math.max(basis - nonTaxable.reduce((sum, s) => sum + cents(s), 0), 0)
     for (const source of nonTaxable) {
       link(
         node(`inflow:${source.id}`, source.name, chartColors.buffer),
         incomeNode(),
-        source.fortnightlyCents,
+        cents(source),
       )
     }
     if (taxable.length === 0) {
@@ -227,7 +232,7 @@ export function cashFlowGraph(
     } else {
       apportion(
         pool,
-        taxable.map((source) => source.fortnightlyCents),
+        taxable.map((source) => cents(source)),
       ).forEach((share, i) => {
         const source = taxable[i]!
         link(node(`inflow:${source.id}`, source.name, chartColors.buffer), incomeNode(), share)
@@ -237,11 +242,11 @@ export function cashFlowGraph(
 
   if (mode === 'gross') {
     const gross = incomeNode()
-    link(gross, node('tax', 'Tax', chartColors.tax), tax.fortnightlyCents)
+    link(gross, node('tax', 'Tax', chartColors.tax), cents(tax))
     link(
       gross,
       node('sacrifice', 'Salary sacrifice', chartColors.sacrifice),
-      salarySacrifice.fortnightlyCents,
+      cents(salarySacrifice),
     )
     link(gross, availableNode(), available)
   }
@@ -249,7 +254,7 @@ export function cashFlowGraph(
   availableNode()
   let remaining = Math.max(available, 0)
   for (const { key, label } of GROUP_ORDER) {
-    const total = summary.groups[key].fortnightlyCents
+    const total = cents(summary.groups[key])
     if (total <= 0) {
       continue
     }
@@ -259,21 +264,17 @@ export function cashFlowGraph(
     link(availableNode(), group, covered)
     link(node('shortfall', 'Shortfall', chartColors.tax), group, total - covered)
 
-    const groupLines = lines.filter((line) => line.group === key && line.fortnightlyCents > 0)
+    const groupLines = lines.filter((line) => line.group === key && cents(line) > 0)
     let unnamed = total
     groupLines.forEach((line, i) => {
-      link(group, node(`${key}:line:${i}`, line.name, chartColors[key]), line.fortnightlyCents)
-      unnamed -= line.fortnightlyCents
+      link(group, node(`${key}:line:${i}`, line.name, chartColors[key]), cents(line))
+      unnamed -= cents(line)
     })
     if (groupLines.length > 0) {
       link(group, node(`${key}:other`, 'Other', chartColors[key]), unnamed)
     }
   }
-  link(
-    availableNode(),
-    node('buffer', 'Buffer', chartColors.buffer),
-    summary.afterSaving.fortnightlyCents,
-  )
+  link(availableNode(), node('buffer', 'Buffer', chartColors.buffer), cents(summary.afterSaving))
 
   return prune(nodes, links)
 }

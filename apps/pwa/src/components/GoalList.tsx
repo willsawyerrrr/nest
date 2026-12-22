@@ -39,9 +39,9 @@ import { AppCard } from './AppCard'
 import { DeletedInUpBadge } from './DeletedInUpBadge'
 import { EditableList } from './EditableList'
 import { EditDeleteActions } from './EditDeleteActions'
-import { FortnightlyAmount } from './FortnightlyAmount'
 import { GoalForm } from './GoalForm'
 import { ListRow } from './ListRow'
+import { PeriodAmount } from './PeriodAmount'
 
 interface GoalListProps {
   goals: Goal[]
@@ -122,7 +122,8 @@ function GoalRow({
         {formatCents(goal.target_amount_cents)}
       </Text>
       {contributionCents > 0 ? (
-        <FortnightlyAmount
+        <PeriodAmount
+          period="fortnightly"
           cents={contributionCents}
           baselineCents={baselineContributionCents}
           justify="flex-end"

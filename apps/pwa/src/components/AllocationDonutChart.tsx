@@ -1,7 +1,7 @@
 import { DonutChart } from '@mantine/charts'
 import { formatCents } from '../lib/money'
 
-/** One donut segment: its label, fortnightly amount, and swatch colour. */
+/** One donut segment: its label, amount, and swatch colour. */
 export interface AllocationDonutSegment {
   name: string
   value: number

@@ -12,6 +12,7 @@ import { navSections, TabBar } from './components/TabBar'
 import { useHousehold, type Household } from './hooks/useHousehold'
 import { isNativeShell } from './lib/nativeShell'
 import { supabase } from './lib/supabase'
+import { viewPeriod } from './lib/viewPeriod'
 import './App.css'
 
 // Each route section is loaded on demand so its screen and dependencies form
@@ -159,6 +160,7 @@ function AuthGate() {
     })
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next)
+      if (!next) viewPeriod.reset()
     })
     return () => data.subscription.unsubscribe()
   }, [])

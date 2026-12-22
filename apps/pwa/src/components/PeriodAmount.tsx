@@ -1,9 +1,12 @@
 import { Group, Text, type GroupProps } from '@mantine/core'
+import type { PlanPeriod } from '@nest/plan'
+import { PERIOD_COPY } from '../lib/viewPeriod'
 import { ComparedAmount } from './ComparedAmount'
 
-interface FortnightlyAmountProps extends GroupProps {
-  /** The fortnightly figure, in integer cents. */
+interface PeriodAmountProps extends GroupProps {
+  /** The figure for `period`, in integer cents. */
   cents: number
+  period: PlanPeriod
   /**
    * The real figure this one was proposed over. When given and different (and
    * planning mode is on), the amount reads `real → proposed (±Δ)` via
@@ -13,11 +16,11 @@ interface FortnightlyAmountProps extends GroupProps {
 }
 
 /**
- * The emphasised fortnightly figure with a dimmed `/ fn` suffix, baseline-aligned.
+ * The emphasised figure for a period with its dimmed suffix (`/ fn`), baseline-aligned.
  * Extra `Group` props (alignment, width) spread onto the wrapper so a caller can
  * place it in a fixed-width, right-aligned column.
  */
-export function FortnightlyAmount({ cents, baselineCents, ...groupProps }: FortnightlyAmountProps) {
+export function PeriodAmount({ cents, period, baselineCents, ...groupProps }: PeriodAmountProps) {
   return (
     <Group gap={2} wrap="nowrap" align="baseline" {...groupProps}>
       <ComparedAmount
@@ -27,7 +30,7 @@ export function FortnightlyAmount({ cents, baselineCents, ...groupProps }: Fortn
         size="sm"
       />
       <Text size="xs" c="dimmed">
-        / fn
+        {PERIOD_COPY[period].suffix}
       </Text>
     </Group>
   )

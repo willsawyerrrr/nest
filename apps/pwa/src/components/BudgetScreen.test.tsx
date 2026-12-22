@@ -174,4 +174,23 @@ describe('BudgetScreen', () => {
     await user.click(within(form).getByRole('combobox', { name: /draw from allowance/i }))
     expect(await screen.findByRole('option', { name: 'Ada’s allowance' })).toBeInTheDocument()
   })
+
+  it('shows lines, subtotals, allowances and temporary items in the period picked', async () => {
+    const user = userEvent.setup()
+    renderScreen({
+      members: [{ id: 'm1', name: 'Ada' }],
+      allowances: [makeMemberAllowance()],
+      temporaryItems: [
+        makeTemporaryItem({ contribution_cents: 120_00, target_date: '2999-01-01' }),
+      ],
+    })
+    await user.click(screen.getByRole('radio', { name: 'Month' }))
+    expect(screen.getByLabelText('Needs monthly subtotal')).toHaveTextContent('$1,083.33 / mo')
+    expect(screen.getByLabelText('Discretionary monthly subtotal')).toHaveTextContent(
+      '$433.33 / mo',
+    )
+    expect(screen.getByText('Drawn $0.00 / mo')).toBeInTheDocument()
+    expect(screen.getByLabelText('Temporary monthly subtotal')).toHaveTextContent('$260.00 / mo')
+    expect(screen.getByLabelText('$260.00 a month')).toBeInTheDocument()
+  })
 })

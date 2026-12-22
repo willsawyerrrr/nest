@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Group, Progress, Stack, Text } from '@mantine/core'
-import { fortnightlyCents } from '@nest/plan'
+import { addAmounts, amountIn, amountsOf, ZERO_AMOUNTS } from '@nest/plan'
 import type { ActualSpend } from '../hooks/useActualSpend'
 import type { BudgetLine, BudgetLineInput } from '../hooks/useBudgetLines'
 import { useConfirmDelete } from '../hooks/useConfirmDelete'
 import { useInlineEditing } from '../hooks/useInlineEditing'
 import type { MemberAllowance } from '../hooks/useMemberAllowances'
+import { useViewPeriod } from '../hooks/useViewPeriod'
 import { allowanceChoices, allowanceName, toPlanAllowance } from '../lib/allowances'
 import {
   activeBudgetLines,
@@ -15,7 +16,7 @@ import {
 import { resolveRoute } from '../lib/budgetLineRoute'
 import type { ExchangeRate } from '../lib/foreignPrice'
 import { formatFrequency } from '../lib/frequency'
-import { formatPerFortnight } from '../lib/money'
+import { formatPer } from '../lib/money'
 import { allowanceSpend, lineSpend, type BudgetSpendContext } from '../lib/spend'
 import { ItemSpendLine } from './ActualSpend'
 import { AddButton } from './AddButton'
@@ -26,6 +27,7 @@ import { BudgetLineRetireForm } from './BudgetLineRetireForm'
 import { EmptyState } from './EmptyState'
 import { GroupSection } from './GroupSection'
 import { MoneyText } from './MoneyText'
+import { PeriodSwitch } from './PeriodSwitch'
 import { RulesAction } from './RulesAction'
 import type { SpendRulesTarget } from './SpendRulesModal'
 
@@ -52,7 +54,7 @@ interface AllowanceScreenProps {
   onRetire?: ((id: string, retirement: BudgetLineRetirement) => Promise<void>) | undefined
   /** Changes a line from a date. Omitted in planning mode. */
   onChangeFrom?: ((id: string, day: string, input: BudgetLineInput) => Promise<void>) | undefined
-  /** The current fortnight's actual spend; omitted shows the plan alone. */
+  /** The actual spend over the current span of Spending's range; omitted shows the plan alone. */
   actual?: ActualSpend | undefined
   /** Every budget line, retired ones included, whose spend counts toward the allowance. */
   allLines?: BudgetLine[] | undefined
@@ -107,7 +109,8 @@ export function AllowanceScreen({
   )
   const allowanceNames = new Map([[allowance.member_id, name]])
   const drawnLines = lines.filter((line) => line.allowance_member_id === allowance.member_id)
-  const share = fortnightlyCents(
+  const period = useViewPeriod()
+  const share = amountsOf(
     allowance.amount_cents,
     allowance.frequency,
     allowance.interval_count ?? undefined,
@@ -133,29 +136,38 @@ export function AllowanceScreen({
     .filter((line) => line.allowance_member_id === allowance.member_id)
     .reduce(
       (total, line) =>
-        total +
-        fortnightlyCents(line.amount_cents, line.frequency, line.interval_count ?? undefined),
-      0,
+        addAmounts(
+          total,
+          amountsOf(line.amount_cents, line.frequency, line.interval_count ?? undefined),
+        ),
+      ZERO_AMOUNTS,
     )
+  const shareCents = amountIn(share, period)
+  const drawnCents = amountIn(drawn, period)
 
   return (
     <BreakdownPageLayout backTo="/budget" backLabel="Budget" title={name}>
+      <PeriodSwitch />
       <Stack gap={6}>
         <Text size="sm" c="dimmed">
           <MoneyText cents={allowance.amount_cents} span /> {''}
           {formatFrequency(allowance.frequency, allowance.interval_count)} (
-          {formatPerFortnight(share)}). Items drawn from it count against it, not on top of it.
+          {formatPer(period, shareCents)}). Items drawn from it count against it, not on top of it.
         </Text>
         <Progress
-          value={share === 0 ? 0 : Math.min(100, (drawn / share) * 100)}
+          value={
+            share.fortnightlyCents === 0
+              ? 0
+              : Math.min(100, (drawn.fortnightlyCents / share.fortnightlyCents) * 100)
+          }
           color="positive"
           size="sm"
           aria-label={`${name} drawn`}
         />
         <Group justify="space-between" wrap="nowrap" gap="xs">
           <Text size="xs" c="dimmed">
-            Drawn {formatPerFortnight(drawn)} · Left{' '}
-            {formatPerFortnight(Math.max(0, share - drawn))}
+            Drawn {formatPer(period, drawnCents)} · Left{' '}
+            {formatPer(period, Math.max(0, shareCents - drawnCents))}
           </Text>
           {onOpenRules && (
             <RulesAction
@@ -172,7 +184,7 @@ export function AllowanceScreen({
         {spend && <ItemSpendLine title={name} spend={spend} />}
       </Stack>
 
-      <GroupSection title="Items" subtotalCents={drawn}>
+      <GroupSection title="Items" subtotalCents={drawnCents} period={period}>
         {drawnLines.length === 0 && !adding && (
           <EmptyState>Nothing drawn from your allowance yet.</EmptyState>
         )}

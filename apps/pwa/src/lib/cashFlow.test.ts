@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { amountsFromFortnightly, type BudgetSummary, type GroupSummary } from '@nest/plan'
+import {
+  amountsFromFortnightly,
+  periodAmountsFromAnnual,
+  type BudgetSummary,
+  type GroupSummary,
+} from '@nest/plan'
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import type { TemporaryItem } from '../hooks/useTemporaryItems'
 import { makeInflow, makeOneOffInflow } from '../test/fixtures'
@@ -137,10 +142,10 @@ describe('cashFlowGraph', () => {
 
   it('drills a group down to its lines, with Other for the unnamed remainder', () => {
     const lines: CashFlowLine[] = [
-      { group: 'needs', name: 'Rent', fortnightlyCents: 150_000 },
-      { group: 'needs', name: 'Power', fortnightlyCents: 30_000 },
-      { group: 'wants', name: 'Zero', fortnightlyCents: 0 },
-      { group: 'savings', name: 'Holiday', fortnightlyCents: 75_000 },
+      { group: 'needs', name: 'Rent', ...amountsFromFortnightly(150_000) },
+      { group: 'needs', name: 'Power', ...amountsFromFortnightly(30_000) },
+      { group: 'wants', name: 'Zero', ...amountsFromFortnightly(0) },
+      { group: 'savings', name: 'Holiday', ...amountsFromFortnightly(75_000) },
     ]
     const graph = cashFlowGraph(summary, 'take-home', lines)
     expect(flow(graph, 'Needs', 'Rent')).toBe(150_000)
@@ -152,9 +157,26 @@ describe('cashFlowGraph', () => {
     expect(graph.nodes.find((n) => n.name === 'Needs')!.valueCents).toBe(200_000)
   })
 
+  it('reads every flow in the period asked for', () => {
+    const source: InflowSource = {
+      id: 'pay',
+      name: 'Pay',
+      taxable: true,
+      ...amountsFromFortnightly(700_000),
+    }
+    const line: CashFlowLine = { group: 'needs', name: 'Rent', ...amountsFromFortnightly(150_000) }
+    const graph = cashFlowGraph(summary, 'gross', [line], [source], 'monthly')
+    expect(flow(graph, 'Available', 'Needs')).toBe(433_333)
+    expect(flow(graph, 'Needs', 'Rent')).toBe(325_000)
+    expect(flow(graph, 'Gross income', 'Tax')).toBe(325_000)
+    expect(flow(cashFlowGraph(summary, 'take-home', [], [], 'weekly'), 'Available', 'Needs')).toBe(
+      100_000,
+    )
+  })
+
   it('never produces a link to a missing node', () => {
     const graph = cashFlowGraph(summary, 'gross', [
-      { group: 'needs', name: 'Rent', fortnightlyCents: 1 },
+      { group: 'needs', name: 'Rent', ...amountsFromFortnightly(1) },
     ])
     for (const l of graph.links) {
       expect(graph.nodes[l.source]).toBeDefined()
@@ -212,8 +234,8 @@ describe('cashFlowLines', () => {
       new Date('2026-06-01'),
     )
     expect(lines).toEqual([
-      { group: 'wants', name: 'Coffee', fortnightlyCents: 1_000 },
-      { group: 'temporary', name: 'Trip', fortnightlyCents: 5_000 },
+      { group: 'wants', name: 'Coffee', ...amountsFromFortnightly(1_000) },
+      { group: 'temporary', name: 'Trip', ...amountsFromFortnightly(5_000) },
     ])
   })
 
@@ -230,8 +252,8 @@ describe('cashFlowLines', () => {
       [{ memberId: 'ada', amountCents: 50_00, frequency: 'fortnightly', name: 'Ada’s allowance' }],
     )
     expect(lines).toEqual([
-      { group: 'discretionary', name: 'Books', fortnightlyCents: 1_000 },
-      { group: 'discretionary', name: 'Ada’s allowance', fortnightlyCents: 50_00 },
+      { group: 'discretionary', name: 'Books', ...amountsFromFortnightly(1_000) },
+      { group: 'discretionary', name: 'Ada’s allowance', ...amountsFromFortnightly(50_00) },
     ])
   })
 })
@@ -239,7 +261,7 @@ describe('cashFlowLines', () => {
 describe('inflowSources', () => {
   const now = new Date('2026-06-01')
 
-  it('reads each recurring inflow at its gross fortnightly amount, whatever its cadence', () => {
+  it('reads each recurring inflow at its gross amount per period, whatever its cadence', () => {
     expect(
       inflowSources(
         [
@@ -265,9 +287,9 @@ describe('inflowSources', () => {
         now,
       ),
     ).toEqual([
-      { id: 'a', name: 'Salary', taxable: true, fortnightlyCents: 5_000_00 },
-      { id: 'b', name: 'Rent', taxable: false, fortnightlyCents: 1_200_00 },
-      { id: 'c', name: 'Shifts', taxable: true, fortnightlyCents: 2_000_00 },
+      { id: 'a', name: 'Salary', taxable: true, ...periodAmountsFromAnnual(26 * 5_000_00) },
+      { id: 'b', name: 'Rent', taxable: false, ...periodAmountsFromAnnual(26 * 1_200_00) },
+      { id: 'c', name: 'Shifts', taxable: true, ...periodAmountsFromAnnual(26 * 2_000_00) },
     ])
   })
 
@@ -291,7 +313,7 @@ describe('cashFlowGraph with inflow sources', () => {
     id,
     name: id,
     taxable,
-    fortnightlyCents,
+    ...amountsFromFortnightly(fortnightlyCents),
   })
   // Gross 700_000 = 500_000 available + 150_000 tax + 50_000 sacrifice.
   const sources = [src('A', true, 300_000), src('B', true, 100_000), src('Rent', false, 50_000)]

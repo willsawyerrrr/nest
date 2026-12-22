@@ -13,25 +13,28 @@ import {
 } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { IconPencil, IconTrash } from '@tabler/icons-react'
-import { annualCents, fortnightlyCents } from '@nest/plan'
+import { amountIn, amountsFromAnnual, amountsOf, annualCents } from '@nest/plan'
 import type { BreakdownItem, BreakdownItemInput } from '../hooks/useBreakdownItems'
 import type { Breakdown, BreakdownUpdate } from '../hooks/useBreakdowns'
 import { useConfirmDelete } from '../hooks/useConfirmDelete'
 import { useInlineEditing } from '../hooks/useInlineEditing'
 import { useIsWide } from '../hooks/useIsWide'
+import { useViewPeriod } from '../hooks/useViewPeriod'
 import { BUDGET_GROUPS } from '../lib/budgetGroups'
 import type { BudgetGroup } from '../lib/domain'
 import { formatFrequency } from '../lib/frequency'
-import { formatPerFortnight, formatPerYear } from '../lib/money'
+import { formatPer, formatPerYear } from '../lib/money'
+import { PERIOD_COPY } from '../lib/viewPeriod'
 import { AddButton } from './AddButton'
 import { AppCard } from './AppCard'
 import { BreakdownItemForm } from './BreakdownItemForm'
 import { BreakdownPageLayout } from './BreakdownPageLayout'
 import { EmptyState } from './EmptyState'
 import { EnumSelect } from './EnumSelect'
-import { FortnightlyAmount } from './FortnightlyAmount'
 import { ListRow } from './ListRow'
 import { MoneyText } from './MoneyText'
+import { PeriodAmount } from './PeriodAmount'
+import { PeriodSwitch } from './PeriodSwitch'
 
 interface BreakdownDetailProps {
   breakdown: Breakdown
@@ -148,15 +151,12 @@ function ItemActions({ item, onEdit, onDelete }: ItemRowProps) {
 
 /**
  * One breakdown item as a dense table-like row for desktop: the name grows to
- * fill, with the amount, frequency, and fortnightly figure right-aligned in fixed
+ * fill, with the amount, frequency, and view-period figure right-aligned in fixed
  * columns and the controls at the end, exactly as a budget item's row.
  */
 function ItemRow({ item, onEdit, onDelete }: ItemRowProps) {
-  const fortnightly = fortnightlyCents(
-    item.amount_cents,
-    item.frequency,
-    item.interval_count ?? undefined,
-  )
+  const period = useViewPeriod()
+  const amounts = amountsOf(item.amount_cents, item.frequency, item.interval_count ?? undefined)
   return (
     <ListRow>
       <Group gap="xs" wrap="nowrap" style={{ flex: 1, minWidth: 0 }}>
@@ -176,8 +176,9 @@ function ItemRow({ item, onEdit, onDelete }: ItemRowProps) {
           {formatFrequency(item.frequency, item.interval_count)}
         </Badge>
       </Box>
-      <FortnightlyAmount
-        cents={fortnightly}
+      <PeriodAmount
+        cents={amountIn(amounts, period)}
+        period={period}
         justify="flex-end"
         style={{ width: '7rem', flexShrink: 0 }}
       />
@@ -190,11 +191,8 @@ function ItemRow({ item, onEdit, onDelete }: ItemRowProps) {
 
 /** One breakdown item as a compact bordered card for mobile: name stacked over its facts. */
 function ItemCard({ item, onEdit, onDelete }: ItemRowProps) {
-  const fortnightly = fortnightlyCents(
-    item.amount_cents,
-    item.frequency,
-    item.interval_count ?? undefined,
-  )
+  const period = useViewPeriod()
+  const amounts = amountsOf(item.amount_cents, item.frequency, item.interval_count ?? undefined)
   return (
     <AppCard withBorder padding="xs">
       <Group justify="space-between" wrap="nowrap" gap="sm">
@@ -210,7 +208,7 @@ function ItemCard({ item, onEdit, onDelete }: ItemRowProps) {
           </Group>
         </Stack>
         <Group gap="xxs" wrap="nowrap" style={{ flexShrink: 0 }}>
-          <FortnightlyAmount cents={fortnightly} />
+          <PeriodAmount cents={amountIn(amounts, period)} period={period} />
           <ItemActions item={item} onEdit={onEdit} onDelete={onDelete} />
         </Group>
       </Group>
@@ -248,7 +246,8 @@ export function BreakdownDetail({
       total + annualCents(item.amount_cents, item.frequency, item.interval_count ?? undefined),
     0,
   )
-  const totalFortnightly = fortnightlyCents(totalAnnual, 'annual')
+  const period = useViewPeriod()
+  const total = amountIn(amountsFromAnnual(totalAnnual), period)
 
   return (
     <BreakdownPageLayout
@@ -269,13 +268,15 @@ export function BreakdownDetail({
         />
       </Collapse>
 
+      <PeriodSwitch />
+
       <Stack gap="sm">
         <Group justify="space-between" align="baseline" wrap="nowrap">
           <Title order={3} size="h5">
             Items
           </Title>
-          <Text fw={700} aria-label="Breakdown fortnightly total">
-            {formatPerFortnight(totalFortnightly)}
+          <Text fw={700} aria-label={`Breakdown ${PERIOD_COPY[period].adjective} total`}>
+            {formatPer(period, total)}
           </Text>
         </Group>
         <Text size="xs" c="dimmed">

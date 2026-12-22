@@ -6,6 +6,7 @@ import {
   formatCents,
   formatCentsRate,
   formatCompactDollars,
+  formatPer,
   formatPerFortnight,
   formatPerYear,
   formatRatePercent,
@@ -15,6 +16,13 @@ import {
   toNumericValue,
   workUseAmountCents,
 } from './money'
+
+describe('formatPer', () => {
+  it('suffixes the currency with the period', () => {
+    expect(formatPer('weekly', 123456)).toBe('$1,234.56 / wk')
+    expect(formatPer('monthly', 123456)).toBe('$1,234.56 / mo')
+  })
+})
 
 describe('formatPerFortnight', () => {
   it('suffixes the currency with a fortnightly rate', () => {

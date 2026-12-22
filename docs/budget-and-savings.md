@@ -74,9 +74,9 @@ Each period's amount is drawn from the annual one and rounded on its own: weekly
 monthly figure is an average rather than what lands in a given month. An amount
 stored per fortnight (a temporary item's contribution) keeps its fortnightly figure
 exact and annualises at ×26. `Amounts` in `@nest/plan` carries all four figures, and
-`amountIn` picks one by `PlanPeriod`. The PWA shows the fortnightly and annual
-figures; the native app shows the annual one beside a week's, fortnight's or month's,
-as the member chooses (see [View period](native-screens.md#view-period)).
+`amountIn` picks one by `PlanPeriod`. The clients show the
+annual one beside a week's, fortnight's or month's, as the member chooses (see
+[View period](#view-period)).
 
 **A one-off normalises to nothing.** Its amount is already the whole payment, so
 annualising takes it unchanged and there is no per-period reading of it at all: a
@@ -284,10 +284,26 @@ fortnight bar with its steppers and Not budgeted total, each group's spent and
 left, and each item's and allowance's window and year-to-date lines
 (`lib/spend.ts`, `hooks/useActualSpend.ts`).
 
-The native Spending screen switches between the pay cycle, payday to payday, and a
-calendar month, 1st to last day. Over a calendar month each group is compared with its
-monthly subtotal, and weekly and fortnightly items with their monthly planned amount;
-longer cadences keep their own period. Native Allowance follows the same choice.
+Spending switches between the pay cycle, payday to payday, and a calendar month, 1st
+to last day. Over a calendar month each group is compared with its monthly subtotal,
+and weekly and fortnightly items with their monthly planned amount; longer cadences
+keep their own period. Allowance follows the same choice.
+
+### View period
+
+Summary, Planning, Budget, Allowance, Inflows, Breakdowns and Tax estimate share one
+Week / Fortnight / Month choice, and Spending has its own Pay cycle / Calendar month.
+Both start on the household's pay cycle, fortnightly for every household. They are one
+member's temporary view: held in memory, never stored, and back on the pay cycle after a
+fresh launch or page load, a sign-out, or 30 minutes or more away. Shares of income and
+the order of an amount sort come from the fortnightly figures, so they are the same in
+every period. Goals, Pay splits, Net worth and notifications are fortnightly.
+
+In the PWA, `viewPeriod` (`lib/viewPeriod.ts`) holds both, read through
+`hooks/useViewPeriod.ts` and switched by `PeriodSwitch` and `SpendingRangeSwitch`.
+`trackPresence` times time away: a hidden page, or a sleeping computer, noticed as a gap
+between the visible page's minute-by-minute check-ins. Natively, see
+[View period](native-screens.md#view-period).
 
 ### Member spending allowances
 
@@ -572,9 +588,9 @@ Beneath the donut, a **cash-flow Sankey** (`cashFlowGraph` in
 the groups, following the donut's basis toggle. Each recurring inflow landing
 now (`inflowSources`; a one-off and an inflow outside its effective window are
 left out) is its own source node, feeding Gross income on the gross basis or
-Available on take-home. A non-taxable inflow carries its own fortnightly amount
-and bears no tax. The rest of the basis is divided across the taxable inflows in
-proportion to their gross fortnightly amounts, to the cent, so the estimated tax
+Available on take-home. A non-taxable inflow carries its own amount for the
+[view period](#view-period) and bears no tax. The rest of the basis is divided across the taxable inflows in
+proportion to their gross amounts, to the cent, so the estimated tax
 and salary sacrifice fall on each pro rata; this is a flat attribution, not a
 per-inflow tax calculation, since the household's tax is assessed per member on
 combined income. Any basis left once no taxable inflow remains, such as projected

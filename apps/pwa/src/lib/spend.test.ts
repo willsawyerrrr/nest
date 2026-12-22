@@ -5,6 +5,7 @@ import {
   allowanceSpend,
   allPeriods,
   budgetSpendPeriods,
+  calendarMonth,
   groupSpendOf,
   lineSpend,
   notBudgetedSpend,
@@ -19,6 +20,7 @@ import {
   targetSpend,
   viewedSubtotal,
   windowLabel,
+  windowWithin,
   type BudgetSpendContext,
   type TargetSpendRow,
 } from './spend'
@@ -37,7 +39,7 @@ function row(overrides: Partial<TargetSpendRow>): TargetSpendRow {
 }
 
 function context(rows: TargetSpendRow[], isCurrent = true, today = '2026-11-20') {
-  const periods = budgetSpendPeriods(fortnight, today)
+  const periods = budgetSpendPeriods('pay-cycle', fortnight, today)
   const spend = targetSpend(rows)
   return {
     periods,
@@ -81,7 +83,7 @@ describe('spendTarget', () => {
 
 describe('budgetSpendPeriods', () => {
   it('holds today within the current fortnight', () => {
-    const periods = budgetSpendPeriods(fortnight, '2026-11-20')
+    const periods = budgetSpendPeriods('pay-cycle', fortnight, '2026-11-20')
     expect(periods.reference).toBe('2026-11-20')
     expect(periods.month).toEqual({ periodStart: '2026-11-01', periodEnd: '2026-11-30' })
     expect(periods.quarter).toEqual({ periodStart: '2026-10-01', periodEnd: '2026-12-31' })
@@ -92,14 +94,15 @@ describe('budgetSpendPeriods', () => {
   })
 
   it('holds an earlier fortnight’s last day', () => {
-    expect(budgetSpendPeriods(fortnight, '2027-01-05').reference).toBe('2026-11-25')
-    expect(spendHeading(false)).toBe('Spent that fortnight')
-    expect(spendHeading(true)).toBe('Spent this fortnight')
+    expect(budgetSpendPeriods('pay-cycle', fortnight, '2027-01-05').reference).toBe('2026-11-25')
+    expect(spendHeading('pay-cycle', false)).toBe('Spent that fortnight')
+    expect(spendHeading('pay-cycle', true)).toBe('Spent this fortnight')
     expect(periodLabel(fortnight)).toBe('12 Nov 2026 – 25 Nov 2026')
   })
 
   it('opens the financial year the July before a day in its second half', () => {
     const periods = budgetSpendPeriods(
+      'pay-cycle',
       { periodStart: '2027-02-04', periodEnd: '2027-02-17' },
       '2027-02-10',
     )
@@ -109,7 +112,7 @@ describe('budgetSpendPeriods', () => {
 })
 
 describe('accruedCents and prorated', () => {
-  const periods = budgetSpendPeriods(fortnight, '2026-11-20')
+  const periods = budgetSpendPeriods('pay-cycle', fortnight, '2026-11-20')
 
   it('accrues the annual amount over the days run, from the item’s start', () => {
     expect(accruedCents(periods, 365_00, null, null)).toBe(143_00)
@@ -156,10 +159,10 @@ describe('lineSpend', () => {
     expect(lineSpend(loading, line)).toBeNull()
     expect(groupSpendOf(loading, 'needs', 0, [line], [])).toBeNull()
     expect(notBudgetedSpend(loading)).toBeNull()
-    const periods = budgetSpendPeriods(fortnight, '2026-11-20')
+    const periods = budgetSpendPeriods('pay-cycle', fortnight, '2026-11-20')
     const fortnightOnly = {
       ...loading,
-      byPeriod: new Map([[periodKey(periods.fortnight), targetSpend([])]]),
+      byPeriod: new Map([[periodKey(periods.shown), targetSpend([])]]),
     }
     expect(lineSpend(fortnightOnly, line)).toMatchObject({ toDate: null, toDateRemaining: null })
   })
@@ -209,7 +212,9 @@ describe('allowanceSpend and groupSpendOf', () => {
     expect(groupSpendOf(context(rows), 'needs', 10_00, [groceries], ['m1'])?.spent).toBe(
       '$0.00 spent',
     )
-    expect(viewedSubtotal('needs', fortnight, [groceries], [makeMemberAllowance()])).toBe(0)
+    expect(
+      viewedSubtotal('needs', fortnight, 'fortnightly', [groceries], [makeMemberAllowance()]),
+    ).toBe(0)
   })
 
   it('prorates an earlier fortnight’s subtotal, allowances in full', () => {
@@ -218,8 +223,62 @@ describe('allowanceSpend and groupSpendOf', () => {
       amount_cents: 14_00,
       starts_on: '2026-11-19',
     })
-    expect(viewedSubtotal('discretionary', fortnight, [line, drawn], [makeMemberAllowance()])).toBe(
-      207_00,
+    expect(
+      viewedSubtotal(
+        'discretionary',
+        fortnight,
+        'fortnightly',
+        [line, drawn],
+        [makeMemberAllowance()],
+      ),
+    ).toBe(207_00)
+  })
+})
+
+describe('over a calendar month', () => {
+  const november = calendarMonth('2026-11-20', 0)
+  const periods = budgetSpendPeriods('calendar-month', november, '2026-11-20')
+  const spend = (spentCents: number) => ({
+    periods,
+    byPeriod: new Map(
+      allPeriods(periods).map((period) => [
+        periodKey(period),
+        targetSpend([row({ spent_cents: spentCents })]),
+      ]),
+    ),
+    isCurrent: true,
+    today: '2026-11-20',
+  })
+
+  it('runs from the 1st to the last day, stepping whole months across years', () => {
+    expect(november).toEqual({ periodStart: '2026-11-01', periodEnd: '2026-11-30' })
+    expect(calendarMonth('2026-03-31', -1)).toEqual({
+      periodStart: '2026-02-01',
+      periodEnd: '2026-02-28',
+    })
+    expect(calendarMonth('2027-01-15', -1).periodStart).toBe('2026-12-01')
+    expect(spendHeading('calendar-month', true)).toBe('Spent this calendar month')
+    expect(spendHeading('calendar-month', false)).toBe('Spent that calendar month')
+  })
+
+  it('reads the month once, and compares a fortnight’s items over it', () => {
+    expect(allPeriods(periods)).toHaveLength(4)
+    expect(windowWithin('fortnight', 'calendar-month')).toBe('month')
+    expect(windowWithin('fortnight', 'pay-cycle')).toBe('fortnight')
+    expect(windowWithin('quarter', 'calendar-month')).toBe('quarter')
+    expect(lineSpend(spend(60_00), makeBudgetLine({ id: 'l1', amount_cents: 60_00 }))?.period).toBe(
+      'Nov 2026 · $60.00 of $130.00',
     )
+  })
+
+  it('totals an earlier month at monthly amounts, prorated by the days in the plan', () => {
+    const line = makeBudgetLine({
+      line_group: 'discretionary',
+      amount_cents: 60_00,
+      starts_on: '2026-11-16',
+    })
+    expect(
+      viewedSubtotal('discretionary', november, 'monthly', [line], [makeMemberAllowance()]),
+    ).toBe(65_00 + 433_33)
   })
 })

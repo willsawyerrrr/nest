@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { fortnightlyCents, grantValueCents, localIsoDate, projectGoal } from '@nest/plan'
+import { amountIn, fortnightlyCents, grantValueCents, localIsoDate, projectGoal } from '@nest/plan'
 import { useHouseholdTimeZone } from '../components/HouseholdProvider'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { usePlanningMode } from '../components/PlanningModeProvider'
@@ -29,6 +29,7 @@ import { useSuperProfiles } from '../hooks/useSuperProfiles'
 import { useTaxProfiles } from '../hooks/useTaxProfiles'
 import { useTemporaryItems } from '../hooks/useTemporaryItems'
 import { useTrades } from '../hooks/useTrades'
+import { useViewPeriod } from '../hooks/useViewPeriod'
 import { isAllowanceOverdrawn, PLAN_OVERDRAWS_ALLOWANCE } from '../lib/allowances'
 import { LIFESPAN_COPY, refusal } from '../lib/budgetLineLifespan'
 import { equityGrantToPlan } from '../lib/equity'
@@ -46,6 +47,7 @@ import { summariseHousehold } from '../lib/summary'
 import type { EquityHolding, Liability } from '../lib/super'
 import { estimateHouseholdTaxFromRows, projectedInterestIncomeInputs } from '../lib/tax'
 import { heldEquityHoldings } from '../lib/trades'
+import { PERIOD_COPY } from '../lib/viewPeriod'
 
 const TABLE_LABEL: Record<PlanningTable, string> = {
   inflows: 'Inflow',
@@ -168,6 +170,7 @@ function overridesForTable(
 
 export function PlanningSection() {
   const today = useNow()
+  const period = useViewPeriod()
   const planning = usePlanningMode()
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -342,9 +345,9 @@ export function PlanningSection() {
 
   const figures: PlanningRollupFigure[] = [
     {
-      label: 'Fortnightly buffer',
-      baselineCents: realSummary.afterSaving.fortnightlyCents,
-      proposedCents: proposedSummary.afterSaving.fortnightlyCents,
+      label: `${PERIOD_COPY[period].title} buffer`,
+      baselineCents: amountIn(realSummary.afterSaving, period),
+      proposedCents: amountIn(proposedSummary.afterSaving, period),
       colored: true,
     },
     {

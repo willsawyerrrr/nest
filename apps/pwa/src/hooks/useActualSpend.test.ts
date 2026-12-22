@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { viewPeriod } from '../lib/viewPeriod'
 import { makeWrapper } from '../test/queryWrapper'
 import { useActualSpend } from './useActualSpend'
 
@@ -36,7 +37,7 @@ describe('useActualSpend', () => {
     const { result } = renderHook(() => useActualSpend(), { wrapper: makeWrapper() })
     await waitFor(() => expect(result.current.byPeriod.size).toBe(5))
     expect(result.current.today).toBe('2026-11-20')
-    expect(result.current.periods?.fortnight).toEqual({
+    expect(result.current.periods?.shown).toEqual({
       periodStart: '2026-11-12',
       periodEnd: '2026-11-25',
     })
@@ -54,7 +55,7 @@ describe('useActualSpend', () => {
     expect(result.current.isCurrent).toBe(true)
     act(() => result.current.previous())
     expect(result.current.isCurrent).toBe(false)
-    expect(result.current.periods?.fortnight.periodStart).toBe('2026-10-29')
+    expect(result.current.periods?.shown.periodStart).toBe('2026-10-29')
     act(() => result.current.next())
     expect(result.current.isCurrent).toBe(true)
     await act(() => result.current.reload())
@@ -67,5 +68,26 @@ describe('useActualSpend', () => {
     mocks.inflows = null
     const waiting = renderHook(() => useActualSpend(), { wrapper: makeWrapper() })
     expect(waiting.result.current.periods).toBeNull()
+  })
+
+  it('steps the pay cycle and the calendar month separately, the month without inflows', () => {
+    mocks.inflows = null
+    act(() => viewPeriod.setSpendingRange('calendar-month'))
+    const { result, rerender } = renderHook(() => useActualSpend(), { wrapper: makeWrapper() })
+    expect(result.current.periods?.shown).toEqual({
+      periodStart: '2026-11-01',
+      periodEnd: '2026-11-30',
+    })
+    act(() => result.current.previous())
+    act(() => result.current.previous())
+    expect(result.current.periods?.shown.periodStart).toBe('2026-09-01')
+
+    mocks.inflows = [{ type: 'salary', paid_on: null, pay_anchor_date: '2026-11-12' }]
+    rerender()
+    act(() => viewPeriod.setSpendingRange('pay-cycle'))
+    expect(result.current.isCurrent).toBe(true)
+    expect(result.current.periods?.shown.periodStart).toBe('2026-11-12')
+    act(() => viewPeriod.setSpendingRange('calendar-month'))
+    expect(result.current.periods?.shown.periodStart).toBe('2026-09-01')
   })
 })

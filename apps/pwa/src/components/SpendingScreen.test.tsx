@@ -1,9 +1,10 @@
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { budgetSpendPeriods } from '../lib/spend'
+import { budgetSpendPeriods, calendarMonth } from '../lib/spend'
+import { viewPeriod } from '../lib/viewPeriod'
 import { makeActualSpend, makeBudgetLine, makeMemberAllowance } from '../test/fixtures'
-import { render, screen } from '../test/render'
+import { act, render, screen } from '../test/render'
 import { SpendingScreen } from './SpendingScreen'
 
 const TODAY = '2026-11-20'
@@ -127,6 +128,7 @@ describe('SpendingScreen', () => {
 
   it('lists the lines in the plan during an earlier fortnight, noting a stop, without its rules', () => {
     const periods = budgetSpendPeriods(
+      'pay-cycle',
       { periodStart: '2026-10-29', periodEnd: '2026-11-11' },
       TODAY,
     )
@@ -148,6 +150,7 @@ describe('SpendingScreen', () => {
     expect(screen.getByText('Old gym')).toBeInTheDocument()
     expect(screen.getByText('Stopped 5 Nov 2026')).toBeInTheDocument()
     expect(screen.queryByText('Gone')).not.toBeInTheDocument()
+    expect(screen.getByText('No wants items that fortnight.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Rules for Rent' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Rules for Old gym' })).toBeNull()
   })
@@ -159,5 +162,27 @@ describe('SpendingScreen', () => {
     await user.type(screen.getByRole('textbox', { name: 'Search budget items' }), 'gy')
     expect(screen.getByText('Gym')).toBeInTheDocument()
     expect(screen.queryByText('Rent')).toBeNull()
+  })
+
+  it('compares groups with their monthly subtotals over a calendar month', () => {
+    act(() => viewPeriod.setSpendingRange('calendar-month'))
+    const periods = budgetSpendPeriods('calendar-month', calendarMonth(TODAY, -1), TODAY)
+    renderScreen({
+      actual: makeActualSpend({
+        range: 'calendar-month',
+        periods,
+        byPeriod: new Map(),
+        isCurrent: false,
+      }),
+    })
+    expect(screen.getByRole('radio', { name: 'Calendar month' })).toBeChecked()
+    expect(screen.getByText('Spent that calendar month')).toBeInTheDocument()
+    expect(screen.getByLabelText('Reconciled calendar month')).toHaveTextContent(
+      '1 Oct 2026 – 31 Oct 2026',
+    )
+    expect(screen.getByRole('button', { name: 'Previous calendar month' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next calendar month' })).toBeEnabled()
+    expect(screen.getByLabelText('Needs monthly subtotal')).toHaveTextContent('$1,083.33 / mo')
+    expect(screen.getByText('No wants items that calendar month.')).toBeInTheDocument()
   })
 })

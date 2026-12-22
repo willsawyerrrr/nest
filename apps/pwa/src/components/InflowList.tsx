@@ -1,21 +1,24 @@
 import { Badge, Box, Group, Stack, Text, type GroupProps } from '@mantine/core'
-import { fortnightlyCents } from '@nest/plan'
+import { amountIn, periodAmountsFromAnnual, type PlanPeriod } from '@nest/plan'
 import { annualGrossCents } from '@nest/tax'
 import type { Inflow, InflowInput } from '../hooks/useInflows'
 import { useIsWide } from '../hooks/useIsWide'
 import type { Member } from '../hooks/useMembers'
+import { useViewPeriod } from '../hooks/useViewPeriod'
 import { formatIsoDate, todayIso } from '../lib/dates'
 import { formatFrequency } from '../lib/frequency'
 import { inflowTypeLabel, oneOffTaxTreatmentLabel } from '../lib/inflowTypes'
 import { memberName } from '../lib/members'
 import { formatCents } from '../lib/money'
 import { toIncomeInput } from '../lib/tax'
+import { PERIOD_COPY } from '../lib/viewPeriod'
 import { AppCard } from './AppCard'
 import { EditableList } from './EditableList'
 import { EditDeleteActions } from './EditDeleteActions'
-import { FortnightlyAmount } from './FortnightlyAmount'
 import { InflowForm } from './InflowForm'
 import { ListRow } from './ListRow'
+import { PeriodAmount } from './PeriodAmount'
+import { PeriodSwitch } from './PeriodSwitch'
 
 interface InflowListProps {
   inflows: Inflow[]
@@ -35,15 +38,15 @@ function describeAmount(inflow: Inflow): string {
 }
 
 /**
- * The inflow's fortnightly-normalised gross, via its annualised gross — or null for a
- * ONE-OFF, which has no fortnightly reading at all. Dividing a payment that lands
+ * The inflow's gross normalised to `period`, via its annualised gross — or null for a
+ * ONE-OFF, which has no per-period reading at all. Dividing a payment that lands
  * once by 26 states a figure 25 fortnights of the year never see, which is the very
  * claim a one-off exists to stop the plan making.
  */
-function fortnightlyOf(inflow: Inflow): number | null {
+function periodCentsOf(inflow: Inflow, period: PlanPeriod): number | null {
   return inflow.paid_on != null
     ? null
-    : fortnightlyCents(annualGrossCents(toIncomeInput(inflow)), 'annual')
+    : amountIn(periodAmountsFromAnnual(annualGrossCents(toIncomeInput(inflow))), period)
 }
 
 /**
@@ -76,7 +79,7 @@ function payCadenceLabel(inflow: Inflow): string | null {
 /**
  * That the money lands in only some pay periods, where it does — on-call pay riding
  * the fortnightly payrun for the fortnights a shift was worked. Null in the ordinary
- * case. Worth saying beside the figures because the fortnightly one is a whole year's
+ * case. Worth saying beside the figures because the per-period one is a whole year's
  * worth spread over the year, which is what the plan projects, rather than what any
  * one fortnight brings.
  */
@@ -178,32 +181,33 @@ function inflowSubtitle(inflow: Inflow, memberName: (id: string) => string): str
 }
 
 /**
- * The inflow's fortnightly figure, or — for a one-off — a dimmed note that it has
- * none. The plan reads in fortnights and this money does not, so the column says so
+ * The inflow's figure in the view period, or — for a one-off — a dimmed note that it
+ * has none. The plan reads in periods and this money does not, so the column says so
  * rather than leaving a blank a reader would take for nil.
  */
-function InflowFortnightly({
+function InflowPeriodFigure({
   inflow,
   justify,
 }: {
   inflow: Inflow
   justify?: GroupProps['justify']
 }) {
-  const cents = fortnightlyOf(inflow)
+  const period = useViewPeriod()
+  const cents = periodCentsOf(inflow, period)
   if (cents === null) {
     return (
       <Text size="xs" c="dimmed" ta={justify === undefined ? undefined : 'right'}>
-        Not fortnightly
+        Not {PERIOD_COPY[period].adjective}
       </Text>
     )
   }
-  return <FortnightlyAmount cents={cents} {...(justify !== undefined && { justify })} />
+  return <PeriodAmount cents={cents} period={period} {...(justify !== undefined && { justify })} />
 }
 
 /**
  * One inflow as a single dense table-like row for desktop: the name grows to
  * fill, with the member/taxability as a dimmed suffix beside it, then the entered
- * amount, frequency, and fortnightly figure right-aligned in fixed columns, with
+ * amount, frequency, and view-period figure right-aligned in fixed columns, with
  * the controls at the end and a light rule rather than a bordered card so many
  * inflows fit and scan as a table. The type is dropped here for space (it stays
  * on the mobile card and in the edit form).
@@ -249,7 +253,7 @@ function InflowRow({
         </Badge>
       </Box>
       <Box style={{ width: '7rem', flexShrink: 0 }}>
-        <InflowFortnightly inflow={inflow} justify="flex-end" />
+        <InflowPeriodFigure inflow={inflow} justify="flex-end" />
       </Box>
       <Group gap="xxs" wrap="nowrap" style={{ flexShrink: 0 }}>
         <EditDeleteActions onEdit={onEdit} onDelete={onDelete} />
@@ -313,7 +317,7 @@ function InflowCard({
           )}
         </Stack>
         <Group gap="xxs" wrap="nowrap" style={{ flexShrink: 0 }}>
-          <InflowFortnightly inflow={inflow} />
+          <InflowPeriodFigure inflow={inflow} />
           <EditDeleteActions onEdit={onEdit} onDelete={onDelete} />
         </Group>
       </Group>
@@ -343,6 +347,7 @@ export function InflowList({ inflows, members, onCreate, onUpdate, onDelete }: I
 
   return (
     <Stack gap="sm">
+      {inflows.length > 0 && <PeriodSwitch />}
       <EditableList<Inflow, InflowInput>
         items={ordered}
         addLabel="Add inflow"

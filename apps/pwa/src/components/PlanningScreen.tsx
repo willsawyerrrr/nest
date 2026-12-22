@@ -20,6 +20,7 @@ import { DataTable } from './DataTable'
 import { EmptyState } from './EmptyState'
 import { ListRow } from './ListRow'
 import { PageSection } from './PageSection'
+import { PeriodSwitch } from './PeriodSwitch'
 
 /** One field a sandbox update moved, with its real and proposed values already formatted. */
 export interface PlanningOverrideChange {
@@ -172,7 +173,7 @@ export function fieldLabel(field: string): string {
 
 /**
  * The Planning tab: every change the sandbox is holding, each with a Reset, then
- * a roll-up of what those changes do to the fortnightly buffer, the year's tax
+ * a roll-up of what those changes do to the buffer in the view period, the year's tax
  * and take-home, each goal's ETA, and net worth — real vs proposed vs delta.
  * Save writes every held change for real and clears the sandbox; Discard drops
  * every change instead; Exit leaves planning mode.
@@ -211,6 +212,8 @@ export function PlanningScreen({
           )}
         </Stack>
       </AppCard>
+
+      <PeriodSwitch />
 
       <AppCard>
         <Stack gap="xs">

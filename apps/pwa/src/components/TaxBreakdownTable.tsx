@@ -1,12 +1,11 @@
 import { Stack, Table, Text } from '@mantine/core'
+import type { PlanPeriod } from '@nest/plan'
 import type { TaxBreakdown } from '@nest/tax'
+import { PERIOD_COPY } from '../lib/viewPeriod'
 import { DataTable } from './DataTable'
 import { MoneyText } from './MoneyText'
 
-/** Fortnights per financial year, for splitting an annual figure. */
-const FORTNIGHTS_PER_YEAR = 26
-
-/** A single build-up line: its annual amount and the matching fortnightly share. */
+/** A single build-up line: its annual amount and the matching share per period. */
 interface ComponentLine {
   /** Plain-language label, abbreviations spelled out. */
   label: string
@@ -29,8 +28,15 @@ function isVisible(line: ComponentLine): boolean {
   return Boolean(line.alwaysShow || line.total || line.annualCents > 0)
 }
 
-/** One line's annual and fortnightly figures as a table body row headed by its label. */
-function ComponentRow({ label, annualCents, subtract, total, detail }: ComponentLine) {
+/** One line's annual figure and its share per `period` as a table body row headed by its label. */
+function ComponentRow({
+  label,
+  annualCents,
+  subtract,
+  total,
+  detail,
+  period,
+}: ComponentLine & { period: PlanPeriod }) {
   const annual = subtract ? -annualCents : annualCents
   const fw = total ? 700 : undefined
   return (
@@ -42,14 +48,22 @@ function ComponentRow({ label, annualCents, subtract, total, detail }: Component
         <MoneyText span cents={annual} />
       </Table.Td>
       <Table.Td ta="right" fw={fw}>
-        <MoneyText span cents={Math.round(annual / FORTNIGHTS_PER_YEAR)} />
+        <MoneyText span cents={Math.round(annual / PERIOD_COPY[period].perYear)} />
       </Table.Td>
     </Table.Tr>
   )
 }
 
-/** A labelled table of build-up lines with annual and fortnightly columns. */
-function ComponentTable({ label, lines }: { label: string; lines: ComponentLine[] }) {
+/** A labelled table of build-up lines with annual and per-`period` columns. */
+function ComponentTable({
+  label,
+  lines,
+  period,
+}: {
+  label: string
+  lines: ComponentLine[]
+  period: PlanPeriod
+}) {
   return (
     <DataTable label={label} layout="fixed">
       <Table.Thead>
@@ -59,13 +73,13 @@ function ComponentTable({ label, lines }: { label: string; lines: ComponentLine[
             Annual
           </Table.Th>
           <Table.Th scope="col" ta="right" w="30%">
-            Fortnightly
+            {PERIOD_COPY[period].title}
           </Table.Th>
         </Table.Tr>
       </Table.Thead>
       <Table.Tbody>
         {lines.map((line) => (
-          <ComponentRow key={line.label} {...line} />
+          <ComponentRow key={line.label} {...line} period={period} />
         ))}
       </Table.Tbody>
     </DataTable>
@@ -74,7 +88,7 @@ function ComponentTable({ label, lines }: { label: string; lines: ComponentLine[
 
 /**
  * How a member's gross income becomes the taxable income it is taxed on, then how
- * that tax is built up — each figure annual with its fortnightly share. The first
+ * that tax is built up — each figure annual with its share per `period`. The first
  * table runs gross income down through any pre-tax deduction (concessional super)
  * to taxable income; the second builds the tax back up. Gross income, taxable
  * income, income tax, Medicare levy, and the total always show; the concessional
@@ -86,7 +100,7 @@ function ComponentTable({ label, lines }: { label: string; lines: ComponentLine[
  * A ONE-OFF's tax-free part is a line of the income build-up rather than something
  * netted out of gross income, so the gross stays the money that actually arrived and
  * the concession is visible as the concession it is. The gross it is part of is named
- * below the tables, because every fortnightly figure on the card is derived net of
+ * below the tables, because every per-period figure on the card is derived net of
  * one-off money and a reader comparing the two columns would otherwise read the gap
  * as an error.
  *
@@ -96,6 +110,7 @@ function ComponentTable({ label, lines }: { label: string; lines: ComponentLine[
  * running total.
  */
 export function BreakdownTable({
+  period,
   breakdown,
   grossCents,
   concessionalCents,
@@ -105,6 +120,7 @@ export function BreakdownTable({
   projectedInterestCents = 0,
   netCapitalGainCents = 0,
 }: {
+  period: PlanPeriod
   breakdown: TaxBreakdown
   grossCents: number
   concessionalCents: number
@@ -118,6 +134,7 @@ export function BreakdownTable({
   /** Net capital gain inside `grossCents`, shown as a detail line. */
   netCapitalGainCents?: number
 }) {
+  const { adjective } = PERIOD_COPY[period]
   const incomeLines: ComponentLine[] = [
     { label: 'Gross income', annualCents: grossCents, alwaysShow: true },
     {
@@ -149,15 +166,19 @@ export function BreakdownTable({
 
   return (
     <Stack gap="xs">
-      <ComponentTable label="Taxable income" lines={incomeLines.filter(isVisible)} />
+      <ComponentTable
+        label="Taxable income"
+        lines={incomeLines.filter(isVisible)}
+        period={period}
+      />
       {oneOffGrossCents > 0 && (
         <Text size="xs" c="dimmed">
           Gross income includes <MoneyText span cents={oneOffGrossCents} /> of one-off payments. The
-          card’s fortnightly figures leave them out — money that lands once has no fortnightly share
+          card’s {adjective} figures leave them out — money that lands once has no {adjective} share
           of its own.
         </Text>
       )}
-      <ComponentTable label="Tax breakdown" lines={taxLines.filter(isVisible)} />
+      <ComponentTable label="Tax breakdown" lines={taxLines.filter(isVisible)} period={period} />
       {omitted.length > 0 && (
         <Text size="xs" c="dimmed">
           Not applicable this year: {omitted.map((line) => line.label).join(', ')}.

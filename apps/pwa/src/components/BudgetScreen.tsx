@@ -12,6 +12,7 @@ import { BudgetLineList } from './BudgetLineList'
 import type { DerivedLineValues } from './DerivedBudgetLineForm'
 import { MemberAllowanceList } from './MemberAllowanceList'
 import { PageSection } from './PageSection'
+import { PeriodSwitch } from './PeriodSwitch'
 import { TemporaryItemList } from './TemporaryItemList'
 
 interface BudgetScreenProps {
@@ -100,6 +101,7 @@ export function BudgetScreen({
   const choices = allowanceChoices(drawable, activeLines, currentMemberId)
   return (
     <PageSection title="Budget">
+      <PeriodSwitch />
       {promoteDraft && (
         <Stack gap="xs">
           <Text size="sm" c="dimmed">

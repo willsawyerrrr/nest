@@ -237,7 +237,7 @@ export function BudgetLineForm({
       <EnumSelect
         label="Frequency"
         size="sm"
-        description="The app converts every amount to fortnightly and annual."
+        description="Enter it however you pay it. Nest works out the other periods."
         data={FREQUENCY_OPTIONS}
         value={frequency}
         onChange={(value) => value && setFrequency(value)}

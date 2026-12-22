@@ -13,6 +13,7 @@ import App from './App.tsx'
 import { initFaro } from './lib/faro'
 import { installNativeAuthBridge } from './lib/nativeAuthBridge'
 import { installNativeShareBridge } from './lib/nativeShare'
+import { trackPresence } from './lib/viewPeriod'
 import { theme } from './theme'
 import './pwa'
 
@@ -25,6 +26,9 @@ installNativeAuthBridge()
 
 // Likewise for files shared into the native app from other apps.
 installNativeShareBridge()
+
+// Return the plan to the household's pay cycle after a long enough absence.
+trackPresence()
 
 // Collections are cached household-scoped so switching tabs reads cached data
 // and revalidates in the background rather than cold-fetching. A short stale

@@ -2,9 +2,10 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Button, Group, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
 import { IconChevronRight } from '@tabler/icons-react'
-import { fortnightlyCents } from '@nest/plan'
+import { amountIn, amountsFromAnnual } from '@nest/plan'
 import type { Breakdown, BreakdownInput } from '../hooks/useBreakdowns'
 import { useIsWide } from '../hooks/useIsWide'
+import { useViewPeriod } from '../hooks/useViewPeriod'
 import { BUDGET_GROUPS, groupLabel } from '../lib/budgetGroups'
 import type { BudgetGroup } from '../lib/domain'
 import { formatPerYear } from '../lib/money'
@@ -13,9 +14,10 @@ import { AddButton } from './AddButton'
 import { AppCard } from './AppCard'
 import { EmptyState } from './EmptyState'
 import { EnumSelect } from './EnumSelect'
-import { FortnightlyAmount } from './FortnightlyAmount'
 import { ListRow } from './ListRow'
 import { PageSection } from './PageSection'
+import { PeriodAmount } from './PeriodAmount'
+import { PeriodSwitch } from './PeriodSwitch'
 
 interface BreakdownsScreenProps {
   breakdowns: Breakdown[]
@@ -97,11 +99,12 @@ interface BreakdownItemProps {
 
 /**
  * One breakdown as a dense table-like row for desktop: the name grows with its
- * group badge beside it, then its fortnightly and annual rollups right-aligned in
+ * group badge beside it, then its view-period and annual rollups right-aligned in
  * fixed columns and a chevron, the whole row linking to its editor.
  */
 function BreakdownRow({ breakdown, annualCents }: BreakdownItemProps) {
-  const fortnightly = fortnightlyCents(annualCents, 'annual')
+  const period = useViewPeriod()
+  const cents = amountIn(amountsFromAnnual(annualCents), period)
   return (
     <UnstyledButton component={Link} to={`/breakdowns/${breakdown.id}`} display="block">
       <ListRow gap="sm">
@@ -113,8 +116,9 @@ function BreakdownRow({ breakdown, annualCents }: BreakdownItemProps) {
             {groupLabel(breakdown.line_group)}
           </Badge>
         </Group>
-        <FortnightlyAmount
-          cents={fortnightly}
+        <PeriodAmount
+          cents={cents}
+          period={period}
           justify="flex-end"
           style={{ width: '7rem', flexShrink: 0 }}
         />
@@ -129,7 +133,8 @@ function BreakdownRow({ breakdown, annualCents }: BreakdownItemProps) {
 
 /** One breakdown as a compact bordered card for mobile, linking to its editor. */
 function BreakdownCard({ breakdown, annualCents }: BreakdownItemProps) {
-  const fortnightly = fortnightlyCents(annualCents, 'annual')
+  const period = useViewPeriod()
+  const cents = amountIn(amountsFromAnnual(annualCents), period)
   return (
     <UnstyledButton component={Link} to={`/breakdowns/${breakdown.id}`}>
       <AppCard withBorder padding="sm">
@@ -144,7 +149,7 @@ function BreakdownCard({ breakdown, annualCents }: BreakdownItemProps) {
           </Stack>
           <Group gap="xs" wrap="nowrap" align="baseline" style={{ flexShrink: 0 }}>
             <Stack gap={0} align="flex-end">
-              <FortnightlyAmount cents={fortnightly} />
+              <PeriodAmount cents={cents} period={period} />
               <Text size="xs" c="dimmed">
                 {formatPerYear(annualCents)}
               </Text>
@@ -191,6 +196,7 @@ export function BreakdownsScreen({
         <AddButton label="Add breakdown" onClick={() => setAdding(true)} />
       )}
 
+      {breakdowns.length > 0 && <PeriodSwitch />}
       {breakdowns.length === 0 && !adding ? (
         <EmptyState>No breakdowns yet.</EmptyState>
       ) : (

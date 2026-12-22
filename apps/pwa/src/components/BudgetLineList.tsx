@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { Stack } from '@mantine/core'
-import { budgetOverview, type MemberAllowance } from '@nest/plan'
+import { amountIn, budgetOverview, type MemberAllowance } from '@nest/plan'
 import type { BudgetLine, BudgetLineInput } from '../hooks/useBudgetLines'
 import { useConfirmDelete } from '../hooks/useConfirmDelete'
 import { useInlineEditing } from '../hooks/useInlineEditing'
+import { useViewPeriod } from '../hooks/useViewPeriod'
 import { allowanceChoices, toPlanBudgetLine } from '../lib/allowances'
 import { BUDGET_GROUPS } from '../lib/budgetGroups'
 import {
@@ -75,7 +76,7 @@ type AddContext = { kind: 'item' } | { kind: 'group'; group: BudgetGroup }
 
 /**
  * The household's budget lines grouped by the five groups, each group showing a
- * fortnightly subtotal, a per-group add affordance, and inline add/edit forms.
+ * subtotal in the view period, a per-group add affordance, and inline add/edit forms.
  * A derived line (a gift line or one owned by a generic breakdown) edits inline
  * like a manual line — a generic line's name and group flow to the breakdown and
  * its funding account to the line — but its amount stays roll-up-owned, so it
@@ -103,6 +104,7 @@ export function BudgetLineList({
   onRetire,
   onChangeFrom,
 }: BudgetLineListProps) {
+  const period = useViewPeriod()
   // Account name lookup for each line's route badge and its icon.
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]))
   const allowanceNames = new Map(
@@ -297,7 +299,12 @@ export function BudgetLineList({
           return null
         }
         return (
-          <GroupSection key={group} title={label} subtotalCents={overview.groups[group]}>
+          <GroupSection
+            key={group}
+            title={label}
+            subtotalCents={amountIn(overview.groupAmounts[group], period)}
+            period={period}
+          >
             {group === 'discretionary' && !searching && discretionaryHeader}
             {!searching && groupLines.length === 0 && addingGroup !== group && (
               <EmptyState>No {label.toLowerCase()} items yet.</EmptyState>

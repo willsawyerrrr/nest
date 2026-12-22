@@ -181,4 +181,12 @@ describe('BreakdownDetail', () => {
 
     await waitFor(() => expect(onDeleteBreakdown).toHaveBeenCalledOnce())
   })
+
+  it('shows items and the total in the period picked', async () => {
+    const user = userEvent.setup()
+    renderDetail()
+    await user.click(screen.getByRole('radio', { name: 'Month' }))
+    expect(screen.getByLabelText('Breakdown monthly total')).toHaveTextContent('$10.00 / mo')
+    expect(screen.getByText('/ mo')).toBeInTheDocument()
+  })
 })

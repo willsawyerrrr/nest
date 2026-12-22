@@ -1,8 +1,10 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
+import { viewPeriod } from '../lib/viewPeriod'
 
 afterEach(cleanup)
+afterEach(viewPeriod.reset)
 
 // Node's experimental, unprovisioned `localStorage` global shadows happy-dom's,
 // leaving `window.localStorage` unusable. Back it with an in-memory Storage so

@@ -267,3 +267,22 @@ printed in it, and a context-window guard, with the server as the fallback. The
 corpus's receipts and non-receipts are frozen as
 `apps/ios/NestTests/Fixtures/deduction-corpus-parity.json`; see
 [`native-screens.md`](native-screens.md#uploads).
+
+### Group matching
+
+After an accepted read, a second on-device request matches the receipt to one of the
+member's deduction groups. Group names and payment descriptions stay on the device; a
+receipt read by the server sends them to Anthropic.
+
+The model picks a group for almost any receipt when none is only a null answer, so none is
+an option of its own (`0. No group`), and only groups the receipt points to are offered
+(`ReceiptGroupCheck`). On 27 synthetic receipts (17 written while shaping the prompt, 10
+after), one greedy run each on macOS 27.2.1:
+
+| Groups offered | Correct | Wrong group picked |
+| -- | -- | -- |
+| All of them | 19/27 | 8 |
+| Those the receipt points to | 27/27 | 0 |
+
+The set is small and hand-written, is not part of the harness, and says nothing of real
+receipts or iPhone latency.

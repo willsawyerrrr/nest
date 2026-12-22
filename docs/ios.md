@@ -436,8 +436,9 @@ a draft deduction to review.
   purging files older than seven days); the sheet's screen copies each file to a
   temporary file, queues it as a work expense on the signed-in member's receipt queue
   and only then deletes its inbox copy, so a file shared twice, or handed over twice,
-  makes one draft. The web view takes no part. A file shared while signed out stays in
-  the inbox until the member signs in. A co-member's list never takes shared files, and
+  makes one draft. Its read suggests one of that member's groups (see
+  [`native-screens.md`](native-screens.md#deductions)). The web view takes no part. A file shared
+  while signed out stays in the inbox until the member signs in. A co-member's list never takes shared files, and
   neither does any other screen (Payslips and the trade documents take none).
 
 ## Push notifications

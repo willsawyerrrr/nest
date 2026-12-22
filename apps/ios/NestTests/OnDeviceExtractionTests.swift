@@ -15,6 +15,8 @@ import Testing
         private let lock = NSLock()
         private var functions: [String] = []
         private var downloads = 0
+        private var body: Data?
+        var lastBody: Data? { lock.withLock { body } }
         var invoked: [String] { lock.withLock { functions } }
         var downloaded: Int { lock.withLock { downloads } }
         func record(_ request: URLRequest) {
@@ -22,6 +24,7 @@ import Testing
                 let path = request.url!.path
                 if path.contains("/functions/v1/") {
                     functions.append(String(path.split(separator: "/").last ?? ""))
+                    body = request.httpBody
                 } else if path.contains("/object/authenticated/") {
                     downloads += 1
                 }
@@ -167,6 +170,49 @@ import Testing
         let outcome = await service.extract(path: "h/r/a.jpg", category: .workExpense, financialYear: 2026)
         #expect(outcome == .read(DeductionExtraction()))
         #expect(calls.invoked == ["deduction-extract"])
+    }
+
+    @Test func aServerReadNamesTheMemberWhoseGroupsToConsiderExceptForADonation() async throws {
+        let calls = Calls()
+        let onDevice = OnDeviceExtraction<DeductionExtraction>(isModelReady: { false })
+        let service = DeductionsService(
+            data: data(calls, serverBody: #"{"model":"m","fields":{"group_id":"g1"}}"#),
+            onDevice: onDevice)
+        for (category, member) in [
+            (DeductionCategory.workExpense, "m1"), (.taxAgentFees, "m1"), (.donation, "m1"),
+            (.workExpense, nil),
+        ] as [(DeductionCategory, String?)] {
+            let outcome = await service.extract(
+                path: "h/r/a.jpg", category: category, financialYear: 2026, memberID: member)
+            #expect(outcome == .read(DeductionExtraction(groupID: "g1")))
+            let sent = try #require(calls.lastBody)
+            let body = try #require(JSONSerialization.jsonObject(with: sent) as? [String: Any])
+            #expect(body["memberId"] as? String == (category == .donation ? nil : member))
+            #expect(body["path"] as? String == "h/r/a.jpg")
+            #expect(body["financialYear"] as? Int == 2026)
+        }
+    }
+
+    @Test func anOnDeviceReadIsGivenTheGroupsExceptForADonation() async {
+        struct Echo: OnDeviceExtractor {
+            func extract(_ request: OnDeviceRequest) async throws -> DeductionExtraction {
+                DeductionExtraction(groupID: request.groups.first?.id)
+            }
+        }
+        let calls = Calls()
+        let service = DeductionsService(
+            data: data(calls),
+            onDevice: OnDeviceExtraction(
+                extractors: [Echo()], isModelReady: { true }, isEnabled: { true }))
+        for (category, expected) in [(DeductionCategory.workExpense, "g1"), (.donation, nil)]
+            as [(DeductionCategory, String?)]
+        {
+            let outcome = await service.extract(
+                path: "h/r/a.jpg", category: category, financialYear: 2026, memberID: "m1",
+                groups: [ReceiptGroup(id: "g1", name: "Trip")])
+            #expect(outcome == .read(DeductionExtraction(groupID: expected)))
+        }
+        #expect(calls.invoked.isEmpty)
     }
 
     @Test func tradeDocumentsAlwaysReadOnTheServer() async {

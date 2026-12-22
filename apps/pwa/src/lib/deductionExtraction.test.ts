@@ -31,6 +31,15 @@ describe('readExtraction', () => {
     })
   })
 
+  it('keeps a matched group apart from the fields, and drops an ill-typed one', () => {
+    expect(readExtraction(body({ fields: { group_id: 'g1' } }))).toEqual({
+      model: 'claude-haiku-4-5-20251001',
+      fields: {},
+      groupId: 'g1',
+    })
+    expect(readExtraction(body({ fields: { group_id: null } }))).not.toHaveProperty('groupId')
+  })
+
   it('leaves a negative amount blank rather than pre-filling it', () => {
     // A receipt printing a refund as a negative parses that way, which the
     // column's own `>= 0` check would reject at save. The sign is not guessed

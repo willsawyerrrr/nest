@@ -19,7 +19,8 @@ enum ReceiptReadError: Error, Equatable, Sendable {
 /// Reads a deduction receipt on-device: the text comes from the PDF's text layer or Vision
 /// OCR, the system language model reports each field as printed, and `ReceiptReading`
 /// converts it as the server does. Only a reading every value of which is found in the
-/// document is returned; any doubt throws, leaving the receipt to the server.
+/// document is returned; any doubt throws, leaving the receipt to the server. An accepted
+/// reading is then matched to one of the request's groups.
 struct DeductionReceiptExtractor: OnDeviceExtractor {
     /// OCR below this mean confidence is not trusted.
     static let minimumConfidence = 0.6
@@ -27,6 +28,10 @@ struct DeductionReceiptExtractor: OnDeviceExtractor {
     var readText: @Sendable (Data) async throws -> DocumentText.Reading = { try await DocumentText.read($0) }
     var generate: @Sendable (ReceiptPrompt) async throws -> RawReceiptFields = { prompt in
         try await OnDeviceReceiptModel.read(prompt)
+    }
+    /// The number of the group chosen, or 0 for none.
+    var chooseGroup: @Sendable (ReceiptGroupPrompt) async throws -> Int = { prompt in
+        try await OnDeviceReceiptModel.chooseGroup(prompt)
     }
 
     /// The receipt's fields, or a thrown error that leaves the document to the server: the
@@ -41,7 +46,28 @@ struct DeductionReceiptExtractor: OnDeviceExtractor {
         guard raw.isReceipt else { throw ReceiptReadError.notReceiptClaimed }
         let doubts = ReceiptCheck.doubts(raw, in: text.text, financialYear: request.financialYear)
         guard doubts.isEmpty else { throw ReceiptReadError.doubtful(reasons: doubts) }
-        return raw.reading(financialYear: request.financialYear).extraction
+        var extraction = raw.reading(financialYear: request.financialYear).extraction
+        extraction.groupID = await groupID(for: extraction, document: text.text, request: request)
+        return extraction
+    }
+
+    /// The group the receipt clearly belongs to. No plausible group, a donation, a number not
+    /// offered and any failure all give nil, leaving the reading as it is.
+    private func groupID(
+        for extraction: DeductionExtraction, document: String, request: OnDeviceRequest
+    ) async -> String? {
+        guard request.category != .donation else { return nil }
+        let groups = ReceiptGroupCheck.plausible(
+            request.groups, merchant: extraction.description, document: document)
+        guard !groups.isEmpty else { return nil }
+        do {
+            let number = try await chooseGroup(
+                ReceiptGroupPrompt(extraction: extraction, document: document, groups: groups))
+            return (1...groups.count).contains(number) ? groups[number - 1].id : nil
+        } catch {
+            Log.app.failure("On-device group match failed", error)
+            return nil
+        }
     }
 }
 
@@ -64,6 +90,19 @@ enum OnDeviceReceiptModel {
             description: generated.description, deductionDate: generated.deductionDate,
             amount: generated.amount)
     }
+
+    /// Asks the system model which group a receipt belongs to. Throws when it is not ready,
+    /// the prompt does not fit its context window, or generation fails.
+    static func chooseGroup(_ prompt: ReceiptGroupPrompt) async throws -> Int {
+        let model = SystemLanguageModel.default
+        guard case .available = model.availability else { throw ReceiptReadError.modelUnavailable }
+        guard prompt.fits(contextSize: model.contextSize) else { throw ReceiptReadError.tooLong }
+        let session = LanguageModelSession(model: model, instructions: prompt.instructions)
+        return try await session.respond(
+            to: prompt.request, generating: GeneratedGroupChoice.self,
+            options: GenerationOptions(samplingMode: .greedy)
+        ).content.option
+    }
 }
 
 /// The structure the model fills in; every field is nullable so a receipt that does
@@ -80,4 +119,10 @@ private struct GeneratedReceipt {
     var deductionDate: String?
     @Guide(description: "The total amount paid, as printed. Null when the receipt does not show it.")
     var amount: String?
+}
+
+@Generable
+private struct GeneratedGroupChoice {
+    @Guide(description: "The number of the option that applies.")
+    var option: Int
 }

@@ -428,6 +428,15 @@ engine reports (`financialYearOptions`), opening on the household's current one.
   and date the member has not typed (`DeductionFormState.prefill`), and every failure
   reads as its own note without blocking the save. Several receipts go to the bulk
   review instead. A deduction saves through `create_deduction_with_receipt`.
+- **Suggested group.** A read also looks for the one of the member's standard groups the
+  receipt clearly belongs to, and the form preselects it in the Group picker for the member
+  to confirm, in the single form and the bulk review alike (`DeductionExtraction.groupID`).
+  No clear match selects none, and no group is ever created. A group the member picked, None
+  included, is never replaced; a replacement receipt with no match clears only a suggested
+  one. A donation, and a payment added from within a group, takes no suggestion. A server
+  read sends `memberId`, and the function sends that member's group names and recent payment
+  descriptions and dates to Anthropic with the receipt; an on-device read matches on the
+  device from the rows already loaded (see [Uploads](#uploads)).
 - **Bases.** A work expense is a dollar amount (apportioned by a work-use percentage), a
   distance (cents per kilometre, with the ATO cap warning) or hours worked from home
   (fixed rate). The figures come from the engine's `deductionFigures`; a donation or tax
@@ -439,8 +448,8 @@ engine reports (`financialYearOptions`), opening on the household's current one.
   amount and local date, in that date's financial year
   (`DeductionsPresentation.financialYear(ofISODate:)`). The member picks the category,
   basis and work use as usual and can still attach a receipt; a receipt read never
-  overwrites the transaction's figures. The save sends `transaction_id` in the
-  `create_deduction_with_receipt` payload (`DeductionWrite.transactionID`, create only).
+  overwrites the transaction's figures, but can suggest a group. The save sends
+  `transaction_id` in the `create_deduction_with_receipt` payload (`DeductionWrite.transactionID`, create only).
   A deduction with a `transaction_id` shows a `From <description> · <date>` link beneath
   its row, opening that transaction in review; the transactions are read by id after the
   deductions load (`DeductionsContent.sourceTransactions`) and a transaction the member
@@ -852,7 +861,14 @@ the id the form minted, so a retry rewrites the same slip.
   reliably decline other documents; an amount was read; the description, amount and date
   are each found in the text (a converted date in the order printed); nothing came back
   unconvertible or negative. The model claiming a document is not a receipt is not taken
-  as a verdict. Any refusal or error leaves the receipt to `deduction-extract`. Parity
+  as a verdict. Any refusal or error leaves the receipt to `deduction-extract`. An accepted
+  reading is then matched to one of the member's standard groups (`ReceiptGroup`: name and
+  the five latest payments with distinct descriptions). `ReceiptGroupCheck` keeps the groups
+  the receipt points to: a payment naming its merchant, or a group name sharing a telling
+  word with its text. With any left, a second short request (`ReceiptGroupPrompt`) asks the
+  model for a group's number or 0 for none. It is separate from the read so that groups
+  leave the read's prompt and result unchanged: a prompt too long for the context window, an
+  unknown number or a failure means no group, never a refusal. Parity
   with the server is held by `deduction-receipt-parity.json` (run through `fields.ts` by
   `fields_parity_test.ts` and through the port by `ReceiptFieldsParityTests`) and
   `deduction-corpus-parity.json` (the eval corpus's synthetic receipts and non-receipts;

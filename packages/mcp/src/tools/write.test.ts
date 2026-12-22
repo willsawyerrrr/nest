@@ -99,6 +99,7 @@ describe('createDeductionFromDocument', () => {
           path: 'h-1/uuid-1/uuid-2-Receipt_1.pdf',
           category: 'work_expense',
           financialYear: 2027,
+          memberId: 'm-self',
         },
       },
     ])
@@ -115,6 +116,7 @@ describe('createDeductionFromDocument', () => {
             deduction_date: '2026-08-14',
             financial_year: 2027,
             category: 'work_expense',
+            group_id: null,
           },
           p_receipt_path: 'h-1/uuid-1/uuid-2-Receipt_1.pdf',
         },
@@ -176,6 +178,59 @@ describe('createDeductionFromDocument', () => {
     })
     await createDeductionFromDocument(ctx, { ...base, financial_year: 2025 })
     expect(state.invocations[0]?.body).toMatchObject({ financialYear: 2025 })
+  })
+
+  describe('with a matched group', () => {
+    const groupId = '3f0c2f5e-6a3b-4a53-9d3e-0a4f6f1b2c3d'
+    const group = {
+      id: groupId,
+      household_id: 'h-1',
+      member_id: 'm-self',
+      financial_year: 2027,
+      kind: 'standard',
+      name: 'Laptop costs',
+    }
+    const setup = (row: Record<string, unknown> | null, group_id: unknown = groupId) =>
+      fakeContext({
+        tables: { members, deduction_group: row === null ? [] : [row] },
+        files: { '/tmp/Receipt 1.pdf': pdf },
+        invoke: { data: { model: 'm', fields: { ...read.data.fields, group_id } } },
+      })
+    const savedGroup = (state: ReturnType<typeof setup>['state']) =>
+      (state.rpcCalls[0]!.args.p_deduction as Record<string, unknown>).group_id
+
+    it('files the deduction in it and reports it', async () => {
+      const { ctx, state } = setup(group)
+      const result = await createDeductionFromDocument(ctx, base)
+      expect(savedGroup(state)).toBe(groupId)
+      expect(result).toMatchObject({ group_id: groupId, group: 'Laptop costs' })
+      expect(result.note).toContain('group was also chosen by AI')
+    })
+
+    it('drops it when the date falls in another year than the one read for', async () => {
+      const { ctx, state } = setup({ ...group, financial_year: 2026 })
+      const result = await createDeductionFromDocument(ctx, { ...base, financial_year: 2026 })
+      expect(state.invocations[0]?.body).toMatchObject({ financialYear: 2026 })
+      expect(savedGroup(state)).toBeNull()
+      expect(result).toMatchObject({ financial_year: 2027, group_id: null, group: null })
+      expect(result.note).not.toContain('group')
+    })
+
+    it.each([
+      ['another member', { ...group, member_id: 'm-other' }],
+      ['the automatic donations group', { ...group, kind: 'donations' }],
+      ['a group since deleted', null],
+    ])('drops %s', async (_, row) => {
+      const { ctx, state } = setup(row)
+      await createDeductionFromDocument(ctx, base)
+      expect(savedGroup(state)).toBeNull()
+    })
+
+    it('ignores a malformed one without failing the read', async () => {
+      const { ctx, state } = setup(group, 'G1')
+      await createDeductionFromDocument(ctx, base)
+      expect(savedGroup(state)).toBeNull()
+    })
   })
 
   it('stores a file type the model cannot read as an opaque download and needs details', async () => {

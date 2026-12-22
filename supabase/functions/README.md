@@ -56,7 +56,7 @@ tested the same way, verifying the signature against the generated key's
 public half. On the same
 pattern, `_shared/money.ts` holds the cents/date conversion shared by both
 document-reading functions, `payslip-extract/{fields,extract}.ts` and
-`deduction-extract/{fields,extract}.ts` (and `trade-extract/{fields,extract}.ts`) hold their own field shaping and
+`deduction-extract/{fields,extract,groups}.ts` (and `trade-extract/{fields,extract}.ts`) hold their own field shaping and
 extraction flow, and each function's `model.ts` takes an injectable `fetch` the
 same way `UpClient` does, so the Anthropic request is asserted against a stub.
 `_shared/redbark.ts`'s `RedbarkClient` takes the same injectable `fetch`;
@@ -408,7 +408,8 @@ It **never writes a deduction anywhere** — same reasoning as payslip extractio
 and shares its money/date conversion (`_shared/money.ts`) and its Vault-held API
 key (`anthropic_api_key`).
 
-- **Request** — `POST { "path": "<household_id>/<deduction_id>/…" }`, the object
+- **Request** — `POST { "path": "<household_id>/<deduction_id>/…", "category",
+  "financialYear", "memberId"? }`, the object
   path of a file the client has *already* uploaded to the private `receipts`
   bucket (Storage has no foreign key, so the upload can happen before the
   deduction row exists — see [`../../CLAUDE.md`](../../CLAUDE.md)'s Tax
@@ -419,6 +420,15 @@ key (`anthropic_api_key`).
   model as `payslip-extract` converts its dates), and `amount` (the printed TOTAL,
   never a subtotal or a single line item, reported as literal text and converted
   to cents in `_shared/money.ts`, never by the model).
+- **Group** — given a `memberId`, and unless the category is `donation`,
+  `groups.ts` loads that member's `standard` groups for the year, filtered by the
+  caller's own household since the service role bypasses RLS. Each group's name and
+  its latest payments' descriptions and dates (up to eight distinct descriptions)
+  are **sent to Anthropic with the receipt**, as delimited data under short labels,
+  and the tool gains a nullable `group` limited to those labels. The label maps back
+  to an id in TypeScript and is returned as `fields.group_id`, which is absent when
+  no group clearly fits. A failed lookup is logged and the receipt read without a
+  suggestion; with no groups the prompt and tool say nothing about them.
 - **Response** — `{ model, fields, text, missing, unreadable }`, the same shape as
   `payslip-extract`'s: `fields.description` is the read text directly (no
   conversion applies to it), `fields.deduction_date` and `fields.amount_cents`

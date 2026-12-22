@@ -162,6 +162,31 @@ describe('useDeductionReceipts', () => {
     })
   })
 
+  it('sends the member whose groups the read may suggest', async () => {
+    invoke.mockResolvedValue({
+      data: { model: 'm', fields: { group_id: 'g1' } },
+      error: null,
+      response: undefined,
+    })
+    const { result } = renderHook(() => useDeductionReceipts(2027), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.receipts).not.toBeNull())
+
+    const outcome = await result.current.extract('h1/d2/r.pdf', 'work_expense', 'm1')
+
+    expect(invoke).toHaveBeenCalledWith('deduction-extract', {
+      body: {
+        path: 'h1/d2/r.pdf',
+        category: 'work_expense',
+        financialYear: 2027,
+        memberId: 'm1',
+      },
+    })
+    expect(outcome).toEqual({
+      status: 'read',
+      extraction: { model: 'm', fields: {}, groupId: 'g1' },
+    })
+  })
+
   it('reads a non-2xx reply from deduction-extract into a failure state', async () => {
     invoke.mockResolvedValue({
       data: null,

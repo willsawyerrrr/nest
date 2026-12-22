@@ -228,7 +228,8 @@ private struct MemberSection: View {
                 state: DeductionFormState(
                     memberID: member.member.id, financialYear: content.financialYear,
                     openedFrom: entry.group, groups: groups),
-                attachment: ReceiptAttachment(handlers: model.attachmentHandlers),
+                attachment: ReceiptAttachment(
+                    handlers: model.attachmentHandlers(suggestingFor: nil)),
                 addLabel: "payment", figures: ScreenEngine.figures,
                 onSubmit: { try await model.create($0); addingPaymentIn = nil },
                 onCancel: { addingPaymentIn = nil })
@@ -255,7 +256,8 @@ private struct MemberSection: View {
                         state: DeductionFormState(
                             memberID: member.member.id, financialYear: content.financialYear,
                             groups: groups, transaction: draft),
-                        attachment: ReceiptAttachment(handlers: model.attachmentHandlers),
+                        attachment: ReceiptAttachment(
+                            handlers: model.attachmentHandlers(suggestingFor: member.member.id)),
                         figures: ScreenEngine.figures,
                         onSubmit: { try await model.create($0); draftClosed = true },
                         onCancel: { draftClosed = true })
@@ -264,7 +266,8 @@ private struct MemberSection: View {
                         state: DeductionFormState(
                             memberID: member.member.id, financialYear: content.financialYear,
                             groups: groups),
-                        attachment: ReceiptAttachment(handlers: model.attachmentHandlers),
+                        attachment: ReceiptAttachment(
+                            handlers: model.attachmentHandlers(suggestingFor: member.member.id)),
                         onAddFiles: { files, category in
                             model.addReceipts(files, memberID: member.member.id, category: category)
                         },

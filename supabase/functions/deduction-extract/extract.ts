@@ -27,9 +27,16 @@
  * that year's 1 July – 30 June window rather than whatever year the model
  * would otherwise default to. Unlike `category`, there is no sensible default
  * for a missing or malformed financial year, so the request is rejected.
+ *
+ * It may carry the `memberId` the deduction is for. The model is then also shown
+ * that member's standard groups for the year, looked up within the caller's own
+ * household, and the response names the one the receipt clearly belongs to, as
+ * `fields.group_id`. The suggestion is best effort: no member, no groups, no
+ * clear match, or a failed lookup leaves `group_id` out and the read unaffected.
  */
 
 import { type DeductionExtraction, toExtraction } from './fields.ts'
+import type { CandidateGroup, GroupScope } from './groups.ts'
 import {
   DEDUCTION_MODEL,
   type DeductionCategory,
@@ -38,6 +45,7 @@ import {
   type ReceiptFile,
   resolveMediaType,
 } from './model.ts'
+import { log } from '../_shared/telemetry.ts'
 
 /** Every `deduction.category` extraction knows how to expect a document for. */
 const DEDUCTION_CATEGORIES: readonly DeductionCategory[] = [
@@ -63,6 +71,13 @@ export function normaliseCategory(raw: unknown): DeductionCategory {
 /** Reads a raw financial year, or null when it is not a whole number. */
 export function normaliseFinancialYear(raw: unknown): number | null {
   return typeof raw === 'number' && Number.isInteger(raw) ? raw : null
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Reads a raw member id, or null when it is not a uuid. */
+export function normaliseMemberId(raw: unknown): string | null {
+  return typeof raw === 'string' && UUID.test(raw) ? raw : null
 }
 
 /** The private bucket the client uploads receipt files to. */
@@ -98,21 +113,26 @@ export interface ExtractDeps {
   apiKey: () => Promise<string | null>
   /** Downloads the object, or null when it is not in the bucket. */
   downloadObject: (path: string) => Promise<DownloadedObject | null>
+  /** Loads the member's groups the receipt might belong to. */
+  loadGroups: (scope: GroupScope) => Promise<CandidateGroup[]>
   /**
    * Sends the file to the model, primed for the expected category of document and
    * for the financial year the deduction is being added to (so a yearless date
-   * resolves within it).
+   * resolves within it), with the groups the receipt might belong to.
    */
   extract: (
     file: ReceiptFile,
     apiKey: string,
     category: DeductionCategory,
     financialYear: number,
+    groups: CandidateGroup[],
   ) => Promise<ModelResult>
 }
 
 /** The successful response body. */
 export interface ExtractionBody extends DeductionExtraction {
+  /** The fields read, with the matched group's id when there is one. */
+  fields: DeductionExtraction['fields'] & { group_id?: string }
   /** The pinned model that read the receipt, so a stale client can tell. */
   model: string
 }
@@ -135,11 +155,31 @@ export function householdSegment(path: string): string {
   return path.split('/')[0]
 }
 
+/**
+ * The groups to offer the model: none for a donation, which the database files
+ * itself, or without a member. A failed lookup is logged and offers none.
+ */
+async function candidateGroups(
+  category: DeductionCategory,
+  scope: { householdId: string; memberId: string | null; financialYear: number },
+  loadGroups: ExtractDeps['loadGroups'],
+): Promise<CandidateGroup[]> {
+  const { memberId } = scope
+  if (category === 'donation' || memberId === null) return []
+  try {
+    return await loadGroups({ ...scope, memberId })
+  } catch (error) {
+    log.error('Loading deduction groups failed:', error)
+    return []
+  }
+}
+
 export async function runExtract(
   rawPath: unknown,
   rawCategory: unknown,
   rawFinancialYear: unknown,
   deps: ExtractDeps,
+  rawMemberId?: unknown,
 ): Promise<FlowResult> {
   const path = normalisePath(rawPath)
   const category = normaliseCategory(rawCategory)
@@ -177,7 +217,18 @@ export async function runExtract(
     }
   }
 
-  const object = await deps.downloadObject(path)
+  const [object, groups] = await Promise.all([
+    deps.downloadObject(path),
+    candidateGroups(
+      category,
+      {
+        householdId: household.householdId,
+        memberId: normaliseMemberId(rawMemberId),
+        financialYear,
+      },
+      deps.loadGroups,
+    ),
+  ])
   if (!object) {
     return { status: 404, body: { error: 'That receipt file could not be found.' } }
   }
@@ -213,6 +264,7 @@ export async function runExtract(
     apiKey,
     category,
     financialYear,
+    groups,
   )
   if (!result.ok) return modelFailure(result)
 
@@ -227,7 +279,15 @@ export async function runExtract(
     }
   }
 
-  const body: ExtractionBody = { model: DEDUCTION_MODEL, ...toExtraction(result.fields) }
+  const extraction = toExtraction(result.fields)
+  const body: ExtractionBody = {
+    model: DEDUCTION_MODEL,
+    ...extraction,
+    fields: {
+      ...extraction.fields,
+      ...(result.groupId !== undefined && { group_id: result.groupId }),
+    },
+  }
   return { status: 200, body }
 }
 

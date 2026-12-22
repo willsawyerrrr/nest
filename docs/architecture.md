@@ -60,7 +60,10 @@ Clients talk to the database in the way that fits each job:
   cents in TypeScript, and **writes no figure** — the member confirms the
   pre-filled form and their own save is what persists; `deduction-extract`
   shares its money/date conversion with `payslip-extract` via
-  `_shared/money.ts`). The Up functions hold Up
+  `_shared/money.ts`, and also suggests which of the member's existing deduction
+  groups the receipt clearly belongs to, for which their group names and those
+  groups' payment descriptions and dates are sent to Anthropic with the receipt).
+  The Up functions hold Up
   tokens server-side (via Vault); the Redbark functions share one
   platform-wide `REDBARK_API_KEY` (an edge function secret, not Vault —
   see *Redbark API* below); `changelog` holds a GitHub PAT server-side; the

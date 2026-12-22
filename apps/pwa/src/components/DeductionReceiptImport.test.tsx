@@ -27,7 +27,7 @@ function Harness({
   category: DeductionCategory
   onCreate: (submission: DeductionSubmission) => Promise<void>
 }) {
-  const queue = useDeductionReceiptQueue(attachments)
+  const queue = useDeductionReceiptQueue(attachments, member.id)
   return (
     <>
       <input
@@ -75,7 +75,7 @@ describe('DeductionReceiptImport', () => {
     await user.upload(screen.getByLabelText(PICKER), [receipt('a.pdf'), receipt('b.pdf')])
 
     await waitFor(() => expect(screen.getAllByLabelText('Description')).toHaveLength(2))
-    expect(read).toHaveBeenCalledWith(expect.stringMatching(/a\.pdf$/), 'donation')
+    expect(read).toHaveBeenCalledWith(expect.stringMatching(/a\.pdf$/), 'donation', 'm1')
     const first = screen.getByLabelText('a.pdf')
     expect(within(first).getByLabelText('Description')).toHaveValue('Monitor')
     expect(within(first).getByLabelText('Amount')).toHaveValue('$450.00')

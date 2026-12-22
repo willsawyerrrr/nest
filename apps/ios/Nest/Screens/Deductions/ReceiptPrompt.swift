@@ -47,9 +47,12 @@ struct ReceiptPrompt: Equatable, Sendable {
 
     /// Whether the prompt, with room for the answer, fits a model's context window.
     func fits(contextSize: Int) -> Bool {
-        let characters = Double(instructions.count + document.count)
-        return Int((characters / Self.charactersPerToken).rounded(.up)) + Self.reservedTokens
-            <= contextSize
+        Self.fits(characters: instructions.count + document.count, contextSize: contextSize)
+    }
+
+    /// Whether a prompt of `characters`, with room for the answer, fits a context window.
+    static func fits(characters: Int, contextSize: Int) -> Bool {
+        Int((Double(characters) / charactersPerToken).rounded(.up)) + reservedTokens <= contextSize
     }
 
     private static func kind(_ category: DeductionCategory) -> (documentKind: String, descriptionGuidance: String) {

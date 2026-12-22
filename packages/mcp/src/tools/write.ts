@@ -98,6 +98,8 @@ const extractionBody = z.object({
       description: shown(z.string()),
       deduction_date: shown(isoDateSchema),
       amount_cents: shown(centsSchema),
+      // Only a suggestion, so a malformed one is dropped rather than failing the read.
+      group_id: z.uuid().optional().catch(undefined),
     })
     .partial()
     .default({}),
@@ -138,9 +140,10 @@ async function extractFields(
   path: string,
   category: DeductionCategory,
   financialYear: number,
+  memberId: string,
 ): Promise<ExtractedFields> {
   const { data, error } = await ctx.supabase.functions.invoke<unknown>('deduction-extract', {
-    body: { path, category, financialYear },
+    body: { path, category, financialYear, memberId },
   })
   if (error) {
     const response = (error as { context?: unknown }).context
@@ -152,6 +155,30 @@ async function extractFields(
     throw extractionError('extraction_failed')
   }
   return parsed.data.fields
+}
+
+/**
+ * The group a read matched, or null unless the deduction can be filed in it: a
+ * group holds one member's payments for one financial year, and the deduction's
+ * year comes from its date rather than the year the document was read for.
+ */
+async function matchedGroup(
+  ctx: NestContext,
+  groupId: string | undefined,
+  memberId: string,
+  financialYear: number,
+): Promise<{ id: string; name: string } | null> {
+  if (groupId === undefined) return null
+  const { data } = await ctx.supabase
+    .from('deduction_group')
+    .select('id, name')
+    .eq('id', groupId)
+    .eq('household_id', ctx.householdId)
+    .eq('member_id', memberId)
+    .eq('financial_year', financialYear)
+    .eq('kind', 'standard')
+    .maybeSingle()
+  return data as { id: string; name: string } | null
 }
 
 /** Deletes an uploaded object no deduction references. Best effort, never surfaced. */
@@ -202,7 +229,9 @@ export async function createDeductionFromContent(
  * id, read through `deduction-extract` to fill the details the caller did not
  * state, and written with its receipt in one transaction by
  * `create_deduction_with_receipt`. Caller-supplied values always win over
- * extracted ones. A failure after the upload deletes the stored file.
+ * extracted ones. A read also files the deduction in the member's existing group
+ * the document clearly belongs to, if any. A failure after the upload deletes the
+ * stored file.
  */
 async function createDeductionFromBytes(
   ctx: NestContext,
@@ -238,7 +267,7 @@ async function createDeductionFromBytes(
         input.deduction_date !== undefined
           ? financialYearForDate(new Date(`${input.deduction_date}T00:00:00Z`))
           : (input.financial_year ?? (await householdFinancialYear(ctx)))
-      extracted = await extractFields(ctx, objectPath, input.category, hintYear)
+      extracted = await extractFields(ctx, objectPath, input.category, hintYear, member.id)
     }
 
     const description = stated.description ?? extracted.description
@@ -257,6 +286,7 @@ async function createDeductionFromBytes(
     }
 
     const financialYear = financialYearForDate(new Date(`${deductionDate}T00:00:00Z`))
+    const group = await matchedGroup(ctx, extracted.group_id, member.id, financialYear)
     const { error } = await ctx.supabase.rpc('create_deduction_with_receipt', {
       p_deduction: {
         id: deductionId,
@@ -267,6 +297,7 @@ async function createDeductionFromBytes(
         deduction_date: deductionDate,
         financial_year: financialYear,
         category: input.category,
+        group_id: group?.id ?? null,
       },
       p_receipt_path: objectPath,
     })
@@ -285,10 +316,12 @@ async function createDeductionFromBytes(
       amount_cents: amountCents,
       deduction_date: deductionDate,
       financial_year: financialYear,
+      group_id: group?.id ?? null,
+      group: group?.name ?? null,
       fields_read_from_document: fromDocument,
       note:
         fromDocument.length > 0
-          ? 'Fields read from the document were extracted by AI; check them against it.'
+          ? `Fields read from the document were extracted by AI; check them against it.${group ? ' The group was also chosen by AI; change it with update_deduction.' : ''}`
           : null,
     }
   } catch (error) {

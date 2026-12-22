@@ -164,16 +164,22 @@ struct DeductionsService: Sendable {
         let path: String
         let category: DeductionCategory
         let financialYear: Int
+        let memberId: String?
     }
 
-    /// Reads a stored receipt through `deduction-extract`, primed for the category's
-    /// expected kind of document.
-    func extract(path: String, category: DeductionCategory, financialYear: Int) async
-        -> DeductionExtractionOutcome
-    {
+    /// Reads a stored receipt on this device or through `deduction-extract`, primed for the
+    /// category's expected kind of document. The read also looks for the group the receipt
+    /// belongs to: on this device among `groups`, on the server among `memberID`'s. A
+    /// donation is matched to none.
+    func extract(
+        path: String, category: DeductionCategory, financialYear: Int, memberID: String? = nil,
+        groups: [ReceiptGroup] = []
+    ) async -> DeductionExtractionOutcome {
         let api = data.api
+        let matches = category != .donation
         let local = await onDevice.read(
-            path: path, financialYear: financialYear, category: category
+            path: path, financialYear: financialYear, category: category,
+            groups: matches ? groups : []
         ) {
             try await api.download(bucket: Self.bucket, path: path)
         }
@@ -182,7 +188,9 @@ struct DeductionsService: Sendable {
         do {
             response = try await data.api.invokeRaw(
                 "deduction-extract",
-                body: ExtractBody(path: path, category: category, financialYear: financialYear))
+                body: ExtractBody(
+                    path: path, category: category, financialYear: financialYear,
+                    memberId: matches ? memberID : nil))
         } catch {
             return DeductionExtractor.readFailure(nil)
         }

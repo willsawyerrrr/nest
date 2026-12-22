@@ -27,6 +27,8 @@ export type ExtractedField = (typeof EXTRACTED_FIELDS)[number]
 export interface DeductionExtraction {
   model: string
   fields: Partial<Record<ExtractedField, string | number | null>>
+  /** The member's existing group the receipt clearly belongs to, when one was matched. */
+  groupId?: string
 }
 
 /**
@@ -106,7 +108,11 @@ export function readExtraction(body: unknown): DeductionExtraction | null {
     fields.amount_cents = raw.amount_cents
   }
 
-  return { model: body.model, fields }
+  return {
+    model: body.model,
+    fields,
+    ...(typeof raw.group_id === 'string' && { groupId: raw.group_id }),
+  }
 }
 
 /**

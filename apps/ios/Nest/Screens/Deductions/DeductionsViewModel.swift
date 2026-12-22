@@ -43,17 +43,25 @@ final class DeductionCategoryLedger: @unchecked Sendable {
     }
 }
 
-/// Where the queue's handlers find the household and year they work in.
+/// Where the queue's handlers find the household, year and groups they work in.
 final class DeductionsContext: @unchecked Sendable {
     private let lock = NSLock()
     private var household: String?
     private var year = 0
+    private var rows = DeductionsRows()
 
-    func set(household: String?, financialYear: Int) {
+    func set(household: String?, financialYear: Int, rows: DeductionsRows) {
         lock.withLock {
             self.household = household ?? self.household
             year = financialYear
+            self.rows = rows
         }
+    }
+
+    /// The groups a receipt added for `memberID` may belong to; none without a member.
+    func groups(for memberID: String?) -> [ReceiptGroup] {
+        guard let memberID else { return [] }
+        return ReceiptGroup.candidates(in: lock.withLock { rows }, memberID: memberID)
     }
 
     var snapshot: (household: String?, financialYear: Int) { lock.withLock { (household, year) } }
@@ -119,7 +127,7 @@ final class DeductionsViewModel {
         do {
             for try await snapshot in stream {
                 let household = snapshot.rows.members.first?.householdId
-                context.set(household: household, financialYear: year)
+                context.set(household: household, financialYear: year, rows: snapshot.rows)
                 let sourceRows = await sourceTransactions(for: snapshot.rows.deductions)
                 state = .loaded(
                     DeductionsContent(
@@ -237,8 +245,9 @@ final class DeductionsViewModel {
 
     // MARK: Receipts
 
-    /// The handlers a single add form's attachment calls into.
-    var attachmentHandlers: ReceiptAttachment.Handlers {
+    /// The handlers a single add form's attachment calls into. A read suggests one of
+    /// `memberID`'s groups; pass nil where the form's group is already settled.
+    func attachmentHandlers(suggestingFor memberID: String?) -> ReceiptAttachment.Handlers {
         let service = service
         let context = context
         return ReceiptAttachment.Handlers(
@@ -250,7 +259,8 @@ final class DeductionsViewModel {
             discard: { await service.discard(path: $0) },
             read: { path, category in
                 await service.extract(
-                    path: path, category: category, financialYear: context.snapshot.financialYear)
+                    path: path, category: category, financialYear: context.snapshot.financialYear,
+                    memberID: memberID, groups: context.groups(for: memberID))
             })
     }
 
@@ -271,7 +281,8 @@ final class DeductionsViewModel {
                 DeductionExtractor.readResult(
                     await service.extract(
                         path: path, category: ledger.category(forPath: path),
-                        financialYear: context.snapshot.financialYear))
+                        financialYear: context.snapshot.financialYear,
+                        memberID: memberID, groups: context.groups(for: memberID)))
             },
             blank: { DeductionDraft(extraction: nil) },
             unsupportedMessage: DeductionExtractor.unsupportedMessage)

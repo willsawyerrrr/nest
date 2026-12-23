@@ -11,7 +11,38 @@ import type { PlanPeriod } from './amounts.ts'
 import { MS_PER_DAY } from './constants.ts'
 import type { Frequency } from './index.ts'
 import { addMonths, isoDateMs, type PayPeriod } from './payPeriod.ts'
-import { payCycleAnchor, type PayCycleInflow } from './spendFortnight.ts'
+
+/**
+ * The pay cycle's anchor where the household has confirmed no payday: the epoch
+ * the calendar feed steps an unanchored cadence from.
+ */
+export const PAY_CYCLE_EPOCH = '2020-07-01'
+
+/** The inflow fields that place the household's pay cycle. */
+export interface PayCycleInflow {
+  readonly type: string
+  readonly paid_on?: string | null
+  readonly pay_anchor_date?: string | null
+}
+
+/**
+ * The date a pay cycle with no payday of its own steps from: the earliest
+ * confirmed payday (`pay_anchor_date`) among the household's recurring salary
+ * and wage inflows, so a period opens on a payday; {@link PAY_CYCLE_EPOCH} where
+ * none is confirmed. A field left out reads as null.
+ */
+export function payCycleAnchor(inflows: readonly PayCycleInflow[]): string {
+  const anchors = inflows
+    .filter(
+      (inflow) =>
+        (inflow.type === 'salary' || inflow.type === 'wage') &&
+        inflow.paid_on == null &&
+        inflow.pay_anchor_date != null,
+    )
+    .map((inflow) => inflow.pay_anchor_date as string)
+    .sort()
+  return anchors[0] ?? PAY_CYCLE_EPOCH
+}
 
 /** One row of the household's pay cycle history, in force from `valid_from` until the next. */
 export interface PayCycle {

@@ -42,11 +42,8 @@ export type { AllowanceSummary, MemberAllowance } from './allowance.ts'
 export { budgetOverview } from './budgetOverview.ts'
 export type { BudgetOverview } from './budgetOverview.ts'
 
-export { PAY_CYCLE_EPOCH, payCycleAnchor, spendFortnight } from './spendFortnight.ts'
-export type { PayCycleInflow } from './spendFortnight.ts'
-
-export { payCycleOffer, payCyclePeriod } from './payCycle.ts'
-export type { PayCadenceInflow, PayCycle, PayCyclePeriod } from './payCycle.ts'
+export { PAY_CYCLE_EPOCH, payCycleAnchor, payCycleOffer, payCyclePeriod } from './payCycle.ts'
+export type { PayCadenceInflow, PayCycle, PayCycleInflow, PayCyclePeriod } from './payCycle.ts'
 
 export { isActiveOn, isTemporaryActive, summarise } from './summary.ts'
 export type { BudgetSummary, EffectiveWindow, GroupSummary, SummaryInput } from './summary.ts'

@@ -19,22 +19,23 @@ const FORTNIGHT_DAYS = 14
 /** The inflow fields that place the household's pay cycle. */
 export interface PayCycleInflow {
   readonly type: string
-  readonly paid_on: string | null
-  readonly pay_anchor_date: string | null
+  readonly paid_on?: string | null
+  readonly pay_anchor_date?: string | null
 }
 
 /**
  * The date the household's fortnights step from: the earliest confirmed payday
  * (`pay_anchor_date`) among its recurring salary and wage inflows, so a
  * fortnight opens on a payday; {@link PAY_CYCLE_EPOCH} where none is confirmed.
+ * A field left out reads as null.
  */
 export function payCycleAnchor(inflows: readonly PayCycleInflow[]): string {
   const anchors = inflows
     .filter(
       (inflow) =>
         (inflow.type === 'salary' || inflow.type === 'wage') &&
-        inflow.paid_on === null &&
-        inflow.pay_anchor_date !== null,
+        inflow.paid_on == null &&
+        inflow.pay_anchor_date != null,
     )
     .map((inflow) => inflow.pay_anchor_date as string)
     .sort()

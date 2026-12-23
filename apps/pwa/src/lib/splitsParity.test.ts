@@ -171,6 +171,8 @@ const rows = {
       id: 'ps1',
       account_id: 'a1',
       confirmed_fortnightly_cents: 1_385_00,
+      confirmed_cadence: 'fortnightly' as const,
+      confirmed_cents: null,
       confirmed_at: STAMP,
     },
     {
@@ -178,7 +180,18 @@ const rows = {
       id: 'ps2',
       account_id: 'a3',
       confirmed_fortnightly_cents: 200_00,
+      confirmed_cadence: 'fortnightly' as const,
+      confirmed_cents: null,
       confirmed_at: STAMP,
+    },
+  ],
+  payCycles: [
+    {
+      household_id: 'h1',
+      cadence: 'fortnightly' as const,
+      payday_anchor: null,
+      valid_from: '1970-01-01',
+      created_at: STAMP,
     },
   ],
   households: [
@@ -222,7 +235,7 @@ const rows = {
 function figures(payAccountId: string | null) {
   const superIds = superAccountIds(rows.superProfiles)
   const accounts = rows.accounts.filter((entry) => !superIds.has(entry.id!))
-  const { byAccount, linesByAccount, unassignedFortnightlyCents } = assignmentsByAccount(
+  const { byAccount, amountsByAccount, linesByAccount, unassigned } = assignmentsByAccount(
     rows.budgetLines.map((entry) => ({
       id: entry.id,
       name: entry.name,
@@ -269,12 +282,12 @@ function figures(payAccountId: string | null) {
   return {
     payAccountId,
     routes: {
-      accounts: Object.entries(byAccount).map(([accountId, fortnightlyCents]) => ({
+      accounts: Object.entries(amountsByAccount).map(([accountId, amounts]) => ({
         accountId,
-        fortnightlyCents,
+        ...amounts,
         lines: linesByAccount[accountId] ?? [],
       })),
-      unassignedFortnightlyCents,
+      unassigned,
     },
     recommended: routed.filter(recommended).map(render).sort(byTitle),
     stays: routed

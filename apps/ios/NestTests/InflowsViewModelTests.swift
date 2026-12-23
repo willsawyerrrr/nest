@@ -82,7 +82,8 @@ private enum InflowStubs {
     private func model(_ data: NestData, planning: PlanningStore? = nil) -> InflowsViewModel {
         InflowsViewModel(
             data: data, summarise: { _ in InflowStubs.figures },
-            previewDraft: { _ in InflowDraftPreview() }, planning: planning ?? self.planning())
+            previewDraft: { _ in InflowDraftPreview() }, planning: planning ?? self.planning(),
+            payCycles: PayCycleStore(data: data))
     }
 
     @Test func loadsBothTablesThenShowsTheFigures() async {

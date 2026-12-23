@@ -7,8 +7,8 @@ enum SplitsSortKey: String, CaseIterable, Sendable {
     var label: String { self == .title ? "Title" : "Amount" }
 }
 
-/// One routed account as listed: its identity, exact and rounded fortnightly
-/// figures, the confirmed split, and the budget lines behind it.
+/// One routed account as listed: its identity, exact and rounded figures per
+/// pay cycle, the confirmed split, and the budget lines behind it.
 struct SplitRow: Equatable, Identifiable, Sendable {
     let id: String
     let emoji: String?
@@ -16,24 +16,36 @@ struct SplitRow: Equatable, Identifiable, Sendable {
     let deletedAtSource: Bool
     let exactCents: Int
     let roundedCents: Int
-    let configuredCents: Int?
+    let configured: ConfirmedSplit?
     let needsUpdate: Bool
     let lines: [PaySplitRoutes.Line]
+    /// The household's pay cycle, which every figure is for one of.
+    var cadence = PlanPeriod.fortnightly
 
     /// The exact figure beside a rounded headline, only when rounding changed it.
     var exactNote: String? {
         roundedCents == exactCents ? nil : "\(MoneyFormat.cents(exactCents)) exact"
     }
 
-    /// The drift line: what was confirmed and what it becomes, or that it was never set.
+    /// Whether the split was confirmed for another pay cycle, so it has to be set
+    /// with the bank again whatever its amount.
+    var isForAnotherCycle: Bool { configured.map { $0.cadence != cadence } ?? false }
+
+    var badge: String { isForAnotherCycle ? "Set again" : "Update" }
+
+    /// The drift line: what was confirmed and what it becomes, naming both cadences
+    /// where the pay cycle has changed since, or that it was never set.
     var driftNote: String {
-        configuredCents.map {
-            "was \(MoneyFormat.cents($0)) → \(MoneyFormat.perFortnight(roundedCents))"
+        configured.map {
+            let was =
+                isForAnotherCycle
+                ? MoneyFormat.per($0.cadence, $0.cents) : MoneyFormat.cents($0.cents)
+            return "was \(was) → \(MoneyFormat.per(cadence, roundedCents))"
         } ?? "Not set yet"
     }
 
     /// The drift line's action.
-    var confirmLabel: String { configuredCents == nil ? "Mark as set" : "Confirm" }
+    var confirmLabel: String { configured == nil ? "Mark as set" : "Confirm" }
 }
 
 /// A spending account the pay account can be chosen from.
@@ -51,8 +63,9 @@ struct SplitsPresentation: Equatable, Sendable {
     static let roundStepCents = 5_00
 
     static let title = "Pay splits"
-    static let intro =
-        "No bank exposes an API to read or set your pay split, so these are recommendations: set each account’s pay split with its own bank to match. Amounts are the fortnightly total of the budget items routed to each account, rounded up to the nearest $5."
+    var intro: String {
+        "No bank exposes an API to read or set your pay split, so these are recommendations: set each account’s pay split with its own bank to match. Amounts are the \(cadence.adjective) total of the budget items routed to each account, rounded up to the nearest $5."
+    }
     static let paidIntoLabel = "Paid into"
     static let paidIntoDescription =
         "The spending account your pay lands in. Every other spending account and saver is then a recommended split."
@@ -65,6 +78,8 @@ struct SplitsPresentation: Equatable, Sendable {
     static let staysNote = "Pay lands here — no transfer needed."
     static let recommendedTitle = "Recommended pay splits"
 
+    /// The household's pay cycle, which every amount is for one of.
+    let cadence: PlanPeriod
     let payAccountId: String?
     let spendingAccounts: [PayAccountOption]
     let recommended: [SplitRow]
@@ -82,7 +97,7 @@ struct SplitsPresentation: Equatable, Sendable {
     var rowsToUpdate: Int { recommended.filter(\.needsUpdate).count }
 
     var unassignedMessage: String {
-        "\(MoneyFormat.perFortnight(unassignedCents)) comes from budget items not yet routed to an account. Set a “Funded from” account on those items, or link their Savings goal to a synced saver, to fold them into a split."
+        "\(MoneyFormat.per(cadence, unassignedCents)) comes from budget items not yet routed to an account. Set a “Funded from” account on those items, or link their Savings goal to a synced saver, to fold them into a split."
     }
 
     /// Whether the payer needs a chooser at all (any spending account exists).
@@ -92,6 +107,8 @@ struct SplitsPresentation: Equatable, Sendable {
         content: SplitsContent, sortKey: SplitsSortKey = .title, ascending: Bool = true
     ) {
         let rows = content.rows
+        let cadence = content.cadence
+        self.cadence = cadence
         let accounts = rows.splittableAccounts
         let byID = Dictionary(
             accounts.compactMap { account in account.id.map { ($0, account) } },
@@ -106,16 +123,18 @@ struct SplitsPresentation: Equatable, Sendable {
 
         let all: [SplitRow] = content.routes.accounts.compactMap { route in
             guard let account = byID[route.accountId] else { return nil }
-            let rounded = Self.roundCentsUp(route.fortnightlyCents)
-            let configuredCents = configured[route.accountId]
+            let exact = route.cents(in: cadence)
+            let rounded = Self.roundCentsUp(exact)
+            let confirmed = configured[route.accountId]
             return SplitRow(
                 id: route.accountId, emoji: Self.emoji(of: account.name ?? ""),
                 label: accountLabel(account.name ?? ""),
                 deletedAtSource: account.deletedFromSourceAt != nil,
-                exactCents: route.fortnightlyCents, roundedCents: rounded,
-                configuredCents: configuredCents,
-                needsUpdate: Self.needsUpdate(rounded, configured: configuredCents),
-                lines: route.lines)
+                exactCents: exact, roundedCents: rounded,
+                configured: confirmed,
+                needsUpdate: Self.needsUpdate(
+                    ConfirmedSplit(cents: rounded, cadence: cadence), configured: confirmed),
+                lines: route.lines, cadence: cadence)
         }
         let isRecommended: (SplitRow) -> Bool = { row in
             let account = byID[row.id]
@@ -126,8 +145,8 @@ struct SplitsPresentation: Equatable, Sendable {
         }
         recommended = Self.sorted(all.filter(isRecommended), by: sortKey, ascending: ascending)
         stays = Self.sorted(all.filter { !isRecommended($0) }, by: sortKey, ascending: ascending)
-        unassignedCents = content.routes.unassignedFortnightlyCents
-        nothingRoutedYet = all.isEmpty && content.routes.unassignedFortnightlyCents == 0
+        unassignedCents = content.routes.unassigned.cents(in: cadence)
+        nothingRoutedYet = all.isEmpty && unassignedCents == 0
     }
 
     /// `roundCentsUpToStep(cents, 5_00)`: up to the next $5, never below the amount.
@@ -136,9 +155,10 @@ struct SplitsPresentation: Equatable, Sendable {
         return Int((Double(cents) / Double(step)).rounded(.up)) * step
     }
 
-    /// `paySplitNeedsUpdate`: a never-confirmed split always does.
-    static func needsUpdate(_ recommendedCents: Int, configured: Int?) -> Bool {
-        configured.map { $0 != recommendedCents } ?? true
+    /// `paySplitNeedsUpdate`: a never-confirmed split always does, as does one
+    /// confirmed for another cadence.
+    static func needsUpdate(_ recommended: ConfirmedSplit, configured: ConfirmedSplit?) -> Bool {
+        configured != recommended
     }
 
     /// `isRecommendedSplitAccount`: with a pay account every other routed account

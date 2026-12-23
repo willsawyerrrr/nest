@@ -7,7 +7,7 @@ import SwiftUI
 #endif
 
 /// The native Household route: the household's name with rename, the signed-in email with sign out,
-/// the single-use invite code, and leaving the household.
+/// the pay cycle, the single-use invite code, and leaving the household.
 struct HouseholdScreen: View {
     @Environment(AuthModel.self) private var auth
     @State private var model: HouseholdViewModel
@@ -49,6 +49,7 @@ struct HouseholdContentView: View {
     let revoke: () async throws -> Void
     let canLeave: Bool
     let leave: () async throws -> Void
+    var payCycles = PayCycleStore.shared
 
     @State private var failed = false
     @State private var copied = false
@@ -68,6 +69,7 @@ struct HouseholdContentView: View {
                     .foregroundStyle(NestColor.text)
                     .accessibilityAddTraits(.isHeader)
                 accountCard
+                PayCycleCard(store: payCycles)
                 inviteCard
                 if canLeave { leaveCard }
             }
@@ -246,7 +248,7 @@ struct HouseholdContentView: View {
 }
 
 /// Mantine's `default`, `light` and red `subtle` button variants.
-private struct HouseholdButtonStyle: ButtonStyle {
+struct HouseholdButtonStyle: ButtonStyle {
     enum Kind { case standard, light, subtleRed }
     let kind: Kind
     var small = false

@@ -26,7 +26,10 @@ struct NestApp: App {
                 }
                 .onChange(of: auth.state) { _, state in
                     refreshSystemSurfaces(for: state)
-                    if state == .signedOut { ViewPeriodStore.shared.reset() }
+                    if state == .signedOut {
+                        ViewPeriodStore.shared.reset()
+                        PayCycleStore.shared.clear()
+                    }
                 }
                 .onChange(of: scenePhase) { _, phase in
                     #if os(iOS)
@@ -54,11 +57,13 @@ struct NestApp: App {
     /// The App Shortcut phrases and the Spotlight index name the household's
     /// budget lines and routed accounts, so they refresh once a session exists
     /// and whenever the app becomes active, and the index empties on sign-out.
+    /// The pay cycle, which another member may have changed, refreshes with them.
     private func refreshSystemSurfaces(for state: AuthModel.SessionState) {
         switch state {
         case .signedIn:
             NestShortcuts.updateAppShortcutParameters()
             Task { await PushRegistrar.shared.sync() }
+            Task { await PayCycleStore.shared.load() }
             Task { await SpotlightIndexer.shared.refresh() }
         case .signedOut:
             Task { await SpotlightIndexer.shared.clear() }

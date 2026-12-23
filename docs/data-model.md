@@ -1407,15 +1407,22 @@ ones count.
 ## Pay splits
 
 Each budget line routes to the Up account that funds it via
-`budget_line.destination_account_id`; the Pay splits tab sums those into a recommended
-fortnightly pay split per account. Up exposes no pay-split API, so the household
+`budget_line.destination_account_id`; the Pay splits tab sums those into a recommended pay split per account, on the household's pay cycle. Up exposes no pay-split API, so the household
 sets the split in Up by hand and confirms the amount app-side. See
 [`pay-splits.md`](pay-splits.md).
 
-- **pay_split** — the fortnightly split the household has confirmed as set in Up
-  for one account.
+- **pay_split** — the split the household has confirmed as set in Up for one account.
   - `id`, `household_id`, `account_id`, `confirmed_fortnightly_cents`,
-    `confirmed_at`, `created_at`, `updated_at`.
+    `confirmed_cadence`, `confirmed_cents`, `confirmed_at`, `created_at`, `updated_at`.
+  - `confirmed_cadence` (weekly, fortnightly or monthly) is the pay cycle the split was
+    confirmed for and `confirmed_cents` its amount on it, null when fortnightly.
+    `confirmed_fortnightly_cents` is always a fortnightly amount: the confirmed one, or
+    its equivalent. Readers take `confirmed_cents ?? confirmed_fortnightly_cents` with
+    the cadence.
+  - `confirm_pay_split(p_account_id, p_cents, p_cadence)` records all three, raising
+    `pay_split_cadence_invalid` for another cadence. Updating
+    `confirmed_fortnightly_cents` directly makes the row a fortnightly confirmation
+    (the `fortnightly_confirmation` trigger).
   - `unique (household_id, account_id)` keeps it one-per-account; composite FK
     `(account_id, household_id)` → `accounts` `on delete cascade`. The Pay splits tab
     compares the recommendation against this to surface drift and offer a Confirm.

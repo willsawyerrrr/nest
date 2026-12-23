@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The Spending screen's controls: the switch between pay cycle and calendar
-/// month, the reconciled fortnight or month with
+/// month, the reconciled period with
 /// steppers back and forward (never past the current one), the spend counting
 /// toward Not budgeted, and the way into Not budgeted's rules.
 struct ActualSpendBar: View {
@@ -14,20 +14,24 @@ struct ActualSpendBar: View {
             VStack(spacing: NestSpacing.xs) {
                 SpendingRangeSwitch(range: $model.range)
                 HStack {
-                    stepper("chevron.left", label: "Previous \(model.range.noun)", action: model.previous)
+                    stepper("chevron.left", label: "Previous \(model.noun)", action: model.previous)
                     Spacer(minLength: NestSpacing.xs)
                     VStack(spacing: 0) {
-                        Text(ActualSpendPresentation.heading(model.range, isCurrent: model.isCurrent))
+                        Text(ActualSpendPresentation.heading(model.noun, isCurrent: model.isCurrent))
                             .font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
                         Text(model.period.map(ActualSpendPresentation.periodLabel) ?? " ")
                             .font(.system(size: 15, weight: .semibold)).monospacedDigit()
                             .foregroundStyle(NestColor.text)
                             .accessibilityLabel(
-                                "Reconciled \(model.range.noun) \(model.period.map(ActualSpendPresentation.periodLabel) ?? "")")
+                                "Reconciled \(model.noun) \(model.period.map(ActualSpendPresentation.periodLabel) ?? "")")
                     }
                     Spacer(minLength: NestSpacing.xs)
-                    stepper("chevron.right", label: "Next \(model.range.noun)", action: model.next)
+                    stepper("chevron.right", label: "Next \(model.noun)", action: model.next)
                         .disabled(model.isCurrent)
+                }
+                if model.spend?.periods.isCut == true {
+                    Text(ActualSpendPresentation.cutNote)
+                        .font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
                 }
                 HStack {
                     Text(notBudgeted ?? " ")

@@ -19,7 +19,6 @@ actor Engine {
         case projectGoalQueue
         case summariseBreakdowns
         case budgetOverview
-        case spendFortnight
         case payCyclePeriod
         case payCycleOffer
         case summariseSuper
@@ -126,11 +125,6 @@ actor Engine {
     /// each allowance reconciled and which temporary items are active.
     func budgetOverview(_ input: some Encodable) throws -> BudgetOverview {
         try call(.budgetOverview, input)
-    }
-
-    /// The pay-cycle fortnight the Spending screen reconciles.
-    func spendFortnight(_ input: some Encodable) throws -> SpendPeriod {
-        try call(.spendFortnight, input)
     }
 
     /// The payday-to-payday period holding today, or stepped from it.

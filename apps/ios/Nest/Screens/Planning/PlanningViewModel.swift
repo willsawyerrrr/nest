@@ -56,6 +56,9 @@ final class PlanningViewModel {
     private(set) var state: ScreenState<PlanningContent> = .loading
     private(set) var isSaving = false
     private(set) var saveError: NestError?
+    /// The switch of pay cycle the saved changes call for, offered once.
+    var payCycleOffer: PayCycleSwitchOffer?
+    let payCycles: PayCycleStore
 
     let planning: PlanningStore
     private let data: NestData
@@ -67,8 +70,10 @@ final class PlanningViewModel {
         planning: PlanningStore = .shared,
         summarise: @escaping @Sendable (SummaryInput) async throws -> BudgetSummary =
             ScreenEngine.summarise,
-        now: @escaping @Sendable () -> Date = Date.init
+        now: @escaping @Sendable () -> Date = Date.init,
+        payCycles: PayCycleStore = .shared
     ) {
+        self.payCycles = payCycles
         self.data = data
         self.planning = planning
         self.summarise = summarise
@@ -115,9 +120,11 @@ final class PlanningViewModel {
 
     /// Writes every held change for real in one transaction, then clears the
     /// sandbox (staying in planning mode). A failed save leaves every pending
-    /// change as it was and surfaces its fixed message.
+    /// change as it was and surfaces its fixed message. Once saved, the first
+    /// salary or wage calling for a switch of pay cycle offers it.
     func save() async {
         guard !isSaving, planning.pendingCount > 0 else { return }
+        let saved = changedInflows
         isSaving = true
         saveError = nil
         defer { isSaving = false }
@@ -126,8 +133,21 @@ final class PlanningViewModel {
                 "commit_planning_changes", params: CommitPlanningParams(planning.state),
                 invalidating: Set(PlanningTable.allCases.map(\.rawValue)).union(SpendReads.lineWrites))
             planning.discard()
+            for change in saved {
+                payCycleOffer = await payCycles.offer(for: change.inflow, replacing: change.previous)
+                if payCycleOffer != nil { break }
+            }
         } catch {
             saveError = (NestError.from(error) as? NestError) ?? NestError(.unknown)
+        }
+    }
+
+    /// Each inflow the sandbox adds or changes, with the real one it replaces.
+    private var changedInflows: [(inflow: Inflow, previous: Inflow?)] {
+        guard let real = state.value?.real else { return [] }
+        return real.sandboxed(by: planning.state).inflows.compactMap { inflow in
+            let previous = real.inflows.first { $0.id == inflow.id }
+            return previous == inflow ? nil : (inflow, previous)
         }
     }
 }

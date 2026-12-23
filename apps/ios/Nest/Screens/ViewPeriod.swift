@@ -45,10 +45,11 @@ enum SpendingRange: CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// One of the spans, as in "Spent this fortnight".
-    var noun: String {
+    /// One of the spans, as in "Spent this fortnight", for a pay cycle of `payCycle`.
+    /// A monthly one runs payday to payday, so it is never called just a month.
+    func noun(payCycle: PlanPeriod) -> String {
         switch self {
-        case .payCycle: "fortnight"
+        case .payCycle: payCycle.pick(weekly: "week", fortnightly: "fortnight", monthly: "pay month")
         case .calendarMonth: "calendar month"
         }
     }
@@ -67,7 +68,7 @@ enum SpendingRange: CaseIterable, Identifiable, Sendable {
 /// household's pay cycle, as does signing out or a long enough absence.
 @MainActor @Observable
 final class ViewPeriodStore {
-    static let shared = ViewPeriodStore()
+    static let shared = ViewPeriodStore(payCycle: { PayCycleStore.shared.cadence })
 
     /// A way the member can be away from the app; several can overlap.
     enum Absence {
@@ -177,6 +178,24 @@ extension BreakdownRollups.ItemAmounts {
 
 extension InflowFortnightlies.Item {
     func cents(in period: PlanPeriod) -> Int64? {
+        period.pick(weekly: weeklyCents, fortnightly: fortnightlyCents, monthly: monthlyCents)
+    }
+}
+
+extension PaySplitRoutes.Line {
+    func cents(in period: PlanPeriod) -> Int {
+        period.pick(weekly: weeklyCents, fortnightly: fortnightlyCents, monthly: monthlyCents)
+    }
+}
+
+extension PaySplitRoutes.Account {
+    func cents(in period: PlanPeriod) -> Int {
+        period.pick(weekly: weeklyCents, fortnightly: fortnightlyCents, monthly: monthlyCents)
+    }
+}
+
+extension PaySplitRoutes.Unassigned {
+    func cents(in period: PlanPeriod) -> Int {
         period.pick(weekly: weeklyCents, fortnightly: fortnightlyCents, monthly: monthlyCents)
     }
 }

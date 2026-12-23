@@ -258,6 +258,8 @@
           "id": "ps1",
           "account_id": "a1",
           "confirmed_fortnightly_cents": 138500,
+          "confirmed_cadence": "fortnightly",
+          "confirmed_cents": null,
           "confirmed_at": "2026-01-01T00:00:00Z"
         },
         {
@@ -267,7 +269,18 @@
           "id": "ps2",
           "account_id": "a3",
           "confirmed_fortnightly_cents": 20000,
+          "confirmed_cadence": "fortnightly",
+          "confirmed_cents": null,
           "confirmed_at": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "payCycles": [
+        {
+          "household_id": "h1",
+          "cadence": "fortnightly",
+          "payday_anchor": null,
+          "valid_from": "1970-01-01",
+          "created_at": "2026-01-01T00:00:00Z"
         }
       ],
       "households": [
@@ -341,65 +354,91 @@
         "accounts": [
           {
             "accountId": "a1",
+            "weeklyCents": 69231,
             "fortnightlyCents": 138461,
+            "monthlyCents": 300000,
             "lines": [
               {
                 "id": "b1",
                 "name": "Rent",
-                "fortnightlyCents": 110769
+                "weeklyCents": 55385,
+                "fortnightlyCents": 110769,
+                "monthlyCents": 240000
               },
               {
                 "id": "allowance:m2",
                 "name": "Ben’s allowance",
-                "fortnightlyCents": 27692
+                "weeklyCents": 13846,
+                "fortnightlyCents": 27692,
+                "monthlyCents": 60000
               }
             ]
           },
           {
             "accountId": "a2",
+            "weeklyCents": 10000,
             "fortnightlyCents": 20000,
+            "monthlyCents": 43333,
             "lines": [
               {
                 "id": "b2",
                 "name": "Streaming",
-                "fortnightlyCents": 5000
+                "weeklyCents": 2500,
+                "fortnightlyCents": 5000,
+                "monthlyCents": 10833
               },
               {
                 "id": "allowance:m1",
                 "name": "Ada’s allowance",
-                "fortnightlyCents": 15000
+                "weeklyCents": 7500,
+                "fortnightlyCents": 15000,
+                "monthlyCents": 32500
               }
             ]
           },
           {
             "accountId": "a3",
+            "weeklyCents": 26607,
             "fortnightlyCents": 53214,
+            "monthlyCents": 115297,
             "lines": [
               {
                 "id": "b3",
                 "name": "Holiday",
-                "fortnightlyCents": 30137
+                "weeklyCents": 15069,
+                "fortnightlyCents": 30137,
+                "monthlyCents": 65297
               },
               {
                 "id": "b4",
                 "name": "Shares",
-                "fortnightlyCents": 23077
+                "weeklyCents": 11538,
+                "fortnightlyCents": 23077,
+                "monthlyCents": 50000
               }
             ]
           },
           {
             "accountId": "a5",
+            "weeklyCents": 4000,
             "fortnightlyCents": 8000,
+            "monthlyCents": 17333,
             "lines": [
               {
                 "id": "b7",
                 "name": "Car",
-                "fortnightlyCents": 8000
+                "weeklyCents": 4000,
+                "fortnightlyCents": 8000,
+                "monthlyCents": 17333
               }
             ]
           }
         ],
-        "unassignedFortnightlyCents": 6000
+        "unassigned": {
+          "weeklyCents": 3000,
+          "fortnightlyCents": 6000,
+          "monthlyCents": 13000
+        }
       },
       "recommended": [
         {
@@ -413,12 +452,16 @@
             {
               "id": "b1",
               "name": "Rent",
-              "fortnightlyCents": 110769
+              "weeklyCents": 55385,
+              "fortnightlyCents": 110769,
+              "monthlyCents": 240000
             },
             {
               "id": "allowance:m2",
               "name": "Ben’s allowance",
-              "fortnightlyCents": 27692
+              "weeklyCents": 13846,
+              "fortnightlyCents": 27692,
+              "monthlyCents": 60000
             }
           ]
         },
@@ -433,7 +476,9 @@
             {
               "id": "b7",
               "name": "Car",
-              "fortnightlyCents": 8000
+              "weeklyCents": 4000,
+              "fortnightlyCents": 8000,
+              "monthlyCents": 17333
             }
           ]
         },
@@ -448,12 +493,16 @@
             {
               "id": "b3",
               "name": "Holiday",
-              "fortnightlyCents": 30137
+              "weeklyCents": 15069,
+              "fortnightlyCents": 30137,
+              "monthlyCents": 65297
             },
             {
               "id": "b4",
               "name": "Shares",
-              "fortnightlyCents": 23077
+              "weeklyCents": 11538,
+              "fortnightlyCents": 23077,
+              "monthlyCents": 50000
             }
           ]
         }
@@ -470,12 +519,16 @@
             {
               "id": "b2",
               "name": "Streaming",
-              "fortnightlyCents": 5000
+              "weeklyCents": 2500,
+              "fortnightlyCents": 5000,
+              "monthlyCents": 10833
             },
             {
               "id": "allowance:m1",
               "name": "Ada’s allowance",
-              "fortnightlyCents": 15000
+              "weeklyCents": 7500,
+              "fortnightlyCents": 15000,
+              "monthlyCents": 32500
             }
           ]
         }
@@ -741,6 +794,8 @@
           "id": "ps1",
           "account_id": "a1",
           "confirmed_fortnightly_cents": 138500,
+          "confirmed_cadence": "fortnightly",
+          "confirmed_cents": null,
           "confirmed_at": "2026-01-01T00:00:00Z"
         },
         {
@@ -750,7 +805,18 @@
           "id": "ps2",
           "account_id": "a3",
           "confirmed_fortnightly_cents": 20000,
+          "confirmed_cadence": "fortnightly",
+          "confirmed_cents": null,
           "confirmed_at": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "payCycles": [
+        {
+          "household_id": "h1",
+          "cadence": "fortnightly",
+          "payday_anchor": null,
+          "valid_from": "1970-01-01",
+          "created_at": "2026-01-01T00:00:00Z"
         }
       ],
       "households": [
@@ -824,65 +890,91 @@
         "accounts": [
           {
             "accountId": "a1",
+            "weeklyCents": 69231,
             "fortnightlyCents": 138461,
+            "monthlyCents": 300000,
             "lines": [
               {
                 "id": "b1",
                 "name": "Rent",
-                "fortnightlyCents": 110769
+                "weeklyCents": 55385,
+                "fortnightlyCents": 110769,
+                "monthlyCents": 240000
               },
               {
                 "id": "allowance:m2",
                 "name": "Ben’s allowance",
-                "fortnightlyCents": 27692
+                "weeklyCents": 13846,
+                "fortnightlyCents": 27692,
+                "monthlyCents": 60000
               }
             ]
           },
           {
             "accountId": "a2",
+            "weeklyCents": 10000,
             "fortnightlyCents": 20000,
+            "monthlyCents": 43333,
             "lines": [
               {
                 "id": "b2",
                 "name": "Streaming",
-                "fortnightlyCents": 5000
+                "weeklyCents": 2500,
+                "fortnightlyCents": 5000,
+                "monthlyCents": 10833
               },
               {
                 "id": "allowance:m1",
                 "name": "Ada’s allowance",
-                "fortnightlyCents": 15000
+                "weeklyCents": 7500,
+                "fortnightlyCents": 15000,
+                "monthlyCents": 32500
               }
             ]
           },
           {
             "accountId": "a3",
+            "weeklyCents": 26607,
             "fortnightlyCents": 53214,
+            "monthlyCents": 115297,
             "lines": [
               {
                 "id": "b3",
                 "name": "Holiday",
-                "fortnightlyCents": 30137
+                "weeklyCents": 15069,
+                "fortnightlyCents": 30137,
+                "monthlyCents": 65297
               },
               {
                 "id": "b4",
                 "name": "Shares",
-                "fortnightlyCents": 23077
+                "weeklyCents": 11538,
+                "fortnightlyCents": 23077,
+                "monthlyCents": 50000
               }
             ]
           },
           {
             "accountId": "a5",
+            "weeklyCents": 4000,
             "fortnightlyCents": 8000,
+            "monthlyCents": 17333,
             "lines": [
               {
                 "id": "b7",
                 "name": "Car",
-                "fortnightlyCents": 8000
+                "weeklyCents": 4000,
+                "fortnightlyCents": 8000,
+                "monthlyCents": 17333
               }
             ]
           }
         ],
-        "unassignedFortnightlyCents": 6000
+        "unassigned": {
+          "weeklyCents": 3000,
+          "fortnightlyCents": 6000,
+          "monthlyCents": 13000
+        }
       },
       "recommended": [
         {
@@ -896,7 +988,9 @@
             {
               "id": "b7",
               "name": "Car",
-              "fortnightlyCents": 8000
+              "weeklyCents": 4000,
+              "fortnightlyCents": 8000,
+              "monthlyCents": 17333
             }
           ]
         },
@@ -911,12 +1005,16 @@
             {
               "id": "b3",
               "name": "Holiday",
-              "fortnightlyCents": 30137
+              "weeklyCents": 15069,
+              "fortnightlyCents": 30137,
+              "monthlyCents": 65297
             },
             {
               "id": "b4",
               "name": "Shares",
-              "fortnightlyCents": 23077
+              "weeklyCents": 11538,
+              "fortnightlyCents": 23077,
+              "monthlyCents": 50000
             }
           ]
         }
@@ -933,12 +1031,16 @@
             {
               "id": "b1",
               "name": "Rent",
-              "fortnightlyCents": 110769
+              "weeklyCents": 55385,
+              "fortnightlyCents": 110769,
+              "monthlyCents": 240000
             },
             {
               "id": "allowance:m2",
               "name": "Ben’s allowance",
-              "fortnightlyCents": 27692
+              "weeklyCents": 13846,
+              "fortnightlyCents": 27692,
+              "monthlyCents": 60000
             }
           ]
         },
@@ -953,12 +1055,16 @@
             {
               "id": "b2",
               "name": "Streaming",
-              "fortnightlyCents": 5000
+              "weeklyCents": 2500,
+              "fortnightlyCents": 5000,
+              "monthlyCents": 10833
             },
             {
               "id": "allowance:m1",
               "name": "Ada’s allowance",
-              "fortnightlyCents": 15000
+              "weeklyCents": 7500,
+              "fortnightlyCents": 15000,
+              "monthlyCents": 32500
             }
           ]
         }

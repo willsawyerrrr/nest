@@ -7,9 +7,13 @@ private enum SplitsFixtures {
     static let routes = PaySplitRoutes(
         accounts: [
             .init(
-                accountId: "a1", fortnightlyCents: 396_00,
-                lines: [.init(id: "b1", name: "Rent", fortnightlyCents: 396_00)])
-        ], unassignedFortnightlyCents: 0)
+                accountId: "a1", weeklyCents: 198_00, fortnightlyCents: 396_00, monthlyCents: 858_00,
+                lines: [
+                    .init(
+                        id: "b1", name: "Rent", weeklyCents: 198_00, fortnightlyCents: 396_00,
+                        monthlyCents: 858_00)
+                ])
+        ], unassigned: .init(weeklyCents: 0, fortnightlyCents: 0, monthlyCents: 0))
 }
 
 @MainActor
@@ -65,17 +69,6 @@ private enum SplitsFixtures {
             now: { Date(timeIntervalSince1970: 1_796_083_200) })
     }
 
-    private let member = """
-        [{"household_id":"h","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z",\
-        "id":"m1","name":"Ada","date_of_birth":null,"email":null,"up_connected_at":null,\
-        "up_sync_failed_at":null,"user_id":"u-m1"}]
-        """
-
-    private let household = """
-        [{"id":"h","name":"Home","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z",\
-        "invite_code":null,"invite_code_expires_at":null,"pay_account_id":"a2","timezone":"UTC"}]
-        """
-
     @Test func loadsEveryTableThenShowsTheRoutes() async {
         let server = Server()
         let model = model(makeData(server, directory: directory()))
@@ -91,6 +84,7 @@ private enum SplitsFixtures {
                 == [
                     "budget_line", "savings_goal", "account_directory", "super_profile",
                     "pay_split", "households", "members", "member_allowance",
+                    "household_pay_cycle",
                 ])
     }
 
@@ -121,21 +115,30 @@ private enum SplitsFixtures {
         #expect(error?.code == .server)
     }
 
-    @Test func confirmingUpsertsTheRoundedSplitForTheAccount() async throws {
+    @Test func readsTheCadenceInForceToday() async {
         let server = Server()
-        server.bodies["members"] = member
-        server.bodies["households"] = household
+        server.bodies["household_pay_cycle"] = """
+            [{"household_id":"h","valid_from":"1970-01-01","cadence":"fortnightly","payday_anchor":null,"created_at":""},
+            {"household_id":"h","valid_from":"2026-11-15","cadence":"monthly","payday_anchor":"2026-11-15","created_at":""},
+            {"household_id":"h","valid_from":"2027-01-04","cadence":"weekly","payday_anchor":"2027-01-04","created_at":""}]
+            """
         let model = model(makeData(server, directory: directory()))
         await model.load()
-        await model.confirm(accountID: "a1", fortnightlyCents: 400_00)
+        #expect(model.state.value?.cadence == .monthly)
+    }
+
+    @Test func confirmingRecordsTheSplitAndItsCadence() async throws {
+        let server = Server()
+        let model = model(makeData(server, directory: directory()))
+        await model.load()
+        await model.confirm(accountID: "a1", ConfirmedSplit(cents: 870_00, cadence: .monthly))
         let write = try #require(server.writes().first)
-        #expect(write.method == "POST" && write.path.hasSuffix("/rest/v1/pay_split"))
-        #expect(write.query == "on_conflict=household_id,account_id")
+        #expect(write.method == "POST" && write.path.hasSuffix("/rest/v1/rpc/confirm_pay_split"))
         let body = try #require(
             JSONSerialization.jsonObject(with: Data(write.body.utf8)) as? [String: Any])
-        #expect(body["household_id"] as? String == "h")
-        #expect(body["account_id"] as? String == "a1")
-        #expect(body["confirmed_fortnightly_cents"] as? Int == 400_00)
+        #expect(body["p_account_id"] as? String == "a1")
+        #expect(body["p_cents"] as? Int == 870_00)
+        #expect(body["p_cadence"] as? String == "monthly")
         #expect(model.actionError == nil)
     }
 

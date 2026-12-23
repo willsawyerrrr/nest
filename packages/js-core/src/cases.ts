@@ -25,7 +25,6 @@ export type ParityEntry =
   | 'summariseBreakdowns'
   | 'summariseEquity'
   | 'budgetOverview'
-  | 'spendFortnight'
   | 'payCyclePeriod'
   | 'payCycleOffer'
 
@@ -293,7 +292,10 @@ const payCycleInflows = [
   { type: 'bonus', paid_on: null, pay_anchor_date: '2026-07-01' },
 ]
 
-const spendFortnightCases = [
+/** A household that has never changed its fortnightly cycle or given it a payday. */
+const fortnightlyCycle = [{ valid_from: '1970-01-01', cadence: 'fortnightly', payday_anchor: null }]
+
+const fortnightlyCases = [
   {
     name: 'the current fortnight from a payday',
     inflows: payCycleInflows,
@@ -363,10 +365,10 @@ export const parityCases: ParityCase[] = [
     input: equityCase,
   },
   { name: 'budget overview: allowance draw', entry: 'budgetOverview', input: budgetOverviewCase },
-  ...spendFortnightCases.map(({ name, ...input }) => ({
-    name: `spend fortnight: ${name}`,
-    entry: 'spendFortnight' as const,
-    input,
+  ...fortnightlyCases.map(({ name, ...input }) => ({
+    name: `pay cycle period: ${name}`,
+    entry: 'payCyclePeriod' as const,
+    input: { cycles: fortnightlyCycle, ...input },
   })),
   ...payCyclePeriodCases.map(({ name, ...input }) => ({
     name: `pay cycle period: ${name}`,

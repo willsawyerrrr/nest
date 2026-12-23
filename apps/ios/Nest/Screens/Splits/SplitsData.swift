@@ -10,6 +10,7 @@ struct SplitsRows: Codable, Sendable, Equatable {
     var households: [Household] = []
     var members: [Member] = []
     var memberAllowances: [MemberAllowance] = []
+    var payCycles: [HouseholdPayCycle] = []
 
     /// The tables, with super profiles scoped to `financialYear` as the PWA reads them.
     static func sources(financialYear: Int) -> [TableSource<SplitsRows>] {
@@ -24,6 +25,7 @@ struct SplitsRows: Codable, Sendable, Equatable {
             .table(Household.self) { $0.households = $1 },
             .table(Member.self, order: [Order(column: "name")]) { $0.members = $1 },
             .table(MemberAllowance.self) { $0.memberAllowances = $1 },
+            .table(HouseholdPayCycle.self) { $0.payCycles = $1 },
         ]
     }
 
@@ -44,10 +46,17 @@ struct SplitsRows: Codable, Sendable, Equatable {
     /// The account pay lands in, if one is designated.
     var payAccountId: String? { household?.payAccountId }
 
-    /// The confirmed fortnightly split per account id.
-    var configuredByAccount: [String: Int] {
+    /// The confirmed split per account id, on the cadence it was confirmed for.
+    var configuredByAccount: [String: ConfirmedSplit] {
         Dictionary(
-            paySplits.map { ($0.accountId, $0.confirmedFortnightlyCents) },
+            paySplits.map {
+                (
+                    $0.accountId,
+                    ConfirmedSplit(
+                        cents: $0.confirmedCents ?? $0.confirmedFortnightlyCents,
+                        cadence: $0.confirmedCadence)
+                )
+            },
             uniquingKeysWith: { $1 })
     }
 
@@ -72,6 +81,12 @@ struct SplitsRows: Codable, Sendable, Equatable {
                 }
             })
     }
+}
+
+/// A split the household has set with its bank: an amount each pay.
+struct ConfirmedSplit: Equatable, Sendable {
+    let cents: Int
+    let cadence: PlanPeriod
 }
 
 /// The engine's `PaySplitRoutesInput`, keyed as `@nest/plan` reads it.

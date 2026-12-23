@@ -34,6 +34,13 @@ import Testing
         #expect(store.period == .fortnightly)
     }
 
+    @Test func aMonthlyPayCycleIsNeverCalledACalendarMonth() {
+        #expect(SpendingRange.payCycle.noun(payCycle: .weekly) == "week")
+        #expect(SpendingRange.payCycle.noun(payCycle: .fortnightly) == "fortnight")
+        #expect(SpendingRange.payCycle.noun(payCycle: .monthly) == "pay month")
+        #expect(SpendingRange.calendarMonth.noun(payCycle: .monthly) == "calendar month")
+    }
+
     @Test func thePlanPeriodAndSpendingRangeAreSeparate() {
         let store = ViewPeriodStore()
         store.period = .monthly

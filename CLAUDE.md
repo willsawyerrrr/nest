@@ -844,7 +844,9 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   the signed-in member's deduction queue as work expenses (the native screen runs
   the same queue, `Screens/Uploads`). See
   [`docs/bulk-upload.md`](docs/bulk-upload.md).
-- Budgeting is plan-only, with a fortnightly pay cycle: the household allocates projected
+- Budgeting is plan-only, on the household's pay cycle (weekly, fortnightly or monthly,
+  set on the native Household screen, which offers a switch when a saved salary or wage
+  is paid on another; `PayCycleStore`): the household allocates projected
   after-tax income across grouped categories (Needs / Wants / Discretionary /
   Temporary / Savings / Investments) with a live remaining buffer, shown on the
   Summary as a ledger, an allocation donut, and a cash-flow Sankey (lazy-loaded SVG
@@ -855,13 +857,14 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   negative buffer as a Shortfall source, scales every node and ribbon
   by one value-to-pixel factor, and can drill into budget lines. The
   Budget screen shows the plan alone; the Spending screen (`/spending`,
-  in the nav's Review group, native and PWA) shows each group's actual spend for a fortnight on the
-  household's pay cycle (stepped from the earliest confirmed salary/wage payday,
-  else 2020-07-01, from the stored inflows so planning mode never moves it;
+  in the nav's Review group, native and PWA) shows each group's actual spend for a period of the
+  household's pay cycle, a fortnight in the PWA (stepped from the cycle's payday, else the
+  earliest confirmed salary/wage payday, else 2020-07-01, from the stored inflows so
+  planning mode never moves it;
   steppers back and forward to today's) beside its planned subtotal, as spent
   and left or over. A group's actual is the sum of its items', each
   item and allowance also shows its actual over its own cadence's period
-  (fortnightly and weekly per pay-cycle fortnight, monthly per calendar month,
+  (cadences no longer than the pay cycle per pay-cycle period, monthly per calendar month,
   quarterly per quarter, annual per financial year) and the financial year to
   date against what should have accrued, Not budgeted shows its own total,
   pending spend counts and is named, each item, the member's own allowance and
@@ -886,7 +889,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   Breakdowns, Tax estimate) switch between week, fortnight and month, and
   Spending between the pay cycle and a calendar month (Allowance's spend
   following), in memory only (`ViewPeriodStore`, native and PWA): both start on
-  the pay cycle, fortnightly for every household, and return to it on a fresh
+  the pay cycle (fortnightly in the PWA) and return to it on a fresh
   launch or page load, sign-out or after 30 minutes away. See
   [`docs/budget-and-savings.md`](docs/budget-and-savings.md#view-period) and
   [`docs/native-screens.md`](docs/native-screens.md#view-period).
@@ -1118,12 +1121,12 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   A line can also be **routed** to the account that funds it via
   `budget_line.destination_account_id` (Savings/Investments route through their
   goal's linked saver instead); the Pay splits tab sums each account's routed lines
-  into a recommended fortnightly Up pay split. The household designates the single
+  into a recommended Up pay split on the pay cycle (fortnightly in the PWA). The household designates the single
   spending account its pay lands in (`households.pay_account_id`, set via the
   `set_household_pay_account` RPC); pay stays there and every other routed account
   — the other spending accounts and the savers — becomes a recommended split. Up
   exposes no pay-split API, so the household types the split into Up by hand and
-  **confirms** the amount it set into the `pay_split` table; the Pay splits tab flags
+  **confirms** the amount it set, with the pay cycle it is for, into the `pay_split` table; the Pay splits tab flags
   when the recommendation later drifts from the confirmed amount and offers a
   Confirm to re-record it.
   Savings goals are ordered into one list. A goal with a linked

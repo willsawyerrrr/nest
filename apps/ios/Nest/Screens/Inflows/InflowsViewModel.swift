@@ -14,6 +14,9 @@ struct InflowsContent: Equatable, Sendable {
 @MainActor @Observable
 final class InflowsViewModel {
     private(set) var state: ScreenState<InflowsContent> = .loading
+    /// The switch of pay cycle the last saved salary or wage calls for.
+    var payCycleOffer: PayCycleSwitchOffer?
+    let payCycles: PayCycleStore
 
     private let data: NestData
     private let summarise: @Sendable (InflowsInput) async throws -> InflowFortnightlies
@@ -28,8 +31,10 @@ final class InflowsViewModel {
         previewDraft: @escaping @Sendable (InflowDraftInput) async throws -> InflowDraftPreview =
             ScreenEngine.previewInflowDraft,
         now: @escaping @Sendable () -> Date = Date.init,
-        planning: PlanningStore = .shared
+        planning: PlanningStore = .shared,
+        payCycles: PayCycleStore = .shared
     ) {
+        self.payCycles = payCycles
         self.data = data
         self.summarise = summarise
         self.previewDraft = previewDraft
@@ -83,7 +88,7 @@ final class InflowsViewModel {
 
     // MARK: Writes
 
-    /// Adds an inflow, then reloads.
+    /// Adds an inflow, reloads, then offers any switch of pay cycle it calls for.
     func create(_ input: InflowInput) async throws {
         let household = state.value?.rows.members.first?.householdId
         if planning.isActive {
@@ -93,19 +98,29 @@ final class InflowsViewModel {
             return
         }
         guard let household else { throw NestError(.invalidRequest) }
-        try await data.insert(Inflow.self, values: input.insertValues(householdID: household))
+        let saved = try await data.insert(
+            Inflow.self, values: input.insertValues(householdID: household))
         await load()
+        await offerPayCycle(for: saved.first, replacing: nil)
     }
 
-    /// Saves `input` over the inflow `id`, then reloads.
+    /// Saves `input` over the inflow `id`, reloads, then offers any switch of pay
+    /// cycle a change of cadence calls for.
     func update(id: String, _ input: InflowInput) async throws {
         if planning.isActive {
             planning.update(.inflows, id: id, patch: PlanningLayer.json(of: input) ?? [:])
             await load()
             return
         }
-        try await data.update(Inflow.self, values: input, filters: [.eq("id", id)])
+        let previous = state.value?.rows.inflows.first { $0.id == id }
+        let saved = try await data.update(Inflow.self, values: input, filters: [.eq("id", id)])
         await load()
+        if let previous { await offerPayCycle(for: saved.first, replacing: previous) }
+    }
+
+    private func offerPayCycle(for inflow: Inflow?, replacing previous: Inflow?) async {
+        guard let inflow else { return }
+        payCycleOffer = await payCycles.offer(for: inflow, replacing: previous)
     }
 
     /// Removes the inflow `id`, then reloads.

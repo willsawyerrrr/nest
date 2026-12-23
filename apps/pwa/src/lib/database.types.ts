@@ -1688,6 +1688,8 @@ export type Database = {
         Row: {
           account_id: string
           confirmed_at: string
+          confirmed_cadence: Database['public']['Enums']['frequency']
+          confirmed_cents: number | null
           confirmed_fortnightly_cents: number
           created_at: string
           household_id: string
@@ -1698,6 +1700,8 @@ export type Database = {
         Insert: {
           account_id: string
           confirmed_at?: string
+          confirmed_cadence?: Database['public']['Enums']['frequency']
+          confirmed_cents?: number | null
           confirmed_fortnightly_cents: number
           created_at?: string
           household_id: string
@@ -1707,6 +1711,8 @@ export type Database = {
         Update: {
           account_id?: string
           confirmed_at?: string
+          confirmed_cadence?: Database['public']['Enums']['frequency']
+          confirmed_cents?: number | null
           confirmed_fortnightly_cents?: number
           created_at?: string
           household_id?: string
@@ -3304,6 +3310,14 @@ export type Database = {
           p_savings_goal_creates?: Json
           p_savings_goal_deletes?: string[]
           p_savings_goal_updates?: Json
+        }
+        Returns: undefined
+      }
+      confirm_pay_split: {
+        Args: {
+          p_account_id: string
+          p_cadence: Database['public']['Enums']['frequency']
+          p_cents: number
         }
         Returns: undefined
       }

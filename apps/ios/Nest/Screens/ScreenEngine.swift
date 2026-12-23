@@ -32,8 +32,12 @@ enum ScreenEngine {
         }
     }
 
-    static func spendFortnight(_ input: SpendFortnightInput) async throws -> SpendPeriod {
-        do { return try await shared.value.spendFortnight(input) } catch { throw failed(error) }
+    static func payCyclePeriod(_ input: PayCyclePeriodInput) async throws -> PayCyclePeriod {
+        do { return try await shared.value.payCyclePeriod(input) } catch { throw failed(error) }
+    }
+
+    static func payCycleOffer(_ input: PayCycleOfferInput) async throws -> PayCycleOffer {
+        do { return try await shared.value.payCycleOffer(input) } catch { throw failed(error) }
     }
 
     static func projectGoalQueue(_ input: GoalQueueInput) async throws -> GoalQueueProjection {

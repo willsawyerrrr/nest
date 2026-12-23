@@ -177,7 +177,13 @@ describe('assignmentsByAccount with allowances', () => {
     )
     expect(result.byAccount).toEqual({ joint: 100_00, 'ada-spending': 200_00 })
     expect(result.linesByAccount['ada-spending']).toEqual([
-      { id: 'allowance:ada', name: 'Ada’s allowance', fortnightlyCents: 200_00 },
+      {
+        id: 'allowance:ada',
+        name: 'Ada’s allowance',
+        weeklyCents: 100_00,
+        fortnightlyCents: 200_00,
+        monthlyCents: 433_33,
+      },
     ])
     expect(result.unassignedFortnightlyCents).toBe(0)
   })

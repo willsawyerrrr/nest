@@ -23,6 +23,11 @@ describe('payCycleAnchor', () => {
   it('falls back to the epoch with no confirmed payday', () => {
     expect(payCycleAnchor([inflow({})])).toBe(PAY_CYCLE_EPOCH)
   })
+
+  it('reads a field left out as null', () => {
+    expect(payCycleAnchor([{ type: 'salary', pay_anchor_date: '2026-07-16' }])).toBe('2026-07-16')
+    expect(payCycleAnchor([{ type: 'salary' }])).toBe(PAY_CYCLE_EPOCH)
+  })
 })
 
 describe('spendFortnight', () => {

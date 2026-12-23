@@ -3712,9 +3712,16 @@
     }
   },
   {
-    "name": "spend fortnight: the current fortnight from a payday",
-    "entry": "spendFortnight",
+    "name": "pay cycle period: the current fortnight from a payday",
+    "entry": "payCyclePeriod",
     "input": {
+      "cycles": [
+        {
+          "valid_from": "1970-01-01",
+          "cadence": "fortnightly",
+          "payday_anchor": null
+        }
+      ],
       "inflows": [
         {
           "type": "salary",
@@ -3742,13 +3749,25 @@
     },
     "expected": {
       "periodStart": "2026-11-12",
-      "periodEnd": "2026-11-25"
+      "periodEnd": "2026-11-25",
+      "cadence": "fortnightly",
+      "turn": {
+        "periodStart": "2026-11-12",
+        "periodEnd": "2026-11-25"
+      }
     }
   },
   {
-    "name": "spend fortnight: two fortnights back",
-    "entry": "spendFortnight",
+    "name": "pay cycle period: two fortnights back",
+    "entry": "payCyclePeriod",
     "input": {
+      "cycles": [
+        {
+          "valid_from": "1970-01-01",
+          "cadence": "fortnightly",
+          "payday_anchor": null
+        }
+      ],
       "inflows": [
         {
           "type": "salary",
@@ -3776,20 +3795,37 @@
     },
     "expected": {
       "periodStart": "2026-10-15",
-      "periodEnd": "2026-10-28"
+      "periodEnd": "2026-10-28",
+      "cadence": "fortnightly",
+      "turn": {
+        "periodStart": "2026-10-15",
+        "periodEnd": "2026-10-28"
+      }
     }
   },
   {
-    "name": "spend fortnight: no confirmed payday",
-    "entry": "spendFortnight",
+    "name": "pay cycle period: no confirmed payday",
+    "entry": "payCyclePeriod",
     "input": {
+      "cycles": [
+        {
+          "valid_from": "1970-01-01",
+          "cadence": "fortnightly",
+          "payday_anchor": null
+        }
+      ],
       "inflows": [],
       "today": "2026-11-23",
       "offset": 0
     },
     "expected": {
       "periodStart": "2026-11-11",
-      "periodEnd": "2026-11-24"
+      "periodEnd": "2026-11-24",
+      "cadence": "fortnightly",
+      "turn": {
+        "periodStart": "2026-11-11",
+        "periodEnd": "2026-11-24"
+      }
     }
   },
   {

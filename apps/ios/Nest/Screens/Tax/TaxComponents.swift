@@ -253,11 +253,11 @@ struct FinancialYearSelect: View {
         TaxField(label: "Financial year") {
             Menu {
                 ForEach(availableFinancialYears, id: \.self) { year in
-                    Button("FY\(year)") { onChange(year) }
+                    Button(FinancialYear.label(year)) { onChange(year) }
                 }
             } label: {
                 HStack {
-                    Text("FY\(financialYear)").foregroundStyle(NestColor.text)
+                    Text(FinancialYear.label(financialYear)).foregroundStyle(NestColor.text)
                     Spacer()
                     Image(systemName: "chevron.up.chevron.down").font(.system(size: 11))
                         .foregroundStyle(NestColor.dimmedText)

@@ -195,8 +195,8 @@ struct PayslipFormView: View {
     private func financialYearNote(_ year: Int) -> some View {
         Text(
             draft.paidOn == nil
-                ? "Filed under FY\(year), derived from the pay period end. Pay is taxed in the year it lands, so entering a payment date files the slip by that instead."
-                : "Filed under FY\(year), derived from the payment date — pay is taxed in the year it lands, whatever period earned it."
+                ? "Filed under \(FinancialYear.label(year)), derived from the pay period end. Pay is taxed in the year it lands, so entering a payment date files the slip by that instead."
+                : "Filed under \(FinancialYear.label(year)), derived from the payment date — pay is taxed in the year it lands, whatever period earned it."
         )
         .font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
     }

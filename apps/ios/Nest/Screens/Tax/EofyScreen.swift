@@ -132,7 +132,7 @@ struct EofyShareControl: View {
             }
             if let status {
                 Text(
-                    "Shared with \(status.recipientEmail) for FY\(status.financialYear). These are estimates for planning purposes, not a filed tax return."
+                    "Shared with \(status.recipientEmail) for \(FinancialYear.label(status.financialYear)). These are estimates for planning purposes, not a filed tax return."
                 )
                 .font(.system(size: 14)).foregroundStyle(NestColor.dimmedText)
             }

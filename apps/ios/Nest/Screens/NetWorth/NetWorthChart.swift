@@ -45,7 +45,7 @@ struct ProjectionCard: View {
                 Text("Projected net worth")
                 ComparedAmount(
                     baselineCents: presentation.baselineProjectionEndCents,
-                    proposedCents: presentation.projectionEndCents, colouring: false)
+                    proposedCents: presentation.projectionEndCents, colouring: false, alignment: .center)
             }
             .font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
             .frame(maxWidth: .infinity)

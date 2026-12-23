@@ -206,7 +206,7 @@ private struct HeroFigures: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 ComparedAmount(
                     baselineCents: baseline?.afterTaxCents ?? row.afterTaxCents,
-                    proposedCents: row.afterTaxCents, colouring: false
+                    proposedCents: row.afterTaxCents, colouring: false, alignment: .leading
                 )
                 .font(.system(size: 30, weight: .bold, design: .rounded))
                 .foregroundStyle(NestColor.text)
@@ -215,7 +215,7 @@ private struct HeroFigures: View {
             HStack(spacing: 4) {
                 ComparedAmount(
                     baselineCents: baseline?.annualAfterTaxCents ?? row.annualAfterTaxCents,
-                    proposedCents: row.annualAfterTaxCents, colouring: false)
+                    proposedCents: row.annualAfterTaxCents, colouring: false, alignment: .leading)
                 Text("/ year")
             }
             .font(.system(size: 14)).foregroundStyle(NestColor.dimmedText)
@@ -252,7 +252,7 @@ private struct SupportFigure: View {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 ComparedAmount(
                     baselineCents: baselineCents ?? cents,
-                    proposedCents: cents, colouring: false
+                    proposedCents: cents, colouring: false, alignment: .leading
                 )
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(NestColor.text)
                 Text(period.suffix).font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
@@ -260,7 +260,7 @@ private struct SupportFigure: View {
             HStack(spacing: 4) {
                 ComparedAmount(
                     baselineCents: baselineAnnualCents ?? annualCents, proposedCents: annualCents,
-                    colouring: false)
+                    colouring: false, alignment: .leading)
                 Text("/ year")
             }
             .font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
@@ -324,7 +324,7 @@ struct WithholdingPosition: View {
                     Text("Tracking toward a")
                     ComparedAmount(
                         baselineCents: abs(sameDirection ? baseline.balanceCents : balance),
-                        proposedCents: abs(balance), colouring: false)
+                        proposedCents: abs(balance), colouring: false, alignment: .leading)
                     Text(balance < 0 ? "refund." : "bill.")
                 }
                 .font(.system(size: 14)).foregroundStyle(tone)

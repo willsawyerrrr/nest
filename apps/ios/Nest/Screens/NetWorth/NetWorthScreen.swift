@@ -87,7 +87,8 @@ struct NetWorthContentView: View {
             VStack(spacing: 0) {
                 Text("Total net worth").font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
                 ComparedAmount(
-                    baselineCents: presentation.baselineTotalCents, proposedCents: presentation.totalCents
+                    baselineCents: presentation.baselineTotalCents, proposedCents: presentation.totalCents,
+                    alignment: .center
                 )
                 .font(.system(size: 20, weight: .bold))
                 .accessibilityIdentifier("net-worth-total")

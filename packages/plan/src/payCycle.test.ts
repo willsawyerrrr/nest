@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { payCycleOffer, payCyclePeriod, type PayCadenceInflow, type PayCycle } from './payCycle.ts'
-import { payCycleAnchor, spendFortnight } from './spendFortnight.ts'
+import {
+  PAY_CYCLE_EPOCH,
+  payCycleAnchor,
+  payCycleOffer,
+  payCyclePeriod,
+  type PayCadenceInflow,
+  type PayCycle,
+} from './payCycle.ts'
 
 const START = '1970-01-01'
 const cycle = (
@@ -20,22 +26,87 @@ const dates = ({ periodStart, periodEnd }: { periodStart: string; periodEnd: str
 const at = (cycles: readonly PayCycle[], today: string, offset = 0) =>
   dates(payCyclePeriod(cycles, [], today, offset))
 
+describe('payCycleAnchor', () => {
+  const inflow = (overrides: Partial<Parameters<typeof payCycleAnchor>[0][number]>) => ({
+    type: 'salary',
+    paid_on: null,
+    pay_anchor_date: null,
+    ...overrides,
+  })
+
+  it('takes the earliest confirmed payday among recurring salary and wage inflows', () => {
+    expect(
+      payCycleAnchor([
+        inflow({ pay_anchor_date: '2026-07-16' }),
+        inflow({ type: 'wage', pay_anchor_date: '2026-07-09' }),
+        inflow({ type: 'other', pay_anchor_date: '2026-01-01' }),
+        inflow({ paid_on: '2026-01-02', pay_anchor_date: '2026-01-02' }),
+      ]),
+    ).toBe('2026-07-09')
+  })
+
+  it('falls back to the epoch with no confirmed payday', () => {
+    expect(payCycleAnchor([inflow({})])).toBe(PAY_CYCLE_EPOCH)
+  })
+
+  it('reads a field left out as null', () => {
+    expect(payCycleAnchor([{ type: 'salary', pay_anchor_date: '2026-07-16' }])).toBe('2026-07-16')
+    expect(payCycleAnchor([{ type: 'salary' }])).toBe(PAY_CYCLE_EPOCH)
+  })
+})
+
 describe('payCyclePeriod', () => {
-  it('matches spendFortnight on every day and offset of an unanchored fortnightly cycle', () => {
-    const payday = { type: 'salary', paid_on: null, pay_anchor_date: '2026-07-09' }
-    for (const inflows of [[], [payday]]) {
-      const anchor = payCycleAnchor(inflows)
+  const PAYDAY = '2026-07-09'
+
+  it.each([
+    // No confirmed payday: before the epoch, on it, over a daylight-saving change, a new year and a leap day.
+    [null, '2020-06-17', '2020-06-30', '2019-06-05', '2020-06-03', '2020-07-01', '2020-07-15'],
+    [null, '2020-07-01', '2020-07-14', '2019-06-19', '2020-06-17', '2020-07-15', '2020-07-29'],
+    [null, '2026-09-30', '2026-10-13', '2025-09-17', '2026-09-16', '2026-10-14', '2026-10-28'],
+    [null, '2026-12-23', '2027-01-05', '2025-12-10', '2026-12-09', '2027-01-06', '2027-01-20'],
+    [null, '2028-02-16', '2028-02-29', '2027-02-03', '2028-02-02', '2028-03-01', '2028-03-15'],
+    // A payday on 9 July 2026: well before it, just before it, on it and after it.
+    [PAYDAY, '2025-11-27', '2025-12-10', '2024-11-14', '2025-11-13', '2025-12-11', '2025-12-25'],
+    [PAYDAY, '2026-06-25', '2026-07-08', '2025-06-12', '2026-06-11', '2026-07-09', '2026-07-23'],
+    [PAYDAY, '2026-07-09', '2026-07-22', '2025-06-26', '2026-06-25', '2026-07-23', '2026-08-06'],
+    [PAYDAY, '2026-12-24', '2027-01-06', '2025-12-11', '2026-12-10', '2027-01-07', '2027-01-21'],
+    [PAYDAY, '2028-02-17', '2028-03-01', '2027-02-04', '2028-02-03', '2028-03-02', '2028-03-16'],
+  ])(
+    'with payday %s, holds every day of the fortnight %s to %s and steps to those around it',
+    (payday, periodStart, periodEnd, back27, back1, forward1, forward2) => {
+      const inflows =
+        payday === null ? [] : [{ type: 'salary', paid_on: null, pay_anchor_date: payday }]
+      const starts = [
+        [-27, back27],
+        [-1, back1],
+        [0, periodStart],
+        [1, forward1],
+        [2, forward2],
+      ] as const
+      expect(addDays(periodStart, 13)).toBe(periodEnd)
       for (const cycles of [[], [cycle('fortnightly')]]) {
-        for (let day = 0; day < 800; day += 1) {
-          const today = addDays('2025-12-01', day)
-          for (const offset of [-27, -1, 0, 1]) {
-            const period = payCyclePeriod(cycles, inflows, today, offset)
-            const expected = spendFortnight(anchor, today, offset)
-            expect(period).toEqual({ ...expected, cadence: 'fortnightly', turn: expected })
+        for (let day = 0; day < 14; day += 1) {
+          for (const [offset, start] of starts) {
+            const expected = { periodStart: start, periodEnd: addDays(start, 13) }
+            expect(payCyclePeriod(cycles, inflows, addDays(periodStart, day), offset)).toEqual({
+              ...expected,
+              cadence: 'fortnightly',
+              turn: expected,
+            })
           }
         }
       }
-    }
+    },
+  )
+
+  it('steps a fortnightly cycle from its own payday, both ways', () => {
+    const fortnightly = [cycle('fortnightly', '2026-11-12')]
+    expect(at(fortnightly, '2026-11-12')).toEqual(['2026-11-12', '2026-11-25'])
+    expect(at(fortnightly, '2026-11-25')).toEqual(['2026-11-12', '2026-11-25'])
+    expect(at(fortnightly, '2026-11-26')).toEqual(['2026-11-26', '2026-12-09'])
+    expect(at(fortnightly, '2026-11-11')).toEqual(['2026-10-29', '2026-11-11'])
+    expect(at(fortnightly, '2026-11-20', -1)).toEqual(['2026-10-29', '2026-11-11'])
+    expect(at(fortnightly, '2026-11-12', 2)).toEqual(['2026-12-10', '2026-12-23'])
   })
 
   it('covers days before the first cycle and before the anchor', () => {

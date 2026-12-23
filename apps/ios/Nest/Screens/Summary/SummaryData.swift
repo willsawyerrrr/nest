@@ -10,6 +10,10 @@ enum FinancialYear {
         let parts = calendar.dateComponents([.year, .month], from: date)
         return parts.year! + (parts.month! >= 7 ? 1 : 0)
     }
+
+    /// `FY2027`. SwiftUI groups an `Int` interpolated straight into a localised string
+    /// (`FY2,027`), so views show a year through this.
+    static func label(_ year: Int) -> String { "FY\(year)" }
 }
 
 /// Every row the Summary reconciliation reads.

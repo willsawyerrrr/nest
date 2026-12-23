@@ -26,6 +26,10 @@ import Testing
         #expect(TaxPresentation.centsRate(67.5, unit: "hr") == "67.5c/hr")
     }
 
+    @Test func labelsAFinancialYearWithoutGrouping() {
+        #expect(FinancialYear.label(2027) == "FY2027")
+    }
+
     @Test func formatsIsoDates() {
         #expect(TaxPresentation.isoDate("2027-02-28") == "28 Feb 2027")
     }

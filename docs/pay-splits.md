@@ -11,8 +11,7 @@ flag when the recommendation later drifts from the confirmed amount and prompt a
 re-confirm.
 
 Amounts are integer minor units (cents), per the household's
-[pay cycle](budget-and-savings.md#pay-cycle) in the native app and per fortnight in the
-PWA.
+[pay cycle](budget-and-savings.md#pay-cycle).
 
 ## Up cannot expose pay splits — so the app holds the confirmed split
 
@@ -178,17 +177,19 @@ All pure, no I/O, unit-tested — consistent with the rest of `@nest/plan`.
   passed in as a plain map — the screen never reads `pay_split` directly): a
   matching row renders plainly; a drifted or never-confirmed row is flagged (a
   yellow left border and an "Update" badge), shows the change ("was $350 → $400 /
-  fn", or "Not set in Up yet"), and offers a Confirm button that records the
-  rounded recommendation. A "N to update" badge by the heading summarises how many
+  fn", or "Not set yet"), and offers a Confirm button that records the
+  rounded recommendation and the pay cycle it is for. A split confirmed for
+  another pay cycle is flagged "Set again" whatever its amount, naming both ("was
+  $350 / fn → $760 / mo"). A "N to update" badge by the heading summarises how many
   accounts need a re-confirm. Any row with a confirmed split — drifting or not —
   carries a quiet inline clear icon (a subdued `×` `ActionIcon` trailing the
   amount, labelled "Clear pay split") that deletes the `pay_split` row (via
   `usePaySplits`'s `clear`), dropping the account back to an unconfirmed
-  recommendation flagged "Not set in Up yet". Kept subdued so it does not compete
+  recommendation flagged "Not set yet". Kept subdued so it does not compete
   with a drifting row's Confirm. Every row — recommended or staying put — expands
   (a leading-chevron `UnstyledButton` header over a `Collapse`, the app's standard
   disclosure idiom) to the budget lines routed to that account, each with its own
-  fortnightly figure; the lines sum to the row's exact pre-rounding total, which
+  figure for the pay cycle; the lines sum to the row's exact pre-rounding total, which
   the "$… exact" note beside a rounded headline already reconciles. The disclosure
   primitives live in `SplitBreakdown.tsx`; the Confirm / drift / clear controls sit
   outside it and keep working while a row is open.

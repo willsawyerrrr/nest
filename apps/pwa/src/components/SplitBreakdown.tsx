@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 import { Collapse, Group, Stack, Text, UnstyledButton } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react'
-import type { AssignmentLine } from '@nest/plan'
-import { formatPerFortnight } from '../lib/money'
+import { amountIn, type AssignmentLine, type PlanPeriod } from '@nest/plan'
+import { formatPer } from '../lib/money'
 
 /**
  * A pay-split row's expand-to-breakdown disclosure: a leading-chevron
@@ -49,12 +49,18 @@ export function BreakdownToggle({
 }
 
 /**
- * The budget lines behind an account's split, each with its own fortnightly
- * figure. The lines sum to the account's exact (pre-rounding) total; where
+ * The budget lines behind an account's split, each with its own figure
+ * per `cadence`. The lines sum to the account's exact (pre-rounding) total; where
  * rounding lifts the row's headline to the next $5, the exact-figure note beside
  * the headline bridges the two.
  */
-export function BreakdownLines({ lines }: { lines: readonly AssignmentLine[] }) {
+export function BreakdownLines({
+  lines,
+  cadence,
+}: {
+  lines: readonly AssignmentLine[]
+  cadence: PlanPeriod
+}) {
   return (
     <Stack gap={2} pt={6} pl="lg">
       {lines.map((line) => (
@@ -63,7 +69,7 @@ export function BreakdownLines({ lines }: { lines: readonly AssignmentLine[] }) 
             {line.name}
           </Text>
           <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
-            {formatPerFortnight(line.fortnightlyCents)}
+            {formatPer(cadence, amountIn(line, cadence))}
           </Text>
         </Group>
       ))}
@@ -76,14 +82,16 @@ export function BreakdownPanel({
   expanded,
   bodyId,
   lines,
+  cadence,
 }: {
   expanded: boolean
   bodyId: string
   lines: readonly AssignmentLine[]
+  cadence: PlanPeriod
 }) {
   return (
     <Collapse expanded={expanded} id={bodyId}>
-      <BreakdownLines lines={lines} />
+      <BreakdownLines lines={lines} cadence={cadence} />
     </Collapse>
   )
 }

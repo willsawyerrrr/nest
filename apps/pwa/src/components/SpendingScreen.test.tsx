@@ -1,7 +1,7 @@
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { budgetSpendPeriods, calendarMonth } from '../lib/spend'
+import { budgetSpendPeriods, calendarMonth, periodKey } from '../lib/spend'
 import { viewPeriod } from '../lib/viewPeriod'
 import { makeActualSpend, makeBudgetLine, makeMemberAllowance } from '../test/fixtures'
 import { act, render, screen } from '../test/render'
@@ -184,5 +184,25 @@ describe('SpendingScreen', () => {
     expect(screen.getByRole('button', { name: 'Next calendar month' })).toBeEnabled()
     expect(screen.getByLabelText('Needs monthly subtotal')).toHaveTextContent('$1,083.33 / mo')
     expect(screen.getByText('No wants items that calendar month.')).toBeInTheDocument()
+  })
+
+  it('names a cut pay month and states what each group is compared with', () => {
+    const shown = { periodStart: '2026-11-18', periodEnd: '2026-11-24' }
+    const periods = budgetSpendPeriods('pay-cycle', shown, TODAY, {
+      cadence: 'monthly',
+      turn: { periodStart: '2026-11-01', periodEnd: '2026-11-30' },
+    })
+    renderScreen({
+      actual: makeActualSpend({
+        cadence: 'monthly',
+        periods,
+        byPeriod: new Map([[periodKey(shown), new Map()]]),
+      }),
+    })
+    expect(screen.getByText('Spent this pay month')).toBeInTheDocument()
+    expect(screen.getByText('Shorter than usual, from a change of pay cycle')).toBeInTheDocument()
+    expect(screen.getByLabelText('Needs monthly subtotal')).toHaveTextContent('$1,083.33 / mo')
+    expect(screen.getByText('$0.00 of $252.78 spent')).toBeInTheDocument()
+    expect(screen.getByText('This pay month · $0.00 of $252.78')).toBeInTheDocument()
   })
 })

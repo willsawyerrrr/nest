@@ -49,9 +49,18 @@ export const PERIOD_COPY: Record<PlanPeriod, PeriodCopy> = {
  */
 export type SpendingRange = 'pay-cycle' | 'calendar-month'
 
-export const RANGE_COPY: Record<SpendingRange, { label: string; noun: string }> = {
-  'pay-cycle': { label: 'Pay cycle', noun: 'fortnight' },
-  'calendar-month': { label: 'Calendar month', noun: 'calendar month' },
+export const RANGE_LABEL: Record<SpendingRange, string> = {
+  'pay-cycle': 'Pay cycle',
+  'calendar-month': 'Calendar month',
+}
+
+/**
+ * One span of `range`, on a pay cycle of `cadence`: `week`, `fortnight`, `pay month`
+ * or `calendar month`.
+ */
+export function rangeNoun(range: SpendingRange, cadence: PlanPeriod): string {
+  if (range === 'calendar-month') return 'calendar month'
+  return cadence === 'monthly' ? 'pay month' : PERIOD_COPY[cadence].noun
 }
 
 /** How long an absence returns the member to the pay cycle. */
@@ -67,17 +76,25 @@ export class ViewPeriodStore {
   private lastPresent: number | null = null
   private readonly listeners = new Set<() => void>()
 
-  /** `payCycle` supplies the household's pay cycle, read each time it is needed. */
-  constructor(readonly payCycle: () => PlanPeriod = () => 'fortnightly') {}
+  private payCycle: () => PlanPeriod = () => 'fortnightly'
 
   /** The period the plan's figures show in: the member's choice, else the pay cycle. */
   readonly period = (): PlanPeriod => this.chosen ?? this.payCycle()
 
   readonly spendingRange = (): SpendingRange => this.range
 
-  /** The period plans are compared over in the spending range. */
-  readonly spendingPeriod = (): PlanPeriod =>
-    this.range === 'calendar-month' ? 'monthly' : this.payCycle()
+  /**
+   * Starts the period on the household's pay cycle, which `payCycle` reads each time
+   * it is needed. Returns a function that goes back to fortnightly.
+   */
+  follow(payCycle: () => PlanPeriod): () => void {
+    this.payCycle = payCycle
+    this.notify()
+    return () => {
+      this.payCycle = () => 'fortnightly'
+      this.notify()
+    }
+  }
 
   readonly setPeriod = (period: PlanPeriod): void => {
     this.chosen = period

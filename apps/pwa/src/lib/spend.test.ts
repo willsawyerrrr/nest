@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { amountsOf } from '@nest/plan'
 import { makeBudgetLine, makeMemberAllowance } from '../test/fixtures'
 import {
   accruedCents,
@@ -7,6 +8,7 @@ import {
   budgetSpendPeriods,
   calendarMonth,
   groupSpendOf,
+  isCut,
   lineSpend,
   notBudgetedSpend,
   overlaps,
@@ -51,25 +53,36 @@ function context(rows: TargetSpendRow[], isCurrent = true, today = '2026-11-20')
 
 describe('spendWindow', () => {
   it('compares each cadence over the shortest period holding a whole turn', () => {
-    expect(spendWindow('weekly', null)).toBe('fortnight')
-    expect(spendWindow('monthly', null)).toBe('month')
-    expect(spendWindow('quarterly', null)).toBe('quarter')
-    expect(spendWindow('biannual', null)).toBe('year')
-    expect(spendWindow('every_n_weeks', 3)).toBe('month')
-    expect(spendWindow('every_n_weeks', 6)).toBe('quarter')
-    expect(spendWindow('every_n_months', 2)).toBe('quarter')
-    expect(spendWindow('every_n_months', 6)).toBe('year')
-    expect(spendWindow('every_n_weeks', null)).toBe('fortnight')
-    expect(spendWindow('every_n_weeks', 26)).toBe('year')
-    expect(spendWindow('every_n_months', 1)).toBe('month')
-    expect(spendWindow('fortnightly', null)).toBe('fortnight')
-    expect(spendWindow('annual', null)).toBe('year')
+    expect(spendWindow('weekly', null, 'fortnightly')).toBe('pay-cycle')
+    expect(spendWindow('monthly', null, 'fortnightly')).toBe('month')
+    expect(spendWindow('quarterly', null, 'fortnightly')).toBe('quarter')
+    expect(spendWindow('biannual', null, 'fortnightly')).toBe('year')
+    expect(spendWindow('every_n_weeks', 3, 'fortnightly')).toBe('month')
+    expect(spendWindow('every_n_weeks', 6, 'fortnightly')).toBe('quarter')
+    expect(spendWindow('every_n_months', 2, 'fortnightly')).toBe('quarter')
+    expect(spendWindow('every_n_months', 6, 'fortnightly')).toBe('year')
+    expect(spendWindow('every_n_weeks', null, 'fortnightly')).toBe('pay-cycle')
+    expect(spendWindow('every_n_weeks', 26, 'fortnightly')).toBe('year')
+    expect(spendWindow('every_n_months', 1, 'fortnightly')).toBe('month')
+    expect(spendWindow('fortnightly', null, 'fortnightly')).toBe('pay-cycle')
+    expect(spendWindow('annual', null, 'fortnightly')).toBe('year')
+  })
+
+  it('compares over the pay cycle only the cadences no longer than it', () => {
+    expect(spendWindow('weekly', null, 'weekly')).toBe('pay-cycle')
+    expect(spendWindow('every_n_weeks', 1, 'weekly')).toBe('pay-cycle')
+    expect(spendWindow('fortnightly', null, 'weekly')).toBe('month')
+    expect(spendWindow('every_n_weeks', 2, 'weekly')).toBe('month')
+    expect(spendWindow('monthly', null, 'monthly')).toBe('pay-cycle')
+    expect(spendWindow('every_n_weeks', 4, 'monthly')).toBe('pay-cycle')
+    expect(spendWindow('every_n_weeks', 5, 'monthly')).toBe('quarter')
   })
 
   it('expects a share of the annual amount per window', () => {
-    const amounts = { fortnightlyCents: 50_00, annualCents: 1_200_00 }
-    expect(plannedCents('quarter', amounts)).toBe(300_00)
-    expect(plannedCents('year', amounts)).toBe(1_200_00)
+    const amounts = amountsOf(1_200_00, 'annual')
+    const periods = budgetSpendPeriods('pay-cycle', fortnight, '2026-11-20')
+    expect(plannedCents('quarter', amounts, periods)).toBe(300_00)
+    expect(plannedCents('year', amounts, periods)).toBe(1_200_00)
   })
 })
 
@@ -95,8 +108,8 @@ describe('budgetSpendPeriods', () => {
 
   it('holds an earlier fortnight’s last day', () => {
     expect(budgetSpendPeriods('pay-cycle', fortnight, '2027-01-05').reference).toBe('2026-11-25')
-    expect(spendHeading('pay-cycle', false)).toBe('Spent that fortnight')
-    expect(spendHeading('pay-cycle', true)).toBe('Spent this fortnight')
+    expect(spendHeading('fortnight', false)).toBe('Spent that fortnight')
+    expect(spendHeading('fortnight', true)).toBe('Spent this fortnight')
     expect(periodLabel(fortnight)).toBe('12 Nov 2026 – 25 Nov 2026')
   })
 
@@ -107,7 +120,7 @@ describe('budgetSpendPeriods', () => {
       '2027-02-10',
     )
     expect(periods.year.periodStart).toBe('2026-07-01')
-    expect(windowLabel('fortnight', periods, false)).toBe('That fortnight')
+    expect(windowLabel('pay-cycle', periods, false)).toBe('That fortnight')
   })
 })
 
@@ -235,6 +248,36 @@ describe('allowanceSpend and groupSpendOf', () => {
   })
 })
 
+describe('over a period cut short by a change of pay cycle', () => {
+  const shown = { periodStart: '2026-11-15', periodEnd: '2026-11-21' }
+  const cycle = {
+    cadence: 'monthly' as const,
+    turn: { periodStart: '2026-11-01', periodEnd: '2026-11-30' },
+  }
+  const periods = budgetSpendPeriods('pay-cycle', shown, '2026-11-20', cycle)
+  const cut = {
+    periods,
+    byPeriod: new Map([[periodKey(shown), targetSpend([row({ spent_cents: 40_00 })])]]),
+    isCurrent: true,
+    today: '2026-11-20',
+  }
+
+  it('compares an item and its group with that share of the whole cycle’s plan', () => {
+    const line = makeBudgetLine({ id: 'l1', amount_cents: 300_00, frequency: 'monthly' })
+    expect(isCut(periods)).toBe(true)
+    expect(lineSpend(cut, line)?.period).toBe('This pay month · $40.00 of $70.00')
+    expect(groupSpendOf(cut, 'savings', 300_00, [line], [])).toEqual({
+      spent: '$40.00 of $70.00 spent',
+      remaining: '$30.00 left',
+      leftCents: 30_00,
+    })
+  })
+
+  it('leaves a whole period’s plan as it is', () => {
+    expect(isCut(budgetSpendPeriods('pay-cycle', cycle.turn, '2026-11-20', cycle))).toBe(false)
+  })
+})
+
 describe('over a calendar month', () => {
   const november = calendarMonth('2026-11-20', 0)
   const periods = budgetSpendPeriods('calendar-month', november, '2026-11-20')
@@ -257,14 +300,14 @@ describe('over a calendar month', () => {
       periodEnd: '2026-02-28',
     })
     expect(calendarMonth('2027-01-15', -1).periodStart).toBe('2026-12-01')
-    expect(spendHeading('calendar-month', true)).toBe('Spent this calendar month')
-    expect(spendHeading('calendar-month', false)).toBe('Spent that calendar month')
+    expect(spendHeading('calendar month', true)).toBe('Spent this calendar month')
+    expect(spendHeading('calendar month', false)).toBe('Spent that calendar month')
   })
 
   it('reads the month once, and compares a fortnight’s items over it', () => {
     expect(allPeriods(periods)).toHaveLength(4)
-    expect(windowWithin('fortnight', 'calendar-month')).toBe('month')
-    expect(windowWithin('fortnight', 'pay-cycle')).toBe('fortnight')
+    expect(windowWithin('pay-cycle', 'calendar-month')).toBe('month')
+    expect(windowWithin('pay-cycle', 'pay-cycle')).toBe('pay-cycle')
     expect(windowWithin('quarter', 'calendar-month')).toBe('quarter')
     expect(lineSpend(spend(60_00), makeBudgetLine({ id: 'l1', amount_cents: 60_00 }))?.period).toBe(
       'Nov 2026 · $60.00 of $130.00',

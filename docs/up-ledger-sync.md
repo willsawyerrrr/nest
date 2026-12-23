@@ -663,9 +663,9 @@ the buffer moves with spend.
   between the two. The default item is dated: retiring it names the item that
   takes over from the retirement day, and changing it from a date hands the
   default to the replacement.
-- **Period: the pay cycle.** The native app reconciles the household's payday-to-payday
-  period over its stored [pay cycles](budget-and-savings.md#pay-cycle)
-  (`payCyclePeriod` in `@nest/plan`), and the PWA a fortnight (`spendFortnight`). A cycle
+- **Period: the pay cycle.** Actual spend is reconciled over the household's payday-to-payday
+  period from its stored [pay cycles](budget-and-savings.md#pay-cycle)
+  (`payCyclePeriod` in `@nest/plan`). A cycle
   with no payday steps from the household's earliest confirmed payday
   (`pay_anchor_date`) among its recurring salary and wage inflows, else from the calendar
   feed's `2020-07-01` epoch. Planning mode never moves the grid. The per-target reads take any local date range.
@@ -743,7 +743,7 @@ the buffer moves with spend.
   [`native-screens.md`](native-screens.md#budget-and-allowance).
 - The PWA's Spending (`routes/SpendingSection.tsx`) and Allowance screens read
   the same per-target view:
-  `useActualSpend` places the fortnight from the stored inflows
+  `useActualSpend` places the period from the stored pay cycles and inflows
   (`baselineInflows`, never the planning sandbox), or the calendar month from
   today alone, and reads
   `actual_spend_by_target` for each distinct period through React Query, keyed

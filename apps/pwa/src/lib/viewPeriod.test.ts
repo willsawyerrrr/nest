@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AWAY_LIMIT_MS, trackPresence, ViewPeriodStore } from './viewPeriod'
+import { AWAY_LIMIT_MS, rangeNoun, trackPresence, ViewPeriodStore } from './viewPeriod'
 
 function chosen(store = new ViewPeriodStore()) {
   store.setPeriod('monthly')
@@ -8,23 +8,21 @@ function chosen(store = new ViewPeriodStore()) {
 }
 
 describe('ViewPeriodStore', () => {
-  it('starts on the pay cycle and follows it until the member picks a period', () => {
-    let payCycle: 'weekly' | 'fortnightly' = 'fortnightly'
-    const store = new ViewPeriodStore(() => payCycle)
+  it('starts on the pay cycle it follows until the member picks a period', () => {
+    const store = new ViewPeriodStore()
+    const listener = vi.fn()
+    store.subscribe(listener)
     expect(store.period()).toBe('fortnightly')
     expect(store.spendingRange()).toBe('pay-cycle')
-    payCycle = 'weekly'
+    const stop = store.follow(() => 'weekly')
+    expect(listener).toHaveBeenCalledOnce()
     expect(store.period()).toBe('weekly')
-    expect(store.spendingPeriod()).toBe('weekly')
-  })
-
-  it('keeps the view period and the spending range apart', () => {
-    const store = new ViewPeriodStore()
-    store.setPeriod('weekly')
-    expect(store.spendingPeriod()).toBe('fortnightly')
-    store.setSpendingRange('calendar-month')
+    store.setPeriod('monthly')
+    expect(store.period()).toBe('monthly')
+    store.reset()
     expect(store.period()).toBe('weekly')
-    expect(store.spendingPeriod()).toBe('monthly')
+    stop()
+    expect(store.period()).toBe('fortnightly')
   })
 
   it('returns both choices to the pay cycle on reset, telling its listeners', () => {
@@ -115,5 +113,14 @@ describe('trackPresence', () => {
     clock += AWAY_LIMIT_MS
     window.dispatchEvent(new Event('pageshow'))
     expect(store.period()).toBe('fortnightly')
+  })
+})
+
+describe('rangeNoun', () => {
+  it('names a span of each range on each pay cycle', () => {
+    expect(rangeNoun('pay-cycle', 'weekly')).toBe('week')
+    expect(rangeNoun('pay-cycle', 'fortnightly')).toBe('fortnight')
+    expect(rangeNoun('pay-cycle', 'monthly')).toBe('pay month')
+    expect(rangeNoun('calendar-month', 'monthly')).toBe('calendar month')
   })
 })

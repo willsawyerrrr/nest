@@ -9,6 +9,7 @@ import {
   makeGiftDiscretionaryBudget,
   makeGoal,
   makeInflow,
+  makePayCycle,
   makeSaver,
 } from '../test/fixtures'
 import { act, render, screen, waitFor } from '../test/render'
@@ -47,6 +48,7 @@ const hooks = vi.hoisted(() => ({
     exit: vi.fn(),
     save: vi.fn(),
   },
+  offerFor: vi.fn(),
   screenProps: null as Record<string, unknown> | null,
 }))
 
@@ -77,6 +79,9 @@ vi.mock('../hooks/useMemberAllowances', () => ({
 }))
 vi.mock('../hooks/useGifts', () => ({ useGifts: hooks.useGifts }))
 vi.mock('../hooks/useBreakdowns', () => ({ useBreakdowns: hooks.useBreakdowns }))
+vi.mock('../hooks/usePayCycle', () => ({
+  usePayCycle: () => makePayCycle({ offerFor: hooks.offerFor }),
+}))
 vi.mock('../components/PlanningScreen', () => ({
   PlanningScreen: (props: Record<string, unknown>) => {
     hooks.screenProps = props
@@ -396,6 +401,32 @@ describe('PlanningSection', () => {
     })
     expect(hooks.screenProps?.saving).toBe(false)
     expect(hooks.screenProps?.saveError).toBeNull()
+  })
+
+  it('considers a pay cycle switch for the saved inflows, never after a failed save', async () => {
+    const kept = makeInflow({ id: 'i1' })
+    const edited = makeInflow({ id: 'i1', schedule: 'monthly' })
+    const added = makeInflow({ id: 'i2', schedule: 'weekly' })
+    mockLoaded()
+    hooks.useInflows.mockReturnValue({
+      loading: false,
+      inflows: [edited, added],
+      baselineInflows: [kept],
+    })
+    renderSection()
+    const save = () => (hooks.screenProps as unknown as { onSave: () => Promise<void> }).onSave()
+
+    hooks.offerFor.mockClear()
+    hooks.planning.save.mockRejectedValueOnce(new Error('down'))
+    await act(save)
+    expect(hooks.offerFor).not.toHaveBeenCalled()
+
+    hooks.planning.save.mockResolvedValueOnce(undefined)
+    await act(save)
+    expect(hooks.offerFor).toHaveBeenCalledExactlyOnceWith([
+      { inflow: edited, previous: kept },
+      { inflow: added, previous: undefined },
+    ])
   })
 
   it('surfaces a failed save without losing anything the sandbox is holding', async () => {

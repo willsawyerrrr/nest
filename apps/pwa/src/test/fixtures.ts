@@ -9,6 +9,7 @@ import type { Goal } from '../hooks/useGoals'
 import type { Inflow } from '../hooks/useInflows'
 import type { MemberAllowance } from '../hooks/useMemberAllowances'
 import type { Member } from '../hooks/useMembers'
+import type { UsePayCycleResult } from '../hooks/usePayCycle'
 import type { PayslipLineRow } from '../hooks/usePayslipLines'
 import type { PayslipRow } from '../hooks/usePayslips'
 import type { Saver } from '../hooks/useSavers'
@@ -453,6 +454,7 @@ export function makeActualSpend(overrides: Partial<ActualSpend> = {}): ActualSpe
   return {
     today: '2026-11-20',
     range: 'pay-cycle',
+    cadence: 'fortnightly',
     periods,
     byPeriod: new Map(allPeriods(periods).map((period) => [periodKey(period), spend])),
     failed: false,
@@ -514,6 +516,23 @@ export function makeCountsToward(overrides: Partial<CountsToward> = {}): CountsT
     choices: spendChoices(makeSpendTargets(), '2026-11-20'),
     postedOn: '2026-11-20',
     prompt: null,
+    ...overrides,
+  }
+}
+
+/** Builds the pay cycle hook's result: a loaded fortnightly cycle with no payday, on 20 Nov 2026. */
+export function makePayCycle(overrides: Partial<UsePayCycleResult> = {}): UsePayCycleResult {
+  return {
+    loaded: true,
+    today: '2026-11-20',
+    cadence: 'fortnightly',
+    nextPayday: null,
+    pending: null,
+    change: vi.fn(() => Promise.resolve()),
+    cancelPending: vi.fn(() => Promise.resolve()),
+    offer: null,
+    offerFor: vi.fn(),
+    dismissOffer: vi.fn(),
     ...overrides,
   }
 }

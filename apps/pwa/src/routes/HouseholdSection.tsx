@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js'
 import { HouseholdScreen } from '../components/HouseholdScreen'
 import type { Household } from '../hooks/useHousehold'
 import { useMembers } from '../hooks/useMembers'
+import { usePayCycle } from '../hooks/usePayCycle'
 import { signOut } from '../lib/nativeAuthBridge'
 
 export function HouseholdSection({
@@ -20,11 +21,13 @@ export function HouseholdSection({
   onRenameHousehold: (id: string, name: string) => Promise<void>
 }) {
   const { members } = useMembers()
+  const payCycle = usePayCycle()
   return (
     <HouseholdScreen
       householdName={household.name}
       email={session.user.email ?? ''}
       onSignOut={signOut}
+      payCycle={payCycle}
       inviteCode={household.invite_code}
       inviteCodeExpiresAt={household.invite_code_expires_at}
       onCreateInviteCode={onCreateInviteCode}

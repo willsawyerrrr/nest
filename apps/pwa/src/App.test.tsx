@@ -38,6 +38,7 @@ vi.mock('./lib/supabase', () => ({
 }))
 
 vi.mock('./hooks/useHousehold', () => ({ useHousehold: mocks.useHousehold }))
+vi.mock('./hooks/usePayCycle', () => ({ useViewPeriodFollowsPayCycle: vi.fn() }))
 
 // Onboarding is mocked so its create/join callbacks can be invoked directly,
 // exercising both the success (reload) and error (throw) paths in AuthedApp.

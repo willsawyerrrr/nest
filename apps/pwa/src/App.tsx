@@ -11,6 +11,7 @@ import { SharedFilesRedirect } from './components/SharedFilesRedirect'
 import { SignInScreen } from './components/SignInScreen'
 import { navSections, TabBar } from './components/TabBar'
 import { useHousehold, type Household } from './hooks/useHousehold'
+import { useViewPeriodFollowsPayCycle } from './hooks/usePayCycle'
 import { isNativeShell } from './lib/nativeShell'
 import { supabase } from './lib/supabase'
 import { viewPeriod } from './lib/viewPeriod'
@@ -287,6 +288,7 @@ function HouseholdShell({
 }) {
   const { active: planningActive } = usePlanningMode()
   const native = isNativeShell()
+  useViewPeriodFollowsPayCycle()
   return (
     <div className={native ? 'app-shell app-shell--native' : 'app-shell'}>
       <main className="page">

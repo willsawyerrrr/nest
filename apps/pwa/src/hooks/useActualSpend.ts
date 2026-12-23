@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useQueries, useQueryClient } from '@tanstack/react-query'
-import { localIsoDate, payCycleAnchor, spendFortnight, type PayPeriod } from '@nest/plan'
+import { localIsoDate, payCyclePeriod, type PayPeriod, type PlanPeriod } from '@nest/plan'
 import { useHouseholdId, useHouseholdTimeZone } from '../components/HouseholdProvider'
+import { cadenceOn } from '../lib/payCycle'
 import {
   allPeriods,
   budgetSpendPeriods,
@@ -16,6 +17,7 @@ import { supabase } from '../lib/supabase'
 import type { SpendingRange } from '../lib/viewPeriod'
 import { useInflows } from './useInflows'
 import { useNow } from './useNow'
+import { usePayCycles } from './usePayCycle'
 import { useSpendingRange } from './useViewPeriod'
 
 /** The cache name every read of `actual_spend_by_target` shares. */
@@ -29,12 +31,14 @@ export const SPEND_READS = [
   'payee_spend_choices',
 ] as const
 
-/** The Spending screen's actual spend over one pay-cycle fortnight or calendar month and the periods holding it. */
+/** The Spending screen's actual spend over one pay-cycle period or calendar month and the periods holding it. */
 export interface ActualSpend {
   /** The household's local day. */
   today: string
   /** The range reconciled. */
   range: SpendingRange
+  /** The pay cycle's cadence over the span shown; the household's current one until it is placed. */
+  cadence: PlanPeriod
   /** The span shown and the periods holding it; null until it is placed. */
   periods: BudgetSpendPeriods | null
   /** Each period's spend per target, keyed by {@link periodKey}; a period is absent while it loads. */
@@ -52,7 +56,7 @@ export interface ActualSpend {
 }
 
 /**
- * Places the pay-cycle fortnight from the household's stored inflows (never
+ * Places the pay-cycle period from the household's stored cycle and inflows (never
  * planning mode's sandbox, so planning cannot move it), then reads
  * `actual_spend_by_target` for it and the month, quarter, financial year and
  * year to date holding it, each read cached by its range.
@@ -64,6 +68,7 @@ export function useActualSpend(): ActualSpend {
   const now = useNow()
   const today = localIsoDate(now, timeZone)
   const { baselineInflows } = useInflows()
+  const { data: cycles } = usePayCycles()
   const range = useSpendingRange()
   // Each range keeps its own place.
   const [offsets, setOffsets] = useState<Record<SpendingRange, number>>({
@@ -78,10 +83,15 @@ export function useActualSpend(): ActualSpend {
     if (range === 'calendar-month') {
       return budgetSpendPeriods(range, calendarMonth(today, offset), today)
     }
-    if (!baselineInflows) return null
-    const fortnight = spendFortnight(payCycleAnchor(baselineInflows), today, offset)
-    return budgetSpendPeriods(range, fortnight, today)
-  }, [range, baselineInflows, today, offset])
+    if (!baselineInflows || !cycles) return null
+    const { periodStart, periodEnd, ...cycle } = payCyclePeriod(
+      cycles,
+      baselineInflows,
+      today,
+      offset,
+    )
+    return budgetSpendPeriods(range, { periodStart, periodEnd }, today, cycle)
+  }, [range, baselineInflows, cycles, today, offset])
 
   const ranges = useMemo(() => (periods ? allPeriods(periods) : []), [periods])
   const queries = useQueries({
@@ -112,6 +122,7 @@ export function useActualSpend(): ActualSpend {
   return {
     today,
     range,
+    cadence: periods?.cadence ?? cadenceOn(cycles ?? [], today),
     periods,
     byPeriod,
     failed: queries.some((query) => query.isError),

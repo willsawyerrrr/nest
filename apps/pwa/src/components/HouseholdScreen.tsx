@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { Alert, Button, Code, CopyButton, Group, Stack, Text, Title } from '@mantine/core'
+import type { UsePayCycleResult } from '../hooks/usePayCycle'
 import { AppCard } from './AppCard'
 import { ConfirmDeleteModal } from './ConfirmDeleteModal'
 import { PageSection } from './PageSection'
+import { PayCycleCard } from './PayCycleCard'
 import { RenameHouseholdModal } from './RenameHouseholdModal'
 
 interface HouseholdScreenProps {
   householdName: string
   email: string
   onSignOut: () => void
+  payCycle: UsePayCycleResult
   inviteCode: string | null
   inviteCodeExpiresAt: string | null
   onCreateInviteCode: () => Promise<void>
@@ -36,13 +39,14 @@ function leaveMessage(householdName: string): string {
 
 /**
  * Presentational household settings: household name with rename, signed-in
- * email, sign out, the partner invite code (create, regenerate, or revoke), and,
+ * email, sign out, the pay cycle, the partner invite code (create, regenerate, or revoke), and,
  * while the household has another member, leaving it.
  */
 export function HouseholdScreen({
   householdName,
   email,
   onSignOut,
+  payCycle,
   inviteCode,
   inviteCodeExpiresAt,
   onCreateInviteCode,
@@ -100,6 +104,8 @@ export function HouseholdScreen({
           </Button>
         </Stack>
       </AppCard>
+
+      <PayCycleCard payCycle={payCycle} />
 
       <AppCard>
         <Stack gap="md">

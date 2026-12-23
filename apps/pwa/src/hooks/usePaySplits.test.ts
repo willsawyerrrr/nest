@@ -3,17 +3,31 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeWrapper } from '../test/queryWrapper'
 import { usePaySplits } from './usePaySplits'
 
-const { builder } = await vi.hoisted(async () => {
+const { builder, rpc } = await vi.hoisted(async () => {
   const { makeSupabaseBuilder } = await import('../test/supabaseBuilder')
-  return { builder: makeSupabaseBuilder(['select', 'upsert', 'delete', 'eq']) }
+  return { builder: makeSupabaseBuilder(['select', 'delete', 'eq']), rpc: vi.fn() }
 })
 
-vi.mock('../lib/supabase', () => ({ supabase: { from: vi.fn(() => builder) } }))
+vi.mock('../lib/supabase', () => ({ supabase: { from: vi.fn(() => builder), rpc } }))
 
 beforeEach(() => {
   vi.clearAllMocks()
+  rpc.mockResolvedValue({ error: null })
   builder.result = {
-    data: [{ account_id: 'a1', confirmed_fortnightly_cents: 12345 }],
+    data: [
+      {
+        account_id: 'a1',
+        confirmed_fortnightly_cents: 12345,
+        confirmed_cadence: 'fortnightly',
+        confirmed_cents: null,
+      },
+      {
+        account_id: 'a3',
+        confirmed_fortnightly_cents: 50000,
+        confirmed_cadence: 'monthly',
+        confirmed_cents: 108333,
+      },
+    ],
     error: null,
   }
 })
@@ -24,7 +38,14 @@ describe('usePaySplits', () => {
     expect(result.current.loading).toBe(true)
     expect(result.current.configuredByAccount.size).toBe(0)
     await waitFor(() => expect(result.current.loading).toBe(false))
-    expect(result.current.configuredByAccount.get('a1')).toBe(12345)
+    expect(result.current.configuredByAccount.get('a1')).toEqual({
+      cents: 12345,
+      cadence: 'fortnightly',
+    })
+    expect(result.current.configuredByAccount.get('a3')).toEqual({
+      cents: 108333,
+      cadence: 'monthly',
+    })
   })
 
   it('confirms a split, reloading afterwards', async () => {
@@ -33,16 +54,13 @@ describe('usePaySplits', () => {
 
     builder.select.mockClear()
     await act(async () => {
-      await result.current.confirm('a2', 6789)
+      await result.current.confirm('a2', { cents: 6789, cadence: 'weekly' })
     })
-    expect(builder.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        household_id: 'h1',
-        account_id: 'a2',
-        confirmed_fortnightly_cents: 6789,
-      }),
-      { onConflict: 'household_id,account_id' },
-    )
+    expect(rpc).toHaveBeenCalledWith('confirm_pay_split', {
+      p_account_id: 'a2',
+      p_cents: 6789,
+      p_cadence: 'weekly',
+    })
     await waitFor(() => expect(builder.select).toHaveBeenCalled())
   })
 
@@ -68,7 +86,10 @@ describe('usePaySplits', () => {
     const { result } = renderHook(() => usePaySplits(), { wrapper: makeWrapper() })
     await waitFor(() => expect(result.current.loading).toBe(false))
     builder.result = { data: null, error: new Error('boom') }
-    await expect(result.current.confirm('a2', 1)).rejects.toThrow('boom')
+    rpc.mockResolvedValue({ error: new Error('boom') })
+    await expect(
+      result.current.confirm('a2', { cents: 1, cadence: 'fortnightly' }),
+    ).rejects.toThrow('boom')
     await expect(result.current.clear('a2')).rejects.toThrow('boom')
   })
 })

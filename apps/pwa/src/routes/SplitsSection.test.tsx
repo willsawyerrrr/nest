@@ -10,6 +10,7 @@ const hooks = vi.hoisted(() => ({
   useSuperProfiles: vi.fn(),
   usePaySplits: vi.fn(),
   usePayAccount: vi.fn(),
+  payCycle: { loaded: true, cadence: 'weekly' },
   useMembers: vi.fn(() => ({ loading: false, members: [] as unknown[] })),
   useMemberAllowances: vi.fn(() => ({ loading: false, allowances: [] as unknown[] })),
   screenProps: null as Record<string, unknown> | null,
@@ -26,6 +27,7 @@ vi.mock('../hooks/useAccountDirectory', () => ({
 vi.mock('../hooks/useSuperProfiles', () => ({ useSuperProfiles: hooks.useSuperProfiles }))
 vi.mock('../hooks/usePaySplits', () => ({ usePaySplits: hooks.usePaySplits }))
 vi.mock('../hooks/usePayAccount', () => ({ usePayAccount: hooks.usePayAccount }))
+vi.mock('../hooks/usePayCycle', () => ({ usePayCycle: () => hooks.payCycle }))
 vi.mock('../hooks/useMembers', () => ({ useMembers: hooks.useMembers }))
 vi.mock('../hooks/useMemberAllowances', () => ({
   useMemberAllowances: hooks.useMemberAllowances,
@@ -65,9 +67,11 @@ describe('SplitsSection', () => {
     render(<SplitsSection />)
     expect(screen.getByTestId('splits-screen')).toBeInTheDocument()
 
-    const onConfirm = hooks.screenProps?.onConfirm as (id: string, cents: number) => void
-    onConfirm('a1', 1000)
-    expect(confirm).toHaveBeenCalledWith('a1', 1000)
+    const onConfirm = hooks.screenProps?.onConfirm as (id: string, split: unknown) => void
+    const split = { cents: 1000, cadence: 'weekly' }
+    onConfirm('a1', split)
+    expect(confirm).toHaveBeenCalledWith('a1', split)
+    expect(hooks.screenProps?.cadence).toBe('weekly')
     expect(hooks.screenProps?.accounts).toEqual([{ id: 'a1', name: 'Spending' }])
     expect(hooks.screenProps?.payAccountId).toBeNull()
 

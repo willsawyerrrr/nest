@@ -1,16 +1,16 @@
 import { SegmentedControl } from '@mantine/core'
 import type { PlanPeriod } from '@nest/plan'
 import { useSpendingRange, useViewPeriod } from '../hooks/useViewPeriod'
-import { PERIOD_COPY, RANGE_COPY, viewPeriod, type SpendingRange } from '../lib/viewPeriod'
+import { PERIOD_COPY, RANGE_LABEL, viewPeriod, type SpendingRange } from '../lib/viewPeriod'
 
 const PERIODS = (Object.keys(PERIOD_COPY) as PlanPeriod[]).map((value) => ({
   value,
   label: PERIOD_COPY[value].label,
 }))
 
-const RANGES = (Object.keys(RANGE_COPY) as SpendingRange[]).map((value) => ({
+const RANGES = (Object.keys(RANGE_LABEL) as SpendingRange[]).map((value) => ({
   value,
-  label: RANGE_COPY[value].label,
+  label: RANGE_LABEL[value],
 }))
 
 /** The Week / Fortnight / Month switch over the plan's figures, shared by every screen that shows them. */

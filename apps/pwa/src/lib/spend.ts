@@ -4,7 +4,7 @@ import type { Enums } from './database.types'
 import { formatIsoDate } from './dates'
 import type { Frequency } from './domain'
 import { formatCents } from './money'
-import { RANGE_COPY, type SpendingRange } from './viewPeriod'
+import { PERIOD_COPY, rangeNoun, type SpendingRange } from './viewPeriod'
 
 /** The kind of place a transaction's spend counts toward. */
 export type SpendTargetKind = Enums<'spend_target_kind'>
@@ -90,54 +90,65 @@ export function spendOf(spend: TargetSpend, target: SpendTarget): SpendTotals {
 }
 
 /**
- * The period an item's actual spend is compared over by the pay cycle: the shortest of the
- * pay-cycle fortnight, calendar month, quarter and financial year holding a
- * whole turn of its cadence.
+ * The period an item's actual spend is compared over: the shortest of the
+ * household's pay cycle, the calendar month, quarter and financial year holding
+ * a whole turn of its cadence.
  */
-export type SpendWindow = 'fortnight' | 'month' | 'quarter' | 'year'
+export type SpendWindow = 'pay-cycle' | 'month' | 'quarter' | 'year'
 
-export function spendWindow(frequency: Frequency, interval: number | null): SpendWindow {
-  const turns = Math.max(1, interval ?? 1)
+/** The shortest pay cycle holding a whole turn of a cadence; null past a month. */
+function shortestCycle(frequency: Frequency, turns: number): PlanPeriod | null {
   switch (frequency) {
     case 'weekly':
     case 'fortnightly':
-      return 'fortnight'
     case 'monthly':
-      return 'month'
-    case 'quarterly':
-      return 'quarter'
-    case 'biannual':
-    case 'annual':
-      return 'year'
+      return frequency
     case 'every_n_weeks':
-      return turns <= 2 ? 'fortnight' : turns <= 4 ? 'month' : turns <= 13 ? 'quarter' : 'year'
+      return turns === 1 ? 'weekly' : turns === 2 ? 'fortnightly' : turns <= 4 ? 'monthly' : null
     case 'every_n_months':
-      return turns === 1 ? 'month' : turns <= 3 ? 'quarter' : 'year'
+      return turns === 1 ? 'monthly' : null
+    default:
+      return null
   }
 }
 
-/** The window as long as each range. */
-const RANGE_WINDOW: Record<SpendingRange, SpendWindow> = {
-  'pay-cycle': 'fortnight',
-  'calendar-month': 'month',
+/** The window for a cadence in a household paid every `payCycle`. */
+export function spendWindow(
+  frequency: Frequency,
+  interval: number | null,
+  payCycle: PlanPeriod,
+): SpendWindow {
+  const turns = Math.max(1, interval ?? 1)
+  const shortest = shortestCycle(frequency, turns)
+  if (shortest) {
+    return PERIOD_COPY[shortest].perYear >= PERIOD_COPY[payCycle].perYear ? 'pay-cycle' : 'month'
+  }
+  switch (frequency) {
+    case 'quarterly':
+      return 'quarter'
+    case 'every_n_weeks':
+      return turns <= 13 ? 'quarter' : 'year'
+    case 'every_n_months':
+      return turns <= 3 ? 'quarter' : 'year'
+    default:
+      return 'year'
+  }
 }
 
-/** `window` over `range`: a fortnight's items are compared over the month when Spending shows a calendar month. */
+/** `window` over `range`: a pay cycle's items are compared over the month when Spending shows a calendar month. */
 export function windowWithin(window: SpendWindow, range: SpendingRange): SpendWindow {
-  return window === 'fortnight' ? RANGE_WINDOW[range] : window
+  return window === 'pay-cycle' && range === 'calendar-month' ? 'month' : window
 }
 
-/** A plan's fortnightly and annual figures. */
-export interface PlannedAmounts {
-  fortnightlyCents: number
-  annualCents: number
-}
-
-/** What an item planned at `amounts` expects over one `window`. */
-export function plannedCents(window: SpendWindow, amounts: PlannedAmounts): number {
+/** What an item planned at `amounts` expects over its `window` of `periods`. */
+export function plannedCents(
+  window: SpendWindow,
+  amounts: Amounts,
+  periods: BudgetSpendPeriods,
+): number {
   switch (window) {
-    case 'fortnight':
-      return amounts.fortnightlyCents
+    case 'pay-cycle':
+      return ofTurn(periods, amountIn(amounts, periods.cadence))
     case 'month':
       return Math.round(amounts.annualCents / 12)
     case 'quarter':
@@ -185,14 +196,21 @@ export function financialYearStart(day: string): string {
 
 /**
  * The periods the Spending and Allowance screens read spend over for the
- * fortnight or calendar month shown. The month, quarter and financial year are
+ * pay-cycle period or calendar month shown. The month, quarter and financial year are
  * the ones holding `reference`: the shown span's last day, or today within the
  * current one.
  */
 export interface BudgetSpendPeriods {
   range: SpendingRange
-  /** The pay-cycle fortnight or calendar month being reconciled. */
+  /** The pay-cycle period or calendar month being reconciled. */
   shown: PayPeriod
+  /** The pay cycle's cadence over `shown`. */
+  cadence: PlanPeriod
+  /**
+   * The whole turn of the pay cycle `shown` belongs to, longer than it where a
+   * change of cycle cut it short.
+   */
+  turn: PayPeriod
   reference: string
   month: PayPeriod
   quarter: PayPeriod
@@ -205,6 +223,10 @@ export function budgetSpendPeriods(
   range: SpendingRange,
   shown: PayPeriod,
   today: string,
+  { cadence, turn }: Pick<BudgetSpendPeriods, 'cadence' | 'turn'> = {
+    cadence: 'fortnightly',
+    turn: shown,
+  },
 ): BudgetSpendPeriods {
   const reference = shown.periodEnd < today ? shown.periodEnd : today
   const [y, m] = parts(reference)
@@ -214,12 +236,29 @@ export function budgetSpendPeriods(
   return {
     range,
     shown,
+    cadence,
+    turn,
     reference,
     month: { periodStart: iso(y, m, 1), periodEnd: lastDay(y, m) },
     quarter: { periodStart: iso(y, firstMonth, 1), periodEnd: lastDay(y, firstMonth + 2) },
     year,
     yearToDate: { periodStart: year.periodStart, periodEnd: reference },
   }
+}
+
+/** Whether a change of pay cycle cut the period shown short. */
+export function isCut({ shown, turn }: BudgetSpendPeriods): boolean {
+  return periodKey(shown) !== periodKey(turn)
+}
+
+/** The part of `cents`, planned over a whole turn, that the period shown covers. */
+function ofTurn(periods: BudgetSpendPeriods, cents: number): number {
+  if (!isCut(periods)) return cents
+  const { shown, turn } = periods
+  return Math.round(
+    (cents * daysBetween(shown.periodStart, shown.periodEnd)) /
+      daysBetween(turn.periodStart, turn.periodEnd),
+  )
 }
 
 /** The calendar month `offset` months from the one holding local day `today`. */
@@ -233,7 +272,7 @@ export function calendarMonth(today: string, offset: number): PayPeriod {
 /** The period `window` covers in the range shown. */
 function periodOf(periods: BudgetSpendPeriods, window: SpendWindow): PayPeriod {
   const within = windowWithin(window, periods.range)
-  return within === 'fortnight' ? periods.shown : periods[within]
+  return within === 'pay-cycle' ? periods.shown : periods[within]
 }
 
 export function periodKey(period: PayPeriod): string {
@@ -299,10 +338,13 @@ export function prorated(
   return Math.round((cents * activeDays(period, line.starts_on, line.retired_on)) / total)
 }
 
-/** What the bar's period is: this fortnight's or calendar month's spend, or an earlier one's. */
-export function spendHeading(range: SpendingRange, isCurrent: boolean): string {
-  return `Spent ${isCurrent ? 'this' : 'that'} ${RANGE_COPY[range].noun}`
+/** What the bar's period is: this `noun`'s spend, or an earlier one's. */
+export function spendHeading(noun: string, isCurrent: boolean): string {
+  return `Spent ${isCurrent ? 'this' : 'that'} ${noun}`
 }
+
+/** What the bar says of a period shorter than a whole pay cycle. */
+export const CUT_NOTE = 'Shorter than usual, from a change of pay cycle'
 
 /** `12 Nov 2026 – 25 Nov 2026`. */
 export function periodLabel(period: PayPeriod): string {
@@ -324,8 +366,8 @@ export function windowLabel(
   isCurrent: boolean,
 ): string {
   switch (window) {
-    case 'fortnight':
-      return isCurrent ? 'This fortnight' : 'That fortnight'
+    case 'pay-cycle':
+      return `${isCurrent ? 'This' : 'That'} ${rangeNoun('pay-cycle', periods.cadence)}`
     case 'month':
       return monthLabel(periods.month.periodStart, true)
     case 'quarter':
@@ -351,7 +393,7 @@ function remaining(cents: number, under: string): string {
 
 /** A group's spend beside its planned subtotal. */
 export interface GroupSpend {
-  /** `$412.50 spent`, with any pending part. */
+  /** `$412.50 spent`, or `$412.50 of $560.44 spent` over a cut period, with any pending part. */
   spent: string
   /** `$87.50 left`, or `$12.00 over` once spend passes the plan. */
   remaining: string
@@ -359,10 +401,12 @@ export interface GroupSpend {
   leftCents: number
 }
 
-export function groupSpend(planned: number, spent: SpendTotals): GroupSpend {
+/** `partOfPlan` states the plan, for a period covering only part of the subtotal above. */
+export function groupSpend(planned: number, spent: SpendTotals, partOfPlan: boolean): GroupSpend {
   const left = planned - totalCents(spent)
+  const of = partOfPlan ? ` of ${formatCents(planned)}` : ''
   return {
-    spent: `${formatCents(totalCents(spent))} spent${pendingSuffix(spent)}`,
+    spent: `${formatCents(totalCents(spent))}${of} spent${pendingSuffix(spent)}`,
     remaining: remaining(left, 'left'),
     leftCents: left,
   }
@@ -441,12 +485,15 @@ function itemSpendOf(
   spent: (spend: TargetSpend) => SpendTotals,
 ): ItemSpend | null {
   const { periods } = context
-  const window = windowWithin(spendWindow(row.frequency, row.interval_count), periods.range)
+  const window = windowWithin(
+    spendWindow(row.frequency, row.interval_count, periods.cadence),
+    periods.range,
+  )
   const period = periodOf(periods, window)
   const inWindow = spendIn(context, period)
   if (!inWindow) return null
   const amounts = plannedAmounts(row)
-  const planned = plannedCents(window, amounts)
+  const planned = plannedCents(window, amounts, periods)
   const toDate = spendIn(context, periods.yearToDate)
   return itemSpend({
     window: windowLabel(window, periods, context.isCurrent),
@@ -501,7 +548,7 @@ export function allowanceSpend(
 }
 
 /**
- * A group's spend over the span shown against its planned subtotal: its lines' (a
+ * A group's spend over the span shown against its planned subtotal for a whole one: its lines' (a
  * drawn line counting in its allowance) and, for Discretionary, every allowance's.
  */
 export function groupSpendOf(
@@ -525,7 +572,7 @@ export function groupSpendOf(
       total,
     )
   }
-  return groupSpend(plannedCents, total)
+  return groupSpend(ofTurn(context.periods, plannedCents), total, isCut(context.periods))
 }
 
 /** The Not budgeted total over the span shown; null until it has loaded. */

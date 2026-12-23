@@ -6,6 +6,7 @@ import { useGoals } from '../hooks/useGoals'
 import { useMemberAllowances } from '../hooks/useMemberAllowances'
 import { useMembers } from '../hooks/useMembers'
 import { usePayAccount } from '../hooks/usePayAccount'
+import { usePayCycle } from '../hooks/usePayCycle'
 import { usePaySplits } from '../hooks/usePaySplits'
 import { useSuperProfiles } from '../hooks/useSuperProfiles'
 import { toAssignableAllowances } from '../lib/allowances'
@@ -18,6 +19,7 @@ export function SplitsSection() {
   const superProfiles = useSuperProfiles()
   const paySplits = usePaySplits()
   const payAccount = usePayAccount()
+  const payCycle = usePayCycle()
   const members = useMembers()
   const memberAllowances = useMemberAllowances()
 
@@ -28,6 +30,7 @@ export function SplitsSection() {
     superProfiles.loading ||
     paySplits.loading ||
     payAccount.loading ||
+    !payCycle.loaded ||
     members.loading ||
     memberAllowances.loading
   ) {
@@ -43,9 +46,10 @@ export function SplitsSection() {
       allowances={toAssignableAllowances(memberAllowances.allowances ?? [], members.members ?? [])}
       goals={goals.goals ?? []}
       configuredByAccount={paySplits.configuredByAccount}
+      cadence={payCycle.cadence}
       payAccountId={payAccount.payAccountId}
       onSetPayAccount={(id) => void payAccount.setPayAccount(id)}
-      onConfirm={(id, cents) => void paySplits.confirm(id, cents)}
+      onConfirm={(id, split) => void paySplits.confirm(id, split)}
       onClear={(id) => void paySplits.clear(id)}
     />
   )

@@ -12,21 +12,25 @@ import {
   Title,
 } from '@mantine/core'
 import {
+  amountIn,
   assignmentsByAccount,
   isRecommendedSplitAccount,
   paySplitNeedsUpdate,
   roundCentsUpToStep,
   type AssignableAllowance,
   type AssignmentLine,
+  type PlanPeriod,
 } from '@nest/plan'
 import type { AccountDirectoryEntry } from '../hooks/useAccountDirectory'
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import type { Goal } from '../hooks/useGoals'
 import { useIsWide } from '../hooks/useIsWide'
+import type { ConfirmedSplit } from '../hooks/usePaySplits'
 import { useSortPreference } from '../hooks/useSortPreference'
 import { accountLabel } from '../lib/accountName'
-import { formatCents, formatPerFortnight } from '../lib/money'
+import { formatCents, formatPer } from '../lib/money'
 import { sortBy, type SortPreference } from '../lib/sort'
+import { PERIOD_COPY } from '../lib/viewPeriod'
 import { AccountIcon } from './AccountIcon'
 import { AppCard } from './AppCard'
 import { DeletedInUpBadge } from './DeletedInUpBadge'
@@ -38,11 +42,13 @@ import { BreakdownPanel, BreakdownToggle, useSplitBreakdown } from './SplitBreak
 /** Pay splits are typed into a bank's app in round figures; cents-exact amounts add no value. */
 const ROUND_STEP_CENTS = 5_00
 
-/** One routed account: the account, its recommended fortnightly split, and the lines behind it. */
+/** One routed account: the account, its recommended split each pay, and the lines behind it. */
 interface SplitRowData {
   account: AccountDirectoryEntry
-  fortnightlyCents: number
-  /** The budget lines routed to this account; they sum to `fortnightlyCents`. */
+  cents: number
+  /** The household's pay cycle, which `cents` is for one of. */
+  cadence: PlanPeriod
+  /** The budget lines routed to this account; they sum to `cents`. */
   lines: readonly AssignmentLine[]
 }
 
@@ -60,13 +66,13 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
 /**
  * Compares two rows by the chosen key for ascending order. `title` compares the
  * displayed account labels (the leading emoji stripped, as shown); `amount`
- * compares the fortnightly split.
+ * compares the split.
  */
 function compareRows(key: SortKey): (a: SplitRowData, b: SplitRowData) => number {
   return (a, b) =>
     key === 'title'
       ? accountLabel(a.account.name).localeCompare(accountLabel(b.account.name))
-      : a.fortnightlyCents - b.fortnightlyCents
+      : a.cents - b.cents
 }
 
 interface SplitsScreenProps {
@@ -81,7 +87,9 @@ interface SplitsScreenProps {
    * confirmation; if the bank's API ever exposes the real configured split, this
    * map is fed from there instead, with no change to the comparison here.
    */
-  configuredByAccount: Map<string, number>
+  configuredByAccount: Map<string, ConfirmedSplit>
+  /** The household's pay cycle, which every amount is for one of. */
+  cadence: PlanPeriod
   /**
    * The spending account the household's pay lands in — the split source — or null
    * when none is designated. When set, pay stays here and every other routed
@@ -91,7 +99,7 @@ interface SplitsScreenProps {
   /** Designates (or, with null, clears) the household's pay account. */
   onSetPayAccount: (accountId: string | null) => void | Promise<void>
   /** Records the amount the household has confirmed as set for an account. */
-  onConfirm: (accountId: string, fortnightlyCents: number) => void | Promise<void>
+  onConfirm: (accountId: string, split: ConfirmedSplit) => void | Promise<void>
   /**
    * Clears an account's confirmed split, reverting it to an unconfirmed
    * recommendation flagged as needing to be set up again.
@@ -125,7 +133,7 @@ function AccountName({ account }: { account: AccountDirectoryEntry }) {
   )
 }
 
-/** The exact (pre-rounding) fortnightly figure, shown only when rounding changed it. */
+/** The exact (pre-rounding) figure, shown only when rounding changed it. */
 function ExactNote({ exactCents, roundedCents }: { exactCents: number; roundedCents: number }) {
   if (roundedCents === exactCents) {
     return null
@@ -138,16 +146,8 @@ function ExactNote({ exactCents, roundedCents }: { exactCents: number; roundedCe
 }
 
 /** One routed account that stays put as a dense table-like row for desktop. */
-function StaysRow({
-  account,
-  fortnightlyCents,
-  lines,
-}: {
-  account: AccountDirectoryEntry
-  fortnightlyCents: number
-  lines: readonly AssignmentLine[]
-}) {
-  const rounded = roundCentsUpToStep(fortnightlyCents, ROUND_STEP_CENTS)
+function StaysRow({ account, cents, cadence, lines }: SplitRowData) {
+  const rounded = roundCentsUpToStep(cents, ROUND_STEP_CENTS)
   const { expanded, toggle, bodyId } = useSplitBreakdown(account.id)
   return (
     <Stack gap={0}>
@@ -155,30 +155,22 @@ function StaysRow({
         <BreakdownToggle expanded={expanded} onToggle={toggle} bodyId={bodyId}>
           <AccountName account={account} />
         </BreakdownToggle>
-        <ExactNote exactCents={fortnightlyCents} roundedCents={rounded} />
+        <ExactNote exactCents={cents} roundedCents={rounded} />
         <PeriodAmount
-          period="fortnightly"
+          period={cadence}
           cents={rounded}
           justify="flex-end"
           style={{ width: '7rem', flexShrink: 0 }}
         />
       </ListRow>
-      <BreakdownPanel expanded={expanded} bodyId={bodyId} lines={lines} />
+      <BreakdownPanel expanded={expanded} bodyId={bodyId} lines={lines} cadence={cadence} />
     </Stack>
   )
 }
 
 /** One routed account that stays put as a compact bordered card for mobile. */
-function StaysCard({
-  account,
-  fortnightlyCents,
-  lines,
-}: {
-  account: AccountDirectoryEntry
-  fortnightlyCents: number
-  lines: readonly AssignmentLine[]
-}) {
-  const rounded = roundCentsUpToStep(fortnightlyCents, ROUND_STEP_CENTS)
+function StaysCard({ account, cents, cadence, lines }: SplitRowData) {
+  const rounded = roundCentsUpToStep(cents, ROUND_STEP_CENTS)
   const { expanded, toggle, bodyId } = useSplitBreakdown(account.id)
   return (
     <AppCard withBorder padding="sm">
@@ -187,11 +179,11 @@ function StaysCard({
           <AccountName account={account} />
         </BreakdownToggle>
         <Group gap={8} wrap="nowrap" align="baseline" style={{ flexShrink: 0 }}>
-          <ExactNote exactCents={fortnightlyCents} roundedCents={rounded} />
-          <PeriodAmount period="fortnightly" cents={rounded} />
+          <ExactNote exactCents={cents} roundedCents={rounded} />
+          <PeriodAmount period={cadence} cents={rounded} />
         </Group>
       </Group>
-      <BreakdownPanel expanded={expanded} bodyId={bodyId} lines={lines} />
+      <BreakdownPanel expanded={expanded} bodyId={bodyId} lines={lines} cadence={cadence} />
     </AppCard>
   )
 }
@@ -201,50 +193,64 @@ function StaysCard({
  * `sm` breakpoint up and as a compact bordered card below it. Expandable to the
  * budget lines behind its total.
  */
-function StaysItem(props: {
-  account: AccountDirectoryEntry
-  fortnightlyCents: number
-  lines: readonly AssignmentLine[]
-}) {
+function StaysItem(props: SplitRowData) {
   const wide = useIsWide()
   return wide ? <StaysRow {...props} /> : <StaysCard {...props} />
 }
 
-interface RecommendedSplitProps {
-  account: AccountDirectoryEntry
-  fortnightlyCents: number
-  lines: readonly AssignmentLine[]
-  configuredCents: number | null
-  onConfirm: (accountId: string, fortnightlyCents: number) => void | Promise<void>
+interface RecommendedSplitProps extends SplitRowData {
+  /** The confirmed split; null when never confirmed. */
+  configured: ConfirmedSplit | null
+  onConfirm: (accountId: string, split: ConfirmedSplit) => void | Promise<void>
   onClear: (accountId: string) => void | Promise<void>
 }
 
-/** A recommended row's drift line: the change from the configured amount and a Confirm control. */
+/**
+ * Whether a split has to be set with the bank (again): never confirmed, confirmed
+ * at another amount, or confirmed for another pay cycle.
+ */
+function needsSetting(recommended: ConfirmedSplit, configured: ConfirmedSplit | null): boolean {
+  return (
+    configured?.cadence !== recommended.cadence ||
+    paySplitNeedsUpdate(recommended.cents, configured.cents)
+  )
+}
+
+/**
+ * A recommended row's drift line: the change from the configured amount, naming
+ * both cadences where the pay cycle has changed since, and a Confirm control.
+ */
 function DriftNote({
   account,
-  configuredCents,
-  roundedCents,
+  configured,
+  recommended,
   onConfirm,
 }: {
   account: AccountDirectoryEntry
-  configuredCents: number | null
-  roundedCents: number
-  onConfirm: (accountId: string, fortnightlyCents: number) => void | Promise<void>
+  configured: ConfirmedSplit | null
+  recommended: ConfirmedSplit
+  onConfirm: (accountId: string, split: ConfirmedSplit) => void | Promise<void>
 }) {
+  const forAnotherCycle = configured !== null && configured.cadence !== recommended.cadence
+  const was =
+    configured &&
+    (forAnotherCycle
+      ? formatPer(configured.cadence, configured.cents)
+      : formatCents(configured.cents))
   return (
     <Group justify="space-between" wrap="nowrap" gap="sm">
       <Group gap="xs" wrap="nowrap" style={{ flex: 1, minWidth: 0 }}>
         <Badge size="xs" variant="light" color="warning" style={{ flexShrink: 0 }}>
-          Update
+          {forAnotherCycle ? 'Set again' : 'Update'}
         </Badge>
         <Text size="xs" c="dimmed" style={{ minWidth: 0 }}>
-          {configuredCents === null
+          {was === null
             ? 'Not set yet'
-            : `was ${formatCents(configuredCents)} → ${formatPerFortnight(roundedCents)}`}
+            : `was ${was} → ${formatPer(recommended.cadence, recommended.cents)}`}
         </Text>
       </Group>
-      <Button size="compact-xs" variant="light" onClick={() => onConfirm(account.id, roundedCents)}>
-        {configuredCents === null ? 'Mark as set' : 'Confirm'}
+      <Button size="compact-xs" variant="light" onClick={() => onConfirm(account.id, recommended)}>
+        {configured === null ? 'Mark as set' : 'Confirm'}
       </Button>
     </Group>
   )
@@ -280,14 +286,16 @@ function ClearSplitButton({
 /** A recommended account's split as a dense table-like row for desktop, drift note on the caption line. */
 function RecommendedSplitRow({
   account,
-  fortnightlyCents,
+  cents,
+  cadence,
   lines,
-  configuredCents,
+  configured,
   onConfirm,
   onClear,
 }: RecommendedSplitProps) {
-  const rounded = roundCentsUpToStep(fortnightlyCents, ROUND_STEP_CENTS)
-  const needsUpdate = paySplitNeedsUpdate(rounded, configuredCents)
+  const rounded = roundCentsUpToStep(cents, ROUND_STEP_CENTS)
+  const recommended = { cents: rounded, cadence }
+  const needsUpdate = needsSetting(recommended, configured)
   const { expanded, toggle, bodyId } = useSplitBreakdown(account.id)
   const row = (
     <ListRow
@@ -296,8 +304,8 @@ function RecommendedSplitRow({
         needsUpdate ? (
           <DriftNote
             account={account}
-            configuredCents={configuredCents}
-            roundedCents={rounded}
+            configured={configured}
+            recommended={recommended}
             onConfirm={onConfirm}
           />
         ) : undefined
@@ -306,14 +314,14 @@ function RecommendedSplitRow({
       <BreakdownToggle expanded={expanded} onToggle={toggle} bodyId={bodyId}>
         <AccountName account={account} />
       </BreakdownToggle>
-      <ExactNote exactCents={fortnightlyCents} roundedCents={rounded} />
+      <ExactNote exactCents={cents} roundedCents={rounded} />
       <PeriodAmount
-        period="fortnightly"
+        period={cadence}
         cents={rounded}
         justify="flex-end"
         style={{ width: '7rem', flexShrink: 0 }}
       />
-      {configuredCents !== null && <ClearSplitButton account={account} onClear={onClear} />}
+      {configured !== null && <ClearSplitButton account={account} onClear={onClear} />}
     </ListRow>
   )
   return (
@@ -325,7 +333,7 @@ function RecommendedSplitRow({
       ) : (
         row
       )}
-      <BreakdownPanel expanded={expanded} bodyId={bodyId} lines={lines} />
+      <BreakdownPanel expanded={expanded} bodyId={bodyId} lines={lines} cadence={cadence} />
     </Stack>
   )
 }
@@ -336,14 +344,16 @@ function RecommendedSplitRow({
  */
 function RecommendedSplitCard({
   account,
-  fortnightlyCents,
+  cents,
+  cadence,
   lines,
-  configuredCents,
+  configured,
   onConfirm,
   onClear,
 }: RecommendedSplitProps) {
-  const rounded = roundCentsUpToStep(fortnightlyCents, ROUND_STEP_CENTS)
-  const needsUpdate = paySplitNeedsUpdate(rounded, configuredCents)
+  const rounded = roundCentsUpToStep(cents, ROUND_STEP_CENTS)
+  const recommended = { cents: rounded, cadence }
+  const needsUpdate = needsSetting(recommended, configured)
   const { expanded, toggle, bodyId } = useSplitBreakdown(account.id)
   return (
     <AppCard
@@ -356,28 +366,28 @@ function RecommendedSplitCard({
           <AccountName account={account} />
         </BreakdownToggle>
         <Group gap={8} wrap="nowrap" align="center" style={{ flexShrink: 0 }}>
-          <ExactNote exactCents={fortnightlyCents} roundedCents={rounded} />
-          <PeriodAmount period="fortnightly" cents={rounded} />
-          {configuredCents !== null && <ClearSplitButton account={account} onClear={onClear} />}
+          <ExactNote exactCents={cents} roundedCents={rounded} />
+          <PeriodAmount period={cadence} cents={rounded} />
+          {configured !== null && <ClearSplitButton account={account} onClear={onClear} />}
         </Group>
       </Group>
       {needsUpdate && (
         <Box mt={6}>
           <DriftNote
             account={account}
-            configuredCents={configuredCents}
-            roundedCents={rounded}
+            configured={configured}
+            recommended={recommended}
             onConfirm={onConfirm}
           />
         </Box>
       )}
-      <BreakdownPanel expanded={expanded} bodyId={bodyId} lines={lines} />
+      <BreakdownPanel expanded={expanded} bodyId={bodyId} lines={lines} cadence={cadence} />
     </AppCard>
   )
 }
 
 /**
- * A routed account's recommended fortnightly split with drift against what is
+ * A routed account's recommended split with drift against what is
  * currently configured. When the rounded recommendation differs from the
  * configured amount (or it has never been confirmed), the row is flagged, shows
  * the change, and offers a Confirm to record the new amount; otherwise it renders
@@ -393,7 +403,7 @@ function RecommendedSplitItem(props: RecommendedSplitProps) {
 }
 
 /**
- * Recommended fortnightly pay splits, one per account funded by budget lines. The
+ * Recommended pay splits for each pay cycle, one per account funded by budget lines. The
  * plan computes what each account's split should be, and the household mirrors it
  * into its bank by hand. The household designates the spending account its pay lands in;
  * pay stays there while every other routed account — the other spending accounts
@@ -407,7 +417,7 @@ function RecommendedSplitItem(props: RecommendedSplitProps) {
  * unconfirmed recommendation.
  * Savings/Investments lines route via their goal's linked saver; every other line routes via its own
  * funding account. Every row — recommended or staying put — expands to the budget
- * lines behind its total, each with its own fortnightly figure. Presentational —
+ * lines behind its total, each with its own figure. Presentational —
  * persistence lives in the caller.
  */
 export function SplitsScreen({
@@ -416,12 +426,13 @@ export function SplitsScreen({
   goals,
   allowances = [],
   configuredByAccount,
+  cadence,
   payAccountId,
   onSetPayAccount,
   onConfirm,
   onClear,
 }: SplitsScreenProps) {
-  const { byAccount, linesByAccount, unassignedFortnightlyCents } = assignmentsByAccount(
+  const { amountsByAccount, linesByAccount, unassigned } = assignmentsByAccount(
     lines.map((line) => ({
       id: line.id,
       name: line.name,
@@ -437,6 +448,8 @@ export function SplitsScreen({
     allowances,
   )
 
+  const unassignedCents = amountIn(unassigned, cadence)
+
   const {
     key: sortKey,
     direction: sortDirection,
@@ -448,10 +461,11 @@ export function SplitsScreen({
   const spendingAccounts = accounts.filter(isSpending)
 
   const accountById = new Map(accounts.map((account) => [account.id, account]))
-  const rows = Object.entries(byAccount)
-    .map(([id, fortnightlyCents]) => ({
+  const rows = Object.entries(amountsByAccount)
+    .map(([id, amounts]) => ({
       account: accountById.get(id),
-      fortnightlyCents,
+      cents: amountIn(amounts, cadence),
+      cadence,
       lines: linesByAccount[id] ?? [],
     }))
     .filter((row): row is SplitRowData => row.account !== undefined)
@@ -469,11 +483,11 @@ export function SplitsScreen({
     comparator,
     sortDirection,
   )
-  const nothingRouted = rows.length === 0 && unassignedFortnightlyCents === 0
+  const nothingRouted = rows.length === 0 && unassignedCents === 0
 
   const rowsToUpdate = recommendedRows.filter((row) =>
-    paySplitNeedsUpdate(
-      roundCentsUpToStep(row.fortnightlyCents, ROUND_STEP_CENTS),
+    needsSetting(
+      { cents: roundCentsUpToStep(row.cents, ROUND_STEP_CENTS), cadence },
       configuredByAccount.get(row.account.id) ?? null,
     ),
   ).length
@@ -481,7 +495,7 @@ export function SplitsScreen({
   return (
     <PageSection
       title="Pay splits"
-      intro="No bank exposes an API to read or set your pay split, so these are recommendations: set each account’s pay split with its own bank to match. Amounts are the fortnightly total of the budget items routed to each account, rounded up to the nearest $5."
+      intro={`No bank exposes an API to read or set your pay split, so these are recommendations: set each account’s pay split with its own bank to match. Amounts are the ${PERIOD_COPY[cadence].adjective} total of the budget items routed to each account, rounded up to the nearest $5.`}
     >
       {spendingAccounts.length > 0 && (
         <Select
@@ -544,12 +558,7 @@ export function SplitsScreen({
               </Text>
             )}
             {staysRows.map((row) => (
-              <StaysItem
-                key={row.account.id}
-                account={row.account}
-                fortnightlyCents={row.fortnightlyCents}
-                lines={row.lines}
-              />
+              <StaysItem key={row.account.id} {...row} />
             ))}
           </Stack>
         </Paper>
@@ -570,10 +579,8 @@ export function SplitsScreen({
           {recommendedRows.map((row) => (
             <RecommendedSplitItem
               key={row.account.id}
-              account={row.account}
-              fortnightlyCents={row.fortnightlyCents}
-              lines={row.lines}
-              configuredCents={configuredByAccount.get(row.account.id) ?? null}
+              {...row}
+              configured={configuredByAccount.get(row.account.id) ?? null}
               onConfirm={onConfirm}
               onClear={onClear}
             />
@@ -581,10 +588,10 @@ export function SplitsScreen({
         </Stack>
       )}
 
-      {unassignedFortnightlyCents > 0 && (
+      {unassignedCents > 0 && (
         <Alert color="warning" variant="light" title="Unassigned">
-          {formatPerFortnight(unassignedFortnightlyCents)} comes from budget items not yet routed to
-          an account. Set a “Funded from” account on those items, or link their Savings goal to a
+          {formatPer(cadence, unassignedCents)} comes from budget items not yet routed to an
+          account. Set a “Funded from” account on those items, or link their Savings goal to a
           synced saver, to fold them into a split.
         </Alert>
       )}

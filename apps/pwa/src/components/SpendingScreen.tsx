@@ -5,7 +5,6 @@ import { amountIn, budgetOverview } from '@nest/plan'
 import type { ActualSpend } from '../hooks/useActualSpend'
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import type { MemberAllowance } from '../hooks/useMemberAllowances'
-import { useSpendingPeriod } from '../hooks/useViewPeriod'
 import { allowanceName, toPlanAllowance, toPlanBudgetLine } from '../lib/allowances'
 import { BUDGET_GROUPS } from '../lib/budgetGroups'
 import { lifespanNote } from '../lib/budgetLineLifespan'
@@ -20,7 +19,7 @@ import {
   type BudgetSpendContext,
   type ItemSpend,
 } from '../lib/spend'
-import { RANGE_COPY } from '../lib/viewPeriod'
+import { rangeNoun } from '../lib/viewPeriod'
 import { ActualSpendBar, ItemSpendLine } from './ActualSpend'
 import { BudgetLineFilters, useBudgetLineFilters } from './BudgetLineFilters'
 import { EmptyState } from './EmptyState'
@@ -45,14 +44,14 @@ interface SpendingScreenProps {
   allowances: MemberAllowance[]
   /** The signed-in member: only their own allowance opens Allowance and takes rules. */
   currentMemberId: string | null
-  /** The actual spend over the fortnight or calendar month shown. */
+  /** The actual spend over the pay-cycle period or calendar month shown. */
   actual: ActualSpend
   /** Opens a target's spend rules; omitted, as in planning mode, shows no rules controls. */
   onOpenRules?: ((rules: SpendRulesTarget) => void) | undefined
 }
 
 /**
- * Actual spend against the plan for the pay-cycle fortnight or calendar month
+ * Actual spend against the plan for the pay-cycle period or calendar month
  * shown: each group its spend over it, each item and allowance its spend over its own
  * cadence and the year to date, beside Not budgeted's total and each target's
  * spend rules. An earlier span lists the items in the plan then. The plan
@@ -68,7 +67,8 @@ export function SpendingScreen({
   actual,
   onOpenRules,
 }: SpendingScreenProps) {
-  const planPeriod = useSpendingPeriod()
+  const planPeriod = actual.range === 'calendar-month' ? 'monthly' : actual.cadence
+  const noun = rangeNoun(actual.range, actual.cadence)
   const filters = useBudgetLineFilters()
   const { search } = filters
   const searching = search !== ''
@@ -106,8 +106,8 @@ export function SpendingScreen({
   return (
     <PageSection title="Spending">
       <ActualSpendBar
-        range={actual.range}
-        period={actual.periods?.shown ?? null}
+        noun={noun}
+        periods={actual.periods}
         isCurrent={actual.isCurrent}
         notBudgeted={context && notBudgetedSpend(context)}
         failed={actual.failed}
@@ -150,7 +150,7 @@ export function SpendingScreen({
             {!searching && groupLines.length === 0 && (
               <EmptyState>
                 {viewing
-                  ? `No ${label.toLowerCase()} items that ${RANGE_COPY[actual.range].noun}.`
+                  ? `No ${label.toLowerCase()} items that ${noun}.`
                   : `No ${label.toLowerCase()} items yet.`}
               </EmptyState>
             )}

@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { describe, expect, it, vi } from 'vitest'
 import type { Household } from '../hooks/useHousehold'
+import { makePayCycle } from '../test/fixtures'
 import { fireEvent, render, screen, within } from '../test/render'
 import { HouseholdSection } from './HouseholdSection'
 
@@ -9,6 +10,7 @@ const hooks = vi.hoisted(() => ({
   members: [{ id: 'm1' }, { id: 'm2' }] as unknown[] | null,
 }))
 vi.mock('../lib/nativeAuthBridge', () => ({ signOut: hooks.signOut }))
+vi.mock('../hooks/usePayCycle', () => ({ usePayCycle: () => makePayCycle() }))
 vi.mock('../hooks/useMembers', () => ({ useMembers: () => ({ members: hooks.members }) }))
 
 const household = {
@@ -39,6 +41,7 @@ describe('HouseholdSection', () => {
 
     expect(screen.getByRole('heading', { name: 'The Sawyers' })).toBeInTheDocument()
     expect(screen.getByText(/will@example\.com/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Pay cycle' })).toBeInTheDocument()
   })
 
   it('defaults the email to an empty string when absent', () => {

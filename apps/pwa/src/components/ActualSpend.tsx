@@ -1,21 +1,27 @@
 import { ActionIcon, Anchor, Group, Stack, Text } from '@mantine/core'
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react'
-import type { PayPeriod } from '@nest/plan'
 import { moneyColor } from '../lib/money'
-import { periodLabel, spendHeading, type GroupSpend, type ItemSpend } from '../lib/spend'
-import { RANGE_COPY, type SpendingRange } from '../lib/viewPeriod'
+import {
+  CUT_NOTE,
+  isCut,
+  periodLabel,
+  spendHeading,
+  type BudgetSpendPeriods,
+  type GroupSpend,
+  type ItemSpend,
+} from '../lib/spend'
 import { AppCard } from './AppCard'
 import { FormError } from './FormError'
 import { SpendingRangeSwitch } from './PeriodSwitch'
 
 /**
  * The Spending screen's actual-spend controls: the switch between pay cycle and
- * calendar month, the reconciled fortnight or month with steppers back and forward (never past the current one), the spend counting
- * toward Not budgeted, and the way into Not budgeted's rules.
+ * calendar month, the reconciled span with steppers back and forward (never past
+ * the current one), the spend counting toward Not budgeted, and the way into Not budgeted's rules.
  */
 export function ActualSpendBar({
-  range,
-  period,
+  noun,
+  periods,
   isCurrent,
   notBudgeted,
   failed,
@@ -23,8 +29,9 @@ export function ActualSpendBar({
   onNext,
   onNotBudgetedRules,
 }: {
-  range: SpendingRange
-  period: PayPeriod | null
+  /** One of the spans shown, as in "Spent this fortnight". */
+  noun: string
+  periods: BudgetSpendPeriods | null
   isCurrent: boolean
   /** `$45.10 not budgeted`; null while it loads. */
   notBudgeted: string | null
@@ -34,7 +41,6 @@ export function ActualSpendBar({
   /** Opens Not budgeted's rules; omitted, as in planning mode, shows no link. */
   onNotBudgetedRules?: (() => void) | undefined
 }) {
-  const { noun } = RANGE_COPY[range]
   return (
     <AppCard density="compact">
       <Stack gap={4}>
@@ -45,10 +51,10 @@ export function ActualSpendBar({
           </ActionIcon>
           <Stack gap={0} align="center">
             <Text size="xs" c="dimmed">
-              {spendHeading(range, isCurrent)}
+              {spendHeading(noun, isCurrent)}
             </Text>
             <Text size="sm" fw={600} ff="monospace" aria-label={`Reconciled ${noun}`}>
-              {period ? periodLabel(period) : ' '}
+              {periods ? periodLabel(periods.shown) : ' '}
             </Text>
           </Stack>
           <ActionIcon
@@ -60,6 +66,11 @@ export function ActualSpendBar({
             <IconChevronRight size={14} />
           </ActionIcon>
         </Group>
+        {periods && isCut(periods) && (
+          <Text size="xs" c="dimmed" ta="center">
+            {CUT_NOTE}
+          </Text>
+        )}
         <Group justify="space-between" wrap="nowrap" gap="xs">
           <Text size="xs" c="dimmed">
             {notBudgeted ?? ' '}

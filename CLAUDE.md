@@ -847,8 +847,8 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   the same queue, `Screens/Uploads`). See
   [`docs/bulk-upload.md`](docs/bulk-upload.md).
 - Budgeting is plan-only, on the household's pay cycle (weekly, fortnightly or monthly,
-  set on the native Household screen, which offers a switch when a saved salary or wage
-  is paid on another; `PayCycleStore`): the household allocates projected
+  set on the Household screen, with a switch offered when a saved salary or wage
+  is paid on another; `PayCycleStore` natively, `usePayCycle` in the PWA): the household allocates projected
   after-tax income across grouped categories (Needs / Wants / Discretionary /
   Temporary / Savings / Investments) with a live remaining buffer, shown on the
   Summary as a ledger, an allocation donut, and a cash-flow Sankey (lazy-loaded SVG
@@ -860,7 +860,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   by one value-to-pixel factor, and can drill into budget lines. The
   Budget screen shows the plan alone; the Spending screen (`/spending`,
   in the nav's Review group, native and PWA) shows each group's actual spend for a period of the
-  household's pay cycle, a fortnight in the PWA (stepped from the cycle's payday, else the
+  household's pay cycle (stepped from the cycle's payday, else the
   earliest confirmed salary/wage payday, else 2020-07-01, from the stored inflows so
   planning mode never moves it;
   steppers back and forward to today's) beside its planned subtotal, as spent
@@ -883,7 +883,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   (`/transactions/payees`, native and PWA) lists the past three months by payee
   (`payee_spend`), largest first, sending a payee somewhere as a rule backdated
   over them (`payee_spend_choices` counts the choices, both SECURITY INVOKER).
-  The PWA's Spending and Allowance screens show the same actual spend (fortnight
+  The PWA's Spending and Allowance screens show the same actual spend (period
   bar, group, item and allowance lines, Not budgeted) and the same rules sheets,
   with Rule order as its own page (`/budget/rules/order`), and its review,
   Transactions and Payees screens carry the same picker, prompts and rules.
@@ -891,7 +891,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   Breakdowns, Tax estimate) switch between week, fortnight and month, and
   Spending between the pay cycle and a calendar month (Allowance's spend
   following), in memory only (`ViewPeriodStore`, native and PWA): both start on
-  the pay cycle (fortnightly in the PWA) and return to it on a fresh
+  the pay cycle and return to it on a fresh
   launch or page load, sign-out or after 30 minutes away. See
   [`docs/budget-and-savings.md`](docs/budget-and-savings.md#view-period) and
   [`docs/native-screens.md`](docs/native-screens.md#view-period).
@@ -921,7 +921,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   or future) to the optional `retired_on`: today's plan, the buffer, pay splits,
   goal funding, Siri and the calendar feed count only the items active today, a
   future item shows as "starts <date>", the Spending screen stepped back to
-  an earlier fortnight lists and totals the items active in it (each prorated by
+  an earlier period lists and totals the items active in it (each prorated by
   its days there), and spend counts toward an item only
   within its lifespan (choices outside it refused). An item spending has
   counted toward is retired (`retire_budget_line`, never un-retired; retiring
@@ -1123,7 +1123,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   A line can also be **routed** to the account that funds it via
   `budget_line.destination_account_id` (Savings/Investments route through their
   goal's linked saver instead); the Pay splits tab sums each account's routed lines
-  into a recommended Up pay split on the pay cycle (fortnightly in the PWA). The household designates the single
+  into a recommended Up pay split on the pay cycle. The household designates the single
   spending account its pay lands in (`households.pay_account_id`, set via the
   `set_household_pay_account` RPC); pay stays there and every other routed account
   — the other spending accounts and the savers — becomes a recommended split. Up

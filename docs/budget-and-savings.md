@@ -92,7 +92,7 @@ A budget line allocates a recurring amount to a named purpose within one of six
 fixed groups. There is one living budget per household; each item has a
 lifespan (see [Item lifespan](#item-lifespan)) rather than the budget having
 per-period versions. The Spending screen shows
-each group's actual spend for the fortnight from synced Up transactions beside
+each group's actual spend for the pay-cycle period from synced Up transactions beside
 its planned subtotal (see [Actual spend](#actual-spend)). The UI labels a budget line a
 **budget item** (Add item, Stop budgeting, Delete budget item, and so on); "line" persists only
 in the schema (the `budget_line` table and its `line_group` column).
@@ -129,7 +129,7 @@ instead.
   past spending stays on it — past rent stays on a retired Rent item rather than
   falling to the default. A retired item cannot be chosen for a transaction
   posted after its retirement, and is hidden from the Budget screen and the
-  Spending screen's current fortnight (an earlier fortnight still lists it; see
+  Spending screen's current period (an earlier period still lists it; see
   below). An item no
   spending has counted toward can still be deleted.
 - **Change from a date.** For a change that applies from a day (a rent rise, a
@@ -140,16 +140,16 @@ instead.
   so earlier spending stays on the old item and later spending counts toward the
   new one. Editing in place stays, for correcting mistakes, and rewrites the
   item for every period.
-- **Earlier fortnights.** Stepping the Spending screen back to an
-  earlier pay-cycle fortnight lists every item in the plan on any of its days —
-  so each version a change from a date left shows in the fortnights it applied
+- **Earlier periods.** Stepping the Spending screen back to an
+  earlier pay-cycle period lists every item in the plan on any of its days —
+  so each version a change from a date left shows in the periods it applied
   to — with its own figures: each group's planned subtotal counts each item at
-  the share of the fortnight it was in the plan (a changeover fortnight counts
+  the share of the period it was in the plan (a changeover period counts
   each version over its own days, every allowance in full), and each item's plan
   over its own window is likewise its share of that window. An item that started
-  or stopped within that fortnight says "Started <date>" or "Stopped <date>"; an
+  or stopped within that period says "Started <date>" or "Stopped <date>"; an
   item starting after it is not listed. Only items still live today offer their
-  spend rules. The current fortnight reads today's plan as described above, and the buffer,
+  spend rules. The current period reads today's plan as described above, and the buffer,
   Summary and pay splits always do.
 - **Default item.** The household's default item is dated too: uncaught spend
   counts toward the default in force when it was posted. Retiring the default
@@ -268,7 +268,7 @@ The decisions behind each rule are in
 The Spending screen (`/spending`) in the Review nav group holds the
 reconciliation and the Budget screen shows the plan alone, natively and in the
 PWA. Above the groups, Spending names a period of
-the household's pay cycle (a fortnight in the PWA) — the one holding today, with steppers back through earlier ones and
+the household's pay cycle — the one holding today, with steppers back through earlier ones and
 forward again, never past today's — and each group shows what was spent in it,
 and what is left or by how much it went over its subtotal for the period: the sum
 of its items' spend. Beside its plan, each item and allowance shows its actual
@@ -280,7 +280,7 @@ total. Each item, the member's own allowance and Not budgeted has its rules,
 edited with a preview of the recent spend they match, and a transaction's
 review form picks where it counts. The PWA's Spending screen shows the same
 actual spend, and its Allowance screen the allowance's and its items': the
-fortnight bar with its steppers and Not budgeted total, each group's spent and
+period bar with its steppers and Not budgeted total, each group's spent and
 left, and each item's and allowance's window and year-to-date lines
 (`lib/spend.ts`, `hooks/useActualSpend.ts`).
 
@@ -294,15 +294,16 @@ of pay cycle is compared with that share of the cycle's planned amounts.
 
 Summary, Planning, Budget, Allowance, Inflows, Breakdowns and Tax estimate share one
 Week / Fortnight / Month choice, and Spending has its own Pay cycle / Calendar month.
-Both start on the household's pay cycle, or fortnightly in the PWA. They are one
+Both start on the household's pay cycle. They are one
 member's temporary view: held in memory, never stored, and back on the pay cycle after a
 fresh launch or page load, a sign-out, or 30 minutes or more away. Shares of income and
 the order of an amount sort come from the fortnightly figures, so they are the same in
-every period. Goals, Net worth and notifications are fortnightly, as are Pay splits in the
-PWA; natively [Pay splits](pay-splits.md) follows the pay cycle.
+every period. Goals, Net worth and notifications are fortnightly;
+[Pay splits](pay-splits.md) follows the pay cycle.
 
 In the PWA, `viewPeriod` (`lib/viewPeriod.ts`) holds both, read through
-`hooks/useViewPeriod.ts` and switched by `PeriodSwitch` and `SpendingRangeSwitch`.
+`hooks/useViewPeriod.ts` and switched by `PeriodSwitch` and `SpendingRangeSwitch`;
+`useViewPeriodFollowsPayCycle` starts it on the stored cycle.
 `trackPresence` times time away: a hidden page, or a sleeping computer, noticed as a gap
 between the visible page's minute-by-minute check-ins. Natively, see
 [View period](native-screens.md#view-period).
@@ -312,10 +313,12 @@ between the visible page's minute-by-minute check-ins. Natively, see
 Each household has a stored pay cycle, weekly, fortnightly or monthly, dated so
 past periods keep the cycle that applied then. Every household opens on
 fortnightly. `payCyclePeriod` (`@nest/plan`) works out its payday-to-payday
-periods, which native Spending and Allowance reconcile over. The PWA reads the fortnight
-from `spendFortnight`, which gives the same periods for an unanchored fortnightly cycle.
-Any member changes the cycle on the native Household screen; see
-[Pay cycle](native-screens.md#pay-cycle).
+periods, which Spending and Allowance reconcile over. Any member changes the cycle on
+the Household screen: from its next payday when that is still to come, else from today. A
+change still to come is shown there and can be cancelled. Natively, see
+[Pay cycle](native-screens.md#pay-cycle); in the PWA, `usePayCycle`
+(`hooks/usePayCycle.ts`) reads and sets it, `lib/payCycle.ts` holds its rules and copy,
+and `PayCycleCard` and `PayCycleModal` show it.
 
 - **Weekly and fortnightly** periods step in days from the cycle's payday.
 - **Monthly** periods open on the payday's day of the month, or the month's last
@@ -329,8 +332,9 @@ Any member changes the cycle on the native Household screen; see
   short; the period names the whole turn it belongs to.
 
 `payCycleOffer` gives the pay cycle a recurring salary or wage arrives on where it
-differs from the household's, and the native app offers the switch once the inflow is
-saved. Cadences no cycle matches, such as quarterly or
+differs from the household's, and the app offers the switch once an inflow is added or
+moved to another cadence: once for a saved plan, and never for one still in planning mode.
+The switch starts from the inflow's first payday, asked for when it is unknown. Cadences no cycle matches, such as quarterly or
 every three weeks, give none.
 
 ### Member spending allowances
@@ -769,7 +773,7 @@ reload-safe; keyboard shortcuts jump between them.
   member's own, with a chevron through to the allowance page listing the
   member's allowance items).
 - **Spending screen** — each group's, item's and allowance's actual
-  spend against the plan, by pay-cycle fortnight, with Not budgeted and spend
+  spend against the plan, by pay-cycle period, with Not budgeted and spend
   rules.
 - **Summary screen** — the reconciliation dashboard, led by an allocation donut and a cash-flow Sankey.
 - **Goals screen** — targets, dates, current balance, modelled interest rate,

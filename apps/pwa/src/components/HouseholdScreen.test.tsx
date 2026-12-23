@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { makePayCycle } from '../test/fixtures'
 import { fireEvent, render, screen, waitFor, within } from '../test/render'
 import { HouseholdScreen } from './HouseholdScreen'
 
@@ -8,6 +9,7 @@ function renderHousehold(overrides: Partial<Parameters<typeof HouseholdScreen>[0
       householdName="The Sawyers"
       email="will@example.com"
       onSignOut={vi.fn()}
+      payCycle={makePayCycle()}
       inviteCode={null}
       inviteCodeExpiresAt={null}
       onCreateInviteCode={vi.fn()}

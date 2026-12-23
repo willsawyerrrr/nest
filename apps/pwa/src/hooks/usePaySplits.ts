@@ -1,18 +1,23 @@
 import { useCallback } from 'react'
+import type { PlanPeriod } from '@nest/plan'
 import { useHouseholdId } from '../components/HouseholdProvider'
-import type { Tables } from '../lib/database.types'
 import { supabase } from '../lib/supabase'
 import { useHouseholdQuery } from './useCollection'
 
-type PaySplit = Tables<'pay_split'>
+/** A split the household has set with its bank: an amount each pay. */
+export interface ConfirmedSplit {
+  cents: number
+  /** The pay cycle it was confirmed for. */
+  cadence: PlanPeriod
+}
 
 export interface UsePaySplitsResult {
-  /** The confirmed fortnightly split per account, keyed by account id. */
-  configuredByAccount: Map<string, number>
+  /** The confirmed split per account, keyed by account id. */
+  configuredByAccount: Map<string, ConfirmedSplit>
   loading: boolean
   reload: () => Promise<void>
   /** Records the split the household has confirmed as set for an account. */
-  confirm: (accountId: string, fortnightlyCents: number) => Promise<void>
+  confirm: (accountId: string, split: ConfirmedSplit) => Promise<void>
   /**
    * Clears an account's confirmed split, reverting it to an unconfirmed
    * recommendation the household is prompted to set up again.
@@ -37,22 +42,18 @@ export function usePaySplits(): UsePaySplitsResult {
   })
 
   const confirm = useCallback(
-    async (accountId: string, fortnightlyCents: number) => {
-      const { error } = await supabase.from('pay_split').upsert(
-        {
-          household_id: householdId,
-          account_id: accountId,
-          confirmed_fortnightly_cents: fortnightlyCents,
-          confirmed_at: new Date().toISOString(),
-        },
-        { onConflict: 'household_id,account_id' },
-      )
+    async (accountId: string, { cents, cadence }: ConfirmedSplit) => {
+      const { error } = await supabase.rpc('confirm_pay_split', {
+        p_account_id: accountId,
+        p_cents: cents,
+        p_cadence: cadence,
+      })
       if (error) {
         throw error
       }
       await reload()
     },
-    [householdId, reload],
+    [reload],
   )
 
   const clear = useCallback(
@@ -66,8 +67,15 @@ export function usePaySplits(): UsePaySplitsResult {
     [reload],
   )
 
-  const configuredByAccount = new Map<string, number>(
-    (data ?? []).map((split: PaySplit) => [split.account_id, split.confirmed_fortnightly_cents]),
+  const configuredByAccount = new Map<string, ConfirmedSplit>(
+    (data ?? []).map((split) => [
+      split.account_id,
+      {
+        cents: split.confirmed_cents ?? split.confirmed_fortnightly_cents,
+        // The table holds only weekly, fortnightly and monthly.
+        cadence: split.confirmed_cadence as PlanPeriod,
+      },
+    ]),
   )
 
   return { configuredByAccount, loading, reload, confirm, clear }

@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { amountIn, fortnightlyCents, grantValueCents, localIsoDate, projectGoal } from '@nest/plan'
 import { useHouseholdTimeZone } from '../components/HouseholdProvider'
 import { LoadingScreen } from '../components/LoadingScreen'
+import { PayCycleOffer } from '../components/PayCycleModal'
 import { usePlanningMode } from '../components/PlanningModeProvider'
 import {
   PlanningScreen,
@@ -23,6 +24,7 @@ import { useInflows, type Inflow } from '../hooks/useInflows'
 import { useMemberAllowances } from '../hooks/useMemberAllowances'
 import { useMembers } from '../hooks/useMembers'
 import { useCurrentTaxConfig, useNow } from '../hooks/useNow'
+import { usePayCycle } from '../hooks/usePayCycle'
 import { useSavers } from '../hooks/useSavers'
 import { useSuperContributions } from '../hooks/useSuperContributions'
 import { useSuperProfiles } from '../hooks/useSuperProfiles'
@@ -172,6 +174,7 @@ export function PlanningSection() {
   const today = useNow()
   const period = useViewPeriod()
   const planning = usePlanningMode()
+  const payCycle = usePayCycle()
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const { members, loading: membersLoading } = useMembers()
@@ -403,6 +406,12 @@ export function PlanningSection() {
     setSaveError(null)
     try {
       await planning.save()
+      payCycle.offerFor(
+        proposedInflows.map((inflow) => ({
+          inflow,
+          previous: baselineInflows.find((row) => row.id === inflow.id),
+        })),
+      )
     } catch (thrown) {
       setSaveError(
         isAllowanceOverdrawn(thrown)
@@ -417,16 +426,19 @@ export function PlanningSection() {
   }
 
   return (
-    <PlanningScreen
-      overrides={overrides}
-      figures={figures}
-      goalEtas={goalEtas}
-      onResetRow={planning.resetRow}
-      onDiscard={planning.resetAll}
-      onExit={planning.exit}
-      onSave={handleSave}
-      saving={saving}
-      saveError={saveError}
-    />
+    <>
+      <PlanningScreen
+        overrides={overrides}
+        figures={figures}
+        goalEtas={goalEtas}
+        onResetRow={planning.resetRow}
+        onDiscard={planning.resetAll}
+        onExit={planning.exit}
+        onSave={handleSave}
+        saving={saving}
+        saveError={saveError}
+      />
+      <PayCycleOffer payCycle={payCycle} />
+    </>
   )
 }

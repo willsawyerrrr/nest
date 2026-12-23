@@ -4,6 +4,8 @@ import { makeSaver as account, makeGoal as goal, makeBudgetLine as line } from '
 import { render, screen, setWideViewport, within } from '../test/render'
 import { SplitsScreen } from './SplitsScreen'
 
+const fortnightly = (cents: number) => ({ cents, cadence: 'fortnightly' as const })
+
 function renderScreen(overrides: Partial<Parameters<typeof SplitsScreen>[0]> = {}) {
   return render(
     <SplitsScreen
@@ -11,6 +13,7 @@ function renderScreen(overrides: Partial<Parameters<typeof SplitsScreen>[0]> = {
       lines={[]}
       goals={[]}
       configuredByAccount={new Map()}
+      cadence="fortnightly"
       payAccountId={null}
       onSetPayAccount={vi.fn()}
       onConfirm={vi.fn()}
@@ -297,7 +300,7 @@ describe('SplitsScreen', () => {
           goal_id: 'g1',
         }),
       ],
-      configuredByAccount: new Map([['s1', 350_00]]),
+      configuredByAccount: new Map([['s1', fortnightly(350_00)]]),
       onConfirm,
     })
 
@@ -305,7 +308,7 @@ describe('SplitsScreen', () => {
     expect(screen.getByText('Weekly shop')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /^confirm$/i }))
-    expect(onConfirm).toHaveBeenCalledWith('s1', 500_00)
+    expect(onConfirm).toHaveBeenCalledWith('s1', fortnightly(500_00))
   })
 
   it('flags a saver whose configured split differs and confirms the rounded amount', async () => {
@@ -317,7 +320,7 @@ describe('SplitsScreen', () => {
       goals: [goal({ id: 'g1', linked_account_id: 's1' })],
       // $501 rounds up to $505; the household confirmed $350 — a drift.
       lines: [line({ id: 'l1', line_group: 'savings', amount_cents: 501_00, goal_id: 'g1' })],
-      configuredByAccount: new Map([['s1', 350_00]]),
+      configuredByAccount: new Map([['s1', fortnightly(350_00)]]),
       onConfirm,
     })
 
@@ -326,7 +329,7 @@ describe('SplitsScreen', () => {
 
     await user.click(screen.getByRole('button', { name: /confirm/i }))
     expect(onConfirm).toHaveBeenCalledTimes(1)
-    expect(onConfirm).toHaveBeenCalledWith('s1', 505_00)
+    expect(onConfirm).toHaveBeenCalledWith('s1', fortnightly(505_00))
   })
 
   it('flags a saver with no configured split as needing to be set', () => {
@@ -358,8 +361,8 @@ describe('SplitsScreen', () => {
       ],
       // Bills drifts from its configured split; the saver matches, so it renders plainly.
       configuredByAccount: new Map([
-        ['t2', 100_00],
-        ['s1', 300_00],
+        ['t2', fortnightly(100_00)],
+        ['s1', fortnightly(300_00)],
       ]),
     })
 
@@ -384,7 +387,7 @@ describe('SplitsScreen', () => {
       accounts: [saver],
       goals: [goal({ id: 'g1', linked_account_id: 's1' })],
       lines: [line({ id: 'l1', line_group: 'savings', amount_cents: 500_00, goal_id: 'g1' })],
-      configuredByAccount: new Map([['s1', 500_00]]),
+      configuredByAccount: new Map([['s1', fortnightly(500_00)]]),
     })
 
     expect(screen.getByText('Groceries')).toBeInTheDocument()
@@ -403,7 +406,7 @@ describe('SplitsScreen', () => {
       accounts: [saver],
       goals: [goal({ id: 'g1', linked_account_id: 's1' })],
       lines: [line({ id: 'l1', line_group: 'savings', amount_cents: 500_00, goal_id: 'g1' })],
-      configuredByAccount: new Map([['s1', 500_00]]),
+      configuredByAccount: new Map([['s1', fortnightly(500_00)]]),
       onClear,
     })
 
@@ -432,7 +435,7 @@ describe('SplitsScreen', () => {
       accounts: [saver],
       goals: [goal({ id: 'g1', linked_account_id: 's1' })],
       lines: [line({ id: 'l1', line_group: 'savings', amount_cents: 501_00, goal_id: 'g1' })],
-      configuredByAccount: new Map([['s1', 350_00]]),
+      configuredByAccount: new Map([['s1', fortnightly(350_00)]]),
       onClear,
     })
 
@@ -474,5 +477,51 @@ describe('SplitsScreen', () => {
     // The account receives the allowance, not the allowance plus the gym line.
     expect(screen.getByText('$200.00')).toBeInTheDocument()
     expect(screen.queryByText('$260.00')).not.toBeInTheDocument()
+  })
+
+  it('asks for a split confirmed for another pay cycle to be set again, naming both', async () => {
+    const user = userEvent.setup()
+    const onConfirm = vi.fn()
+    const saver = account({ id: 's1', name: 'Groceries', source: 'up', type: 'savings' })
+    renderScreen({
+      accounts: [saver],
+      goals: [goal({ id: 'g1', linked_account_id: 's1' })],
+      lines: [
+        line({
+          id: 'l1',
+          name: 'Shop',
+          line_group: 'savings',
+          amount_cents: 501_00,
+          goal_id: 'g1',
+        }),
+        line({ id: 'l2', line_group: 'wants', amount_cents: 60_00 }),
+      ],
+      configuredByAccount: new Map([['s1', fortnightly(505_00)]]),
+      cadence: 'monthly',
+      onConfirm,
+    })
+
+    expect(screen.getByText(/Amounts are the monthly total/)).toBeInTheDocument()
+    expect(screen.getByText('Set again')).toBeInTheDocument()
+    expect(screen.getByText('was $505.00 / fn → $1,090.00 / mo')).toBeInTheDocument()
+    expect(screen.getByText('$1,085.50 exact')).toBeInTheDocument()
+    expect(screen.getByText(/\$130\.00 \/ mo comes from budget items/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /groceries/i }))
+    expect(screen.getByText('$1,085.50 / mo')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    expect(onConfirm).toHaveBeenCalledWith('s1', { cents: 1_090_00, cadence: 'monthly' })
+  })
+
+  it('asks for a split to be set again even at the same amount', () => {
+    const saver = account({ id: 's1', name: 'Groceries', source: 'up', type: 'savings' })
+    renderScreen({
+      accounts: [saver],
+      goals: [goal({ id: 'g1', linked_account_id: 's1' })],
+      lines: [line({ id: 'l1', line_group: 'savings', amount_cents: 500_00, goal_id: 'g1' })],
+      configuredByAccount: new Map([['s1', { cents: 250_00, cadence: 'fortnightly' }]]),
+      cadence: 'weekly',
+    })
+    expect(screen.getByText('was $250.00 / fn → $250.00 / wk')).toBeInTheDocument()
+    expect(screen.getByText('1 to update')).toBeInTheDocument()
   })
 })

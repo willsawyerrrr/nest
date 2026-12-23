@@ -11,8 +11,3 @@ export function useViewPeriod(): PlanPeriod {
 export function useSpendingRange(): SpendingRange {
   return useSyncExternalStore(viewPeriod.subscribe, viewPeriod.spendingRange)
 }
-
-/** The period plans are compared over in the spending range. */
-export function useSpendingPeriod(): PlanPeriod {
-  return useSyncExternalStore(viewPeriod.subscribe, viewPeriod.spendingPeriod)
-}

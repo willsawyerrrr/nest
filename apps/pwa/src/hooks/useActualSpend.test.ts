@@ -7,15 +7,18 @@ import { useActualSpend } from './useActualSpend'
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   inflows: [] as unknown[] | null,
+  cycles: undefined as unknown[] | undefined,
 }))
 
 vi.mock('../lib/supabase', () => ({ supabase: { rpc: mocks.rpc } }))
+vi.mock('./usePayCycle', () => ({ usePayCycles: () => ({ data: mocks.cycles }) }))
 vi.mock('./useInflows', () => ({ useInflows: () => ({ baselineInflows: mocks.inflows }) }))
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-11-20T02:00:00Z'))
   mocks.inflows = [{ type: 'salary', paid_on: null, pay_anchor_date: '2026-11-12' }]
+  mocks.cycles = [{ valid_from: '1970-01-01', cadence: 'fortnightly', payday_anchor: null }]
   mocks.rpc.mockResolvedValue({
     data: [
       {
@@ -89,5 +92,31 @@ describe('useActualSpend', () => {
     expect(result.current.periods?.shown.periodStart).toBe('2026-11-12')
     act(() => viewPeriod.setSpendingRange('calendar-month'))
     expect(result.current.periods?.shown.periodStart).toBe('2026-09-01')
+  })
+
+  it('waits for the stored pay cycle', () => {
+    mocks.cycles = undefined
+    const { result } = renderHook(() => useActualSpend(), { wrapper: makeWrapper() })
+    expect(result.current.periods).toBeNull()
+    expect(result.current.cadence).toBe('fortnightly')
+  })
+
+  it('cuts both cycles’ periods at a change, each on its own cadence', () => {
+    mocks.cycles = [
+      { valid_from: '1970-01-01', cadence: 'fortnightly', payday_anchor: null },
+      { valid_from: '2026-11-18', cadence: 'monthly', payday_anchor: '2026-11-18' },
+    ]
+    const { result } = renderHook(() => useActualSpend(), { wrapper: makeWrapper() })
+    expect(result.current.cadence).toBe('monthly')
+    expect(result.current.periods?.shown).toEqual({
+      periodStart: '2026-11-18',
+      periodEnd: '2026-12-17',
+    })
+    act(() => result.current.previous())
+    expect(result.current.cadence).toBe('fortnightly')
+    expect(result.current.periods).toMatchObject({
+      shown: { periodStart: '2026-11-12', periodEnd: '2026-11-17' },
+      turn: { periodStart: '2026-11-12', periodEnd: '2026-11-25' },
+    })
   })
 })

@@ -46,7 +46,7 @@ and so without the trigger.
     household's current year. The public EOFY share (`eofy-share`) returns the
     household's `timeZone` for that projection.
   - `invite_code` (nullable, unique) and `invite_code_expires_at` (nullable) —
-    a single-use, opt-in code a partner redeems to join. Both are null unless a
+    a single-use, opt-in code a new member redeems to join. Both are null unless a
     member has generated one; it expires after 7 days and is consumed on join.
   - `pay_account_id` (nullable) — the single spending account the household's pay
     lands in, the source for the Pay splits tab. A composite FK `(pay_account_id, id)

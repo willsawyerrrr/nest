@@ -1,4 +1,5 @@
 import { assert, assertEquals } from '@std/assert'
+import type { PlanPeriod } from '@nest/plan'
 import type { ReviewTransactionRow } from '../_shared/transactionReview.ts'
 import type { DeliveryOutcome, PushDevice, PushPayload } from '../_shared/webpush.ts'
 import {
@@ -63,6 +64,7 @@ function bundle(overrides: Partial<HouseholdBundle> = {}): HouseholdBundle {
     reviewTransactions: [],
     upHandles: [],
     upCategories: [],
+    payCycles: [],
     savers: [],
     timeZone: 'Australia/Sydney',
     ...overrides,
@@ -90,6 +92,42 @@ Deno.test('buffer_negative fires when the plan spends more than comes in', () =>
   assertEquals(firings[0].dedupeKey, '2027')
   assertEquals(firings[0].payload.url, '/summary')
   assert(firings[0].payload.body.includes('$500.00'))
+})
+
+Deno.test('buffer_negative states the shortfall for the pay cycle, on one dedupe key', () => {
+  const payload = (cadence?: PlanPeriod, amountCents = 500_00) => {
+    const [firing] = evaluateHousehold(
+      bundle({
+        inflows: [],
+        taxProfiles: [],
+        payCycles: cadence ? [{ valid_from: '1970-01-01', cadence, payday_anchor: null }] : [],
+        budgetLines: [{
+          line_group: 'needs',
+          amount_cents: amountCents,
+          frequency: 'fortnightly',
+          interval_count: null,
+          goal_id: null,
+        }],
+      }),
+      NOW,
+    )
+    assertEquals(firing.dedupeKey, '2027')
+    return [firing.payload.title, firing.payload.body]
+  }
+  const fortnightly = [
+    'Your fortnightly buffer has gone negative',
+    "This fortnight's plan is $500.00 short of what comes in.",
+  ]
+  assertEquals(payload(), fortnightly)
+  assertEquals(payload('fortnightly'), fortnightly)
+  assertEquals(payload('weekly'), [
+    'Your weekly buffer has gone negative',
+    "This week's plan is $250.00 short of what comes in.",
+  ])
+  assertEquals(payload('monthly'), [
+    'Your monthly buffer has gone negative',
+    "This month's plan is $1,083.33 short of what comes in.",
+  ])
 })
 
 Deno.test("buffer_negative keys on the year the household's day falls in, not UTC's", () => {

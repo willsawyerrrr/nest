@@ -1,7 +1,8 @@
 import { z } from 'zod'
+import { amountsFromFortnightly } from '@nest/plan'
 import { selectAll, type NestContext } from '../context.ts'
 import { ToolError, writeError } from '../errors.ts'
-import { deleteById } from './shared.ts'
+import { deleteById, shapeAmounts } from './shared.ts'
 import { centsSchema, isoDateSchema } from './write.ts'
 
 export const addTemporaryItemInput = z.object({
@@ -30,12 +31,20 @@ interface TemporaryItemRow {
 export async function listTemporaryItems(ctx: NestContext) {
   const rows = await selectAll<TemporaryItemRow>(ctx, 'temporary_item')
   const items = rows
-    .map((row) => ({
-      id: row.id,
-      name: row.name,
-      contribution_cents: row.contribution_cents,
-      target_date: row.target_date,
-    }))
+    .map((row) => {
+      const { weekly_cents, fortnightly_cents, monthly_cents } = shapeAmounts(
+        amountsFromFortnightly(row.contribution_cents),
+      )
+      return {
+        id: row.id,
+        name: row.name,
+        contribution_cents: row.contribution_cents,
+        weekly_cents,
+        fortnightly_cents,
+        monthly_cents,
+        target_date: row.target_date,
+      }
+    })
     .sort((a, b) => a.target_date.localeCompare(b.target_date) || a.name.localeCompare(b.name))
   return { items }
 }

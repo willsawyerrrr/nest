@@ -1,3 +1,4 @@
+import type { Amounts } from '@nest/plan'
 import { listMembers, selectAll, type NestContext } from '../context.ts'
 import { fixedError, ToolError } from '../errors.ts'
 
@@ -54,4 +55,14 @@ export async function deleteById(
     throw new ToolError('not_found', `No ${what} matches that id.`)
   }
   return { id }
+}
+
+/** An amount's figure per week, fortnight, month, and year, as the tools report it. */
+export function shapeAmounts(amounts: Amounts) {
+  return {
+    weekly_cents: amounts.weeklyCents,
+    fortnightly_cents: amounts.fortnightlyCents,
+    monthly_cents: amounts.monthlyCents,
+    annual_cents: amounts.annualCents,
+  }
 }

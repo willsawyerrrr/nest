@@ -1,7 +1,7 @@
 /**
  * The `pay-split` flow with its I/O injected, so the shape — resolve the
  * caller's household, load the routing rows, derive each account's recommended
- * fortnightly split — is unit-tested without a database. `index.ts` wires the
+ * split — is unit-tested without a database. `index.ts` wires the
  * real service-role reads.
  *
  * It answers "how does my pay split": the same recommendation the PWA Splits tab
@@ -11,6 +11,7 @@
  */
 
 import {
+  amountIn,
   type AssignableAllowance,
   type AssignableLine,
   assignmentsByAccount,
@@ -19,6 +20,9 @@ import {
   type Frequency,
   isBudgetLineActive,
   isRecommendedSplitAccount,
+  type PayCycle,
+  payCyclePeriod,
+  type PlanPeriod,
   roundCentsUpToStep,
 } from '@nest/plan'
 import type { CallerError } from '../_shared/caller.ts'
@@ -83,29 +87,39 @@ export interface PaySplitRows {
   payAccountId: string | null
   /** The household's local day; only budget lines active on it route. Absent ⇒ every line. */
   today?: string
+  /** The household's pay cycle history; none ⇒ fortnightly. */
+  payCycles?: readonly PayCycle[]
 }
 
-/** One account's fortnightly figure in the response. */
+/** One account's figures in the response. */
 export interface PaySplitAccount {
   accountId: string
   /** The account's name with any leading emoji stripped. */
   name: string
   /** The fortnightly amount, rounded up to the nearest $5. */
   fortnightlyCents: number
+  /** The amount for one pay cycle, rounded up to the nearest $5 on its own. */
+  cycleCents: number
 }
 
 /** The `pay-split` response body. */
 export interface PaySplitBody {
+  /** The household's pay cycle, which every `cycleCents` is for. */
+  cadence: PlanPeriod
   /** Whether the household has designated the account its pay lands in. */
   hasPayAccount: boolean
   /** The recommended transfers out of the pay account, by name. */
   splits: PaySplitAccount[]
-  /** The sum of `splits`. */
+  /** The fortnightly sum of `splits`. */
   totalCents: number
+  /** The sum of `splits` for one pay cycle. */
+  totalCycleCents: number
   /** Routed accounts whose amount stays put (the pay account, or spending accounts until one is designated). */
   stays: PaySplitAccount[]
   /** The fortnightly total of budget items not yet routed to an account. */
   unassignedFortnightlyCents: number
+  /** The same total for one pay cycle. */
+  unassignedCycleCents: number
 }
 
 /** A leading emoji (an Up account icon) with its optional joiners and modifiers. */
@@ -159,7 +173,10 @@ export function shapePaySplit(rows: PaySplitRows): PaySplitBody {
         }]
         : []
     })
-  const { byAccount, unassignedFortnightlyCents } = assignmentsByAccount(
+  const cadence = today === undefined
+    ? 'fortnightly'
+    : payCyclePeriod(rows.payCycles ?? [], [], today).cadence
+  const { amountsByAccount, unassigned } = assignmentsByAccount(
     lines,
     rows.goals.map((goal) => ({ id: goal.id, linkedAccountId: goal.linked_account_id })),
     allowances,
@@ -169,7 +186,7 @@ export function shapePaySplit(rows: PaySplitRows): PaySplitBody {
   const hasPayAccount = rows.payAccountId !== null
   const splits: PaySplitAccount[] = []
   const stays: PaySplitAccount[] = []
-  for (const [accountId, exactCents] of Object.entries(byAccount)) {
+  for (const [accountId, amounts] of Object.entries(amountsByAccount)) {
     const account = accountById.get(accountId)
     if (!account) {
       continue
@@ -177,7 +194,8 @@ export function shapePaySplit(rows: PaySplitRows): PaySplitBody {
     const entry = {
       accountId,
       name: accountLabel(account.name),
-      fortnightlyCents: roundCentsUpToStep(exactCents, ROUND_STEP_CENTS),
+      fortnightlyCents: roundCentsUpToStep(amounts.fortnightlyCents, ROUND_STEP_CENTS),
+      cycleCents: roundCentsUpToStep(amountIn(amounts, cadence), ROUND_STEP_CENTS),
     }
     const recommended = isRecommendedSplitAccount(
       {
@@ -193,11 +211,14 @@ export function shapePaySplit(rows: PaySplitRows): PaySplitBody {
   stays.sort(byName)
 
   return {
+    cadence,
     hasPayAccount,
     splits,
     totalCents: splits.reduce((total, split) => total + split.fortnightlyCents, 0),
+    totalCycleCents: splits.reduce((total, split) => total + split.cycleCents, 0),
     stays,
-    unassignedFortnightlyCents,
+    unassignedFortnightlyCents: unassigned.fortnightlyCents,
+    unassignedCycleCents: amountIn(unassigned, cadence),
   }
 }
 

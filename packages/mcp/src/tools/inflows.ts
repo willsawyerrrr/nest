@@ -12,6 +12,7 @@ import {
   invalid,
   updateRow,
 } from './incomeShared.ts'
+import { offerPayCycle } from './payCycle.ts'
 import { centsSchema, isoDateSchema } from './write.ts'
 
 export const INFLOW_TYPES = ['salary', 'wage', 'other', 'reimbursement', 'hobby', 'gift'] as const
@@ -434,14 +435,22 @@ export async function listInflows(ctx: NestContext, input: { name?: string | und
   return { inflows }
 }
 
-/** Adds an inflow, recurring or one-off, to the household. */
+/**
+ * Adds an inflow, recurring or one-off, to the household. `pay_cycle_offer` names
+ * the pay cycle to offer the household for a salary or wage paid on another cadence.
+ */
 export async function addInflow(ctx: NestContext, input: AddInput) {
   const row = await resolveInflow(ctx, null, input)
+  const offer = await offerPayCycle(ctx, row, null)
   const id = await insertRow(ctx, 'inflows', { household_id: ctx.householdId, ...row })
-  return { id, ...row }
+  return { id, ...row, pay_cycle_offer: offer }
 }
 
-/** Edits an inflow, changing only the fields given; supplying `schedule` or `paid_on` switches it between recurring and one-off. */
+/**
+ * Edits an inflow, changing only the fields given; supplying `schedule` or
+ * `paid_on` switches it between recurring and one-off. `pay_cycle_offer` is as
+ * for an added inflow, when the edit changes the pay cadence.
+ */
 export async function updateInflow(ctx: NestContext, input: UpdateInput) {
   const existing = await findRow<InflowRecord>(ctx, 'inflows', input.id)
   if (!existing) {
@@ -449,8 +458,9 @@ export async function updateInflow(ctx: NestContext, input: UpdateInput) {
   }
   const { id, ...changes } = input
   const row = await resolveInflow(ctx, existing, changes)
+  const offer = await offerPayCycle(ctx, row, existing)
   await updateRow(ctx, 'inflows', id, row, 'No inflow matches that id.')
-  return { id, ...row }
+  return { id, ...row, pay_cycle_offer: offer }
 }
 
 /** Deletes an inflow. */

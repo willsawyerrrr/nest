@@ -118,13 +118,23 @@ private func line(
 
     @Test func describesAPaySplitAccountWithItsFortnightlyAmount() {
         let listing = SpotlightListing.paySplit(
-            PaySplitAccount(accountId: "a1", name: "Japan", fortnightlyCents: 400_00)
+            PaySplitAccount(accountId: "a1", name: "Japan", fortnightlyCents: 400_00), cadence: nil
         )
 
         #expect(listing.title == "Japan")
         #expect(listing.summary == "$400.00 per fortnight")
         #expect(listing.description == "$400.00 per fortnight of your pay goes to Japan.")
         #expect(listing.keywords == ["Japan", "pay split", "transfer", "account"])
+    }
+
+    @Test func describesAPaySplitAccountForItsPayCycle() {
+        let account = PaySplitAccount(
+            accountId: "a1", name: "Japan", fortnightlyCents: 400_00, cycleCents: 870_00)
+
+        #expect(SpotlightListing.paySplit(account, cadence: .monthly).summary == "$870.00 per month")
+        #expect(
+            SpotlightListing.paySplit(account, cadence: .weekly).description
+                == "$870.00 per week of your pay goes to Japan.")
     }
 
     @Test func dropsDuplicateKeywordsIgnoringCase() {

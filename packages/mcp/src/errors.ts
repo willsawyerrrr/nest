@@ -34,6 +34,8 @@ export const ERROR_CODES = [
   'allowance_sole_member',
   'invalid_account',
   'unknown_currency',
+  'pay_cycle_cadence_invalid',
+  'pay_cycle_from_past',
   'automatic_group',
   'not_categorisable',
   'invalid_category',

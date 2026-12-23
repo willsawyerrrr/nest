@@ -13,7 +13,7 @@ export interface NotificationPreferenceToggle {
 const TRIGGER_COPY: Record<NotificationTrigger, { label: string; detail: string }> = {
   buffer_negative: {
     label: 'Buffer goes negative',
-    detail: "When this fortnight's plan spends more than comes in.",
+    detail: 'When the plan spends more than comes in.',
   },
   goal_eta_slipped: {
     label: 'A savings goal slips',

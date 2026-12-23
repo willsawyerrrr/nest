@@ -11,9 +11,10 @@ struct NestShortcuts: AppShortcutsProvider {
                 "What's my \(.applicationName) buffer",
                 "Check my \(.applicationName) buffer",
                 "How is my \(.applicationName) buffer looking",
+                "Ask \(.applicationName) about my buffer",
                 "Ask \(.applicationName) about my fortnightly buffer",
             ],
-            shortTitle: "Fortnightly buffer",
+            shortTitle: "Buffer",
             systemImageName: "australiandollarsign.circle"
         )
         AppShortcut(

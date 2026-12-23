@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { localIsoDate } from '@nest/plan'
 import { selectAll, type NestContext } from '../context.ts'
 import { fixedError, ToolError } from '../errors.ts'
+import { describePayCycle } from './payCycle.ts'
 import { countsToward, defaultBudgetLines } from './spendTargets.ts'
 
 interface DirectoryRow {
@@ -165,8 +166,8 @@ interface HouseholdRow {
 }
 
 /**
- * The household's name, timezone, the account its pay lands in, and its
- * default item: the one in force today and the history of changes.
+ * The household's name, timezone, the account its pay lands in, its pay cycle,
+ * and its default item: the one in force today and the history of changes.
  */
 export async function getHousehold(ctx: NestContext) {
   const [household] = await selectAll<HouseholdRow>(ctx, 'households', { id: ctx.householdId })
@@ -179,12 +180,17 @@ export async function getHousehold(ctx: NestContext) {
       ? { id: found.id, name: found.name }
       : { id: household.pay_account_id, name: '' }
   }
-  const defaults = await defaultBudgetLines(ctx, localIsoDate(ctx.now(), household.timezone))
+  const today = localIsoDate(ctx.now(), household.timezone)
+  const [defaults, payCycle] = await Promise.all([
+    defaultBudgetLines(ctx, today),
+    describePayCycle(ctx, today),
+  ])
   return {
     id: household.id,
     name: household.name,
     timezone: household.timezone,
     pay_account: payAccount,
+    pay_cycle: payCycle,
     default_budget_line: defaults.current,
     default_budget_line_history: defaults.history,
   }

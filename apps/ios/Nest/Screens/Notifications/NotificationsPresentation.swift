@@ -31,7 +31,7 @@ enum NotificationsPresentation {
     static func copy(_ trigger: NotificationTrigger) -> (label: String, detail: String) {
         switch trigger {
         case .bufferNegative:
-            ("Buffer goes negative", "When this fortnight's plan spends more than comes in.")
+            ("Buffer goes negative", "When the plan spends more than comes in.")
         case .goalEtaSlipped:
             ("A savings goal slips", "When a dated goal falls behind its target date.")
         case .temporaryItemExpiring:

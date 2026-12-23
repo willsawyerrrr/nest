@@ -1,9 +1,9 @@
 import { z } from 'zod'
-import { annualCents, fortnightlyCents, type Frequency } from '@nest/plan'
+import { amountsOf, type Frequency } from '@nest/plan'
 import { listMembers, resolveMember, selectAll, type NestContext } from '../context.ts'
 import { ToolError, writeError } from '../errors.ts'
 import { FREQUENCIES, intervalFor, intervalSchema } from './budgetLines.ts'
-import { requireAccount, requireAllowances } from './shared.ts'
+import { requireAccount, requireAllowances, shapeAmounts } from './shared.ts'
 import { centsSchema } from './write.ts'
 
 export const updateMemberAllowanceInput = z.object({
@@ -40,8 +40,7 @@ export async function listMemberAllowances(ctx: NestContext) {
         amount_cents: row.amount_cents,
         frequency: row.frequency,
         interval_count: row.interval_count,
-        fortnightly_cents: fortnightlyCents(row.amount_cents, row.frequency, interval),
-        annual_cents: annualCents(row.amount_cents, row.frequency, interval),
+        ...shapeAmounts(amountsOf(row.amount_cents, row.frequency, interval)),
         destination_account_id: row.destination_account_id,
       }
     })

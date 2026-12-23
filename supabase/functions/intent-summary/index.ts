@@ -1,5 +1,5 @@
 /**
- * Serves the household's fortnightly after-saving buffer to a signed-in native
+ * Serves the household's after-saving buffer to a signed-in native
  * client — the iOS App Intent behind "what's my Nest buffer". JWT-verified (the
  * default, so no `config.toml` entry): the caller is resolved from their
  * Authorization JWT via `_shared/caller.ts`, then one `members` read gives their
@@ -8,12 +8,14 @@
  * is the shared {@link summariseHouseholdFromRows}, exact to the PWA Summary.
  *
  * Request: `POST` with a `Bearer` Supabase access token, no body.
- * Response: `{ fortnightlyAfterSavingCents: number }`.
+ * Response: `{ fortnightlyAfterSavingCents, cadence, afterSavingCents }`, where
+ * `afterSavingCents` is the buffer over the household's pay cycle, `cadence`
+ * (`weekly`, `fortnightly` or `monthly`).
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { resolveCaller } from '../_shared/caller.ts'
-import { loadBudgetSummaryBundle } from '../_shared/householdBuffer.ts'
+import { loadBudgetSummaryBundle, loadPayCycles } from '../_shared/householdBuffer.ts'
 import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import { runIntentSummary } from './run.ts'
 import { withTelemetry } from '../_shared/telemetry.ts'
@@ -49,6 +51,7 @@ Deno.serve(withTelemetry('intent-summary', async (request) => {
       return { householdId: data.household_id as string }
     },
     loadBundle: (householdId) => loadBudgetSummaryBundle(admin!, householdId, new Date()),
+    loadPayCycles: (householdId) => loadPayCycles(admin!, householdId),
   })
 
   return json(result.body, result.status)

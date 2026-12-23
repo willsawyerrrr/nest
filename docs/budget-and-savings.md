@@ -331,9 +331,13 @@ and `PayCycleCard` and `PayCycleModal` show it.
   incoming one that day, so no day is missed or counted twice. Either may be cut
   short; the period names the whole turn it belongs to.
 
+Siri, Spotlight, the buffer notification and the [MCP server](mcp.md) also state
+amounts for the pay cycle.
+
 `payCycleOffer` gives the pay cycle a recurring salary or wage arrives on where it
 differs from the household's, and the app offers the switch once an inflow is added or
 moved to another cadence: once for a saved plan, and never for one still in planning mode.
+The MCP server's inflow tools give the offer in their result.
 The switch starts from the inflow's first payday, asked for when it is unknown. Cadences no cycle matches, such as quarterly or
 every three weeks, give none.
 

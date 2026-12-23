@@ -4,10 +4,10 @@ import {
   type SaverRow,
 } from '@nest/household'
 import {
-  annualCents,
-  fortnightlyCents,
+  amountsOf,
   isBudgetLineActive,
   isBudgetLineRetired,
+  type Amounts,
   type Frequency,
 } from '@nest/plan'
 import { financialYearInTimeZone } from '@nest/tax'
@@ -19,6 +19,8 @@ import {
   type NestContext,
 } from '../context.ts'
 import { fixedError } from '../errors.ts'
+import { payCadence } from './payCycle.ts'
+import { shapeAmounts } from './shared.ts'
 
 interface BudgetLineRecord {
   id: string
@@ -48,8 +50,8 @@ function lifespanStatus(row: BudgetLineRecord, today: string): 'active' | 'upcom
 
 /**
  * The household's budget lines, optionally narrowed to those whose name contains
- * `name` (case-insensitive), each with its amount normalised to a fortnight and
- * a year, the foreign price it is converted from (null for an AUD line), its lifespan and where it stands today, and whether spending has ever
+ * `name` (case-insensitive), each with its amount normalised to a week, a
+ * fortnight, a month, and a year, the foreign price it is converted from (null for an AUD line), its lifespan and where it stands today, and whether spending has ever
  * counted toward it (such a line can be retired but not deleted). Retired lines
  * are listed only with `include_retired`.
  */
@@ -82,8 +84,7 @@ export async function listBudgetLines(
         foreign_amount_cents: row.foreign_amount_cents ?? null,
         frequency: row.frequency,
         interval_count: row.interval_count,
-        fortnightly_cents: fortnightlyCents(row.amount_cents, row.frequency, interval),
-        annual_cents: annualCents(row.amount_cents, row.frequency, interval),
+        ...shapeAmounts(amountsOf(row.amount_cents, row.frequency, interval)),
         management_url: row.management_url,
         derived: row.breakdown_id !== null || row.is_gift_line,
         goal_id: row.goal_id,
@@ -208,8 +209,32 @@ export async function listWishlist(ctx: NestContext) {
   }
 }
 
+type PeriodKey = 'weekly_cents' | 'fortnightly_cents' | 'monthly_cents'
+
+/** `amounts` as `<name>_weekly_cents`, `_fortnightly_cents`, and `_monthly_cents`; each null where the figure is private. */
+function inEachPeriod<Name extends string, Value extends Amounts | null>(
+  name: Name,
+  amounts: Value,
+) {
+  return {
+    [`${name}_weekly_cents`]: amounts?.weeklyCents ?? null,
+    [`${name}_fortnightly_cents`]: amounts?.fortnightlyCents ?? null,
+    [`${name}_monthly_cents`]: amounts?.monthlyCents ?? null,
+  } as Record<`${Name}_${PeriodKey}`, Value extends null ? number | null : number>
+}
+
+function mapGroups(
+  groups: Readonly<Record<string, Amounts>>,
+  period: 'weeklyCents' | 'fortnightlyCents' | 'monthlyCents',
+): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(groups).map(([group, amounts]) => [group, amounts[period]]),
+  )
+}
+
 /**
- * The household's fortnightly buffer, computed with the same
+ * The household's buffer over a week, a fortnight, a month, and a year, with the
+ * cadence of its pay cycle, computed with the same
  * `summariseHouseholdFromRows` the PWA Summary and the Siri figure use, over
  * rows read under the member's own row-level security. A co-member's saver
  * balances are hidden from the member, so interest projected on a goal linked
@@ -234,6 +259,7 @@ export async function getFortnightlyBuffer(ctx: NestContext) {
     temporaryItems,
     savingsGoals,
     accounts,
+    cadence,
   ] = await Promise.all([
     selectAll<BudgetSummaryBundle['inflows'][number]>(ctx, 'inflows'),
     selectAll<BudgetSummaryBundle['taxProfiles'][number]>(ctx, 'tax_profile', scoped),
@@ -246,6 +272,7 @@ export async function getFortnightlyBuffer(ctx: NestContext) {
     selectAll<BudgetSummaryBundle['temporaryItems'][number]>(ctx, 'temporary_item'),
     selectAll<BudgetSummaryBundle['savingsGoals'][number]>(ctx, 'savings_goal'),
     selectAll<AccountRecord>(ctx, 'accounts_with_balance'),
+    payCadence(ctx),
   ])
   const savers: SaverRow[] = accounts
     .filter((account) => account.source === 'up' && account.type === 'savings')
@@ -274,23 +301,26 @@ export async function getFortnightlyBuffer(ctx: NestContext) {
   )
   return {
     financial_year: financialYear,
+    pay_cadence: cadence,
+    weekly_buffer_cents: summary.afterSaving.weeklyCents,
     fortnightly_buffer_cents: summary.afterSaving.fortnightlyCents,
+    monthly_buffer_cents: summary.afterSaving.monthlyCents,
     annual_buffer_cents: summary.afterSaving.annualCents,
-    available_fortnightly_cents: summary.available.fortnightlyCents,
-    outgoings_fortnightly_cents: summary.outgoings.fortnightlyCents,
-    savings_fortnightly_cents: summary.savingsBlock.fortnightlyCents,
+    ...inEachPeriod('available', summary.available),
+    ...inEachPeriod('outgoings', summary.outgoings),
+    ...inEachPeriod('savings', summary.savingsBlock),
     one_off_annual_cents: summary.oneOffCents,
-    groups_fortnightly_cents: Object.fromEntries(
-      Object.entries(summary.groups).map(([group, amounts]) => [group, amounts.fortnightlyCents]),
-    ),
+    groups_weekly_cents: mapGroups(summary.groups, 'weeklyCents'),
+    groups_fortnightly_cents: mapGroups(summary.groups, 'fortnightlyCents'),
+    groups_monthly_cents: mapGroups(summary.groups, 'monthlyCents'),
     allowances: summary.allowances.map((allowance) => {
       const own = allowance.memberId === ctx.memberId
       return {
         member: members.find((member) => member.id === allowance.memberId)?.name ?? null,
         member_id: allowance.memberId,
-        allowance_fortnightly_cents: allowance.allowance.fortnightlyCents,
-        drawn_fortnightly_cents: own ? allowance.drawn.fortnightlyCents : null,
-        remaining_fortnightly_cents: own ? allowance.remaining.fortnightlyCents : null,
+        ...inEachPeriod('allowance', allowance.allowance),
+        ...inEachPeriod('drawn', own ? allowance.drawn : null),
+        ...inEachPeriod('remaining', own ? allowance.remaining : null),
       }
     }),
   }

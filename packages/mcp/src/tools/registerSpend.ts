@@ -121,7 +121,7 @@ export function registerSpendTools(
     'get_actual_spend',
     {
       description:
-        "Actual spend posted on local days from..to (YYYY-MM-DD, inclusive) per target: each budget line (by name), allowance, and not_budgeted, with settled_cents, pending_cents (pending always counts), total_cents and transaction_count, largest first, plus the overall totals. Refunds net off the target they resolve to; transfers between the household's own accounts and uncategorised income never count. A co-member's private spending reads as their allowance.",
+        "Actual spend posted on local days from..to (YYYY-MM-DD, inclusive) per target: each budget line (by name), allowance, and not_budgeted, with settled_cents, pending_cents (pending always counts), total_cents and transaction_count, largest first, plus the overall totals. Refunds net off the target they resolve to; transfers between the household's own accounts and uncategorised income never count. A co-member's private spending reads as their allowance. For the household's current pay cycle, use pay_cycle.current_period from get_household.",
       inputSchema: getActualSpendInput.shape,
       annotations: { readOnlyHint: true },
     },

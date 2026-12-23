@@ -1,5 +1,5 @@
 import { assert, assertEquals } from '@std/assert'
-import { FORTNIGHTS_PER_YEAR } from '@nest/plan'
+import { FORTNIGHTS_PER_YEAR, type PayCycle } from '@nest/plan'
 import { FY2027_CONFIG } from '@nest/tax'
 import {
   type BudgetSummaryBundle,
@@ -52,11 +52,20 @@ function fakeBundle(overrides: Partial<BudgetSummaryBundle> = {}): BudgetSummary
   }
 }
 
+/** A household on fortnightly until it changed to `cadence` on 1 November. */
+function changedTo(cadence: PayCycle['cadence']): PayCycle[] {
+  return [
+    { valid_from: '1970-01-01', cadence: 'fortnightly', payday_anchor: null },
+    { valid_from: '2026-11-01', cadence, payday_anchor: '2026-01-15' },
+  ]
+}
+
 function deps(overrides: Partial<IntentSummaryDeps> = {}): IntentSummaryDeps {
   return {
     now: () => NOW,
     resolveHousehold: () => Promise.resolve({ householdId: 'h-1' }),
     loadBundle: () => Promise.resolve(fakeBundle()),
+    loadPayCycles: () => Promise.resolve([]),
     ...overrides,
   }
 }
@@ -73,7 +82,43 @@ Deno.test('runIntentSummary returns the fortnightly after-saving buffer for the 
     FY2027_CONFIG,
   )
   const expected = Math.round(estimate.annualAfterTaxCents / FORTNIGHTS_PER_YEAR) - 1_000_00
-  assertEquals(result, { status: 200, body: { fortnightlyAfterSavingCents: expected } })
+  assertEquals(result, {
+    status: 200,
+    body: {
+      fortnightlyAfterSavingCents: expected,
+      cadence: 'fortnightly',
+      afterSavingCents: expected,
+    },
+  })
+})
+
+Deno.test('runIntentSummary states the buffer for a weekly and a monthly pay cycle', async () => {
+  const body = async (cadence: PayCycle['cadence']) =>
+    (await runIntentSummary(deps({
+      loadPayCycles: () => Promise.resolve(changedTo(cadence)),
+      loadBundle: () => Promise.resolve(fakeBundle({ inflows: [] })),
+    }))).body
+  assertEquals(await body('weekly'), {
+    fortnightlyAfterSavingCents: -1_000_00,
+    cadence: 'weekly',
+    afterSavingCents: -500_00,
+  })
+  assertEquals(await body('monthly'), {
+    fortnightlyAfterSavingCents: -1_000_00,
+    cadence: 'monthly',
+    afterSavingCents: -2_166_67,
+  })
+})
+
+Deno.test('runIntentSummary keeps the cycle in force until a pending change starts', async () => {
+  const result = await runIntentSummary(deps({
+    loadPayCycles: () =>
+      Promise.resolve([
+        { valid_from: '1970-01-01', cadence: 'fortnightly', payday_anchor: null },
+        { valid_from: '2026-12-15', cadence: 'monthly', payday_anchor: null },
+      ]),
+  }))
+  assertEquals((result.body as { cadence: string }).cadence, 'fortnightly')
 })
 
 Deno.test('runIntentSummary loads the bundle for the resolved household', async () => {

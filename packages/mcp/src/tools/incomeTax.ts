@@ -56,6 +56,9 @@ import {
 
 type Respond = (run: () => Promise<unknown>) => Promise<CallToolResult>
 
+const OFFER_NOTE =
+  'pay_cycle_offer is non-null when a recurring salary or wage is paid on a cadence other than the household pay cycle: ask the member whether to switch, and only then call set_pay_cycle with its cadence and payday. Nothing switches by itself.'
+
 const INFLOW_NOTE =
   'An inflow is recurring (give schedule: weekly, fortnightly, monthly, quarterly, biannual, annual, or every_n_weeks / every_n_months with interval_count; amount_cents is per schedule period) or a one-off (give paid_on instead; it carries no cadence fields). Taxable inflows need member and are salary, wage (hourly_rate_cents and hours_per_period instead of amount_cents; recurring only), or other; non-taxable are reimbursement, hobby, gift, or other. Recurring only: pay_schedule / pay_interval_count (the cadence the money lands on when it differs from schedule), starts_on / ends_on, pay_anchor_date, attracts_super (false for an allowance earning no super), arrives_every_pay_period (false for pay arriving in only some periods), and is_joint with member_split_percent (0-100 to the named member) for a recurring taxable other inflow both partners are assessed on. A taxable one-off has one_off_tax_treatment (ordinary default, genuine_redundancy with years_of_service, employment_termination, unused_leave).'
 
@@ -78,7 +81,7 @@ export function registerIncomeTaxTools(server: McpServer, ctx: NestContext, resp
   server.registerTool(
     'add_inflow',
     {
-      description: `Add an inflow. ${INFLOW_NOTE}`,
+      description: `Add an inflow. ${INFLOW_NOTE} ${OFFER_NOTE}`,
       inputSchema: addInflowInput.shape,
     },
     (input) => respond(() => addInflow(ctx, input)),
@@ -86,7 +89,7 @@ export function registerIncomeTaxTools(server: McpServer, ctx: NestContext, resp
   server.registerTool(
     'update_inflow',
     {
-      description: `Edit an inflow by id (from list_inflows); only the fields given change. Giving schedule or paid_on switches it between recurring and one-off. Pass null to clear pay_schedule, pay_interval_count, starts_on, ends_on, or pay_anchor_date. ${INFLOW_NOTE}`,
+      description: `Edit an inflow by id (from list_inflows); only the fields given change. Giving schedule or paid_on switches it between recurring and one-off. Pass null to clear pay_schedule, pay_interval_count, starts_on, ends_on, or pay_anchor_date. ${INFLOW_NOTE} ${OFFER_NOTE}`,
       inputSchema: updateInflowInput.shape,
     },
     (input) => respond(() => updateInflow(ctx, input)),

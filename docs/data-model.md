@@ -77,7 +77,8 @@ and so without the trigger.
     applied then. A null anchor takes the earliest payday confirmed on the
     household's recurring salary and wage inflows, else 2020-07-01. An
     `add_pay_cycle` trigger opens every new household on fortnightly from
-    1970-01-01. Members read it; it is written through
+    1970-01-01. Members read it, as does `service_role` (`select`) for
+    the edge functions that state amounts per pay cycle; it is written through
     `set_household_pay_cycle`.
 - **members** — a person in a household, linked to an auth user.
   - `id`, `household_id`, `user_id` (→ `auth.users`), `name`, `email`

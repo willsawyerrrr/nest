@@ -10,7 +10,16 @@
  * not already been told, logging each send as its dedupe.
  */
 
-import { fortnightlyCents, type Frequency, localIsoDate, projectGoal } from '@nest/plan'
+import {
+  amountIn,
+  fortnightlyCents,
+  type Frequency,
+  localIsoDate,
+  type PayCycle,
+  payCyclePeriod,
+  type PlanPeriod,
+  projectGoal,
+} from '@nest/plan'
 import { financialYearInTimeZone } from '@nest/tax'
 import {
   type BudgetLineRow as BufferBudgetLineRow,
@@ -158,6 +167,7 @@ export interface HouseholdBundle extends BudgetSummaryBundle {
   /** The Up handles each member's own individual accounts carry. */
   upHandles: readonly UpHandleRow[]
   upCategories: readonly UpCategoryNameRow[]
+  payCycles: readonly PayCycle[]
 }
 
 export interface NotifyEvalDeps extends DeliveryDeps {
@@ -189,12 +199,39 @@ export function upcomingJune30(today: string): string {
   return daysUntil(today, thisYear) >= 0 ? thisYear : `${year + 1}-06-30`
 }
 
+/** The nouns the buffer alert names a pay cycle by. */
+const CYCLE_NOUNS: Record<PlanPeriod, string> = {
+  weekly: 'week',
+  fortnightly: 'fortnight',
+  monthly: 'month',
+}
+
 /**
- * The household's fortnightly buffer — the PWA Summary's on-screen "fortnightly
- * after saving" figure, computed by the one shared server-side implementation.
+ * The buffer-negative alert, or null while the plan is covered. The fortnightly
+ * after-saving figure decides whether it fires, whatever the pay cycle, so
+ * changing cycle never fires it; the shortfall is stated for the pay cycle. One
+ * that rounds away over that cycle is stated for the fortnight.
  */
-function bufferFortnightlyCents(bundle: HouseholdBundle, now: Date): number {
-  return summariseHouseholdFromRows(bundle, now).afterSaving.fortnightlyCents
+function bufferFiring(
+  bundle: HouseholdBundle,
+  now: Date,
+  today: string,
+  financialYear: number,
+): Firing | null {
+  const { afterSaving } = summariseHouseholdFromRows(bundle, now)
+  if (afterSaving.fortnightlyCents >= 0) return null
+  const cycle = payCyclePeriod(bundle.payCycles, [], today).cadence
+  const cadence = amountIn(afterSaving, cycle) < 0 ? cycle : 'fortnightly'
+  const shortfall = formatCents(-amountIn(afterSaving, cadence))
+  return {
+    trigger: 'buffer_negative',
+    dedupeKey: String(financialYear),
+    payload: {
+      title: `Your ${cadence} buffer has gone negative`,
+      body: `This ${CYCLE_NOUNS[cadence]}'s plan is ${shortfall} short of what comes in.`,
+      url: '/summary',
+    },
+  }
 }
 
 /** A dated goal whose projected completion is past its target (or unreachable). */
@@ -248,18 +285,8 @@ export function evaluateHousehold(bundle: HouseholdBundle, now: Date): Firing[] 
   const financialYear = financialYearInTimeZone(now, bundle.timeZone)
   const today = localIsoDate(now, bundle.timeZone)
 
-  const buffer = bufferFortnightlyCents(bundle, now)
-  if (buffer < 0) {
-    firings.push({
-      trigger: 'buffer_negative',
-      dedupeKey: String(financialYear),
-      payload: {
-        title: 'Your fortnightly buffer has gone negative',
-        body: `This fortnight's plan is ${formatCents(-buffer)} short of what comes in.`,
-        url: '/summary',
-      },
-    })
-  }
+  const buffer = bufferFiring(bundle, now, today, financialYear)
+  if (buffer) firings.push(buffer)
 
   for (const goal of bundle.savingsGoals) {
     if (goalSlipped(goal, bundle, now)) {

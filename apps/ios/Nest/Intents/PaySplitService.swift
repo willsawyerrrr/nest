@@ -1,16 +1,25 @@
 import Foundation
 import OpenTelemetryApi
 
-/// One account's fortnightly figure in the `pay-split` response.
+/// One account's figures in the `pay-split` response.
 struct PaySplitAccount: Decodable, Sendable, Equatable {
     let accountId: String
     let name: String
     let fortnightlyCents: Int
+    /// The amount for one pay cycle, absent from a server that states only fortnights.
+    var cycleCents: Int?
+
+    /// The amount for the household's pay cycle `cadence`, else for a fortnight.
+    func amount(on cadence: PlanPeriod?) -> CycleAmount {
+        CycleAmount(cents: cycleCents, cadence: cadence, fortnightlyCents: fortnightlyCents)
+    }
 }
 
 /// Response body of the `pay-split` edge function: the recommended transfers out
 /// of the pay account, the accounts whose amount stays put, and what is unrouted.
 struct PaySplitSummary: Decodable, Sendable {
+    /// The household's pay cycle, absent from a server that states only fortnights.
+    var cadence: PlanPeriod?
     let hasPayAccount: Bool
     let splits: [PaySplitAccount]
     let totalCents: Int
@@ -87,7 +96,8 @@ func paySplitLoad(
 enum PaySplitPhrasing {
     static func spokenAnswer(_ summary: PaySplitSummary, accountId: String, name: String) -> String {
         if let split = summary.splits.first(where: { $0.accountId == accountId }) {
-            return "\(BufferPhrasing.currency(split.fortnightlyCents)) goes to \(split.name) each fortnight."
+            let amount = split.amount(on: summary.cadence)
+            return "\(BufferPhrasing.currency(amount.cents)) goes to \(split.name) each \(amount.cadence.noun)."
         }
         if !summary.hasPayAccount && !summary.stays.isEmpty {
             return "Choose the account your pay lands in, in Nest, to see your pay split."
@@ -107,6 +117,8 @@ enum PaySplitPhrasing {
 struct PaySplitOutcome: Sendable {
     let sentence: String
     let split: PaySplitAccount?
+    /// The pay cycle `split` is for.
+    var cadence: PlanPeriod?
 }
 
 /// Full response for one account's pay split, mapping every failure to a useful
@@ -129,7 +141,8 @@ func paySplitResponse(
     case .summary(let summary):
         return PaySplitOutcome(
             sentence: PaySplitPhrasing.spokenAnswer(summary, accountId: accountId, name: name),
-            split: summary.splits.first { $0.accountId == accountId }
+            split: summary.splits.first { $0.accountId == accountId },
+            cadence: summary.cadence
         )
     }
 }

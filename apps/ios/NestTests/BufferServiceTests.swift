@@ -24,7 +24,7 @@ import Testing
             return self.ok(#"{"fortnightlyAfterSavingCents":123}"#, url: request.url!)
         }
 
-        _ = try await service.fortnightlyAfterSavingCents(accessToken: "the-token")
+        _ = try await service.buffer(accessToken: "the-token")
 
         let request = try #require(box.request)
         #expect(
@@ -38,14 +38,29 @@ import Testing
         #expect(request.httpBody == Data("{}".utf8))
     }
 
-    @Test func returnsTheDecodedCentsFigure() async throws {
+    @Test func readsAFortnightlyOnlyResponseAsFortnightly() async throws {
         let service = BufferService { request in
             self.ok(#"{"fortnightlyAfterSavingCents":-4200}"#, url: request.url!)
         }
 
-        let cents = try await service.fortnightlyAfterSavingCents(accessToken: "t")
+        let buffer = try await service.buffer(accessToken: "t")
 
-        #expect(cents == -4200)
+        #expect(buffer.cents == -4200)
+        #expect(buffer.cadence == .fortnightly)
+    }
+
+    @Test(arguments: PlanPeriod.allCases)
+    func returnsTheBufferOverThePayCycle(cadence: PlanPeriod) async throws {
+        let service = BufferService { request in
+            self.ok(
+                #"{"fortnightlyAfterSavingCents":2,"cadence":"\#(cadence.rawValue)","afterSavingCents":9}"#,
+                url: request.url!)
+        }
+
+        let buffer = try await service.buffer(accessToken: "t")
+
+        #expect(buffer.cents == 9)
+        #expect(buffer.cadence == cadence)
     }
 
     @Test func throwsHTTPForANon2xxStatus() async {
@@ -59,7 +74,7 @@ import Testing
         }
 
         await #expect {
-            _ = try await service.fortnightlyAfterSavingCents(accessToken: "t")
+            _ = try await service.buffer(accessToken: "t")
         } throws: { error in
             guard case BufferServiceError.http(let status) = error else { return false }
             return status == 401
@@ -72,7 +87,7 @@ import Testing
         }
 
         await #expect(throws: (any Error).self) {
-            _ = try await service.fortnightlyAfterSavingCents(accessToken: "t")
+            _ = try await service.buffer(accessToken: "t")
         }
     }
 }

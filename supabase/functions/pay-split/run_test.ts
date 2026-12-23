@@ -1,4 +1,5 @@
 import { assertEquals } from '@std/assert'
+import type { PlanPeriod } from '@nest/plan'
 import {
   type AccountRow,
   type BudgetLineRow,
@@ -43,11 +44,14 @@ Deno.test('shapePaySplit recommends each non-pay account, rounded up to $5', () 
   const body = shapePaySplit(rows({ budgetLines: [line({ amount_cents: 201_00 })] }))
 
   assertEquals(body, {
+    cadence: 'fortnightly',
     hasPayAccount: true,
-    splits: [{ accountId: 'bills', name: 'Bills', fortnightlyCents: 205_00 }],
+    splits: [{ accountId: 'bills', name: 'Bills', fortnightlyCents: 205_00, cycleCents: 205_00 }],
     totalCents: 205_00,
+    totalCycleCents: 205_00,
     stays: [],
     unassignedFortnightlyCents: 0,
+    unassignedCycleCents: 0,
   })
 })
 
@@ -57,7 +61,12 @@ Deno.test('shapePaySplit keeps the pay account under stays', () => {
   }))
 
   assertEquals(body.splits.map((s) => s.accountId), ['bills'])
-  assertEquals(body.stays, [{ accountId: 'pay', name: 'Spending', fortnightlyCents: 200_00 }])
+  assertEquals(body.stays, [{
+    accountId: 'pay',
+    name: 'Spending',
+    fortnightlyCents: 200_00,
+    cycleCents: 200_00,
+  }])
 })
 
 Deno.test('shapePaySplit recommends savers only until a pay account is designated', () => {
@@ -68,7 +77,12 @@ Deno.test('shapePaySplit recommends savers only until a pay account is designate
   }))
 
   assertEquals(body.hasPayAccount, false)
-  assertEquals(body.splits, [{ accountId: 'sav', name: 'Japan', fortnightlyCents: 200_00 }])
+  assertEquals(body.splits, [{
+    accountId: 'sav',
+    name: 'Japan',
+    fortnightlyCents: 200_00,
+    cycleCents: 200_00,
+  }])
   assertEquals(body.stays.map((s) => s.accountId), ['bills'])
 })
 
@@ -85,7 +99,12 @@ Deno.test('shapePaySplit routes a savings line through its goal and normalises c
     })],
   }))
 
-  assertEquals(body.splits, [{ accountId: 'sav', name: 'Holiday', fortnightlyCents: 200_00 }])
+  assertEquals(body.splits, [{
+    accountId: 'sav',
+    name: 'Holiday',
+    fortnightlyCents: 200_00,
+    cycleCents: 200_00,
+  }])
 })
 
 Deno.test('shapePaySplit routes an allowance through its own account and skips drawn lines', () => {
@@ -101,7 +120,12 @@ Deno.test('shapePaySplit routes an allowance through its own account and skips d
     budgetLines: [line({ allowance_member_id: 'm1', amount_cents: 40_00 })],
   }))
 
-  assertEquals(body.splits, [{ accountId: 'bills', name: 'Bills', fortnightlyCents: 100_00 }])
+  assertEquals(body.splits, [{
+    accountId: 'bills',
+    name: 'Bills',
+    fortnightlyCents: 100_00,
+    cycleCents: 100_00,
+  }])
 })
 
 Deno.test('shapePaySplit routes no allowance in a household with one member', () => {
@@ -117,7 +141,12 @@ Deno.test('shapePaySplit routes no allowance in a household with one member', ()
     budgetLines: [line({ amount_cents: 40_00, destination_account_id: 'bills' })],
   }))
 
-  assertEquals(body.splits, [{ accountId: 'bills', name: 'Bills', fortnightlyCents: 40_00 }])
+  assertEquals(body.splits, [{
+    accountId: 'bills',
+    name: 'Bills',
+    fortnightlyCents: 40_00,
+    cycleCents: 40_00,
+  }])
 })
 
 Deno.test('shapePaySplit ignores an allowance whose member is unknown', () => {
@@ -201,5 +230,44 @@ Deno.test('shapePaySplit routes only the lines active today', () => {
     ],
   }))
 
-  assertEquals(body.splits, [{ accountId: 'bills', name: 'Bills', fortnightlyCents: 300_00 }])
+  assertEquals(body.splits, [{
+    accountId: 'bills',
+    name: 'Bills',
+    fortnightlyCents: 300_00,
+    cycleCents: 300_00,
+  }])
+})
+
+Deno.test("shapePaySplit rounds each pay cycle's own amount, keeping the fortnightly ones", () => {
+  const body = (cadence: PlanPeriod) =>
+    shapePaySplit(rows({
+      today: '2026-12-01',
+      payCycles: [
+        { valid_from: '1970-01-01', cadence: 'fortnightly', payday_anchor: null },
+        { valid_from: '2026-11-01', cadence, payday_anchor: null },
+      ],
+      budgetLines: [
+        line({ amount_cents: 201_00 }),
+        line({ id: 'l2', destination_account_id: null, amount_cents: 26_00 }),
+      ],
+    }))
+
+  // $201 a fortnight is $100.50 a week and $435.50 a month.
+  const cases = [['weekly', 105_00, 13_00], ['fortnightly', 205_00, 26_00], [
+    'monthly',
+    440_00,
+    56_33,
+  ]] as const
+  for (const [cadence, cycleCents, unassignedCycleCents] of cases) {
+    assertEquals(body(cadence), {
+      cadence,
+      hasPayAccount: true,
+      splits: [{ accountId: 'bills', name: 'Bills', fortnightlyCents: 205_00, cycleCents }],
+      totalCents: 205_00,
+      totalCycleCents: cycleCents,
+      stays: [],
+      unassignedFortnightlyCents: 26_00,
+      unassignedCycleCents,
+    })
+  }
 })

@@ -13,8 +13,8 @@ app). They require iOS 27 and macOS 27. It is a SwiftUI app built on:
 - the PWA's tax, plan and household engines, run in
   [JavaScriptCore](#engines-in-javascriptcore), so native screens show the PWA's
   figures;
-- Siri / App Intents access to key figures: the household's fortnightly buffer
-  after saving, its savings-goal progress, how much a named budget line is
+- Siri / App Intents access to key figures: the household's buffer
+  after saving over its pay cycle, its savings-goal progress, how much a named budget line is
   planned at, and its recommended pay split.
 
 Nest is native iOS first: every feature is built here for iOS, with Mac
@@ -299,8 +299,10 @@ function, and speaks a sentence. Signed out or unrefreshable → "Open Nest and
 sign in…"; network or decode failure → "Couldn't reach Nest just now."
 
 - **`Intents/BufferQueryIntent.swift`** + **`Intents/BufferService.swift`** —
-  "what's my buffer": calls `intent-summary`, speaks the fortnightly
-  after-saving figure (spoken as over budget when negative).
+  "what's my buffer": calls `intent-summary`, speaks the after-saving
+  figure over the household's pay cycle, naming it ("Your monthly buffer is…"; spoken
+  as over budget when negative). It and the pay-split intent read a response with no
+  `cadence` as fortnightly.
 - **`Intents/GoalProgressIntent.swift`** + **`Intents/GoalService.swift`** —
   "how are my savings goals": calls `goal-progress`, speaks the household total
   saved against the total target and leads with the nearest-dated unmet goal (or
@@ -324,14 +326,14 @@ sign in…"; network or decode failure → "Couldn't reach Nest just now."
   and empties it on sign-out.
 - **`Intents/PaySplitIntent.swift`** + **`Intents/PaySplitService.swift`** —
   "how much goes to Japan in Nest": takes a required `account` parameter, calls
-  `pay-split`, and speaks that account's recommended fortnightly transfer ("$400.00
+  `pay-split`, and speaks that account's recommended transfer for the pay cycle ("$400.00
   goes to Japan each fortnight."). Omitted or unresolved, Siri asks "Which
   account?" and offers the options. The parameter is a `PaySplitEntity`
   (`AppEntity`); `PaySplitEntityQuery` offers (`suggestedEntities`) and resolves
   (`entities(for:)`) the household's recommended-split accounts from the live
   response, and offers none when signed out or unreachable. The intent also
-  returns the refreshed `PaySplitEntity` (name and fortnightly dollar amount, or
-  nothing when the account has no split) for use in other shortcuts. Other
+  returns the refreshed `PaySplitEntity` (name, amount each pay cycle, the pay cycle, and
+  the fortnightly amount, or nothing when the account has no split) for use in other shortcuts. Other
   answers: the pay account itself → nothing is transferred to it; no pay account
   chosen → asks the member to choose one in Nest; an account nothing is routed
   to → says so; nothing routed at all → prompts to set up routing. `NestApp`
@@ -375,8 +377,10 @@ Each is `POST {SUPABASE_URL}/functions/v1/<name>` with these headers:
 `intent-summary`, `goal-progress` and `pay-split` take a `{}` body; `budget-line` takes
 `{ "query": string }` (empty to list every line).
 
-- `intent-summary` → `{ "fortnightlyAfterSavingCents": number }` (integer minor
-  units; negative when the fortnightly plan is over budget).
+- `intent-summary` →
+  `{ "fortnightlyAfterSavingCents": number, "cadence": "weekly" | "fortnightly" | "monthly", "afterSavingCents": number }`
+  (integer minor units; negative when the plan is over budget). `cadence` is the
+  household's pay cycle and `afterSavingCents` the buffer over it.
 - `goal-progress` →
   `{ "goals": { "name": string, "savedCents": number, "targetCents": number }[], "totalSavedCents": number, "totalTargetCents": number }`.
   `goals` is ordered dated-first by target date, then undated by name; a goal's
@@ -393,10 +397,11 @@ Each is `POST {SUPABASE_URL}/functions/v1/<name>` with these headers:
   normalisations.
 
 - `pay-split` → (the intent reads one account's entry from `splits`)
-  `{ "hasPayAccount": boolean, "splits": { "accountId": string, "name": string, "fortnightlyCents": number }[], "totalCents": number, "stays": { ...same shape }[], "unassignedFortnightlyCents": number }`.
+  `{ "cadence": string, "hasPayAccount": boolean, "splits": { "accountId": string, "name": string, "fortnightlyCents": number, "cycleCents": number }[], "totalCents": number, "totalCycleCents": number, "stays": { ...same shape }[], "unassignedFortnightlyCents": number, "unassignedCycleCents": number }`.
+  The `cycle` figures are for the household's pay cycle, `cadence`; the rest are fortnightly.
   The same recommendation the PWA Splits tab shows: `splits` are the other
   routed accounts (every one when a pay account is chosen, else only savers),
-  each rounded up to the nearest $5 and ordered by name; `stays` are the routed
+  each amount rounded up to the nearest $5 and ordered by name; `stays` are the routed
   accounts that need no transfer; `name` has any leading emoji stripped.
 
 ## Share extension

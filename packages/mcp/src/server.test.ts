@@ -65,6 +65,7 @@ describe('the server', () => {
         'get_household',
         'rename_household',
         'set_pay_account',
+        'set_pay_cycle',
         'list_categories',
         'list_transactions',
         'set_transaction_note',

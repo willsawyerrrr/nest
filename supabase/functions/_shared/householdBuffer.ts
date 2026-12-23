@@ -13,6 +13,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { BudgetSummaryBundle, SaverRow } from '@nest/household'
+import type { PayCycle } from '@nest/plan'
 import { financialYearInTimeZone } from '@nest/tax'
 
 /** A raw `accounts` row, as much of it as the saver derivation reads. */
@@ -71,6 +72,23 @@ export async function readHouseholdTable(
   }
   // deno-lint-ignore no-explicit-any
   return (data ?? []) as any[]
+}
+
+/**
+ * The household's pay cycle history, for `payCyclePeriod`. A failed read is
+ * logged and answers an empty history, which the engine takes as fortnightly:
+ * the caller then states a true fortnightly figure rather than none.
+ */
+export async function loadPayCycles(
+  admin: SupabaseClient,
+  householdId: string,
+): Promise<PayCycle[]> {
+  try {
+    return await readHouseholdTable(admin, householdId, 'household_pay_cycle')
+  } catch (error) {
+    console.error('Pay cycle unavailable, using fortnightly', error)
+    return []
+  }
 }
 
 /**

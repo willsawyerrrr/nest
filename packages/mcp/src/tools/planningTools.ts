@@ -93,7 +93,7 @@ export function registerPlanningTools(server: McpServer, ctx: NestContext, respo
     'list_breakdowns',
     {
       description:
-        'List breakdowns: itemised budgets whose total rolls up into one derived budget line each, with every item and the fortnightly and annual totals in cents.',
+        'List breakdowns: itemised budgets whose total rolls up into one derived budget line each, with every item and the weekly, fortnightly, monthly, and annual totals in cents.',
       annotations: { readOnlyHint: true },
     },
     () => respond(() => listBreakdowns(ctx)),
@@ -161,7 +161,7 @@ export function registerPlanningTools(server: McpServer, ctx: NestContext, respo
     'list_member_allowances',
     {
       description:
-        'List each member spending allowance: amount, cadence, fortnightly and annual cents, and the account that funds it. A household with one member has none.',
+        'List each member spending allowance: amount, cadence, weekly, fortnightly, monthly, and annual cents, and the account that funds it. A household with one member has none.',
       annotations: { readOnlyHint: true },
     },
     () => respond(() => listMemberAllowances(ctx)),
@@ -220,7 +220,7 @@ export function registerPlanningTools(server: McpServer, ctx: NestContext, respo
     'list_temporary_items',
     {
       description:
-        'List temporary items: fortnightly outflows (cents) that run until their target date.',
+        'List temporary items: outflows that run until their target date. contribution_cents is per fortnight, also given per week and month.',
       annotations: { readOnlyHint: true },
     },
     () => respond(() => listTemporaryItems(ctx)),
@@ -279,7 +279,7 @@ export function registerPlanningTools(server: McpServer, ctx: NestContext, respo
     'list_pay_splits',
     {
       description:
-        'The account pay lands in and the fortnightly split (cents) confirmed as set in Up for each account.',
+        'The account pay lands in, pay_cadence (the household pay cycle), and the split confirmed as set in Up for each account: confirmed_cents per confirmed_cadence, with its fortnightly equivalent. One confirmed for a cadence other than pay_cadence needs setting again.',
       annotations: { readOnlyHint: true },
     },
     () => respond(() => listPaySplits(ctx)),
@@ -289,7 +289,7 @@ export function registerPlanningTools(server: McpServer, ctx: NestContext, respo
     'confirm_pay_split',
     {
       description:
-        'Record the fortnightly split (integer cents) the household has set in Up for an account, replacing any earlier confirmation.',
+        'Record the split the household has set in Up for an account, replacing any earlier confirmation. Give cents (integer) with the cadence it is transferred on (weekly, fortnightly, or monthly; normally the pay_cadence of list_pay_splits), or fortnightly_cents alone.',
       inputSchema: confirmPaySplitInput.shape,
     },
     (input) => respond(() => confirmPaySplit(ctx, input)),

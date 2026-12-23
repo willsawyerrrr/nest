@@ -8,15 +8,18 @@
  * is derived by the same `@nest/plan` routing the PWA Splits tab uses.
  *
  * Request: `POST` with a `Bearer` Supabase access token, no body.
- * Response: `{ hasPayAccount, splits: { accountId, name, fortnightlyCents }[],
- *   totalCents, stays: { accountId, name, fortnightlyCents }[],
- *   unassignedFortnightlyCents }`.
+ * Response: `{ cadence, hasPayAccount,
+ *   splits: { accountId, name, fortnightlyCents, cycleCents }[],
+ *   totalCents, totalCycleCents,
+ *   stays: { accountId, name, fortnightlyCents, cycleCents }[],
+ *   unassignedFortnightlyCents, unassignedCycleCents }`, where each `cycle` figure
+ *   is for the household's pay cycle, `cadence`, and the rest are fortnightly.
  */
 
 import { localIsoDate } from '@nest/plan'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { resolveCaller } from '../_shared/caller.ts'
-import { readHouseholdTable } from '../_shared/householdBuffer.ts'
+import { loadPayCycles, readHouseholdTable } from '../_shared/householdBuffer.ts'
 import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import {
   type AccountRow,
@@ -58,15 +61,17 @@ Deno.serve(withTelemetry('pay-split', async (request) => {
       return { householdId: data.household_id as string }
     },
     loadRows: async (householdId) => {
-      const [budgetLines, goals, allowances, members, accounts, household] = await Promise.all([
-        readHouseholdTable(admin!, householdId, 'budget_line'),
-        readHouseholdTable(admin!, householdId, 'savings_goal'),
-        readHouseholdTable(admin!, householdId, 'member_allowance'),
-        readHouseholdTable(admin!, householdId, 'members'),
-        readHouseholdTable(admin!, householdId, 'accounts'),
-        admin!.from('households').select('pay_account_id, timezone').eq('id', householdId)
-          .maybeSingle(),
-      ])
+      const [budgetLines, goals, allowances, members, accounts, household, payCycles] =
+        await Promise.all([
+          readHouseholdTable(admin!, householdId, 'budget_line'),
+          readHouseholdTable(admin!, householdId, 'savings_goal'),
+          readHouseholdTable(admin!, householdId, 'member_allowance'),
+          readHouseholdTable(admin!, householdId, 'members'),
+          readHouseholdTable(admin!, householdId, 'accounts'),
+          admin!.from('households').select('pay_account_id, timezone').eq('id', householdId)
+            .maybeSingle(),
+          loadPayCycles(admin!, householdId),
+        ])
       if (household.error) {
         throw new Error(`Failed to read households: ${household.error.message}`)
       }
@@ -81,6 +86,7 @@ Deno.serve(withTelemetry('pay-split', async (request) => {
         accounts: accounts as AccountRow[],
         payAccountId: (household.data.pay_account_id as string | null) ?? null,
         today: localIsoDate(new Date(), household.data.timezone as string),
+        payCycles,
       }
     },
   })

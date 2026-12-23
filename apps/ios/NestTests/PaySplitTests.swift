@@ -31,6 +31,22 @@ private func summary(
         #expect(sentence == "$400.00 goes to japan each fortnight.")
     }
 
+    @Test func speaksThePayCyclesAmount() {
+        func sentence(_ cadence: PlanPeriod, _ cycleCents: Int) -> String {
+            let split = PaySplitAccount(
+                accountId: "a1", name: "Japan", fortnightlyCents: 205_00, cycleCents: cycleCents)
+            return PaySplitPhrasing.spokenAnswer(
+                PaySplitSummary(
+                    cadence: cadence, hasPayAccount: true, splits: [split], totalCents: 205_00,
+                    stays: [], unassignedFortnightlyCents: 0),
+                accountId: "a1", name: "Japan")
+        }
+
+        #expect(sentence(.weekly, 105_00) == "$105.00 goes to Japan each week.")
+        #expect(sentence(.fortnightly, 205_00) == "$205.00 goes to Japan each fortnight.")
+        #expect(sentence(.monthly, 440_00) == "$440.00 goes to Japan each month.")
+    }
+
     @Test func saysNothingIsRoutedToAnAccountWithNoSplit() {
         let sentence = PaySplitPhrasing.spokenAnswer(
             summary(splits: [("bills", 150_00)]), accountId: "japan", name: "Japan"
@@ -170,6 +186,19 @@ private func summary(
         #expect(outcome.split?.accountId == "a1")
     }
 
+    @Test func decodesThePayCyclesAmounts() async {
+        let monthly = """
+            {"cadence":"monthly","hasPayAccount":true,\
+            "splits":[{"accountId":"a1","name":"Japan","fortnightlyCents":20500,"cycleCents":44000}],\
+            "totalCents":20500,"totalCycleCents":44000,"stays":[],\
+            "unassignedFortnightlyCents":0,"unassignedCycleCents":0}
+            """
+        let outcome = await respond(service: service(returning: monthly))
+
+        #expect(outcome.sentence == "$440.00 goes to Japan each month.")
+        #expect(outcome.cadence == .monthly)
+    }
+
     @Test func returnsNoSplitForAnAccountWithNothingRouted() async {
         let outcome = await respond(accountId: "other", service: service(returning: json))
 
@@ -203,11 +232,14 @@ private func summary(
 @Suite struct PaySplitEntityTests {
     @Test func carriesTheAccountAndDollarAmount() {
         let entity = PaySplitEntity(
-            PaySplitAccount(accountId: "a1", name: "Japan", fortnightlyCents: 40050)
+            PaySplitAccount(accountId: "a1", name: "Japan", fortnightlyCents: 40050, cycleCents: 86500),
+            cadence: .monthly
         )
 
         #expect(entity.id == "a1")
         #expect(entity.name == "Japan")
         #expect(entity.fortnightlyAmount == 400.50)
+        #expect(entity.amount == 865)
+        #expect(entity.payCycle == "Monthly")
     }
 }

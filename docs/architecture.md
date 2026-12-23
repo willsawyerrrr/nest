@@ -379,7 +379,9 @@ channel:
   absent ⇒ on for every trigger but `transaction_review` — and has no matching
   `notification_log` row in the dedupe window:
   - **buffer_negative** — `summarise().afterSaving.fortnightlyCents` is below
-    zero. Dedupe: the financial year, re-sent after 14 days.
+    zero, whatever the pay cycle, so changing cycle never fires it. The shortfall is
+    stated for the household's pay cycle. Dedupe: the financial year, re-sent after 14
+    days.
   - **goal_eta_slipped** — a dated goal's `projectGoal()` completion is past its
     `target_date` or unreachable. Dedupe: `<goal_id>:<target_date>`.
   - **temporary_item_expiring** — a `temporary_item.target_date` within 14 days

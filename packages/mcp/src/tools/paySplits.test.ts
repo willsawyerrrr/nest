@@ -10,12 +10,14 @@ const tables = {
     { id: SPEND, name: "Alex's Spending" },
     { id: SAVER, name: 'Holiday' },
   ],
-  households: [{ id: 'h-1', pay_account_id: SPEND }],
+  households: [{ id: 'h-1', pay_account_id: SPEND, timezone: 'Australia/Sydney' }],
   pay_split: [
     {
       account_id: SAVER,
       household_id: 'h-1',
       confirmed_fortnightly_cents: 50_00,
+      confirmed_cadence: 'fortnightly',
+      confirmed_cents: null,
       confirmed_at: '2026-10-01T00:00:00Z',
     },
   ],
@@ -27,11 +29,14 @@ describe('listPaySplits', () => {
     await expect(listPaySplits(ctx)).resolves.toEqual({
       pay_account_id: SPEND,
       pay_account: "Alex's Spending",
+      pay_cadence: 'fortnightly',
       splits: [
         {
           account_id: SAVER,
           account: 'Holiday',
           confirmed_fortnightly_cents: 50_00,
+          confirmed_cents: 50_00,
+          confirmed_cadence: 'fortnightly',
           confirmed_at: '2026-10-01T00:00:00Z',
         },
       ],
@@ -40,7 +45,7 @@ describe('listPaySplits', () => {
 
   it('reports no pay account', async () => {
     const { ctx } = fakeContext({
-      tables: { ...tables, households: [{ id: 'h-1', pay_account_id: null }] },
+      tables: { ...tables, households: [{ ...tables.households[0]!, pay_account_id: null }] },
     })
     expect(await listPaySplits(ctx)).toMatchObject({ pay_account_id: null, pay_account: null })
   })
@@ -62,6 +67,57 @@ describe('confirmPaySplit', () => {
         onConflict: 'household_id,account_id',
       },
     ])
+  })
+
+  it('confirms an amount for a pay cadence through the RPC and reports what was stored', async () => {
+    const stored = {
+      ...tables.pay_split[0],
+      confirmed_fortnightly_cents: 200_31,
+      confirmed_cadence: 'monthly',
+      confirmed_cents: 434_00,
+    }
+    const { ctx, state } = fakeContext({ tables: { ...tables, pay_split: [stored] } })
+    await expect(
+      confirmPaySplit(ctx, { account_id: SAVER, cents: 434_00, cadence: 'monthly' }),
+    ).resolves.toEqual({
+      account_id: SAVER,
+      confirmed_fortnightly_cents: 200_31,
+      confirmed_cents: 434_00,
+      confirmed_cadence: 'monthly',
+      confirmed_at: '2026-10-01T00:00:00Z',
+    })
+    expect(state.rpcCalls).toEqual([
+      {
+        fn: 'confirm_pay_split',
+        args: { p_account_id: SAVER, p_cents: 434_00, p_cadence: 'monthly' },
+      },
+    ])
+    expect(state.upserts).toEqual([])
+    const failing = fakeContext({ tables, rpcError: true })
+    expect(
+      (
+        await failure(
+          confirmPaySplit(failing.ctx, { account_id: SAVER, cents: 1, cadence: 'weekly' }),
+        )
+      ).code,
+    ).toBe('save_failed')
+  })
+
+  it('takes exactly one form of amount', async () => {
+    const { ctx, state } = fakeContext({ tables })
+    for (const amount of [
+      {},
+      { cents: 1 },
+      { cadence: 'weekly' as const },
+      { cents: 1, cadence: 'weekly' as const, fortnightly_cents: 1 },
+      { cadence: 'monthly' as const, fortnightly_cents: 1 },
+    ]) {
+      expect((await failure(confirmPaySplit(ctx, { account_id: SAVER, ...amount }))).code).toBe(
+        'invalid_details',
+      )
+    }
+    expect(state.rpcCalls).toEqual([])
+    expect(state.upserts).toEqual([])
   })
 
   it('refuses an unknown account and reports a failed save', async () => {

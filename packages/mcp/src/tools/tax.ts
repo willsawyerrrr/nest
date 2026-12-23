@@ -187,9 +187,15 @@ export async function getTaxEstimate(ctx: NestContext, input: z.infer<typeof get
     annual_one_off_gross_cents: estimate.annualOneOffGrossCents,
     annual_one_off_after_tax_cents: estimate.annualOneOffAfterTaxCents,
     annual_net_capital_gain_cents: estimate.annualNetCapitalGainCents,
+    weekly_gross_cents: estimate.weeklyGrossCents,
+    weekly_tax_cents: estimate.weeklyTaxCents,
+    weekly_after_tax_cents: estimate.weeklyAfterTaxCents,
     fortnightly_gross_cents: estimate.fortnightlyGrossCents,
     fortnightly_tax_cents: estimate.fortnightlyTaxCents,
     fortnightly_after_tax_cents: estimate.fortnightlyAfterTaxCents,
+    monthly_gross_cents: estimate.monthlyGrossCents,
+    monthly_tax_cents: estimate.monthlyTaxCents,
+    monthly_after_tax_cents: estimate.monthlyAfterTaxCents,
     members: estimate.members.map((member) => ({
       member_id: member.memberId,
       member: nameById.get(member.memberId) ?? null,
@@ -206,7 +212,9 @@ export async function getTaxEstimate(ctx: NestContext, input: z.infer<typeof get
       annual_after_tax_cents: member.annualAfterTaxCents,
       annual_one_off_gross_cents: member.annualOneOffGrossCents,
       annual_net_capital_gain_cents: member.annualNetCapitalGainCents,
+      weekly_after_tax_cents: member.weeklyAfterTaxCents,
       fortnightly_after_tax_cents: member.fortnightlyAfterTaxCents,
+      monthly_after_tax_cents: member.monthlyAfterTaxCents,
     })),
   }
 }

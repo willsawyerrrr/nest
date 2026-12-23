@@ -74,8 +74,9 @@ from the first to begin until the last to end.
 
 The engine returns every period's figure, so presentations take a `period` and pick
 one; switching runs no engine call. Annual companions, shares of income and the
-order of an amount sort are the same in every period. Goals, Net worth, Siri, Spotlight
-and notifications are fortnightly; [Pay splits](#pay-splits) follows the pay cycle.
+order of an amount sort are the same in every period. Goals and Net worth are
+fortnightly; [Pay splits](#pay-splits), Siri, Spotlight and the buffer notification follow
+the pay cycle.
 
 ## Pay cycle
 

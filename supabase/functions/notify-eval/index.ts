@@ -18,7 +18,11 @@
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { handlePreflight, json, requirePost } from '../_shared/http.ts'
-import { loadBudgetSummaryBundle, readHouseholdTable } from '../_shared/householdBuffer.ts'
+import {
+  loadBudgetSummaryBundle,
+  loadPayCycles,
+  readHouseholdTable,
+} from '../_shared/householdBuffer.ts'
 import {
   deliveryDeps,
   loadSenders,
@@ -130,6 +134,7 @@ Deno.serve(withTelemetry('notify-eval', async (request) => {
         giftTransactionDismissals,
         reviewTransactions,
         upHandles,
+        payCycles,
       ] = await Promise.all([
         loadBudgetSummaryBundle(admin, householdId, now),
         readHouseholdTable(admin, householdId, 'account_balance'),
@@ -141,6 +146,7 @@ Deno.serve(withTelemetry('notify-eval', async (request) => {
         readHouseholdTable(admin, householdId, 'gift_transaction_dismissal'),
         readReviewTransactions(admin, householdId),
         readUpHandles(admin, householdId),
+        loadPayCycles(admin, householdId),
       ])
       return {
         ...base,
@@ -158,6 +164,7 @@ Deno.serve(withTelemetry('notify-eval', async (request) => {
         reviewTransactions,
         upHandles,
         upCategories,
+        payCycles,
       }
     },
   })

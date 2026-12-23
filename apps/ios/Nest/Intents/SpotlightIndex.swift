@@ -22,8 +22,9 @@ struct SpotlightListing: Sendable, Equatable {
         )
     }
 
-    static func paySplit(_ account: PaySplitAccount) -> SpotlightListing {
-        let summary = "\(BufferPhrasing.currency(account.fortnightlyCents)) per fortnight"
+    static func paySplit(_ account: PaySplitAccount, cadence: PlanPeriod?) -> SpotlightListing {
+        let amount = account.amount(on: cadence)
+        let summary = "\(BufferPhrasing.currency(amount.cents)) per \(amount.cadence.noun)"
         return SpotlightListing(
             title: account.name,
             summary: summary,
@@ -86,7 +87,9 @@ actor SpotlightIndexer {
             try await index.deleteAppEntities(ofType: BudgetLineEntity.self)
             try await index.deleteAppEntities(ofType: PaySplitEntity.self)
             try await index.indexAppEntities(budgetLines.map(BudgetLineEntity.init))
-            try await index.indexAppEntities(summary.splits.map(PaySplitEntity.init))
+            try await index.indexAppEntities(
+                summary.splits.map { PaySplitEntity($0, cadence: summary.cadence) }
+            )
             Log.intents.info("Spotlight indexed")
         } catch {
             // Indexing is best effort; the next refresh retries.

@@ -68,6 +68,7 @@ import {
   setTransactionNote,
   setTransactionNoteInput,
 } from './tools/ledger.ts'
+import { setPayCycle, setPayCycleInput } from './tools/payCycle.ts'
 import { registerPlanningTools } from './tools/planningTools.ts'
 import {
   getFortnightlyBuffer,
@@ -124,7 +125,7 @@ export function createServer(ctx: NestContext, transport: 'stdio' | 'http' = 'st
     'list_budget_lines',
     {
       description:
-        'List the household budget lines with amounts normalised to fortnightly and annual cents, including any member allowance a line is drawn from. A line priced in another currency has foreign_currency and foreign_amount_cents (hundredths of its unit), with amount_cents its AUD conversion at the latest rate; both are null for an AUD line. Each line has a lifespan: starts_on (its first day) and retired_on (the first day it no longer applies, null while live), with status active, upcoming (starts later, not yet in the plan), or retired; has_counted_spend says spending has counted toward it, so it can be retired but not deleted. Retired lines are left out unless include_retired is true. Optionally filter by a case-insensitive part of the name.',
+        'List the household budget lines with amounts normalised to weekly, fortnightly, monthly, and annual cents, including any member allowance a line is drawn from. A line priced in another currency has foreign_currency and foreign_amount_cents (hundredths of its unit), with amount_cents its AUD conversion at the latest rate; both are null for an AUD line. Each line has a lifespan: starts_on (its first day) and retired_on (the first day it no longer applies, null while live), with status active, upcoming (starts later, not yet in the plan), or retired; has_counted_spend says spending has counted toward it, so it can be retired but not deleted. Retired lines are left out unless include_retired is true. Optionally filter by a case-insensitive part of the name.',
       inputSchema: {
         name: z.string().trim().min(1).optional(),
         include_retired: z.boolean().optional(),
@@ -335,7 +336,7 @@ export function createServer(ctx: NestContext, transport: 'stdio' | 'http' = 'st
     'get_fortnightly_buffer',
     {
       description:
-        'The household fortnightly buffer in cents: after-tax income less budget outgoings and savings, as shown on the Summary, with each spending allowance, what is drawn from it, and what remains.',
+        'The household buffer in cents, per week, fortnight, and month: after-tax income less budget outgoings and savings, as shown on the Summary, with each spending allowance, what is drawn from it, and what remains. pay_cadence is the household pay cycle, the period to answer in unless another is asked for. A monthly figure averages the year, so it is not two fortnights.',
       annotations: { readOnlyHint: true },
     },
     () => respond(() => getFortnightlyBuffer(ctx)),
@@ -414,7 +415,7 @@ export function createServer(ctx: NestContext, transport: 'stdio' | 'http' = 'st
     'get_household',
     {
       description:
-        "The household name, timezone, the account its pay lands in, and its default item: default_budget_line, in force today (null: not_budgeted), and default_budget_line_history, each change's valid_from and line, earliest first. Uncaught spend not from a member's own account counts toward the default in force on its posting day.",
+        "The household name, timezone, the account its pay lands in, its pay_cycle, and its default item. pay_cycle has the cadence in force, the payday it steps from (null: taken from the inflows), current_period (payday to payday, both ends inclusive), and any pending change. default_budget_line is the default in force today (null: not_budgeted), and default_budget_line_history, each change's valid_from and line, earliest first. Uncaught spend not from a member's own account counts toward the default in force on its posting day.",
       annotations: { readOnlyHint: true },
     },
     () => respond(() => getHousehold(ctx)),
@@ -428,6 +429,16 @@ export function createServer(ctx: NestContext, transport: 'stdio' | 'http' = 'st
       inputSchema: renameHouseholdInput.shape,
     },
     (input) => respond(() => renameHousehold(ctx, input)),
+  )
+
+  server.registerTool(
+    'set_pay_cycle',
+    {
+      description:
+        "Set how often the household is paid: weekly, fortnightly, or monthly. It is shared by every member and moves the Spending periods and pay splits, so only call it when the member asks for it or accepts a pay_cycle_offer. payday (YYYY-MM-DD) is any payday the cycle steps from; null takes the inflows' paydays. The change starts from from (default payday when it is still to come, else today), replacing any pending change; setting the cycle already in force only cancels a pending one. Refused with pay_cycle_from_past for a from before today.",
+      inputSchema: setPayCycleInput.shape,
+    },
+    (input) => respond(() => setPayCycle(ctx, input)),
   )
 
   server.registerTool(

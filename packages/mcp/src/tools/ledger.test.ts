@@ -156,6 +156,12 @@ describe('household and pay account', () => {
       name: 'Home',
       timezone: 'Australia/Sydney',
       pay_account: { id: 'a-own', name: 'Alex Spending' },
+      pay_cycle: {
+        cadence: 'fortnightly',
+        payday: null,
+        current_period: { from: expect.any(String), to: expect.any(String) },
+        pending: null,
+      },
       default_budget_line: null,
       default_budget_line_history: [],
     })

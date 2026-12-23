@@ -399,9 +399,15 @@ describe('getFortnightlyBuffer', () => {
       {
         member: 'Alex',
         member_id: 'm1',
+        allowance_weekly_cents: 100_00,
         allowance_fortnightly_cents: 200_00,
+        allowance_monthly_cents: 433_33,
+        drawn_weekly_cents: 30_00,
         drawn_fortnightly_cents: 60_00,
+        drawn_monthly_cents: 130_00,
+        remaining_weekly_cents: 70_00,
         remaining_fortnightly_cents: 140_00,
+        remaining_monthly_cents: 303_33,
       },
     ])
   })
@@ -435,16 +441,28 @@ describe('getFortnightlyBuffer', () => {
       {
         member: 'Alex',
         member_id: 'm1',
+        allowance_weekly_cents: 100_00,
         allowance_fortnightly_cents: 200_00,
+        allowance_monthly_cents: 433_33,
+        drawn_weekly_cents: 30_00,
         drawn_fortnightly_cents: 60_00,
+        drawn_monthly_cents: 130_00,
+        remaining_weekly_cents: 70_00,
         remaining_fortnightly_cents: 140_00,
+        remaining_monthly_cents: 303_33,
       },
       {
         member: 'Sam',
         member_id: 'm2',
+        allowance_weekly_cents: 50_00,
         allowance_fortnightly_cents: 100_00,
+        allowance_monthly_cents: 216_67,
+        drawn_weekly_cents: null,
         drawn_fortnightly_cents: null,
+        drawn_monthly_cents: null,
+        remaining_weekly_cents: null,
         remaining_fortnightly_cents: null,
+        remaining_monthly_cents: null,
       },
     ])
   })

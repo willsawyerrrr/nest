@@ -640,7 +640,8 @@ that decides when to notify.
   engines —
 
   - **buffer_negative** — the fortnightly buffer (`summarise().afterSaving`) is
-    below zero. Dedupe key: the financial year containing the household's local
+    below zero, whatever the pay cycle; the shortfall is stated for the household's
+    pay cycle. Dedupe key: the financial year containing the household's local
     day, re-notified after 14 days.
   - **goal_eta_slipped** — a dated savings goal's `projectGoal()` completion is
     past its `target_date` (or unreachable). Dedupe key: `<goal_id>:<target_date>`.
@@ -741,7 +742,8 @@ vendored copy under `_shared/vendor/household/` and by the PWA directly, so ther
 is one implementation. The tax and plan math itself stays in `@nest/tax` /
 `@nest/plan`. `_shared/householdBuffer.ts` is the remaining edge-only glue:
 `loadBudgetSummaryBundle` (scoped to the financial year containing the household's
-local day) and `readHouseholdTable`, the service-role row load both consumers wire in, plus `toSaverRows` for the `accounts` / `account_balance`
+local day) and `readHouseholdTable`, the service-role row load both consumers wire in, `loadPayCycles` (the household's
+pay cycle history, empty and so fortnightly when it cannot be read), plus `toSaverRows` for the `accounts` / `account_balance`
 split. The breakdown- and gift-derived budget lines are read straight from
 `budget_line`: the `reconcile_derived_lines` triggers keep their annual
 `amount_cents` canonical, so unlike the PWA (which re-derives them) the buffer
@@ -756,7 +758,8 @@ step.
   `members` read gives their household. The rows load on a service-role client
   (the buffer reads across the whole household, past the per-account
   balance-privacy boundary) and the response is
-  `{ fortnightlyAfterSavingCents: number }` — the exact on-screen Summary buffer.
+  `{ fortnightlyAfterSavingCents, cadence, afterSavingCents }` — the exact on-screen
+  Summary buffer, per fortnight and over the household's pay cycle, `cadence`.
   The pure flow is `intent-summary/run.ts` (`runIntentSummary`), DI-tested
   against fakes. Serves the iOS App Intent behind "what's my Nest buffer".
 - **`goal-progress`** — POST, no body, `Bearer` Supabase access token.
@@ -773,8 +776,9 @@ step.
   `budget_line`, `savings_goal`, `member_allowance`, `members`, `accounts` and
   the household's `pay_account_id` on a service-role client and derives the
   Splits tab's recommendation with the vendored `@nest/plan` routing, answering
-  `{ hasPayAccount, splits, totalCents, stays, unassignedFortnightlyCents }`
-  (each entry `{ accountId, name, fortnightlyCents }`, rounded up to $5, by
-  name). The pure shaping and flow are `pay-split/run.ts` (`shapePaySplit` /
+  `{ cadence, hasPayAccount, splits, totalCents, totalCycleCents, stays,
+  unassignedFortnightlyCents, unassignedCycleCents }` (each entry `{ accountId, name,
+  fortnightlyCents, cycleCents }`, both rounded up to $5, by name). The `cycle` figures
+  are for the household's pay cycle, `cadence`. The pure shaping and flow are `pay-split/run.ts` (`shapePaySplit` /
   `runPaySplit`), DI-tested. Serves the iOS App Intent behind "how does my pay
   split in Nest".

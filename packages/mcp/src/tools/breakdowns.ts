@@ -1,9 +1,9 @@
 import { z } from 'zod'
-import { annualCents, fortnightlyCents, type Frequency } from '@nest/plan'
+import { amountsOf, type Frequency } from '@nest/plan'
 import { selectAll, type NestContext } from '../context.ts'
 import { ToolError, writeError } from '../errors.ts'
 import { BUDGET_GROUPS, FREQUENCIES, intervalFor, intervalSchema } from './budgetLines.ts'
-import { deleteById } from './shared.ts'
+import { deleteById, shapeAmounts } from './shared.ts'
 import { centsSchema } from './write.ts'
 
 export const addBreakdownInput = z.object({
@@ -60,10 +60,12 @@ const shapeItem = (item: ItemRecord) => {
     amount_cents: item.amount_cents,
     frequency: item.frequency,
     interval_count: item.interval_count,
-    fortnightly_cents: fortnightlyCents(item.amount_cents, item.frequency, interval),
-    annual_cents: annualCents(item.amount_cents, item.frequency, interval),
+    ...shapeAmounts(amountsOf(item.amount_cents, item.frequency, interval)),
   }
 }
+
+const total = <Key extends string>(items: readonly Record<Key, number>[], key: Key) =>
+  items.reduce((sum, item) => sum + item[key], 0)
 
 /**
  * The household's breakdowns: itemised lists whose total is rolled up into one
@@ -87,8 +89,10 @@ export async function listBreakdowns(ctx: NestContext) {
         group: breakdown.line_group,
         budget_line_id: lines.find((line) => line.breakdown_id === breakdown.id)?.id ?? null,
         items: own,
-        fortnightly_cents: own.reduce((sum, item) => sum + item.fortnightly_cents, 0),
-        annual_cents: own.reduce((sum, item) => sum + item.annual_cents, 0),
+        weekly_cents: total(own, 'weekly_cents'),
+        fortnightly_cents: total(own, 'fortnightly_cents'),
+        monthly_cents: total(own, 'monthly_cents'),
+        annual_cents: total(own, 'annual_cents'),
       }
     })
     .sort((a, b) => a.name.localeCompare(b.name))

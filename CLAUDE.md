@@ -142,9 +142,9 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   package.
 - Household & money: Nest serves separate households of one or more members, each
   isolated from the others, with money fully pooled within a household. Households of
-  one and of several are both fully supported. A user belongs to exactly one
-  household — no picker or switcher — and there is no per-person splitting of money
-  or income. The one per-person budgeting construct is the optional
+  one and of several are both fully supported. The app works with a user's one
+  household, with no picker or switcher, and there is no per-person splitting of
+  money or income. The one per-person budgeting construct is the optional
   per-member spending allowance (see Budgeting): a planning envelope inside the
   pooled Discretionary spend, never a separate pot of money. All household members
   manage the shared planning data (a member's allowance items alone are private to

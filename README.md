@@ -1,7 +1,8 @@
 # Nest
 
-A household budgeting app for two people to track incomes, model Australian tax
-liability, plan spending, and track savings goals.
+A household budgeting app to track incomes, model Australian tax liability, plan
+spending, and track savings goals. It serves separate households of one or more
+members, with money pooled within each.
 
 ## Goals
 

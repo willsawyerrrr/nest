@@ -2,8 +2,8 @@
 
 ## Purpose
 
-Household budgeting app for two people: income tracking, full AU income-tax
-modelling, spending plans, and savings goals. See [`README.md`](README.md) and
+Budgeting app for separate households of one or more members: income tracking, full
+AU income-tax modelling, spending plans, and savings goals. See [`README.md`](README.md) and
 [`docs/`](docs/) for scope and design.
 
 ## Fixed scope decisions
@@ -140,9 +140,11 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
 - Auth: Supabase Auth via Google OAuth (consent screen published).
 - Language: Swift for the native app; TypeScript across PWA and edge functions; tax engine is a shared
   package.
-- Household & money: the two partners share ONE household with money fully
-  pooled — no multi-household UI (no picker or switcher), no per-person splitting
-  of money or income. The one per-person budgeting construct is the optional
+- Household & money: Nest serves separate households of one or more members, each
+  isolated from the others, with money fully pooled within a household. Households of
+  one and of several are both fully supported. A user belongs to exactly one
+  household — no picker or switcher — and there is no per-person splitting of money
+  or income. The one per-person budgeting construct is the optional
   per-member spending allowance (see Budgeting): a planning envelope inside the
   pooled Discretionary spend, never a separate pot of money. All household members
   manage the shared planning data (a member's allowance items alone are private to
@@ -159,7 +161,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   balance) — are plain invoker views needing no SECURITY DEFINER; the
   helper-function and view mechanics behind this live in architecture.md
   (Security) and data-model.md (the ledger tables, `account_directory`, and
-  `accounts_with_balance`). A partner joins via a temporary, opt-in, single-use
+  `accounts_with_balance`). A member joins via a temporary, opt-in, single-use
   invite code (`create_invite_code` mints one, `join_household` redeems and
   consumes it, `revoke_invite_code` clears it); no email infrastructure. Any
   member renames the household from the Household screen, native or PWA (a direct
@@ -1158,7 +1160,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   the name and amount, group defaulting to Discretionary and the frequency left
   for the household (a wishlist amount is a lump sum). Household-wide RLS, exactly
   as `savings_goal` / `budget_line` / `temporary_item`.
-- Ingestion: both partners bank with Up. The account-balance slice is built and
+- Ingestion: members bank with Up. The account-balance slice is built and
   deployed — members connect an Up personal-access token (held in Vault), and
   `up-sync` polls every Up account (savers and spending alike) into `accounts`
   and `account_balance` via the `upsert_accounts` RPC (identity and balance in
@@ -1166,7 +1168,7 @@ modelling, spending plans, and savings goals. See [`README.md`](README.md) and
   member can see — plus any member's spending account by name via
   `account_directory` — is available as a budget-line funding destination (a
   co-member's savers stay private). Deduped on (source,
-  external_id): a joint account shared across both partners collapses to one
+  external_id): a joint account shared between members collapses to one
   shared row (`owner_member_id` null), while individual accounts are attributed
   to their owner; an individual spending account's name is stored prefixed with
   the owner's name in possessive form (e.g. "Alex's Spending") to disambiguate

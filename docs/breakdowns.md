@@ -226,7 +226,7 @@ Owned by a breakdown; every breakdown is generic.
   member line's funding account is **not** user-configurable: it is auto-derived
   each reconcile as the **buyer's** spending account — the _other_ household member's
   `type = 'transaction'` account in `account_directory` (never the joint account,
-  whose `owner_member_id` is null), since with the household's two members fixed the
+  whose `owner_member_id` is null), since in a two-member household the
   buyer of a member's gifts is always the other member. It resolves to null (the line
   shows unassigned) when Up is not synced or the buyer has no spending account. The
   reconcile always overwrites this field for a gift member line, so the editor omits

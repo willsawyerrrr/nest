@@ -75,7 +75,7 @@ drift, offering a Confirm to record the new amount and clear the alert.
   into Up, and rounding up (never down) keeps a recommended split from funding a
   line short.
 - **Household-level.** Assignments are household totals (money is pooled). A
-  per-saver recommendation is the combined amount both partners' pays should send
+  per-saver recommendation is the combined amount every member's pay should send
   to that saver; the app does not model per-member pay cadence.
 - **Dedicated Splits tab** between Budget and Goals.
 

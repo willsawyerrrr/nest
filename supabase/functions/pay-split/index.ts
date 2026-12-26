@@ -20,6 +20,7 @@ import { localIsoDate } from '@nest/plan'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { resolveCaller } from '../_shared/caller.ts'
 import { loadPayCycles, readHouseholdTable } from '../_shared/householdBuffer.ts'
+import { goalsVisibleTo, type OwnedGoal } from '../_shared/goalVisibility.ts'
 import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import {
   type AccountRow,
@@ -39,6 +40,7 @@ Deno.serve(withTelemetry('pay-split', async (request) => {
 
   // Captured by resolveHousehold and reused for the row load.
   let admin: SupabaseClient | null = null
+  let memberId = ''
 
   const result = await runPaySplit({
     resolveHousehold: async () => {
@@ -47,10 +49,11 @@ Deno.serve(withTelemetry('pay-split', async (request) => {
         return { error: resolved.error }
       }
       admin = resolved.caller.admin
+      memberId = resolved.caller.memberId
       const { data, error } = await admin
         .from('members')
         .select('household_id')
-        .eq('id', resolved.caller.memberId)
+        .eq('id', memberId)
         .maybeSingle()
       if (error) {
         return { error: { status: 500, message: 'Could not resolve household' } }
@@ -80,7 +83,9 @@ Deno.serve(withTelemetry('pay-split', async (request) => {
       }
       return {
         budgetLines: budgetLines as BudgetLineRow[],
-        goals: goals as GoalRow[],
+        // A line funding a co-member's own goal reads as unassigned, as it does
+        // in the app, rather than naming their saver.
+        goals: goalsVisibleTo(goals as (GoalRow & OwnedGoal)[], memberId),
         allowances: allowances as AllowanceRow[],
         members: members as MemberRow[],
         accounts: accounts as AccountRow[],

@@ -117,6 +117,7 @@ interface GoalRecord {
   queue_position: number | null
   annual_interest_bps: number | null
   planned_contribution_cents: number | null
+  managed_by: string | null
 }
 
 /**
@@ -160,6 +161,7 @@ export async function listSavingsGoals(ctx: NestContext) {
         queue_position: goal.queue_position,
         annual_interest_bps: goal.annual_interest_bps,
         planned_contribution_cents: goal.planned_contribution_cents,
+        managed_in_up: goal.managed_by === 'up',
       }
     })
     .sort((a, b) => {

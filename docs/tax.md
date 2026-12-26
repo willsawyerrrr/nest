@@ -144,8 +144,8 @@ shown as the separate figure it is.
   (`annual_interest_bps`) contributes `startingBalance × annual_interest_bps /
   10000` of `other` income — a simple non-compounding annual estimate. The
   starting balance is the linked saver's real balance where the goal links one,
-  else its manual `current_balance_cents`. Goals carry no member, so the figure
-  is attributed by the linked saver: wholly to an individually-owned saver's
+  else its manual `current_balance_cents`. The figure is attributed by the
+  linked saver: wholly to an individually-owned saver's
   owner, split 50/50 across the household's members for a joint saver or a goal
   with no resolvable link. Added in the `@nest/household` adapter
   (`projectedInterestIncomeInputs`); `@nest/tax` is untouched.

@@ -17,6 +17,11 @@ struct GoalSaver: Equatable, Identifiable, Sendable {
     }
 }
 
+extension SavingsGoal {
+    /// Whether Up owns the goal's details, leaving Nest only its planning settings.
+    var isManagedInUp: Bool { managedBy == .up }
+}
+
 /// Every row the Goals screen reads.
 struct GoalsRows: Codable, Sendable, Equatable {
     var savingsGoals: [SavingsGoal] = []

@@ -16,7 +16,7 @@ interface GoalScreenProps {
   baselineGoals?: Goal[]
   baselineLines?: BudgetLine[]
   onCreateGoal: (input: GoalInput) => Promise<void>
-  onUpdateGoal: (id: string, input: GoalInput) => Promise<void>
+  onUpdateGoal: (id: string, input: Partial<GoalInput>) => Promise<void>
   onDeleteGoal: (id: string) => Promise<void>
   onReorderQueue: (orderedIds: readonly string[]) => Promise<void>
   onRefresh: () => void

@@ -3,10 +3,11 @@ import {
   isAutomaticTransfer,
   mapAccount,
   mapCover,
+  mapSaverGoal,
   mapTransaction,
   type SyncedAccount,
 } from './map.ts'
-import type { UpAccount, UpTransaction } from '../_shared/up.ts'
+import type { UpAccount, UpSaver, UpTransaction } from '../_shared/up.ts'
 
 function account(overrides: Partial<UpAccount['attributes']> = {}): UpAccount {
   return {
@@ -318,4 +319,48 @@ Deno.test('mapCover reads a spending-side cover and its undo', () => {
     null,
     'no saver named',
   )
+})
+
+/** An Up saver with a target and a date. */
+function saver(
+  saverInfo: Partial<UpSaver['attributes']['saverInfo']> = {},
+  saverType: UpSaver['attributes']['saverType'] = 'SAVER',
+  accountId: string | null = 'acc-1',
+): UpSaver {
+  return {
+    id: 'saver-1',
+    attributes: {
+      saverType,
+      saverInfo: {
+        name: 'Car',
+        goalAmount: { currencyCode: 'AUD', value: '12000.00', valueInBaseUnits: 12_000_00 },
+        goalDate: '2027-04-30',
+        ...saverInfo,
+      },
+    },
+    relationships: { account: { data: accountId === null ? null : { id: accountId } } },
+  }
+}
+
+Deno.test('mapSaverGoal carries the name, target and date onto the saver account', () => {
+  assertEquals(mapSaverGoal(saver()), {
+    external_id: 'acc-1',
+    name: 'Car',
+    target_amount_cents: 12_000_00,
+    target_date: '2027-04-30',
+  })
+  assertEquals(mapSaverGoal(saver({ goalDate: null }))?.target_date, null)
+  assertEquals(mapSaverGoal(saver({}, 'HOME_DEPOSIT'))?.name, 'Car')
+})
+
+Deno.test('mapSaverGoal skips a saver with no target or account, and a Maybuy', () => {
+  assertEquals(mapSaverGoal(saver({ goalAmount: null })), null)
+  assertEquals(
+    mapSaverGoal(
+      saver({ goalAmount: { currencyCode: 'AUD', value: '0.00', valueInBaseUnits: 0 } }),
+    ),
+    null,
+  )
+  assertEquals(mapSaverGoal(saver({}, 'SAVER', null)), null)
+  assertEquals(mapSaverGoal(saver({}, 'MAYBUY')), null)
 })

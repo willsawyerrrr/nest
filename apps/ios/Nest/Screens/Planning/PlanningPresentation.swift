@@ -70,8 +70,8 @@ enum PlanningPresentation {
 
     /// The rows a what-if amount edit is offered on: inflows with a stated
     /// amount, manual budget lines (a line derived from a breakdown or gifts is
-    /// read-only), and savings goals' targets. Reads the sandboxed rows, so each
-    /// amount is what the plan currently holds.
+    /// read-only), and savings goals' targets, bar those Up manages. Reads the
+    /// sandboxed rows, so each amount is what the plan currently holds.
     static func editable(_ rows: SummaryRows) -> [EditableAmount] {
         rows.inflows.compactMap { row in
             row.amountCents.map {
@@ -85,11 +85,19 @@ enum PlanningPresentation {
                     table: .budgetLine, rowID: $0.id, name: $0.name, column: "amount_cents",
                     cents: $0.amountCents)
             }
-            + rows.savingsGoals.map {
+            + rows.savingsGoals.filter { !$0.isManagedInUp }.map {
                 EditableAmount(
                     table: .savingsGoal, rowID: $0.id, name: $0.name,
                     column: "target_amount_cents", cents: $0.targetAmountCents)
             }
+    }
+
+    /// What a failed save says: the fixed copy for a goal Up took over while the
+    /// plan changed it, else the failure's own.
+    static func saveFailure(_ error: NestError) -> String {
+        error.refusal == "savings_goal_managed"
+            ? "This plan changes a goal that is managed in Up. Reset that change to save the rest."
+            : error.userMessage
     }
 
     /// Dollars typed by hand (`1,234.50`, `$20`) as integer cents; `nil` when

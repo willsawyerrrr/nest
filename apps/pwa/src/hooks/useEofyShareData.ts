@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import type { InterestGoalRow } from '@nest/household'
 import { supabase } from '../lib/supabase'
 import type { Account } from './useAccounts'
 import type { DeductionGroupRow } from './useDeductionGroups'
@@ -7,7 +8,6 @@ import type { DeductionRow } from './useDeductions'
 import type { EquityExerciseRow } from './useEquityExercises'
 import type { EquityGrantRow } from './useEquityGrants'
 import type { EquitySaleRow } from './useEquitySales'
-import type { Goal } from './useGoals'
 import type { HelpDebt } from './useHelpDebts'
 import type { Inflow } from './useInflows'
 import type { Member } from './useMembers'
@@ -40,7 +40,8 @@ export interface EofyShareData {
   deductionGroups: DeductionGroupRow[]
   deductionReceipts: DeductionReceiptRow[]
   payslips: PayslipRow[]
-  savingsGoals: Goal[]
+  /** What projected savings interest reads of each goal — never its name or target. */
+  savingsGoals: InterestGoalRow[]
   /** Every trade, unfiltered by financial year: a sale is matched against earlier purchases. */
   trades: TradeRow[]
   /** Every equity grant, exercise, and sale, unfiltered by financial year: a sale's cost base and holding period come from earlier rows. */

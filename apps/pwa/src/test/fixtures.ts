@@ -186,6 +186,8 @@ export function makeGoal(overrides: Partial<Goal> = {}): Goal {
     annual_interest_bps: null,
     queue_position: null,
     planned_contribution_cents: null,
+    managed_by: null,
+    owner_member_id: null,
     created_at: '',
     updated_at: '',
     ...overrides,

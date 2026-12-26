@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, NumberInput, Select, Text, TextInput } from '@mantine/core'
+import { Alert, Select, Text, TextInput } from '@mantine/core'
 import { DateInput } from '@mantine/dates'
 import { useFormSubmit } from '../hooks/useFormSubmit'
 import type { Goal, GoalInput } from '../hooks/useGoals'
@@ -7,6 +7,7 @@ import type { Saver } from '../hooks/useSavers'
 import { interestBpsToPercent, interestPercentToBps } from '../lib/goals'
 import { centsToDollars, dollarsToCents } from '../lib/money'
 import { FormShell } from './FormShell'
+import { GoalSettingsFields } from './GoalSettingsFields'
 import { MoneyInput } from './MoneyInput'
 
 interface GoalFormProps {
@@ -102,27 +103,11 @@ export function GoalForm({ initial, draft, savers, onSubmit, onCancel }: GoalFor
         onChange={setTargetDate}
       />
 
-      <NumberInput
-        label="Modelled interest rate (% p.a.)"
-        size="sm"
-        description="Optional. Compounds fortnightly in the projected ETA and required contribution."
-        suffix="%"
-        decimalScale={2}
-        min={0}
-        max={100}
-        hideControls
-        value={interestRate}
-        onChange={setInterestRate}
-      />
-
-      <MoneyInput
-        label="Planned fortnightly contribution"
-        size="sm"
-        description="Optional. What this goal draws from freed-up saving once the goals above it finish. Blank draws the whole available amount."
-        min={0}
-        hideControls
-        value={plannedContribution}
-        onChange={setPlannedContribution}
+      <GoalSettingsFields
+        interestRate={interestRate}
+        onInterestRateChange={setInterestRate}
+        plannedContribution={plannedContribution}
+        onPlannedContributionChange={setPlannedContribution}
       />
 
       {savers.length > 0 ? (

@@ -893,8 +893,9 @@ Discretionary lines may be drawn from.
   - `id`, `household_id`, `name`, `target_amount_cents`, `target_date`
     (nullable), `current_balance_cents` (default 0), `linked_account_id`
     (nullable), `annual_interest_bps` (nullable), `queue_position` (nullable
-    integer), `planned_contribution_cents` (nullable, `>= 0`), `created_at`,
-    `updated_at`.
+    integer), `planned_contribution_cents` (nullable, `>= 0`), `managed_by`
+    (nullable `ledger_source`, only ever `up`), `owner_member_id` (nullable),
+    `created_at`, `updated_at`.
   - Funded by the budget lines that reference it via `goal_id`. A goal with no
     linked line is **queued**: `queue_position` orders the household's queued
     goals (blank sorts last; a client-managed sort key rewritten `0..n` on
@@ -911,6 +912,20 @@ Discretionary lines may be drawn from.
     household, and `on delete set null` clears it if the account is removed.
     `current_balance_cents` is the manually entered fallback used when no account
     is linked.
+  - `managed_by = 'up'` marks a goal `sync_up_goals` keeps in step with its Up
+    saver: always linked, and at most one per account
+    (`savings_goal_managed_account_key`). The `guard_managed` trigger refuses
+    (`savings_goal_managed`) a member changing its name, target, date, balance,
+    saver or household, deleting it, or setting `managed_by` or
+    `owner_member_id` on any goal. It lets the `annual_interest_bps`,
+    `queue_position` and `planned_contribution_cents` through.
+  - `owner_member_id` names the member whose individual saver the goal was made
+    for (composite FK, `on delete cascade`). The RLS policy shows and lets them
+    alone write it; null is a goal the whole household sees.
+  - Deleting an account deletes its managed goal (`delete_managed_goal` on
+    `accounts`). Once no connected member syncs a managed goal, its
+    `managed_by` clears and its `owner_member_id` stays
+    (`release_unsynced_up_goals` on `members`).
 - **temporary_item** — a date-driven fortnightly outflow that runs until it
   expires.
   - `id`, `household_id`, `name`, `contribution_cents` (fortnightly),
@@ -1576,8 +1591,10 @@ not-yet-member can act past RLS in the narrow ways allowed:
     member's moves, the other's stays; a share of nothing leaves no inflow.
     With more members a joint inflow already reads as its primary's alone and
     follows them.
+  - **Goals:** those with the member's `owner_member_id` move with their savers;
+    budget lines left behind that funded one lose the link.
   - **Stays, no longer naming the member:** the shared plan (`budget_line`,
-    `breakdown`, `savings_goal`, `temporary_item`, gift tables, `wishlist_item`,
+    `breakdown`, every other `savings_goal`, `temporary_item`, gift tables, `wishlist_item`,
     `categories`, `household_default_budget_line`, `calendar_feed`,
     `share_grant`, the invite code) and joint accounts. The member's own
     `gift_recipient` becomes an external recipient of the same name holding the
@@ -1871,6 +1888,17 @@ that live in Vault:
   payee (compared trimmed, ignoring case) a member sent to each target by hand
   or by confirming a suggestion. SECURITY INVOKER, so the `transaction_allocation`
   policy leaves out a co-member's allowance choices.
+- `sync_up_goals(household_id, owner_member_id, targets jsonb, unread_external_ids text[])`
+  — `up-sync`'s savers pass, over the savers one member owns individually or,
+  with a null `owner_member_id`, the household's joint ones. `targets` holds
+  every such saver with a target (`external_id`, its Up account id; `name`;
+  `target_amount_cents`; `target_date`). A goal already linked to one becomes
+  Up's (the member's own first, then one a live budget line funds, then the
+  oldest), a managed goal takes Up's details, and a saver with neither gets a
+  goal. A managed goal whose saver is not in `targets` is deleted unless its
+  saver is in `unread_external_ids`; a null `unread_external_ids` deletes
+  nothing. It does nothing when no member in scope has Up connected. SECURITY
+  DEFINER, `service_role` only.
 - `reconcile_source_accounts(household_id, owner_member_id, source, present_external_ids text[])`
   — the `up-sync` / `redbark-sync` per-member account reconcile: over one
   member's individually-owned accounts of the given `source`, clears

@@ -8,6 +8,8 @@ import {
   type ConnectedMember,
   GIFT_WINDOW_DAYS,
   giftWindowStart,
+  type GoalSync,
+  goalTargets,
   type JointAccountReconcile,
   ledgerSince,
   membersToSync,
@@ -19,7 +21,7 @@ import {
 } from './sync.ts'
 import type { TransactionUpsert } from './map.ts'
 import { UpApiError } from '../_shared/up.ts'
-import type { UpAccount, UpTransaction } from '../_shared/up.ts'
+import type { UpAccount, UpSaver, UpTransaction } from '../_shared/up.ts'
 
 function account(overrides: Partial<UpAccount['attributes']> = {}, id = 'acc-1'): UpAccount {
   return {
@@ -129,6 +131,8 @@ function deps(overrides: Partial<SyncDeps> = {}): SyncDeps {
     listConnectedMembers: () => Promise.resolve([member]),
     tokenFor: () => Promise.resolve('tok'),
     listAccounts: () => Promise.resolve([account()]),
+    listSavers: () => Promise.resolve([]),
+    syncGoals: () => Promise.resolve(),
     upsertAccounts: () => Promise.resolve(),
     reconcileAccounts: () => Promise.resolve(),
     reconcileJointAccounts: () => Promise.resolve(),
@@ -1044,4 +1048,167 @@ Deno.test('runSync prompts review of only the rows it newly inserted, per househ
     },
   }))
   assertEquals(prompted, [{ householdId: 'h-1', ids: ['id-tx-new'] }])
+})
+
+/** An Up saver on `accountId` with a target, or none when `cents` is null. */
+function saver(accountId: string, cents: number | null = 12_000_00): UpSaver {
+  return {
+    id: `saver-${accountId}`,
+    attributes: {
+      saverType: 'SAVER',
+      saverInfo: {
+        name: 'Car',
+        goalAmount: cents === null
+          ? null
+          : { currencyCode: 'AUD', value: String(cents / 100), valueInBaseUnits: cents },
+        goalDate: '2027-04-30',
+      },
+    },
+    relationships: { account: { data: { id: accountId } } },
+  }
+}
+
+const saverAccount = (id: string, ownershipType: 'INDIVIDUAL' | 'JOINT' = 'INDIVIDUAL') =>
+  account({ accountType: 'SAVER', ownershipType }, id)
+
+const carTarget = (externalId: string) => ({
+  external_id: externalId,
+  name: 'Car',
+  target_amount_cents: 12_000_00,
+  target_date: '2027-04-30',
+})
+
+/** Records every goal sync a run runs. */
+function recordGoals(goals: GoalSync[]): Partial<SyncDeps> {
+  return {
+    syncGoals: (sync) => {
+      goals.push(sync)
+      return Promise.resolve()
+    },
+  }
+}
+
+Deno.test('goalTargets keeps one target per account, and names the savers left unread', () => {
+  assertEquals(
+    goalTargets(
+      [saverAccount('a'), saverAccount('b'), saverAccount('c'), account({}, 'spending')],
+      [saver('a'), saver('a'), saver('b', null), saver('elsewhere')],
+    ),
+    { targets: [carTarget('a')], unreadExternalIds: ['c'] },
+  )
+})
+
+Deno.test('runSync syncs individual goals before the reconcile, then joint ones once', async () => {
+  const sam: ConnectedMember = { memberId: 'm-2', householdId: 'h-1', name: 'Sam' }
+  const goals: GoalSync[] = []
+  const order: string[] = []
+  await runSync(deps({
+    listConnectedMembers: () => Promise.resolve([member, sam]),
+    tokenFor: (id) => Promise.resolve(id),
+    listAccounts: (token) =>
+      Promise.resolve([saverAccount(`${token}-own`), saverAccount('joint', 'JOINT')]),
+    listSavers: (token) => Promise.resolve([saver(`${token}-own`), saver('joint')]),
+    syncGoals: (sync) => {
+      goals.push(sync)
+      order.push(`goals ${sync.ownerMemberId}`)
+      return Promise.resolve()
+    },
+    reconcileAccounts: ({ memberId }) => {
+      order.push(`reconcile ${memberId}`)
+      return Promise.resolve()
+    },
+    reconcileJointAccounts: () => {
+      order.push('reconcile joint')
+      return Promise.resolve()
+    },
+  }))
+
+  assertEquals(goals, [
+    {
+      householdId: 'h-1',
+      ownerMemberId: 'm-1',
+      targets: [carTarget('m-1-own')],
+      unreadExternalIds: [],
+    },
+    {
+      householdId: 'h-1',
+      ownerMemberId: 'm-2',
+      targets: [carTarget('m-2-own')],
+      unreadExternalIds: [],
+    },
+    {
+      householdId: 'h-1',
+      ownerMemberId: null,
+      targets: [carTarget('joint')],
+      unreadExternalIds: [],
+    },
+  ])
+  assertEquals(order, [
+    'goals m-1',
+    'reconcile m-1',
+    'goals m-2',
+    'reconcile m-2',
+    'goals null',
+    'reconcile joint',
+  ])
+})
+
+Deno.test("runSync removes no joint goal when one member's savers went unread", async () => {
+  const sam: ConnectedMember = { memberId: 'm-2', householdId: 'h-1', name: 'Sam' }
+  const goals: GoalSync[] = []
+  await runSync(deps({
+    listConnectedMembers: () => Promise.resolve([member, sam]),
+    tokenFor: (id) => Promise.resolve(id),
+    listAccounts: () => Promise.resolve([saverAccount('joint', 'JOINT')]),
+    listSavers: (token) =>
+      token === 'm-1' ? Promise.resolve([saver('joint')]) : Promise.reject(new Error('down')),
+    ...recordGoals(goals),
+  }))
+
+  assertEquals(goals.map((sync) => sync.ownerMemberId), ['m-1', null])
+  assertEquals(goals[1].targets, [carTarget('joint')])
+  assertEquals(goals[1].unreadExternalIds, null)
+})
+
+for (const status of [401, 403, 404, 500]) {
+  Deno.test(`runSync carries on past a ${status} from the savers read`, async () => {
+    const goals: GoalSync[] = []
+    const reconciles: AccountReconcile[] = []
+    const jointReconciles: JointAccountReconcile[] = []
+    const calls: SyncCall[] = []
+    const disconnected: string[] = []
+    const result = await runSync(deps({
+      listSavers: () => Promise.reject(new UpApiError(status, '/savers', 'no')),
+      listAccountTransactions: () => Promise.resolve([transaction('tx-1')]),
+      listGiftTransactions: () => Promise.resolve([transaction('tx-2')]),
+      disconnectMember: (memberId) => {
+        disconnected.push(memberId)
+        return Promise.resolve()
+      },
+      ...recordGoals(goals),
+      ...recordReconciles(reconciles),
+      ...recordJointReconciles(jointReconciles),
+      ...recordSyncs(calls),
+    }))
+
+    assertEquals(goals, [])
+    assertEquals(disconnected, [])
+    assertEquals(reconciles.length, 1)
+    assertEquals(jointReconciles.length, 1)
+    assertEquals(landedIds(calls), ['tx-1', 'tx-2'])
+    assertEquals(result, { members: 1, accounts: 1, transactions: 2 })
+  })
+}
+
+Deno.test('runSync carries on when the goals fail to sync', async () => {
+  const reconciles: AccountReconcile[] = []
+  const jointReconciles: JointAccountReconcile[] = []
+  await runSync(deps({
+    syncGoals: () => Promise.reject(new Error('db down')),
+    ...recordReconciles(reconciles),
+    ...recordJointReconciles(jointReconciles),
+  }))
+
+  assertEquals(reconciles.length, 1)
+  assertEquals(jointReconciles.length, 1)
 })

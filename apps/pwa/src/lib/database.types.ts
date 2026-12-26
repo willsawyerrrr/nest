@@ -2000,7 +2000,9 @@ export type Database = {
           household_id: string
           id: string
           linked_account_id: string | null
+          managed_by: Database['public']['Enums']['ledger_source'] | null
           name: string
+          owner_member_id: string | null
           planned_contribution_cents: number | null
           queue_position: number | null
           target_amount_cents: number
@@ -2015,7 +2017,9 @@ export type Database = {
           household_id: string
           id?: string
           linked_account_id?: string | null
+          managed_by?: Database['public']['Enums']['ledger_source'] | null
           name: string
+          owner_member_id?: string | null
           planned_contribution_cents?: number | null
           queue_position?: number | null
           target_amount_cents: number
@@ -2029,7 +2033,9 @@ export type Database = {
           household_id?: string
           id?: string
           linked_account_id?: string | null
+          managed_by?: Database['public']['Enums']['ledger_source'] | null
           name?: string
+          owner_member_id?: string | null
           planned_contribution_cents?: number | null
           queue_position?: number | null
           target_amount_cents?: number
@@ -2063,6 +2069,13 @@ export type Database = {
             columns: ['linked_account_id', 'household_id']
             isOneToOne: false
             referencedRelation: 'accounts_with_balance'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'savings_goal_owner_member_id_household_id_fkey'
+            columns: ['owner_member_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'members'
             referencedColumns: ['id', 'household_id']
           },
         ]
@@ -3728,6 +3741,15 @@ export type Database = {
         Returns: undefined
       }
       sync_up_categories: { Args: { p_rows: Json }; Returns: undefined }
+      sync_up_goals: {
+        Args: {
+          p_household_id: string
+          p_owner_member_id: string
+          p_targets: Json
+          p_unread_external_ids: string[]
+        }
+        Returns: undefined
+      }
       sync_up_transactions: {
         Args: { p_household_id: string; p_rows: Json }
         Returns: {

@@ -456,11 +456,19 @@ name) and builds each status flag and ETA line, mirroring `goalDisplay` and
 real rows are projected again as the baseline, so a funding or ETA the sandbox moved
 reads `real → proposed (±change)`.
 
-Writes use the PWA's calls: `POST`, `PATCH` and `DELETE` on `savings_goal`, every
-column sent (`null` included) so clearing a field clears it. The form
+A goal Up manages (`SavingsGoal.isManagedInUp`) carries a "Managed in Up" badge and
+one control, Planning settings. It opens `ManagedGoalForm`: Up's name, target, date
+and balance read-only, "Open Up", then the modelled rate and planned contribution,
+which alone are written (`GoalSettings`). `UpApp` holds the `up://` link, which opens
+the app rather than one saver (Up documents no link to a saver), and falls back to
+Up's App Store page when nothing opens it; the Mac shows "Make changes in the Up app
+on your phone." instead.
+
+Writes use the PWA's calls: `POST`, `PATCH` and `DELETE` on `savings_goal`, the form
+sending every column it edits (`null` included) so clearing a field clears it. The form
 (`GoalForm`/`GoalDraft`) has the PWA's fields, validation (name and target required)
 and copy; delete asks for confirmation. Dragging a queued goal's grip onto another
-queued goal moves it there and rewrites `queue_position` for the goals that moved
+queued goal moves it there and writes `queue_position` alone on the goals that moved
 (as `reorderQueue` does, and the MCP `reorder_savings_goal_queue`); VoiceOver gets
 Move up and Move down actions. While planning mode is on, create, edit, delete and
 reorder go to the sandbox (`PlanningStore.create`/`update`/`delete`), not the database.
@@ -634,7 +642,7 @@ fresh) whenever the sandbox moves.
   real vs proposed vs change), the pending changes (an Edited / New / Removed pill,
   `was → now`, and a Reset per row), a what-if list (an inflow's stated amount, a
   manual budget line's amount, a goal's target; a line derived from a breakdown or
-  gifts is read-only), and Save, Discard and Exit. `PlanningBanner` tops Summary,
+  gifts, and a goal Up manages, are read-only), and Save, Discard and Exit. `PlanningBanner` tops Summary,
   Budget and Spending while the sandbox is on and links to Planning.
 - **Save** calls `commit_planning_changes` with the same nine arguments as the web
   app (`CommitPlanningParams`), invalidating the three tables' cached rows. A

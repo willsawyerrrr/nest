@@ -200,7 +200,8 @@ The native app's `PaySplitIntent` ("How much goes to Japan in Nest") speaks one
 account's recommended fortnightly split — Siri asks "Which account?" when none
 is named — from the `pay-split` edge function, which runs the same `@nest/plan` routing
 (`assignmentsByAccount`, `isRecommendedSplitAccount`, `roundCentsUpToStep`) over
-the household's budget lines, goals, allowances and pay account. Confirmed
+the household's budget lines, goals, allowances and pay account, a line funding a
+co-member's own goal reading as unassigned. Confirmed
 splits and drift are not part of the answer. See [`ios.md`](ios.md).
 
 ## Out of scope / future

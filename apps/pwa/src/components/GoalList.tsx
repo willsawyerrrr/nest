@@ -16,10 +16,10 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Badge, Group, Progress, Stack, Text, Title } from '@mantine/core'
-import { IconGripVertical } from '@tabler/icons-react'
+import { ActionIcon, Badge, Group, Progress, Stack, Text, Title } from '@mantine/core'
+import { IconAdjustmentsHorizontal, IconGripVertical } from '@tabler/icons-react'
 import type { BudgetLine } from '../hooks/useBudgetLines'
-import type { Goal, GoalInput } from '../hooks/useGoals'
+import { isManagedInUp, type Goal, type GoalInput } from '../hooks/useGoals'
 import { useIsWide } from '../hooks/useIsWide'
 import { useNow } from '../hooks/useNow'
 import type { Saver } from '../hooks/useSavers'
@@ -37,10 +37,12 @@ import {
 import { formatCents, formatPerFortnight } from '../lib/money'
 import { AppCard } from './AppCard'
 import { DeletedInUpBadge } from './DeletedInUpBadge'
-import { EditableList } from './EditableList'
+import { EditableList, type FormControls } from './EditableList'
 import { EditDeleteActions } from './EditDeleteActions'
 import { GoalForm } from './GoalForm'
 import { ListRow } from './ListRow'
+import { ManagedGoalForm } from './ManagedGoalForm'
+import { ManagedInUpBadge } from './ManagedInUpBadge'
 import { PeriodAmount } from './PeriodAmount'
 
 interface GoalListProps {
@@ -52,7 +54,7 @@ interface GoalListProps {
   /** The real budget lines a planning-mode comparison reads; defaults to `lines` (no delta). */
   baselineLines?: BudgetLine[]
   onCreate: (input: GoalInput) => Promise<void>
-  onUpdate: (id: string, input: GoalInput) => Promise<void>
+  onUpdate: (id: string, input: Partial<GoalInput>) => Promise<void>
   onDelete: (id: string) => void
   /** Persists a new order for the queued goals; drag-reorder is inert without it. */
   onReorderQueue?: (orderedIds: readonly string[]) => Promise<void>
@@ -72,6 +74,26 @@ interface GoalItemProps {
   onDelete: () => void
 }
 
+/** A goal's edit and delete controls; one Up manages has only its planning settings. */
+function GoalActions({
+  goal,
+  onEdit,
+  onDelete,
+}: Pick<GoalItemProps, 'goal' | 'onEdit' | 'onDelete'>) {
+  return isManagedInUp(goal) ? (
+    <ActionIcon aria-label="Planning settings" onClick={onEdit}>
+      <IconAdjustmentsHorizontal size={16} />
+    </ActionIcon>
+  ) : (
+    <EditDeleteActions onEdit={onEdit} onDelete={onDelete} />
+  )
+}
+
+/** Whether a goal's saver is gone and it wants another; one Up manages goes with its saver. */
+function needsRelink(goal: Goal, saver: Saver | undefined): boolean {
+  return !isManagedInUp(goal) && Boolean(saver?.deleted_from_source_at)
+}
+
 /**
  * One goal as a dense table-like row for desktop: the name grows with its status
  * flag beside it, then percent, a progress bar, and the fortnightly contribution
@@ -89,7 +111,7 @@ function GoalRow({
   onDelete,
 }: GoalItemProps) {
   const { percent, status, eta } = display
-  const saverDeleted = Boolean(saver?.deleted_from_source_at)
+  const saverDeleted = needsRelink(goal, saver)
   const caption = (
     <Text size="xs" c="dimmed" component="div">
       {eta}
@@ -107,6 +129,7 @@ function GoalRow({
           {status.label}
         </Badge>
         {saverDeleted && <DeletedInUpBadge />}
+        {isManagedInUp(goal) && <ManagedInUpBadge />}
       </Group>
       <Text size="sm" fw={600} ta="right" style={{ width: '3rem', flexShrink: 0 }}>
         {Math.round(percent)}%
@@ -134,7 +157,7 @@ function GoalRow({
       )}
       <Group gap="xxs" wrap="nowrap" style={{ flexShrink: 0 }}>
         {dragHandle}
-        <EditDeleteActions onEdit={onEdit} onDelete={onDelete} />
+        <GoalActions goal={goal} onEdit={onEdit} onDelete={onDelete} />
       </Group>
     </ListRow>
   )
@@ -151,6 +174,7 @@ function GoalCard({
   onDelete,
 }: GoalItemProps) {
   const { currentBalanceCents, percent, status, eta } = display
+  const saverDeleted = needsRelink(goal, saver)
   return (
     <AppCard withBorder padding="sm">
       <Stack gap="xs">
@@ -163,7 +187,7 @@ function GoalCard({
               {status.label}
             </Badge>
             {dragHandle}
-            <EditDeleteActions onEdit={onEdit} onDelete={onDelete} />
+            <GoalActions goal={goal} onEdit={onEdit} onDelete={onDelete} />
           </Group>
         </Group>
 
@@ -189,10 +213,11 @@ function GoalCard({
             <Text size="xs" c="dimmed">
               From synced saver {saver.name}
             </Text>
-            {saver.deleted_from_source_at && <DeletedInUpBadge />}
+            {saverDeleted && <DeletedInUpBadge />}
+            {isManagedInUp(goal) && <ManagedInUpBadge />}
           </Group>
         )}
-        {saver?.deleted_from_source_at && (
+        {saverDeleted && (
           <Text size="xs" c="dimmed">
             This saver was deleted at its source. Relink the goal to a current saver.
           </Text>
@@ -320,6 +345,21 @@ export function GoalList({
     }
   }
 
+  const renderForm = ({ initial, onSubmit, onCancel }: FormControls<Goal, GoalInput>) =>
+    initial && isManagedInUp(initial) ? (
+      <ManagedGoalForm
+        goal={initial}
+        saver={linkedSaver(initial, savers)}
+        onSubmit={async (settings) => {
+          await onUpdate(initial.id, settings)
+          onCancel()
+        }}
+        onCancel={onCancel}
+      />
+    ) : (
+      <GoalForm initial={initial} savers={savers} onSubmit={onSubmit} onCancel={onCancel} />
+    )
+
   const queuedIds = queued.map((goal) => goal.id)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -366,9 +406,7 @@ export function GoalList({
             />
           )
         }}
-        renderForm={({ initial, onSubmit, onCancel }) => (
-          <GoalForm initial={initial} savers={savers} onSubmit={onSubmit} onCancel={onCancel} />
-        )}
+        renderForm={renderForm}
       />
 
       {queued.length > 0 && (
@@ -409,14 +447,7 @@ export function GoalList({
                     onDelete={onDeleteItem}
                   />
                 )}
-                renderForm={({ initial, onSubmit, onCancel }) => (
-                  <GoalForm
-                    initial={initial}
-                    savers={savers}
-                    onSubmit={onSubmit}
-                    onCancel={onCancel}
-                  />
-                )}
+                renderForm={renderForm}
               />
             </SortableContext>
           </DndContext>

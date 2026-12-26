@@ -3,7 +3,7 @@
  * server-free module so they can be unit-tested without starting the function.
  */
 
-import type { UpAccount, UpCategory, UpTransaction } from '../_shared/up.ts'
+import type { UpAccount, UpCategory, UpSaver, UpTransaction } from '../_shared/up.ts'
 
 /** A row shaped for upsert into public.accounts (source = 'up'). */
 export interface AccountUpsert {
@@ -64,6 +64,32 @@ export function mapAccount(account: UpAccount): AccountUpsert {
     balance_cents: account.attributes.balance.valueInBaseUnits,
     currency: account.attributes.balance.currencyCode,
     source: 'up',
+  }
+}
+
+/** A saver's target, shaped for the `sync_up_goals` RPC. */
+export interface GoalTarget {
+  /** The Up id of the account holding the saver's balance. */
+  external_id: string
+  name: string
+  target_amount_cents: number
+  target_date: string | null
+}
+
+/**
+ * Maps an Up saver to the savings goal it stands for, or null when it stands for
+ * none: it has no target, or no account to link, or it is a Maybuy.
+ */
+export function mapSaverGoal(saver: UpSaver): GoalTarget | null {
+  const { saverType, saverInfo } = saver.attributes
+  const account = saver.relationships.account.data
+  const target = saverInfo.goalAmount?.valueInBaseUnits ?? 0
+  if (saverType === 'MAYBUY' || !account || target <= 0) return null
+  return {
+    external_id: account.id,
+    name: saverInfo.name,
+    target_amount_cents: target,
+    target_date: saverInfo.goalDate,
   }
 }
 

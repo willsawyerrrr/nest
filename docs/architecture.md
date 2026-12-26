@@ -217,6 +217,11 @@ RLS.
   `SAVER → savings`, `HOME_LOAN → home_loan`. A home loan's balance feeds net
   worth as a liability (the amount owed) and it is excluded from the routing
   surface — see [`super-and-net-worth.md`](super-and-net-worth.md#net-worth-tab).
+- **Savers with targets** — `up-sync` also reads `GET /savers` and keeps a goal
+  per saver with a target through `sync_up_goals`, before the reconcile below, so
+  a closed saver's goal never holds its account. A failed read changes no goal
+  and costs nothing else. See
+  [`up-ledger-sync.md`](up-ledger-sync.md#savers-with-targets).
 - **Account reconcile** — after the upsert, for a member whose token read
   succeeded, the ids that token returned are authoritative for that member's
   individually-owned `source = 'up'` accounts, and `reconcile_source_accounts`
@@ -474,7 +479,8 @@ established (see *Security*), applied to a feed rather than a page:
     skipped, and one anchored on no `starts_on` is stepped from a fixed epoch so
     its dates do not move between fetches;
   - each **one-off inflow** on its `paid_on`;
-  - each dated **savings goal** and **temporary item** on its target date;
+  - each dated **savings goal** and **temporary item** on its target date (a goal
+    on a member's individual saver only in a one-member household);
   - the **30 June / 1 July** financial-year boundary for every year the window
     spans.
 - Every event is all-day (`DTSTART;VALUE=DATE`) with a stable

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { selectAll, type NestContext } from '../context.ts'
-import { ToolError, writeError } from '../errors.ts'
+import { fixedError, ToolError, writeError } from '../errors.ts'
 import { deleteById, requireSaver } from './shared.ts'
 import { centsSchema, isoDateSchema } from './write.ts'
 
@@ -43,7 +43,17 @@ interface GoalRow {
   annual_interest_bps: number | null
   queue_position: number | null
   planned_contribution_cents: number | null
+  managed_by: string | null
 }
+
+/** What Up sets on a goal it manages. */
+const UP_MANAGED_FIELDS = [
+  'name',
+  'target_amount_cents',
+  'target_date',
+  'current_balance_cents',
+  'linked_account_id',
+] as const
 
 /** Creates a savings goal, queued until a savings or investments line funds it. */
 export async function addSavingsGoal(ctx: NestContext, input: z.infer<typeof addSavingsGoalInput>) {
@@ -73,7 +83,8 @@ export async function addSavingsGoal(ctx: NestContext, input: z.infer<typeof add
 
 /**
  * Edits a savings goal, changing only the fields given. A null clears the
- * target date, linked saver, interest rate, or planned contribution.
+ * target date, linked saver, interest rate, or planned contribution. A goal Up
+ * manages takes only the interest rate and planned contribution.
  */
 export async function updateSavingsGoal(
   ctx: NestContext,
@@ -82,6 +93,10 @@ export async function updateSavingsGoal(
   const [goal] = await selectAll<GoalRow>(ctx, 'savings_goal', { id: input.id })
   if (!goal) {
     throw new ToolError('not_found', 'No savings goal matches that id.')
+  }
+  const managed = goal.managed_by === 'up'
+  if (managed && UP_MANAGED_FIELDS.some((field) => input[field] !== undefined)) {
+    throw fixedError('managed_in_up')
   }
   if (input.linked_account_id && input.linked_account_id !== goal.linked_account_id) {
     await requireSaver(ctx, input.linked_account_id)
@@ -105,7 +120,14 @@ export async function updateSavingsGoal(
   }
   const { data, error } = await ctx.supabase
     .from('savings_goal')
-    .update(next)
+    .update(
+      managed
+        ? {
+            annual_interest_bps: next.annual_interest_bps,
+            planned_contribution_cents: next.planned_contribution_cents,
+          }
+        : next,
+    )
     .eq('id', input.id)
     .eq('household_id', ctx.householdId)
     .select('id')
@@ -115,11 +137,15 @@ export async function updateSavingsGoal(
   return { id: input.id, ...next }
 }
 
-/** Deletes a savings goal; budget lines that funded it stay, unlinked. */
+/** Deletes a savings goal Up does not manage; budget lines that funded it stay, unlinked. */
 export async function deleteSavingsGoal(
   ctx: NestContext,
   input: z.infer<typeof deleteSavingsGoalInput>,
 ) {
+  const [goal] = await selectAll<GoalRow>(ctx, 'savings_goal', { id: input.id })
+  if (goal?.managed_by === 'up') {
+    throw fixedError('managed_in_up')
+  }
   return deleteById(ctx, 'savings_goal', input.id, 'savings goal')
 }
 

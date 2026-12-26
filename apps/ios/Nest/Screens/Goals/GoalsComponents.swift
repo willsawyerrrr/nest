@@ -77,16 +77,23 @@ extension Color {
     static let nestDestructive = Color(light: Color(hex: 0xFA5252), dark: Color(hex: 0xFF8787))
 }
 
-/// The pencil beside a red trash can, shared by every goal.
+/// The pencil beside a red trash can, shared by every goal. A goal Up manages has
+/// only its planning settings to edit, and nothing to delete.
 struct GoalEditDeleteActions: View {
+    let isManagedInUp: Bool
     let onEdit: () -> Void
     let onDelete: () -> Void
 
     var body: some View {
         HStack(spacing: 4) {
-            GoalActionIcon(systemImage: "pencil", label: "Edit", action: onEdit)
-            GoalActionIcon(
-                systemImage: "trash", label: "Delete", color: .nestDestructive, action: onDelete)
+            if isManagedInUp {
+                GoalActionIcon(
+                    systemImage: "slider.horizontal.3", label: "Planning settings", action: onEdit)
+            } else {
+                GoalActionIcon(systemImage: "pencil", label: "Edit", action: onEdit)
+                GoalActionIcon(
+                    systemImage: "trash", label: "Delete", color: .nestDestructive, action: onDelete)
+            }
         }
     }
 }

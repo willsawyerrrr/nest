@@ -163,7 +163,8 @@ struct PlanningContentView: View {
     private var actions: some View {
         VStack(spacing: NestSpacing.sm) {
             if let error = model.saveError {
-                Text(error.userMessage).font(NestFont.caption).foregroundStyle(NestColor.negative)
+                Text(PlanningPresentation.saveFailure(error))
+                    .font(NestFont.caption).foregroundStyle(NestColor.negative)
             }
             Button {
                 Task { await model.save() }

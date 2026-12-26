@@ -179,6 +179,7 @@ describe('listSavingsGoals', () => {
         current_balance_cents: 1_00,
         target_date: '2027-06-01',
         linked_account_id: 'acc',
+        managed_by: 'up',
         queue_position: null,
         annual_interest_bps: null,
         planned_contribution_cents: null,
@@ -233,6 +234,12 @@ describe('listSavingsGoals', () => {
     ],
     budget_line: [line({ goal_id: 'g1' })],
   }
+
+  it('says which goals Up manages', async () => {
+    const { ctx } = fakeContext({ tables })
+    const { goals } = await listSavingsGoals(ctx)
+    expect(goals.filter((goal) => goal.managed_in_up).map((goal) => goal.name)).toEqual(['Holiday'])
+  })
 
   it('uses a visible linked saver balance, else the goal balance, and orders dated goals first', async () => {
     const { ctx } = fakeContext({ tables })

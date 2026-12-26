@@ -88,6 +88,10 @@ export interface SavingsGoalRow {
   target_date: string | null
   annual_interest_bps: number | null
   linked_account_id: string | null
+  /** The only member who sees the goal; null when the household does. */
+  owner_member_id: string | null
+  /** The source that made the goal; null for one the household made. */
+  managed_by: string | null
 }
 
 /** The `budget_line` columns the goal trigger reads, on top of what the buffer needs. */
@@ -234,7 +238,11 @@ function bufferFiring(
   }
 }
 
-/** A dated goal whose projected completion is past its target (or unreachable). */
+/**
+ * A dated goal whose projected completion is past its target (or unreachable). A
+ * goal made from an Up saver never slips until a budget line funds it: nobody has
+ * planned it yet.
+ */
 function goalSlipped(
   goal: SavingsGoalRow,
   bundle: HouseholdBundle,
@@ -253,6 +261,7 @@ function goalSlipped(
         ),
       0,
     )
+  if (goal.managed_by !== null && contributionCents === 0) return false
   const balanceByAccount = new Map(
     bundle.accountBalances.map((row) => [row.account_id, row.balance_cents]),
   )
@@ -293,6 +302,7 @@ export function evaluateHousehold(bundle: HouseholdBundle, now: Date): Firing[] 
       firings.push({
         trigger: 'goal_eta_slipped',
         dedupeKey: `${goal.id}:${goal.target_date}`,
+        visibleToMemberId: goal.owner_member_id ?? undefined,
         payload: {
           title: 'A savings goal is running late',
           body:

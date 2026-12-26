@@ -30,6 +30,127 @@ private struct GoalField<Control: View>: View {
     }
 }
 
+/// A dollars text field with its symbol.
+private struct GoalMoneyField: View {
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Text("$").foregroundStyle(NestColor.dimmedText)
+            TextField("", text: $text).textFieldStyle(.plain)
+                #if os(iOS)
+                    .keyboardType(.decimalPad)
+                #endif
+        }
+    }
+}
+
+/// The fields only Nest's projections read, on every goal's form.
+private struct GoalSettingsFields: View {
+    @Binding var draft: GoalDraft
+
+    var body: some View {
+        GoalField(
+            label: "Modelled interest rate (% p.a.)",
+            description:
+                "Optional. Compounds fortnightly in the projected ETA and required contribution."
+        ) {
+            HStack(spacing: 2) {
+                TextField("", text: $draft.interestRate).textFieldStyle(.plain)
+                    #if os(iOS)
+                        .keyboardType(.decimalPad)
+                    #endif
+                Text("%").foregroundStyle(NestColor.dimmedText)
+            }
+        }
+        GoalField(
+            label: "Planned fortnightly contribution",
+            description:
+                "Optional. What this goal draws from freed-up saving once the goals above it finish. Blank draws the whole available amount."
+        ) { GoalMoneyField(text: $draft.plannedContribution) }
+    }
+}
+
+/// The form for a goal Up manages: what Up set, read-only, above the planning
+/// settings Nest keeps.
+struct ManagedGoalForm: View {
+    let goal: SavingsGoal
+    let row: GoalRow
+    let onSubmit: (GoalSettings) async throws -> Void
+    let onCancel: () -> Void
+
+    @State private var draft: GoalDraft
+    @State private var submitting = false
+    @State private var error: String?
+
+    init(
+        goal: SavingsGoal, row: GoalRow,
+        onSubmit: @escaping (GoalSettings) async throws -> Void, onCancel: @escaping () -> Void
+    ) {
+        self.goal = goal
+        self.row = row
+        self.onSubmit = onSubmit
+        self.onCancel = onCancel
+        _draft = State(initialValue: GoalDraft(goal: goal))
+    }
+
+    var body: some View {
+        NestCard(padding: NestSpacing.sm) {
+            VStack(alignment: .leading, spacing: NestSpacing.xs) {
+                heading(GoalsPresentation.managedLabel, note: GoalsPresentation.managedNote)
+                detail("Name", row.name)
+                detail("Target", MoneyFormat.cents(row.targetCents))
+                detail("Target date", goal.targetDate.map(BudgetPresentation.date) ?? "None")
+                detail("Balance", MoneyFormat.cents(row.balanceCents))
+                OpenUpLink()
+                Divider().padding(.vertical, NestSpacing.xs)
+                heading("Nest planning settings", note: GoalsPresentation.settingsNote)
+                GoalSettingsFields(draft: $draft)
+                if let error {
+                    Text(error).font(.system(size: 14)).foregroundStyle(NestColor.negative)
+                        .accessibilityAddTraits(.isStaticText)
+                }
+                HStack(spacing: NestSpacing.xs) {
+                    Button(submitting ? "Saving…" : "Save settings") { Task { await submit() } }
+                        .buttonStyle(GoalPrimaryButtonStyle())
+                        .disabled(submitting)
+                    Button("Cancel", action: onCancel)
+                        .buttonStyle(GoalPrimaryButtonStyle(primary: false))
+                }
+            }
+        }
+    }
+
+    private func heading(_ title: String, note: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(NestColor.text)
+                .accessibilityAddTraits(.isHeader)
+            Text(note).font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
+        }
+    }
+
+    private func detail(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label).foregroundStyle(NestColor.dimmedText)
+            Spacer()
+            Text(value).foregroundStyle(NestColor.text).monospacedDigit()
+        }
+        .font(.system(size: 14))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func submit() async {
+        submitting = true
+        error = nil
+        do {
+            try await onSubmit(draft.settings)
+        } catch {
+            self.error = GoalDraft.saveFailure
+        }
+        submitting = false
+    }
+}
+
 /// The add and edit form for one savings goal, in the PWA's bordered form card.
 struct GoalForm: View {
     let editing: SavingsGoal?
@@ -64,29 +185,12 @@ struct GoalForm: View {
                 GoalField(label: "Name") {
                     TextField("", text: $draft.name).textFieldStyle(.plain)
                 }
-                GoalField(label: "Target amount") { moneyField($draft.targetAmount) }
+                GoalField(label: "Target amount") { GoalMoneyField(text: $draft.targetAmount) }
                 GoalField(
                     label: "Target date",
                     description: "Optional. Sets the contribution needed to reach the target."
                 ) { dateControl }
-                GoalField(
-                    label: "Modelled interest rate (% p.a.)",
-                    description:
-                        "Optional. Compounds fortnightly in the projected ETA and required contribution."
-                ) {
-                    HStack(spacing: 2) {
-                        TextField("", text: $draft.interestRate).textFieldStyle(.plain)
-                            #if os(iOS)
-                                .keyboardType(.decimalPad)
-                            #endif
-                        Text("%").foregroundStyle(NestColor.dimmedText)
-                    }
-                }
-                GoalField(
-                    label: "Planned fortnightly contribution",
-                    description:
-                        "Optional. What this goal draws from freed-up saving once the goals above it finish. Blank draws the whole available amount."
-                ) { moneyField($draft.plannedContribution) }
+                GoalSettingsFields(draft: $draft)
                 saverControl
                 if draft.linkedSaverDeleted(in: savers) {
                     GoalAlert(
@@ -96,7 +200,7 @@ struct GoalForm: View {
                 }
                 if draft.linkedAccountID == nil {
                     GoalField(label: "Current balance", description: "Entered manually for now.") {
-                        moneyField($draft.currentBalance)
+                        GoalMoneyField(text: $draft.currentBalance)
                     }
                 }
                 if let error {
@@ -111,16 +215,6 @@ struct GoalForm: View {
                         .buttonStyle(GoalPrimaryButtonStyle(primary: false))
                 }
             }
-        }
-    }
-
-    private func moneyField(_ text: Binding<String>) -> some View {
-        HStack(spacing: 2) {
-            Text("$").foregroundStyle(NestColor.dimmedText)
-            TextField("", text: text).textFieldStyle(.plain)
-                #if os(iOS)
-                    .keyboardType(.decimalPad)
-                #endif
         }
     }
 

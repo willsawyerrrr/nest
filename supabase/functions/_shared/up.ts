@@ -47,6 +47,25 @@ interface UpRelationship {
   readonly data: { readonly id: string } | null
 }
 
+/** An Up Saver resource (subset of attributes and relationships). */
+export interface UpSaver {
+  readonly id: string
+  readonly attributes: {
+    readonly saverType: 'SAVER' | 'MAYBUY' | 'SAVE_UP_1000' | 'ESSENTIALS' | 'HOME_DEPOSIT'
+    readonly saverInfo: {
+      readonly name: string
+      /** The target balance; null when the saver has none. */
+      readonly goalAmount: UpMoney | null
+      /** The day the owner aims to reach it by, `YYYY-MM-DD`; null when unset. */
+      readonly goalDate: string | null
+    }
+  }
+  readonly relationships: {
+    /** The account holding the saver's balance. */
+    readonly account: UpRelationship
+  }
+}
+
 /** An Up transaction resource (subset of attributes and relationships). */
 export interface UpTransaction {
   readonly id: string
@@ -198,6 +217,15 @@ export class UpClient {
       accounts.push(account)
     }
     return accounts
+  }
+
+  /** Lists the token owner's active savers of every type, walking every page. */
+  async listSavers(): Promise<UpSaver[]> {
+    const savers: UpSaver[] = []
+    for await (const saver of this.paginate<UpSaver>('/savers?page[size]=100')) {
+      savers.push(saver)
+    }
+    return savers
   }
 
   /** Lists Up's whole category taxonomy, parents and children (`GET /categories`, unpaginated). */

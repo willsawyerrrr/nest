@@ -406,3 +406,24 @@ Deno.test('listWebhooks walks every page', async () => {
   const webhooks = await new UpClient('token', 'https://up.test', fetchImpl).listWebhooks()
   assertEquals(webhooks.map((w) => w.id), ['wh-1', 'wh-2'])
 })
+
+Deno.test('listSavers follows the next link across pages', async () => {
+  const urls: string[] = []
+  const fetchImpl: typeof fetch = (input) => {
+    const url = typeof input === 'string' ? input : (input as Request).url
+    urls.push(url)
+    return Promise.resolve(jsonResponse(
+      urls.length === 1
+        ? { data: [{ id: 's-1' }], links: { next: 'https://up.test/savers?after=cursor' } }
+        : { data: [{ id: 's-2' }], links: { next: null } },
+    ))
+  }
+
+  const savers = await new UpClient('token', 'https://up.test', fetchImpl).listSavers()
+
+  assertEquals(savers.map((saver) => saver.id), ['s-1', 's-2'])
+  assertEquals(urls, [
+    'https://up.test/savers?page[size]=100',
+    'https://up.test/savers?after=cursor',
+  ])
+})

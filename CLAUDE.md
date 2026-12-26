@@ -79,7 +79,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   is drawn from, a foreign price, each line's lifespan and whether spending has counted toward it,
   retired lines on request; a co-member's allowance lines are not readable), `get_fortnightly_buffer` (the shared
   `summariseHouseholdFromRows` per week, fortnight and month, with the pay cycle's cadence, reporting each member's allowance, and for the member's own, drawn and
-  remaining), `list_savings_goals`, `list_wishlist`, `list_accounts` (balances only for
+  remaining), `list_savings_goals` (each with `managed_in_up`), `list_wishlist`, `list_accounts` (balances only for
   the balance-visible set; a co-member's spending account by name only), `list_members`,
   `get_household` (with the pay cycle, its current period, and any pending change), `list_categories`, `list_transactions` (what RLS exposes, with Up's detail, the household's notes, review state and wrong-category flag, and unreviewed and note-text filters, where each transaction's spend counts and why, and the saver Up covered it from), `get_actual_spend` (per budget item, allowance, and Not budgeted, pending apart), `list_spend_rules` (each item's implicit rule from its details first, then the household's rules, which win where both match), `preview_spend_rule`, `list_trades`, `list_holdings` (FIFO, valued at the last traded price), `list_payslips`, and the gift tracker's `list_gifts` and
   `list_gift_candidates` (a budget for the member's own gift reports no spend, as
@@ -89,7 +89,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   `add_spend_rule` / `update_spend_rule` / `delete_spend_rule` / `reorder_spend_rules` (from now or a backdated day), `set_transaction_spend_target` / `clear_transaction_spend_target` (a budget item, the member's own allowance, or Not budgeted; a co-member's allowance rules and choices stay private to them), `set_default_budget_line`,
   breakdown and breakdown-item CRUD (generic only), `update_member_allowance`
   (an overdraw surfaces as `allowance_overdrawn`), savings-goal CRUD and queue
-  reorder, temporary-item CRUD, `add_wishlist_item` / `update_wishlist_item` /
+  reorder (a goal Up manages takes only its interest rate, planned contribution and queue place; `managed_in_up` otherwise), temporary-item CRUD, `add_wishlist_item` / `update_wishlist_item` /
   `delete_wishlist_item`, `confirm_pay_split` / `clear_pay_split` (read back with
   `list_breakdowns`, `list_member_allowances`, `list_temporary_items`,
   `list_pay_splits`), deduction tools (`list_deductions`, `add_deduction` on the amount, distance, and hours bases with snapshotted rates, `update_deduction`, `delete_deduction`, receipt attach and remove, and deduction-group CRUD with the donations group read-only), the trade tools `add_trade`, `update_trade`, `delete_trade` (prices in integer microdollars) and `create_trades_from_document` (upload to `receipts`, `trade-extract`, `create_trades_with_document`), and `create_deduction_from_document` (upload to
@@ -172,10 +172,10 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   and take everything they own into a new household of their own (copying the
   timezone) — income, payslips, tax and super, HELP debt, deductions, equity,
   trades, their own accounts (and a super account only their super profile links)
-  with their transactions, their allowance with its items and rules, devices,
+  with their transactions, the goals made from their own savers, their allowance with its items and rules, devices,
   notification settings, and Up/Redbark connections — with stored files moved to
   the new household's Storage prefix. The shared plan stays: budget lines,
-  breakdowns, goals, gifts, wishlist, categories, joint accounts, pay splits, the
+  breakdowns, every other goal, gifts, wishlist, categories, joint accounts, pay splits, the
   calendar feed, share grant, and invite code. In a two-member household each
   joint inflow splits into two ordinary inflows by the shares it is assessed in;
   the member's own gift recipient becomes an external recipient of the same name
@@ -297,8 +297,8 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   `splitAcrossMembers`), threaded through `estimateHouseholdTaxFromRows` so it
   reaches the whole-year Tax/EOFY figures and, via the same adapter, the
   fortnightly buffer's active-now estimate; `@nest/tax` and `@nest/plan` are
-  untouched. The `eofy-share` edge function serves `savings_goal` and a minimal
-  account set so the shared EOFY view estimates the same figure. A taxable ONE-OFF is assessed under the concession its
+  untouched. The `eofy-share` edge function serves each goal's rate, balance and saver link
+  (never its name or target) and a minimal account set so the shared EOFY view estimates the same figure. A taxable ONE-OFF is assessed under the concession its
   treatment names rather than as ordinary salary, which would overstate a
   redundancy by thousands: a genuine redundancy's tax-free amount (a base limit
   plus a per-year amount for each completed year of service) is excluded from
@@ -1146,6 +1146,19 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   or retargeted when an active goal completes; the household reallocates its
   budget lines by hand and a goal moves between the two sections on its own as
   its linked lines change.
+  **Up manages the goals of its savers**: `up-sync` keeps one goal per Up saver
+  with a target, bar Maybuys (`savings_goal.managed_by = 'up'`), its name,
+  target, date, balance and saver link following Up. In Nest they are read-only,
+  shown as "Managed in Up" with an Open Up link, and the goal cannot be deleted;
+  a database guard (`savings_goal_managed`) holds every client write to that,
+  planning mode and the MCP included. Members keep its planning settings: the
+  budget lines funding it, its queue place, its planned contribution and its
+  modelled rate. A goal already linked to such a saver becomes Up's, keeping
+  those settings. It goes when the saver loses its target or closes, and is
+  handed back as an ordinary goal when the member disconnects Up. A goal on an
+  individual saver carries its owner (`owner_member_id`) and only they see it,
+  as only they see the saver. See
+  [`docs/up-ledger-sync.md`](docs/up-ledger-sync.md#savers-with-targets).
 - Wishlist: the household keeps a list of aspirational purchases on its own
   Wishlist tab (`/wishlist`, the `wishlist_item` table) — a name, a positive
   `amount_cents` rough cost, an optional `member_id` tag naming whose wish it is,
@@ -1167,7 +1180,8 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   one transaction, shared with `redbark-sync`), so a goal linked to a saver tracks its real balance and every account the
   member can see — plus any member's spending account by name via
   `account_directory` — is available as a budget-line funding destination (a
-  co-member's savers stay private). Deduped on (source,
+  co-member's savers stay private). Each saver with a target keeps a goal of its
+  own (`GET /savers`, `sync_up_goals`; see Savings goals above). Deduped on (source,
   external_id): a joint account shared between members collapses to one
   shared row (`owner_member_id` null), while individual accounts are attributed
   to their owner; an individual spending account's name is stored prefixed with

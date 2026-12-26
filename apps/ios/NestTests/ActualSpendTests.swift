@@ -370,7 +370,7 @@ private let fortnight = SpendPeriod(periodStart: "2026-11-12", periodEnd: "2026-
         let overview = BudgetOverview(
             lines: [amounts(300_00, 7800_00), amounts(92_31, 2400_00), amounts(9_23, 240_00), amounts(0, 0)],
             groups: .init(needs: 392_31, wants: 0, discretionary: 100_00, savings: 0, investments: 0),
-            allowances: [allowance], temporaryActive: [])
+            allowances: [allowance])
         return BudgetPresentation(
             content: BudgetContent(
                 rows: rows, overview: overview, currentMemberID: "m1",

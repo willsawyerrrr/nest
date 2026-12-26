@@ -127,8 +127,6 @@ struct BreakdownRollups: Codable, Equatable, Sendable {
     var items: [ItemAmounts]
 }
 
-/// The Budget screen's figures at an instant. `lines` and `temporaryActive`
-/// follow the input's order.
 /// An inclusive span of local calendar dates (`YYYY-MM-DD`), as `@nest/plan`'s `PayPeriod`.
 struct SpendPeriod: Codable, Hashable, Sendable {
     var periodStart: String
@@ -166,6 +164,7 @@ struct PayCycleOffer: Codable, Equatable, Sendable {
     var cadence: PlanPeriod?
 }
 
+/// The Budget screen's figures on a day. `lines` follow the input's order.
 struct BudgetOverview: Codable, Equatable, Sendable {
     /// Fortnightly subtotals; a line drawn from an allowance counts inside the
     /// allowance, which joins Discretionary in full.
@@ -173,6 +172,7 @@ struct BudgetOverview: Codable, Equatable, Sendable {
         var needs: Int64
         var wants: Int64
         var discretionary: Int64
+        var temporary: Int64
         var savings: Int64
         var investments: Int64
 
@@ -181,6 +181,7 @@ struct BudgetOverview: Codable, Equatable, Sendable {
             case .needs: needs
             case .wants: wants
             case .discretionary: discretionary
+            case .temporary: temporary
             case .savings: savings
             case .investments: investments
             }
@@ -192,6 +193,7 @@ struct BudgetOverview: Codable, Equatable, Sendable {
         var needs: BudgetSummary.Amounts
         var wants: BudgetSummary.Amounts
         var discretionary: BudgetSummary.Amounts
+        var temporary: BudgetSummary.Amounts
         var savings: BudgetSummary.Amounts
         var investments: BudgetSummary.Amounts
     }
@@ -200,7 +202,6 @@ struct BudgetOverview: Codable, Equatable, Sendable {
     var groups: Groups
     var groupAmounts: GroupAmounts
     var allowances: [BudgetSummary.Allowance]
-    var temporaryActive: [Bool]
 }
 
 /// A member's whole tax breakdown, as `@nest/tax` computes it.

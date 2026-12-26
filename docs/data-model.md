@@ -22,7 +22,7 @@ Every table carrying an `updated_at` maintains it through a `BEFORE UPDATE`
 `set_updated_at` trigger; `deduction_receipt` is the one table without the column
 and so without the trigger.
 
-> The planning tables (inflows, budget lines, temporary items, savings goals)
+> The planning tables (inflows, budget lines, savings goals)
 > are described from the user's perspective in
 > [`budget-and-savings.md`](budget-and-savings.md); tax inputs in
 > [`tax.md`](tax.md). The `supabase/migrations/` files are authoritative.
@@ -723,7 +723,8 @@ Discretionary lines may be drawn from.
 
 - **budget_line** — a planned recurring allocation within one fixed group.
   - `id`, `household_id`, `line_group`
-    (`needs` | `wants` | `discretionary` | `savings` | `investments`), `name`,
+    (`needs` | `wants` | `discretionary` | `temporary` | `savings` |
+    `investments`), `name`,
     `amount_cents`, `frequency` (the shared enum above), `interval_count`
     (nullable — non-null iff `frequency` is `every_n_weeks`/`every_n_months`, as
     on inflows),
@@ -741,7 +742,7 @@ Discretionary lines may be drawn from.
     20261125010000 migration set existing lines' to the earlier of their
     `created_at` day and the household's earliest transaction, so every synced
     transaction sits inside the lifespan of the lines it counted toward.
-    `retired_on` is written only by `retire_budget_line` (and
+    Outside Temporary, `retired_on` is written only by `retire_budget_line` (and
     `change_budget_line_from`) and never cleared or changed
     (`guard_budget_line_retired_on`, `budget_line_retired_on_immutable`): a
     retired line never returns. Today's plan, the fortnightly buffer, pay
@@ -756,6 +757,24 @@ Discretionary lines may be drawn from.
     no fallback zone, and the PWA (`useHouseholdTimeZone`), the MCP server,
     the edge functions and every native screen pass `households.timezone`
     (the device's only until the household row loads).
+  - **Temporary lines.** A line in the `temporary` group must have a `retired_on`
+    and cannot be derived (`budget_line_temporary`; `breakdown_not_temporary`
+    keeps a breakdown out of the group). Its last active day is the day before.
+    The end is an ordinary column there: set on insert, and moved by an update.
+    A line leaving Temporary before its end becomes open-ended, one leaving
+    after it stays retired, and a retired line cannot join
+    (`guard_budget_line_retired_on`). Until it ends it can be retired or changed
+    from an earlier day, and can be the household default.
+  - **Clients that predate the group.** A released app build decodes a fixed list
+    of groups, and one it does not know fails the whole table. So a restrictive
+    select policy returns Temporary lines from `budget_line` only to a request whose
+    `X-Client-Info` contains `temporary-lines` (`request_reads_temporary_lines`), which
+    the native apps, the PWA and the MCP server send; service-role readers bypass
+    the policy. Every other client reads and writes the same
+    lines through **`temporary_item`**, a view of `id`, `household_id`, `name`,
+    `contribution_cents` (the line's fortnightly cost), `target_date` (its last
+    active day), `created_at` and `updated_at`, with an `instead of` trigger. Each
+    client therefore sees an item exactly once.
   - **Delete or retire.** A manual line spending has ever counted toward (by a
     member choice, a rule, its own details, a suggestion, or the default) cannot be deleted:
     `prevent_budget_line_delete_with_spend` raises `budget_line_has_spend`, so
@@ -926,10 +945,6 @@ Discretionary lines may be drawn from.
     `accounts`). Once no connected member syncs a managed goal, its
     `managed_by` clears and its `owner_member_id` stays
     (`release_unsynced_up_goals` on `members`).
-- **temporary_item** — a date-driven fortnightly outflow that runs until it
-  expires.
-  - `id`, `household_id`, `name`, `contribution_cents` (fortnightly),
-    `target_date` (not null), `created_at`, `updated_at`.
 - **wishlist_item** — an aspirational purchase kept apart from the budget.
   - `id`, `household_id`, `name`, `amount_cents` (`> 0`), `member_id`
     (nullable), `note` (nullable), `created_at`, `updated_at`.
@@ -940,7 +955,7 @@ Discretionary lines may be drawn from.
     promotes an item to a `savings_goal` or a Discretionary `budget_line`,
     prefilling the target form; the wishlist row stays until deleted.
   - Household-wide RLS (`household_ids_for_current_user()`), matching
-    `savings_goal` / `budget_line` / `temporary_item`.
+    `savings_goal` / `budget_line`.
 
 ## Breakdowns
 
@@ -1514,7 +1529,7 @@ sets the split in Up by hand and confirms the amount app-side. See
     indexed on `(household_id)` and `(member_id, trigger, sent_at)`.
   - `dedupe_key` per trigger: the financial year for `buffer_negative`
     (re-notified after 14 days) and `fy_boundary`, `<goal_id>:<target_date>` for
-    `goal_eta_slipped`, the item id for `temporary_item_expiring`, the purchase id for
+    `goal_eta_slipped`, the budget line id for `temporary_item_expiring`, the purchase id for
     `gift_purchase_unassigned`, the transaction id for `gift_candidate_new` and
     `transaction_review`, and `<member_id>:<failed_at>` for `up_disconnected`. A
     send logged twice by concurrent notifiers keeps the first row.
@@ -1594,7 +1609,7 @@ not-yet-member can act past RLS in the narrow ways allowed:
   - **Goals:** those with the member's `owner_member_id` move with their savers;
     budget lines left behind that funded one lose the link.
   - **Stays, no longer naming the member:** the shared plan (`budget_line`,
-    `breakdown`, every other `savings_goal`, `temporary_item`, gift tables, `wishlist_item`,
+    `breakdown`, every other `savings_goal`, gift tables, `wishlist_item`,
     `categories`, `household_default_budget_line`, `calendar_feed`,
     `share_grant`, the invite code) and joint accounts. The member's own
     `gift_recipient` becomes an external recipient of the same name holding the
@@ -1998,7 +2013,7 @@ described under [Gift tables](#gift-tables).
 ## Derived / computed (not stored)
 
 - Planned spend per group and the live remaining buffer: projected after-tax
-  income less budget-line allocations and temporary-item contributions,
+  income less budget-line allocations,
   normalised to a common period from each line's `frequency`.
 - Savings-goal progress and required contribution rate: `current_balance_cents`
   against `target_amount_cents` and `target_date`, projected from the summed

@@ -56,14 +56,11 @@ function graphs(household: typeof rows) {
       owner_member_id: account.owner_member_id,
     })),
     derivedAmounts: context,
-    temporaryItems: household.temporaryItems,
     now,
   })
   const lines = cashFlowLines(
     household.budgetLines,
-    household.temporaryItems,
     context,
-    now,
     toAssignableAllowances(household.memberAllowances, household.members),
   )
   const sources = inflowSources(household.inflows, now)

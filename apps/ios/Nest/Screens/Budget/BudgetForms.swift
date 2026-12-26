@@ -106,7 +106,7 @@ private func save(
 /// goal, allowance or funding account the group offers, and the management link.
 /// Natively the amount may be priced in another currency, shown converted at the
 /// latest rate.
-/// Natively it also takes the line's start date and, on an edit with
+/// Natively it also takes the line's start date, a Temporary item's required end and, on an edit with
 /// `onChangeFrom`, "Change from a date": the save then stops the line on that
 /// day and starts a replacement with every field the form shows.
 struct BudgetLineFormView: View {
@@ -237,17 +237,24 @@ struct BudgetLineFormView: View {
             if changesFromADate {
                 InflowField(label: "From") {
                     InflowDateInput(iso: $form.changeFrom)
-                    FieldError(
-                        message: form.isChangeFromValid ? nil : BudgetLifespanCopy.changeBeforeStart)
+                    FieldError(message: form.changeFromError)
                 }
             } else {
                 InflowField(label: "Starts", description: BudgetLifespanCopy.startsDescription) {
                     InflowDateInput(iso: $form.startsOn, placeholder: "Today")
                     FieldError(
-                        message: form.isStartValid
-                            ? nil : "Pick a day before this item stopped.")
+                        message: form.isStartValid ? nil : BudgetLifespanCopy.startAfterStop)
                 }
                 .accessibilityIdentifier("budget-line-starts-on")
+            }
+            if form.isTemporary {
+                InflowField(label: "Ends", description: BudgetLifespanCopy.endsDescription) {
+                    InflowDateInput(iso: $form.endsOn)
+                    FieldError(
+                        message: form.endsOn == nil || form.isEndValid
+                            ? nil : BudgetLifespanCopy.endBeforeStart)
+                }
+                .accessibilityIdentifier("budget-line-ends-on")
             }
         }
         .accessibilityIdentifier("budget-line-form")
@@ -267,7 +274,7 @@ struct BudgetLineFormView: View {
 }
 
 /// The "Stop budgeting" form: the day the line stops (today by default, after
-/// its start) and, where the line is the household default then, the item that
+/// its start and no later than any end) and, where the line is the household default then, the item that
 /// takes over. The line leaves the plan from that day; its counted spending stays.
 struct BudgetLineRetireFormView: View {
     let onSubmit: (BudgetLineRetirement) async throws -> Void
@@ -296,9 +303,7 @@ struct BudgetLineRetireFormView: View {
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(NestColor.text)
             InflowField(label: "Stop on", description: BudgetLifespanCopy.stopDescription) {
                 InflowDateInput(iso: $form.retireOn)
-                FieldError(
-                    message: form.retireOn == nil || form.isDayValid
-                        ? nil : BudgetLifespanCopy.changeBeforeStart)
+                FieldError(message: form.dayError)
             }
             if form.needsNewDefault {
                 InflowField(label: "New default item", description: BudgetLifespanCopy.newDefaultDescription) {
@@ -487,50 +492,5 @@ struct DerivedLineFormView: View {
             submitting: $submitting, error: $error,
             message: { _ in "Could not save this budget item. Please try again." }
         ) { try await onSubmit(values) }
-    }
-}
-
-/// The temporary item add/edit form, mirroring the PWA's `TemporaryItemForm`.
-struct TemporaryItemFormView: View {
-    let onSubmit: (TemporaryItemInput) async throws -> Void
-    let onCancel: () -> Void
-
-    @State private var form: TemporaryItemFormState
-    @State private var submitting = false
-    @State private var error: String?
-
-    init(
-        form: TemporaryItemFormState,
-        onSubmit: @escaping (TemporaryItemInput) async throws -> Void, onCancel: @escaping () -> Void
-    ) {
-        _form = State(initialValue: form)
-        self.onSubmit = onSubmit
-        self.onCancel = onCancel
-    }
-
-    var body: some View {
-        BudgetFormShell(
-            submitLabel: form.isEditing ? "Save changes" : "Add item", canSubmit: form.canSubmit,
-            submitting: submitting, error: error, onSubmit: submit, onCancel: onCancel
-        ) {
-            InflowField(label: "Name") {
-                InflowTextInput(text: $form.name, identifier: "temporary-item-name")
-            }
-            InflowField(label: "Contribution", description: "The fortnightly amount put toward this item.") {
-                InflowTextInput(text: $form.contribution, prefix: "$", numeric: true)
-            }
-            InflowField(label: "Target date", description: "The item is an active outflow until this date.") {
-                InflowDateInput(iso: $form.targetDate)
-            }
-        }
-        .accessibilityIdentifier("temporary-item-form")
-    }
-
-    private func submit() {
-        guard let input = form.input else { return }
-        save(
-            submitting: $submitting, error: $error,
-            message: { _ in "Could not save this temporary item. Please try again." }
-        ) { try await onSubmit(input) }
     }
 }

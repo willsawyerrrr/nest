@@ -113,6 +113,24 @@ describe('useBudgetLineLifespans', () => {
     }
   })
 
+  it('states the end of a replacement in Temporary', async () => {
+    const { result } = renderHook(() => useBudgetLineLifespans(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    await act(() =>
+      result.current.changeFrom('l1', '2026-06-01', {
+        ...input,
+        line_group: 'temporary',
+        retired_on: '2026-09-01',
+      }),
+    )
+    expect(rpcMock).toHaveBeenCalledWith(
+      'change_budget_line_from',
+      expect.objectContaining({
+        p_details: expect.objectContaining({ retired_on: '2026-09-01' }),
+      }),
+    )
+  })
+
   it('throws a refusal', async () => {
     const { result } = renderHook(() => useBudgetLineLifespans(), { wrapper: makeWrapper() })
     await waitFor(() => expect(result.current.loading).toBe(false))

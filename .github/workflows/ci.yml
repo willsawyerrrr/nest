@@ -316,6 +316,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/service_role_pay_cycle_grant.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/pay_split_cadence.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/sole_member_allowance.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/temporary_budget_lines.sql
       # The migrated schema above is the reference `supabase gen types` runs
       # against: this fails if `apps/pwa/src/lib/database.types.ts` no longer
       # matches what the migrations produce (`check-migration-drift.yml` compares

@@ -85,11 +85,11 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   `list_gift_candidates` (a budget for the member's own gift reports no spend, as
   RLS hides its purchases), and `list_up_categories` (Up's taxonomy). Write
   tools: `set_account_net_worth_exclusion`, `set_member_date_of_birth`, `rename_household`, `set_pay_account`, `set_pay_cycle` (only when the member asks or accepts the `pay_cycle_offer` an inflow save returns), `set_transaction_note` (also marks the transaction reviewed, via `review_transaction`), `add_budget_line` and `update_budget_line` (manual lines only; derived
-  lines are refused; they also set a line's goal, funding account, own-allowance draw, foreign price, and start date, and `update_budget_line`'s `change_from` changes a line from a date through `change_budget_line_from`), `delete_budget_line` (only a line no spending has counted toward; `has_counted_spend` otherwise), `retire_budget_line`,
+  lines are refused; they also set a line's goal, funding account, own-allowance draw, foreign price, start date, and a Temporary line's end (`ends_on`), and `update_budget_line`'s `change_from` changes a line from a date through `change_budget_line_from`), `delete_budget_line` (only a line no spending has counted toward; `has_counted_spend` otherwise), `retire_budget_line`,
   `add_spend_rule` / `update_spend_rule` / `delete_spend_rule` / `reorder_spend_rules` (from now or a backdated day), `set_transaction_spend_target` / `clear_transaction_spend_target` (a budget item, the member's own allowance, or Not budgeted; a co-member's allowance rules and choices stay private to them), `set_default_budget_line`,
   breakdown and breakdown-item CRUD (generic only), `update_member_allowance`
   (an overdraw surfaces as `allowance_overdrawn`), savings-goal CRUD and queue
-  reorder (a goal Up manages takes only its interest rate, planned contribution and queue place; `managed_in_up` otherwise), temporary-item CRUD, `add_wishlist_item` / `update_wishlist_item` /
+  reorder (a goal Up manages takes only its interest rate, planned contribution and queue place; `managed_in_up` otherwise), temporary-item CRUD (fortnightly Temporary budget lines), `add_wishlist_item` / `update_wishlist_item` /
   `delete_wishlist_item`, `confirm_pay_split` / `clear_pay_split` (read back with
   `list_breakdowns`, `list_member_allowances`, `list_temporary_items`,
   `list_pay_splits`), deduction tools (`list_deductions`, `add_deduction` on the amount, distance, and hours bases with snapshotted rates, `update_deduction`, `delete_deduction`, receipt attach and remove, and deduction-group CRUD with the donations group read-only), the trade tools `add_trade`, `update_trade`, `delete_trade` (prices in integer microdollars) and `create_trades_from_document` (upload to `receipts`, `trade-extract`, `create_trades_with_document`), and `create_deduction_from_document` (upload to
@@ -249,8 +249,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   new dated inflow starting, is estimated correctly. The Summary's FORTNIGHTLY
   budget basis instead reads the income landing NOW: a non-taxable inflow is
   gated fully in or out by whether `now` is within its window (full rate inside,
-  nothing outside, the same way a temporary item drops out of the buffer once it
-  expires), and the taxable side runs a SECOND tax estimate over only the taxable
+  nothing outside), and the taxable side runs a SECOND tax estimate over only the taxable
   inflows active at `now` — each at its full annual rate, inactive ones dropped —
   whose after-tax (and, on the gross basis, tax and salary sacrifice) is what the
   fortnightly slices divide by 26. So a salary that ended months ago or starts
@@ -902,7 +901,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   account — a purchase Up covered from a saver matching as the saver,
   `transactions.covered_from_account_id` — amount, and message/note text, versioned in `spend_rule_version` so
   an edit, reorder, or retirement applies from now and a backdate from a chosen
-  day), then each manual Needs/Wants/Discretionary item's implicit rule from its
+  day), then each manual Needs/Wants/Discretionary/Temporary item's implicit rule from its
   own details (`item_spend_rules`: payee contains its name, amount within 10%,
   on its funding account if set; computed live within its lifespan, never
   stored; the longest name, then the closest amount, then the lowest id wins;
@@ -926,7 +925,12 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   within its lifespan (choices outside it refused). An item spending has
   counted toward is retired (`retire_budget_line`, never un-retired; retiring
   the default names its successor), not deleted (`budget_line_has_spend`), so
-  its history stays; "Change from a date" (`change_budget_line_from`) retires it
+  its history stays. A **Temporary** item is a budget line with a required end
+  date, its last active day in the household's timezone (`retired_on` is the day
+  after), which stays editable; no other group's end is. Clients that predate the
+  group read these lines through the `temporary_item` view, as `budget_line`
+  returns them only to a request whose `X-Client-Info` contains
+  `temporary-lines`. "Change from a date" (`change_budget_line_from`) retires it
   and starts a replacement carrying its rules, with every field set anew
   (funding account, goal, allowance and link included). See
   [`docs/budget-and-savings.md`](docs/budget-and-savings.md#item-lifespan).
@@ -1172,7 +1176,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   `target_amount_cents` and no date; "Add to budget" seeds a `budget_line` with
   the name and amount, group defaulting to Discretionary and the frequency left
   for the household (a wishlist amount is a lump sum). Household-wide RLS, exactly
-  as `savings_goal` / `budget_line` / `temporary_item`.
+  as `savings_goal` / `budget_line`.
 - Ingestion: members bank with Up. The account-balance slice is built and
   deployed — members connect an Up personal-access token (held in Vault), and
   `up-sync` polls every Up account (savers and spending alike) into `accounts`
@@ -1350,7 +1354,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   today's-data triggers per household with the pure `@nest/plan` / `@nest/tax`
   engines — the fortnightly buffer going negative
   (`summarise().afterSaving` < 0; the shortfall stated for the pay cycle), a dated goal's `projectGoal()` ETA past its
-  `target_date`, a `temporary_item` within 14 days of its target date,
+  `target_date`, a Temporary budget line within 14 days of its last active day,
   within 14 days of 30 June, a `gift_purchase` from the last 7 days that
   counts against no gift budget or discretionary buffer, and a `transactions`
   row that entered `external_category = 'gifts-and-charity'` in the last 7

@@ -62,7 +62,6 @@ const rows = {
   members: [],
   accounts: [],
   savingsGoals: [],
-  temporaryItems: [],
   breakdowns: [],
   superProfiles: [],
 }

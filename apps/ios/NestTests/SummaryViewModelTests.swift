@@ -142,7 +142,7 @@ private enum Fixtures {
         #expect(
             Set(server.paths) == [
                 "inflows", "tax_profile", "super_contribution", "help_debt", "deduction", "members",
-                "budget_line", "member_allowance", "temporary_item", "savings_goal",
+                "budget_line", "member_allowance", "savings_goal",
                 "accounts_with_balance", "notification_preference", "households",
             ])
     }

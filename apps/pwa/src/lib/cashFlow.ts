@@ -1,11 +1,9 @@
 import { toIncomeInput } from '@nest/household'
 import {
   amountIn,
-  amountsFromFortnightly,
   amountsOf,
   isActiveOn,
   isDrawnFromAllowance,
-  isTemporaryActive,
   periodAmountsFromAnnual,
   summariseAllowances,
   type AssignableAllowance,
@@ -17,7 +15,6 @@ import {
 import { annualGrossCents } from '@nest/tax'
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import type { Inflow } from '../hooks/useInflows'
-import type { TemporaryItem } from '../hooks/useTemporaryItems'
 import { toPlanDrawableLine } from './allowances'
 import type { DerivedAmountContext } from './breakdowns'
 import { applyBreakdownAmounts } from './derivedBudget'
@@ -40,7 +37,7 @@ export const GROUP_ORDER: { key: GroupKey; label: string }[] = [
   { key: 'investments', label: 'Investments' },
 ]
 
-/** One budget line (or active temporary item) with its amount in each period, for the drill-down. */
+/** One budget line with its amount in each period, for the drill-down. */
 export interface CashFlowLine extends PeriodAmounts {
   group: GroupKey
   name: string
@@ -114,17 +111,14 @@ export interface CashFlowGraph {
 }
 
 /**
- * Every period's figure of every budget line and active temporary item,
- * computed exactly as the reconciliation sums them, so each group's lines add up
+ * Every period's figure of every budget line, computed exactly as the reconciliation sums them, so each group's lines add up
  * to its `BudgetSummary` total. A line drawn from a member's allowance is left
  * out and the allowance appears in its place as a Discretionary line, for what it
  * costs the household — its amount, or the drawn total when that is larger.
  */
 export function cashFlowLines(
   budgetLines: BudgetLine[],
-  temporaryItems: TemporaryItem[],
   context: DerivedAmountContext,
-  now: Date,
   allowances: readonly AssignableAllowance[] = [],
 ): CashFlowLine[] {
   const lines = applyBreakdownAmounts(budgetLines, context)
@@ -148,18 +142,6 @@ export function cashFlowLines(
       name: allowances.find((allowance) => allowance.memberId === summary.memberId)!.name,
       ...summary.allowance,
     })),
-    ...temporaryItems
-      .filter((item) =>
-        isTemporaryActive(
-          { contributionCents: item.contribution_cents, targetDate: item.target_date },
-          now,
-        ),
-      )
-      .map((item) => ({
-        group: 'temporary' as const,
-        name: item.name,
-        ...amountsFromFortnightly(item.contribution_cents),
-      })),
   ]
 }
 

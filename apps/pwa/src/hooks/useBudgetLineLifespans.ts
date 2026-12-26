@@ -90,6 +90,7 @@ export function useBudgetLineLifespans(): UseBudgetLineLifespansResult {
             foreign_currency: input.foreign_currency,
             foreign_amount_cents: input.foreign_amount_cents ?? null,
           }),
+          ...(input.retired_on && { retired_on: input.retired_on }),
         },
       })
       if (error) {

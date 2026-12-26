@@ -14,6 +14,8 @@ import {
   amountIn,
   fortnightlyCents,
   type Frequency,
+  isBudgetLineActive,
+  lastActiveDay,
   localIsoDate,
   type PayCycle,
   payCyclePeriod,
@@ -25,7 +27,6 @@ import {
   type BudgetLineRow as BufferBudgetLineRow,
   type BudgetSummaryBundle,
   summariseHouseholdFromRows,
-  type TemporaryItemRow as BufferTemporaryItemRow,
 } from '@nest/household'
 import {
   addDeliverySummary,
@@ -52,7 +53,7 @@ export type {
   Trigger,
 } from '../_shared/notify.ts'
 
-/** A day either side of `targetDate` counts as "within 14 days". */
+/** How many days before a Temporary line's last day, or 30 June, a reminder is due. */
 export const EXPIRY_WINDOW_DAYS = 14
 
 /**
@@ -94,15 +95,11 @@ export interface SavingsGoalRow {
   managed_by: string | null
 }
 
-/** The `budget_line` columns the goal trigger reads, on top of what the buffer needs. */
+/** The `budget_line` columns the goal and ending-soon triggers read, on top of what the buffer needs. */
 export interface BudgetLineRow extends BufferBudgetLineRow {
-  goal_id: string | null
-}
-
-/** The `temporary_item` columns the expiry trigger reads, on top of what the buffer needs. */
-export interface TemporaryItemRow extends BufferTemporaryItemRow {
   id: string
   name: string
+  goal_id: string | null
 }
 
 /** The `gift_purchase` columns the unassigned-purchase and gift-candidate triggers read. */
@@ -155,7 +152,6 @@ export interface AccountBalanceRow {
 export interface HouseholdBundle extends BudgetSummaryBundle {
   budgetLines: readonly BudgetLineRow[]
   savingsGoals: readonly SavingsGoalRow[]
-  temporaryItems: readonly TemporaryItemRow[]
   accountBalances: readonly AccountBalanceRow[]
   giftPurchases: readonly GiftPurchaseRow[]
   transactions: readonly TransactionRow[]
@@ -313,15 +309,19 @@ export function evaluateHousehold(bundle: HouseholdBundle, now: Date): Firing[] 
     }
   }
 
-  for (const item of bundle.temporaryItems) {
-    const days = daysUntil(today, item.target_date)
-    if (days >= 0 && days <= EXPIRY_WINDOW_DAYS) {
+  for (const line of bundle.budgetLines) {
+    if (line.line_group !== 'temporary' || line.retired_on == null) continue
+    if (!isBudgetLineActive({ startsOn: line.starts_on, retiredOn: line.retired_on }, today)) {
+      continue
+    }
+    const endsOn = lastActiveDay(line.retired_on)
+    if (daysUntil(today, endsOn) <= EXPIRY_WINDOW_DAYS) {
       firings.push({
         trigger: 'temporary_item_expiring',
-        dedupeKey: item.id,
+        dedupeKey: line.id,
         payload: {
           title: 'A temporary budget item is ending soon',
-          body: `"${item.name}" is set to end on ${item.target_date}.`,
+          body: `"${line.name}" is set to end on ${endsOn}.`,
           url: '/budget',
         },
       })

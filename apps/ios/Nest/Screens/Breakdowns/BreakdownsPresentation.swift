@@ -86,6 +86,7 @@ struct BreakdownsPresentation: Sendable {
         case .needs: "Needs"
         case .wants: "Wants"
         case .discretionary: "Discretionary"
+        case .temporary: "Temporary"
         case .savings: "Savings"
         case .investments: "Investments"
         }
@@ -96,6 +97,7 @@ struct BreakdownsPresentation: Sendable {
         case .needs: .needs
         case .wants: .wants
         case .discretionary: .discretionary
+        case .temporary: .temporary
         case .savings: .savings
         case .investments: .investments
         }

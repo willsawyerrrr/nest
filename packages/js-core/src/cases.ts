@@ -105,7 +105,7 @@ const microdollarTradeCase: EstimateInput = {
 
 const NOW = '2026-12-01T00:00:00Z'
 
-/** A salary and rent money against two lines and a temporary item, on amounts that round per period. */
+/** A salary and rent money against two lines and a Temporary one, on amounts that round per period. */
 const cashFlowCase: CashFlowInput = {
   bundle: {
     inflows: [
@@ -140,9 +140,16 @@ const cashFlowCase: CashFlowInput = {
         frequency: 'weekly',
         interval_count: null,
       },
+      {
+        name: 'Trip',
+        line_group: 'temporary',
+        amount_cents: 33_33,
+        frequency: 'fortnightly',
+        interval_count: null,
+        retired_on: '2027-07-01',
+      },
     ],
     memberAllowances: [],
-    temporaryItems: [{ name: 'Trip', contribution_cents: 33_33, target_date: '2027-06-30' }],
     savingsGoals: [],
     savers: [],
     timeZone: 'Australia/Sydney',
@@ -275,13 +282,11 @@ const budgetOverviewCase = {
     },
     { group: 'savings', amountCents: 300_00, frequency: 'every_n_weeks', interval: 3 },
     { group: 'investments', amountCents: 1_200_00, frequency: 'annual' },
+    { group: 'temporary', amountCents: 80_00, frequency: 'monthly', retiredOn: '2027-04-01' },
+    { group: 'temporary', amountCents: 25_00, frequency: 'fortnightly', retiredOn: '2026-12-01' },
   ],
   allowances: [{ memberId: 'ada', amountCents: 200_00, frequency: 'fortnightly' }],
-  temporaryItems: [
-    { contributionCents: 80_00, targetDate: '2027-03-31' },
-    { contributionCents: 25_00, targetDate: '2026-01-31' },
-  ],
-  now: '2026-12-01T00:00:00Z',
+  today: '2026-12-01',
 }
 
 /** A salary with a confirmed payday, a later one, a one-off and a bonus: only the earliest salary payday anchors. */

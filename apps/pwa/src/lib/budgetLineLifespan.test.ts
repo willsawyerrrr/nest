@@ -48,6 +48,17 @@ describe('budget line lifespans', () => {
       ),
     ).toBe('Started 5 Jan 2026 · Stopped 10 Jan 2026')
     expect(lifespanNote(stopped, TODAY, fortnight)).toBeNull()
+    expect(
+      lifespanNote(
+        makeBudgetLine({
+          line_group: 'temporary',
+          starts_on: '2026-01-01',
+          retired_on: '2026-01-10',
+        }),
+        TODAY,
+        fortnight,
+      ),
+    ).toBe('Ended 9 Jan 2026')
   })
 
   it('names the start of a line not yet started only', () => {
@@ -76,8 +87,16 @@ describe('budget line lifespans', () => {
       makeBudgetLine({ id: 'later', name: 'Gym', starts_on: '2026-07-01' }),
       makeBudgetLine({ id: 'drawn', name: 'Coffee', allowance_member_id: 'm1' }),
       makeBudgetLine({ id: 'gone', name: 'Old', retired_on: '2026-07-01' }),
+      makeBudgetLine({
+        id: 'course',
+        name: 'Course',
+        line_group: 'temporary',
+        retired_on: '2026-06-02',
+      }),
+      makeBudgetLine({ id: 'ended', name: 'Ended', line_group: 'temporary', retired_on: TODAY }),
     ]
     expect(defaultCandidates(lines, 'x', TODAY)).toEqual([
+      { id: 'course', name: 'Course' },
       { id: 'y', name: 'Groceries' },
       { id: 'z', name: 'Utilities' },
     ])

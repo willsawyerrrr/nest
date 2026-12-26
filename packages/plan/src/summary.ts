@@ -12,13 +12,12 @@ import {
 import {
   addAmounts,
   amountsFromAnnual,
-  amountsFromFortnightly,
   amountsOf,
   subtractAmounts,
   ZERO_AMOUNTS,
   type Amounts,
 } from './amounts.ts'
-import type { BudgetGroup, BudgetLine, Money, NonTaxableInflow, TemporaryItem } from './index.ts'
+import type { BudgetGroup, BudgetLine, Money, NonTaxableInflow } from './index.ts'
 import { isBudgetLineActive } from './lifespan.ts'
 
 /** A group's totals plus its `portion`: its share of available fortnightly cash. */
@@ -37,7 +36,6 @@ export interface SummaryInput {
    * Absent ⇒ every line counts.
    */
   readonly today?: string
-  readonly temporaryItems: readonly TemporaryItem[]
   /**
    * Members' spending allowances. Each is the Discretionary outgoing for its
    * member, and budget lines drawn from it count against it rather than adding to
@@ -65,9 +63,8 @@ export interface SummaryInput {
 
 /**
  * The reconciled Summary. `available` is after-tax income plus non-taxable
- * inflows; `groups` carries all six groups (Temporary derived from active
- * temporary items only); `outgoings` is Needs + Wants + Discretionary +
- * Temporary; `savingsBlock` is Savings + Investments; `afterOutgoing` and
+ * inflows; `groups` carries all six groups; `outgoings` is Needs + Wants +
+ * Discretionary + Temporary; `savingsBlock` is Savings + Investments; `afterOutgoing` and
  * `afterSaving` are the running remainders, the latter being the buffer.
  * `allowances` reconciles each member's spending allowance against the lines
  * drawn from it; the Discretionary group holds the undrawn lines plus each
@@ -90,7 +87,7 @@ export interface BudgetSummary {
    */
   readonly oneOffCents: Money
   readonly available: Amounts
-  readonly groups: Readonly<Record<BudgetGroup | 'temporary', GroupSummary>>
+  readonly groups: Readonly<Record<BudgetGroup, GroupSummary>>
   readonly allowances: readonly AllowanceSummary[]
   readonly outgoings: Amounts
   readonly savingsBlock: Amounts
@@ -112,8 +109,7 @@ export interface EffectiveWindow {
 /**
  * Whether `now` falls within an effective window — at or after its `startsOn` and
  * at or before its `endsOn`, either side open when unset. The bounds are parsed
- * as UTC midnight, the same instant comparison the buffer uses to expire a
- * temporary item.
+ * as UTC midnight.
  */
 export function isActiveOn(window: EffectiveWindow, now: Date): boolean {
   const nowMs = now.getTime()
@@ -124,20 +120,10 @@ export function isActiveOn(window: EffectiveWindow, now: Date): boolean {
 }
 
 /**
- * Whether a temporary item is still an active fortnightly outflow at `now`:
- * active while `now` is at or before the instant of its `targetDate`, expired
- * (and excluded from the buffer) thereafter.
- */
-export function isTemporaryActive(item: TemporaryItem, now: Date): boolean {
-  return isActiveOn({ endsOn: item.targetDate }, now)
-}
-
-/**
  * Reconciles a household's plan into weekly, fortnightly, monthly and annual figures at `now`.
- * Each group total sums its lines' normalized amounts; the Temporary group sums
- * only active temporary items' contributions. A group's `portion`
- * is its fortnightly total over available fortnightly cash, guarded to 0 when no
- * cash is available. `now` is taken as a parameter for deterministic results.
+ * Each group total sums its lines' normalized amounts. A group's `portion` is its
+ * fortnightly total over available fortnightly cash, guarded to 0 when no cash is
+ * available. `now` is taken as a parameter for deterministic results.
  * One-off money passes straight through to `oneOffCents`, entering no total: it is
  * reported beside the plan rather than spent by it.
  *
@@ -159,6 +145,7 @@ export function summarise(input: SummaryInput, now: Date): BudgetSummary {
     needs: ZERO_AMOUNTS,
     wants: ZERO_AMOUNTS,
     discretionary: ZERO_AMOUNTS,
+    temporary: ZERO_AMOUNTS,
     savings: ZERO_AMOUNTS,
     investments: ZERO_AMOUNTS,
   }
@@ -182,12 +169,6 @@ export function summarise(input: SummaryInput, now: Date): BudgetSummary {
     )
   }
 
-  const temporaryFortnightly = input.temporaryItems.reduce(
-    (total, item) => total + (isTemporaryActive(item, now) ? item.contributionCents : 0),
-    0,
-  )
-  const temporary = amountsFromFortnightly(temporaryFortnightly)
-
   const portionOf = (amounts: Amounts): number =>
     available.fortnightlyCents === 0 ? 0 : amounts.fortnightlyCents / available.fortnightlyCents
   const withPortion = (amounts: Amounts): GroupSummary => ({
@@ -199,7 +180,7 @@ export function summarise(input: SummaryInput, now: Date): BudgetSummary {
     needs: withPortion(lineTotals.needs),
     wants: withPortion(lineTotals.wants),
     discretionary: withPortion(lineTotals.discretionary),
-    temporary: withPortion(temporary),
+    temporary: withPortion(lineTotals.temporary),
     savings: withPortion(lineTotals.savings),
     investments: withPortion(lineTotals.investments),
   }
@@ -208,7 +189,7 @@ export function summarise(input: SummaryInput, now: Date): BudgetSummary {
     lineTotals.needs,
     lineTotals.wants,
     lineTotals.discretionary,
-    temporary,
+    lineTotals.temporary,
   ].reduce(addAmounts, ZERO_AMOUNTS)
   const savingsBlock = addAmounts(lineTotals.savings, lineTotals.investments)
   const afterOutgoing = subtractAmounts(available, outgoings)

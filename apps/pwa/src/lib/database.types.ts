@@ -1260,6 +1260,13 @@ export type Database = {
             referencedColumns: ['budget_line_id', 'household_id']
           },
           {
+            foreignKeyName: 'household_default_budget_line_budget_line_id_household_id_fkey'
+            columns: ['budget_line_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'temporary_item'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
             foreignKeyName: 'household_default_budget_line_household_id_fkey'
             columns: ['household_id']
             isOneToOne: false
@@ -1544,6 +1551,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: 'item_spend_rules'
             referencedColumns: ['budget_line_id', 'household_id']
+          },
+          {
+            foreignKeyName: 'member_allowance_remainder_budget_line_fkey'
+            columns: ['remainder_budget_line_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'temporary_item'
+            referencedColumns: ['id', 'household_id']
           },
         ]
       }
@@ -2175,6 +2189,13 @@ export type Database = {
             referencedColumns: ['budget_line_id', 'household_id']
           },
           {
+            foreignKeyName: 'spend_rule_budget_line_id_household_id_fkey'
+            columns: ['budget_line_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'temporary_item'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
             foreignKeyName: 'spend_rule_household_id_fkey'
             columns: ['household_id']
             isOneToOne: false
@@ -2462,45 +2483,6 @@ export type Database = {
           },
         ]
       }
-      temporary_item: {
-        Row: {
-          contribution_cents: number
-          created_at: string
-          household_id: string
-          id: string
-          name: string
-          target_date: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          contribution_cents: number
-          created_at?: string
-          household_id: string
-          id?: string
-          name: string
-          target_date: string
-          updated_at?: string
-        }
-        Update: {
-          contribution_cents?: number
-          created_at?: string
-          household_id?: string
-          id?: string
-          name?: string
-          target_date?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: 'temporary_item_household_id_fkey'
-            columns: ['household_id']
-            isOneToOne: false
-            referencedRelation: 'households'
-            referencedColumns: ['id']
-          },
-        ]
-      }
       trade: {
         Row: {
           created_at: string
@@ -2664,6 +2646,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: 'item_spend_rules'
             referencedColumns: ['budget_line_id', 'household_id']
+          },
+          {
+            foreignKeyName: 'transaction_allocation_budget_line_id_household_id_fkey'
+            columns: ['budget_line_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'temporary_item'
+            referencedColumns: ['id', 'household_id']
           },
           {
             foreignKeyName: 'transaction_allocation_household_id_fkey'
@@ -3160,6 +3149,13 @@ export type Database = {
             referencedColumns: ['budget_line_id', 'household_id']
           },
           {
+            foreignKeyName: 'spend_rule_budget_line_id_household_id_fkey'
+            columns: ['budget_line_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'temporary_item'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
             foreignKeyName: 'spend_rule_household_id_fkey'
             columns: ['household_id']
             isOneToOne: false
@@ -3244,6 +3240,45 @@ export type Database = {
           },
         ]
       }
+      temporary_item: {
+        Row: {
+          contribution_cents: number | null
+          created_at: string | null
+          household_id: string | null
+          id: string | null
+          name: string | null
+          target_date: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          contribution_cents?: number | null
+          created_at?: string | null
+          household_id?: string | null
+          id?: string | null
+          name?: string | null
+          target_date?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          contribution_cents?: number | null
+          created_at?: string | null
+          household_id?: string | null
+          id?: string | null
+          name?: string | null
+          target_date?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'budget_line_household_id_fkey'
+            columns: ['household_id']
+            isOneToOne: false
+            referencedRelation: 'households'
+            referencedColumns: ['id']
+          },
+        ]
+      }
     }
     Functions: {
       actual_spend_by_target: {
@@ -3294,6 +3329,7 @@ export type Database = {
         Returns: Record<string, unknown>
       }
       budget_line_has_counted_spend: { Args: { p_budget_line_id: string }; Returns: boolean }
+      budget_line_has_ended: { Args: { p_budget_line_id: string }; Returns: boolean }
       budget_lines_with_counted_spend: { Args: Record<PropertyKey, never>; Returns: string[] }
       caller_household_today: { Args: Record<PropertyKey, never>; Returns: string }
       change_budget_line_from: {
@@ -3580,6 +3616,7 @@ export type Database = {
       }
       register_apns_device: { Args: { p_environment: string; p_token: string }; Returns: undefined }
       reorder_spend_rules: { Args: { p_rule_ids: string[] }; Returns: undefined }
+      request_reads_temporary_lines: { Args: Record<PropertyKey, never>; Returns: boolean }
       resend_api_key: { Args: Record<PropertyKey, never>; Returns: string }
       resolve_up_covers: { Args: { p_account_id: string }; Returns: undefined }
       retirable_budget_line: {
@@ -3827,7 +3864,7 @@ export type Database = {
     Enums: {
       account_type: 'transaction' | 'savings' | 'credit' | 'offset' | 'other' | 'home_loan'
       breakdown_kind: 'generic'
-      budget_group: 'needs' | 'wants' | 'discretionary' | 'savings' | 'investments'
+      budget_group: 'needs' | 'wants' | 'discretionary' | 'temporary' | 'savings' | 'investments'
       category_kind: 'income' | 'expense'
       deduction_basis: 'amount' | 'distance' | 'hours'
       deduction_category: 'work_expense' | 'donation' | 'tax_agent_fees'
@@ -3990,7 +4027,7 @@ export const Constants = {
     Enums: {
       account_type: ['transaction', 'savings', 'credit', 'offset', 'other', 'home_loan'],
       breakdown_kind: ['generic'],
-      budget_group: ['needs', 'wants', 'discretionary', 'savings', 'investments'],
+      budget_group: ['needs', 'wants', 'discretionary', 'temporary', 'savings', 'investments'],
       category_kind: ['income', 'expense'],
       deduction_basis: ['amount', 'distance', 'hours'],
       deduction_category: ['work_expense', 'donation', 'tax_agent_fees'],

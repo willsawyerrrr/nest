@@ -1,7 +1,7 @@
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { makeBudgetLine, makeMemberAllowance, makeTemporaryItem } from '../test/fixtures'
+import { makeBudgetLine, makeMemberAllowance } from '../test/fixtures'
 import { render, screen, waitFor, within } from '../test/render'
 import { BudgetScreen } from './BudgetScreen'
 
@@ -10,11 +10,20 @@ const TODAY = '2026-06-01'
 function renderScreen(overrides: Partial<Parameters<typeof BudgetScreen>[0]> = {}) {
   const props: Parameters<typeof BudgetScreen>[0] = {
     today: TODAY,
-    lines: [makeBudgetLine({ id: 'l1', line_group: 'needs', name: 'Rent' })],
+    lines: [
+      makeBudgetLine({ id: 'l1', line_group: 'needs', name: 'Rent' }),
+      makeBudgetLine({
+        id: 't1',
+        line_group: 'temporary',
+        name: 'Holiday',
+        amount_cents: 120_00,
+        frequency: 'fortnightly',
+        retired_on: '2026-08-04',
+      }),
+    ],
     goals: [],
     accounts: [],
     breakdowns: [],
-    temporaryItems: [makeTemporaryItem({ id: 't1', name: 'Holiday' })],
     members: [],
     allowances: [],
     currentMemberId: 'm1',
@@ -23,9 +32,6 @@ function renderScreen(overrides: Partial<Parameters<typeof BudgetScreen>[0]> = {
     onUpdateLine: vi.fn(),
     onUpdateDerivedLine: vi.fn(),
     onDeleteLine: vi.fn(),
-    onCreateItem: vi.fn(),
-    onUpdateItem: vi.fn(),
-    onDeleteItem: vi.fn(),
     ...overrides,
   }
   render(
@@ -37,7 +43,7 @@ function renderScreen(overrides: Partial<Parameters<typeof BudgetScreen>[0]> = {
 }
 
 describe('BudgetScreen', () => {
-  it('renders the budget-line list and the temporary-item list, without spend or rules', () => {
+  it('renders each group’s items, a Temporary one with its last day, without spend or rules', () => {
     renderScreen({
       members: [{ id: 'm1', name: 'Ada' }],
       allowances: [makeMemberAllowance()],
@@ -47,6 +53,7 @@ describe('BudgetScreen', () => {
     expect(screen.queryByRole('button', { name: /^Rules for/ })).toBeNull()
     expect(screen.getByText('Rent')).toBeInTheDocument()
     expect(screen.getByText('Holiday')).toBeInTheDocument()
+    expect(screen.getByText('Ends 3 Aug 2026')).toBeInTheDocument()
   })
 
   it('routes a budget-line delete through onDeleteLine', async () => {
@@ -96,18 +103,6 @@ describe('BudgetScreen', () => {
     const form = screen.getByText(/new budget item from your wishlist item/i).closest('div')!
     await user.click(within(form).getByRole('button', { name: /cancel/i }))
     expect(onPromoteConsumed).toHaveBeenCalledOnce()
-  })
-
-  it('routes a temporary-item delete through onDeleteItem', async () => {
-    const user = userEvent.setup()
-    const onDeleteItem = vi.fn()
-    renderScreen({ onDeleteItem })
-
-    const card = screen.getByText('Holiday').closest('.mantine-Card-root') as HTMLElement
-    await user.click(within(card).getByRole('button', { name: /delete/i }))
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^delete$/i }))
-
-    await waitFor(() => expect(onDeleteItem).toHaveBeenCalledWith('t1'))
   })
 
   it('lists each member’s allowance and offers it on a new Discretionary item', async () => {
@@ -175,14 +170,11 @@ describe('BudgetScreen', () => {
     expect(await screen.findByRole('option', { name: 'Ada’s allowance' })).toBeInTheDocument()
   })
 
-  it('shows lines, subtotals, allowances and temporary items in the period picked', async () => {
+  it('shows lines, subtotals and allowances in the period picked', async () => {
     const user = userEvent.setup()
     renderScreen({
       members: [{ id: 'm1', name: 'Ada' }],
       allowances: [makeMemberAllowance()],
-      temporaryItems: [
-        makeTemporaryItem({ contribution_cents: 120_00, target_date: '2999-01-01' }),
-      ],
     })
     await user.click(screen.getByRole('radio', { name: 'Month' }))
     expect(screen.getByLabelText('Needs monthly subtotal')).toHaveTextContent('$1,083.33 / mo')
@@ -191,6 +183,5 @@ describe('BudgetScreen', () => {
     )
     expect(screen.getByText('Drawn $0.00 / mo')).toBeInTheDocument()
     expect(screen.getByLabelText('Temporary monthly subtotal')).toHaveTextContent('$260.00 / mo')
-    expect(screen.getByLabelText('$260.00 a month')).toBeInTheDocument()
   })
 })

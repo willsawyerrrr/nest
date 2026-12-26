@@ -164,7 +164,22 @@ describe('listBudgetLines lifespans', () => {
     expect(all.lines.find((l) => l.id === 'old')).toMatchObject({
       status: 'retired',
       retired_on: '2026-09-01',
+      ends_on: null,
       has_counted_spend: true,
+    })
+  })
+
+  it("states a temporary line's last active day", async () => {
+    const { ctx } = fakeContext({
+      tables: {
+        budget_line: [
+          line({ line_group: 'temporary', starts_on: '2026-01-01', retired_on: '2027-01-01' }),
+        ],
+      },
+    })
+    expect((await listBudgetLines(ctx, {})).lines[0]).toMatchObject({
+      status: 'active',
+      ends_on: '2026-12-31',
     })
   })
 })
@@ -349,7 +364,6 @@ describe('getFortnightlyBuffer', () => {
         members: rows.members,
         budgetLines: rows.budget_line,
         memberAllowances: [],
-        temporaryItems: [],
         savingsGoals: rows.savings_goal,
         savers: [{ id: 's1', owner_member_id: 'm1', balance_cents: 10_000_00 }],
         timeZone: 'Australia/Sydney',

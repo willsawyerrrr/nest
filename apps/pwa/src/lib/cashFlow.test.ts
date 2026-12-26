@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
-  amountsFromFortnightly,
+  amountsOf,
   periodAmountsFromAnnual,
   type BudgetSummary,
   type GroupSummary,
 } from '@nest/plan'
 import type { BudgetLine } from '../hooks/useBudgetLines'
-import type { TemporaryItem } from '../hooks/useTemporaryItems'
 import { makeInflow, makeOneOffInflow } from '../test/fixtures'
 import {
   cashFlowGraph,
@@ -19,10 +18,10 @@ import {
 } from './cashFlow'
 
 const group = (fortnightlyCents: number): GroupSummary => ({
-  ...amountsFromFortnightly(fortnightlyCents),
+  ...amountsOf(fortnightlyCents, 'fortnightly'),
   portion: 0,
 })
-const amounts = amountsFromFortnightly
+const amounts = (fortnightlyCents: number) => amountsOf(fortnightlyCents, 'fortnightly')
 
 const summary: BudgetSummary = {
   oneOffCents: 0,
@@ -142,10 +141,10 @@ describe('cashFlowGraph', () => {
 
   it('drills a group down to its lines, with Other for the unnamed remainder', () => {
     const lines: CashFlowLine[] = [
-      { group: 'needs', name: 'Rent', ...amountsFromFortnightly(150_000) },
-      { group: 'needs', name: 'Power', ...amountsFromFortnightly(30_000) },
-      { group: 'wants', name: 'Zero', ...amountsFromFortnightly(0) },
-      { group: 'savings', name: 'Holiday', ...amountsFromFortnightly(75_000) },
+      { group: 'needs', name: 'Rent', ...amountsOf(150_000, 'fortnightly') },
+      { group: 'needs', name: 'Power', ...amountsOf(30_000, 'fortnightly') },
+      { group: 'wants', name: 'Zero', ...amountsOf(0, 'fortnightly') },
+      { group: 'savings', name: 'Holiday', ...amountsOf(75_000, 'fortnightly') },
     ]
     const graph = cashFlowGraph(summary, 'take-home', lines)
     expect(flow(graph, 'Needs', 'Rent')).toBe(150_000)
@@ -162,9 +161,13 @@ describe('cashFlowGraph', () => {
       id: 'pay',
       name: 'Pay',
       taxable: true,
-      ...amountsFromFortnightly(700_000),
+      ...amountsOf(700_000, 'fortnightly'),
     }
-    const line: CashFlowLine = { group: 'needs', name: 'Rent', ...amountsFromFortnightly(150_000) }
+    const line: CashFlowLine = {
+      group: 'needs',
+      name: 'Rent',
+      ...amountsOf(150_000, 'fortnightly'),
+    }
     const graph = cashFlowGraph(summary, 'gross', [line], [source], 'monthly')
     expect(flow(graph, 'Available', 'Needs')).toBe(433_333)
     expect(flow(graph, 'Needs', 'Rent')).toBe(325_000)
@@ -176,7 +179,7 @@ describe('cashFlowGraph', () => {
 
   it('never produces a link to a missing node', () => {
     const graph = cashFlowGraph(summary, 'gross', [
-      { group: 'needs', name: 'Rent', ...amountsFromFortnightly(1) },
+      { group: 'needs', name: 'Rent', ...amountsOf(1, 'fortnightly') },
     ])
     for (const l of graph.links) {
       expect(graph.nodes[l.source]).toBeDefined()
@@ -216,26 +219,24 @@ describe('cashFlowLines', () => {
     created_at: '',
     updated_at: '',
   }
-  const item = (name: string, targetDate: string): TemporaryItem => ({
-    id: name,
-    household_id: 'h',
-    name,
-    contribution_cents: 5_000,
-    target_date: targetDate,
-    created_at: '',
-    updated_at: '',
-  })
-
-  it('lists budget lines and active temporary items, dropping ended ones', () => {
+  it('lists budget lines, Temporary ones among them', () => {
     const lines = cashFlowLines(
-      [budgetLine],
-      [item('Trip', '2030-01-01'), item('Done', '2020-01-01')],
+      [
+        budgetLine,
+        {
+          ...budgetLine,
+          line_group: 'temporary',
+          name: 'Trip',
+          amount_cents: 2_500,
+          frequency: 'weekly',
+          retired_on: '2030-01-02',
+        },
+      ],
       { genericTotalsByBreakdownId: new Map(), giftTotalsByMember: new Map() },
-      new Date('2026-06-01'),
     )
     expect(lines).toEqual([
-      { group: 'wants', name: 'Coffee', ...amountsFromFortnightly(1_000) },
-      { group: 'temporary', name: 'Trip', ...amountsFromFortnightly(5_000) },
+      { group: 'wants', name: 'Coffee', ...amountsOf(1_000, 'fortnightly') },
+      { group: 'temporary', name: 'Trip', ...amountsOf(5_000, 'fortnightly') },
     ])
   })
 
@@ -246,14 +247,12 @@ describe('cashFlowLines', () => {
         { ...budgetLine, line_group: 'discretionary', name: 'Coffee', allowance_member_id: 'ada' },
         { ...budgetLine, id: 'l3', line_group: 'discretionary', name: 'Books' },
       ],
-      [],
       { genericTotalsByBreakdownId: new Map(), giftTotalsByMember: new Map() },
-      new Date('2026-06-01'),
       [{ memberId: 'ada', amountCents: 50_00, frequency: 'fortnightly', name: 'Ada’s allowance' }],
     )
     expect(lines).toEqual([
-      { group: 'discretionary', name: 'Books', ...amountsFromFortnightly(1_000) },
-      { group: 'discretionary', name: 'Ada’s allowance', ...amountsFromFortnightly(50_00) },
+      { group: 'discretionary', name: 'Books', ...amountsOf(1_000, 'fortnightly') },
+      { group: 'discretionary', name: 'Ada’s allowance', ...amountsOf(50_00, 'fortnightly') },
     ])
   })
 })
@@ -313,7 +312,7 @@ describe('cashFlowGraph with inflow sources', () => {
     id,
     name: id,
     taxable,
-    ...amountsFromFortnightly(fortnightlyCents),
+    ...amountsOf(fortnightlyCents, 'fortnightly'),
   })
   // Gross 700_000 = 500_000 available + 150_000 tax + 50_000 sacrifice.
   const sources = [src('A', true, 300_000), src('B', true, 100_000), src('Rent', false, 50_000)]

@@ -131,16 +131,6 @@ extension BudgetSummary.Amounts {
     func cents(in period: PlanPeriod) -> Int64 {
         period.pick(weekly: weeklyCents, fortnightly: fortnightlyCents, monthly: monthlyCents)
     }
-
-    /// An amount stored per fortnight, in every period.
-    init(perFortnight cents: Int64) {
-        func share(_ period: PlanPeriod) -> Int64 {
-            Int64((Double(cents * 26) / Double(period.perYear)).rounded())
-        }
-        self.init(
-            weeklyCents: share(.weekly), fortnightlyCents: cents, monthlyCents: share(.monthly),
-            annualCents: cents * 26)
-    }
 }
 
 extension BudgetSummary.Group {
@@ -158,6 +148,7 @@ extension BudgetOverview.GroupAmounts {
         case .needs: needs
         case .wants: wants
         case .discretionary: discretionary
+        case .temporary: temporary
         case .savings: savings
         case .investments: investments
         }

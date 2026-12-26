@@ -45,13 +45,15 @@ import Testing
             rows: fixture.rows, overview: overview, currentMemberID: "m1", now: now)
         let presentation = BudgetPresentation(content: content)
 
-        #expect(presentation.groups.map(\.subtotalCents) == [110_769, 5_000, 48_692, 30_000, 23_077])
+        #expect(presentation.groups.map(\.subtotalCents) == [110_769, 5_000, 48_692, 80_00, 30_000, 23_077])
         // Coffee is drawn from Ada's allowance, so it is on her Allowance screen.
         #expect(presentation.groups[2].lines.map(\.name) == ["Gym"])
         #expect(presentation.drawnLines.map(\.name) == ["Coffee"])
         #expect(presentation.ownAllowance?.drawnCents == 40_00)
         #expect(presentation.ownAllowance?.remainingCents == 110_00)
         #expect(presentation.allowances.last?.drawnCents == nil)
-        #expect(presentation.temporaryItems.map(\.isActive) == [true, false])
+        // Old ended on 31 January, so only Course is listed, with its last day.
+        #expect(presentation.groups[3].lines.map(\.name) == ["Course"])
+        #expect(presentation.groups[3].lines.map(\.endsOn) == ["2027-03-31"])
     }
 }

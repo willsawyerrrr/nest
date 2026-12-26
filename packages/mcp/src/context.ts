@@ -16,6 +16,12 @@ export interface NestContext {
   randomUUID: () => string
 }
 
+/**
+ * Sent with every request: `temporary-lines` has `budget_line` reads include the
+ * Temporary group.
+ */
+export const CLIENT_HEADERS = { 'X-Client-Info': 'nest-mcp temporary-lines' }
+
 export interface MemberRef {
   id: string
   name: string

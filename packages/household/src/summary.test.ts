@@ -45,7 +45,6 @@ function bundle(overrides: Partial<BudgetSummaryBundle> = {}): BudgetSummaryBund
     members: [{ id: 'm1', date_of_birth: null }],
     budgetLines: [],
     memberAllowances: [],
-    temporaryItems: [],
     savingsGoals: [],
     savers: [],
     timeZone: 'Australia/Sydney',
@@ -69,7 +68,6 @@ const summaryInputArgs = {
   inflows: [] as InflowRow[],
   budgetLines: [] as BudgetLineRow[],
   memberAllowances: [],
-  temporaryItems: [],
 }
 
 describe('toSummaryInput', () => {
@@ -213,16 +211,6 @@ describe('toSummaryInput', () => {
     ])
   })
 
-  it('maps temporary items to their contribution and target date', () => {
-    const result = toSummaryInput({
-      ...summaryInputArgs,
-      temporaryItems: [{ contribution_cents: 25_00, target_date: '2031-06-30' }],
-    })
-    expect(result.temporaryItems).toEqual([{ contributionCents: 25_00, targetDate: '2031-06-30' }])
-  })
-})
-
-describe('summariseHouseholdFromRows', () => {
   it('divides an always-on salary evenly, fortnightly matching annual', () => {
     const summary = summariseHouseholdFromRows(bundle(), NOW)
     const estimate = estimateHouseholdTaxFromRows(

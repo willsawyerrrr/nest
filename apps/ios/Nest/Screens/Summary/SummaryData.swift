@@ -26,7 +26,6 @@ struct SummaryRows: Codable, Sendable, Equatable {
     var members: [Member] = []
     var budgetLines: [BudgetLine] = []
     var memberAllowances: [MemberAllowance] = []
-    var temporaryItems: [TemporaryItem] = []
     var savingsGoals: [SavingsGoal] = []
     var savers: [AccountWithBalance] = []
     /// The household row, whose timezone decides which budget lines apply today;
@@ -47,7 +46,6 @@ struct SummaryRows: Codable, Sendable, Equatable {
             .table(Member.self) { $0.members = $1 },
             .table(BudgetLine.self) { $0.budgetLines = $1 },
             .table(MemberAllowance.self) { $0.memberAllowances = $1 },
-            .table(TemporaryItem.self) { $0.temporaryItems = $1 },
             .table(SavingsGoal.self) { $0.savingsGoals = $1 },
             .table(
                 AccountWithBalance.self,
@@ -69,7 +67,7 @@ struct SummaryRows: Codable, Sendable, Equatable {
                 helpDebts: helpDebts, deductions: deductions, members: members,
                 budgetLines: budgetLines,
                 memberAllowances: MemberAllowance.budgeted(memberAllowances, members: members),
-                temporaryItems: temporaryItems, savingsGoals: savingsGoals,
+                savingsGoals: savingsGoals,
                 savers: savers.compactMap(SaverInput.init),
                 timeZone: timeZone.identifier),
             now: Self.iso(now))
@@ -111,7 +109,6 @@ struct SummaryBundle: Encodable, Sendable {
     let members: [Member]
     let budgetLines: [BudgetLine]
     let memberAllowances: [MemberAllowance]
-    let temporaryItems: [TemporaryItem]
     let savingsGoals: [SavingsGoal]
     let savers: [SaverInput]
     /// The timezone whose local day decides which budget lines count.

@@ -71,7 +71,6 @@ import Testing
         check(TaxProfile.self)
         check(SuperContribution.self)
         check(HelpDebt.self)
-        check(TemporaryItem.self)
         check(MemberAllowance.self)
         check(AccountWithBalance.self)
         check(AccountBalance.self)

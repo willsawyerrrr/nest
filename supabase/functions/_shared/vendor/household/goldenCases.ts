@@ -512,7 +512,6 @@ function bundle(overrides: Partial<BudgetSummaryBundle> = {}): BudgetSummaryBund
     members: [{ id: 'm1', date_of_birth: null }],
     budgetLines: [],
     memberAllowances: [],
-    temporaryItems: [],
     savingsGoals: [],
     savers: [],
     timeZone: 'Australia/Sydney',

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { isBudgetLineActive, isBudgetLineRetired, localIsoDate } from './index.ts'
+import {
+  isBudgetLineActive,
+  isBudgetLineRetired,
+  lastActiveDay,
+  localIsoDate,
+  retiredOnAfter,
+} from './index.ts'
 
 describe('isBudgetLineActive', () => {
   it('is active from its start day up to, not including, its retirement day', () => {
@@ -40,5 +46,14 @@ describe('localIsoDate', () => {
     const lateNight = new Date('2026-11-30T13:30:00Z')
     expect(localIsoDate(lateNight, 'Australia/Brisbane')).toBe('2026-11-30')
     expect(localIsoDate(lateNight, 'Australia/Sydney')).toBe('2026-12-01')
+  })
+})
+
+describe('lastActiveDay and retiredOnAfter', () => {
+  it('step one day either way, across months, years and leap days', () => {
+    expect(retiredOnAfter('2026-12-31')).toBe('2027-01-01')
+    expect(lastActiveDay('2027-01-01')).toBe('2026-12-31')
+    expect(retiredOnAfter('2028-02-28')).toBe('2028-02-29')
+    expect(lastActiveDay('2026-10-05')).toBe('2026-10-04')
   })
 })

@@ -100,6 +100,17 @@ const lineCases = [
     line: line('free', { line_group: 'wants', amount_cents: 0 }),
     allowances: [],
   },
+  {
+    name: 'a quarterly temporary line with a funding account',
+    line: line('course', {
+      line_group: 'temporary',
+      amount_cents: 450_00,
+      frequency: 'quarterly',
+      destination_account_id: 'a1',
+      retired_on: '2027-04-01',
+    }),
+    allowances: [],
+  },
 ]
 
 const allowance = (overrides: Parameters<typeof makeMemberAllowance>[0]) =>

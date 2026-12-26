@@ -38,6 +38,7 @@ enum BudgetGroup: String, Codable, CaseIterable, Sendable {
     case needs
     case wants
     case discretionary
+    case temporary
     case savings
     case investments
 }
@@ -300,6 +301,12 @@ extension BudgetLine {
 
     /// Whether the line has retired by the local day `today`.
     func isRetired(on today: String) -> Bool { retiredOn.map { $0 <= today } ?? false }
+
+    /// Whether the line can still be stopped or changed from a date: open-ended,
+    /// or a Temporary one yet to end.
+    func isOpen(on today: String) -> Bool {
+        retiredOn == nil || (lineGroup == .temporary && !isRetired(on: today))
+    }
 
     /// Whether the line starts after the local day `today`.
     func isUpcoming(on today: String) -> Bool { startsOn.map { $0 > today } ?? false }
@@ -708,29 +715,6 @@ struct HelpDebt: NestRow {
         case householdId = "household_id"
         case id
         case memberId = "member_id"
-        case updatedAt = "updated_at"
-    }
-}
-
-/// Row of `temporary_item`.
-struct TemporaryItem: NestRow {
-    static let table = "temporary_item"
-
-    let contributionCents: Int
-    let createdAt: String
-    let householdId: String
-    let id: String
-    let name: String
-    let targetDate: String
-    let updatedAt: String
-
-    enum CodingKeys: String, CodingKey, CaseIterable {
-        case contributionCents = "contribution_cents"
-        case createdAt = "created_at"
-        case householdId = "household_id"
-        case id
-        case name
-        case targetDate = "target_date"
         case updatedAt = "updated_at"
     }
 }

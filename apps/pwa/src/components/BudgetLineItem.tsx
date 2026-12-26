@@ -10,7 +10,7 @@ import { amountIn, amountsOf } from '@nest/plan'
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import { useIsWide } from '../hooks/useIsWide'
 import { useViewPeriod } from '../hooks/useViewPeriod'
-import { startsLabel } from '../lib/budgetLineLifespan'
+import { endsLabel, startsLabel } from '../lib/budgetLineLifespan'
 import type { LineRoute } from '../lib/budgetLineRoute'
 import { foreignPriceLabel } from '../lib/foreignPrice'
 import { formatFrequency } from '../lib/frequency'
@@ -142,6 +142,15 @@ function StartsBadge({ startsOn }: { startsOn?: string | undefined }) {
   ) : null
 }
 
+/** A badge naming a Temporary line's last active day. */
+function EndsBadge({ retiredOn }: { retiredOn?: string | undefined }) {
+  return retiredOn ? (
+    <Badge size="xs" variant="light" color="orange">
+      {endsLabel(retiredOn)}
+    </Badge>
+  ) : null
+}
+
 /** A subtle badge naming where a line routes: its linked goal or its funding account. */
 function RouteBadge({ route }: { route: LineRoute }) {
   return (
@@ -177,6 +186,7 @@ function BudgetLineRow({
   onDelete,
   onRetire,
   startsOn,
+  retiredOn,
   onRules,
 }: {
   line: DisplayedBudgetLine
@@ -187,6 +197,8 @@ function BudgetLineRow({
   onRetire?: (() => void) | undefined
   /** The day a line not yet started starts; listed but not yet in the plan. */
   startsOn?: string | undefined
+  /** The day a Temporary line leaves the plan. */
+  retiredOn?: string | undefined
   onRules?: (() => void) | undefined
 }) {
   const period = useViewPeriod()
@@ -199,6 +211,7 @@ function BudgetLineRow({
         </Text>
         <ManagementLink line={line} />
         <StartsBadge startsOn={startsOn} />
+        <EndsBadge retiredOn={retiredOn} />
         {route && <RouteBadge route={route} />}
         <ForeignPrice line={line} />
       </Group>
@@ -253,6 +266,7 @@ function BudgetLineCard({
   onDelete,
   onRetire,
   startsOn,
+  retiredOn,
   onRules,
 }: {
   line: DisplayedBudgetLine
@@ -263,6 +277,8 @@ function BudgetLineCard({
   onRetire?: (() => void) | undefined
   /** The day a line not yet started starts; listed but not yet in the plan. */
   startsOn?: string | undefined
+  /** The day a Temporary line leaves the plan. */
+  retiredOn?: string | undefined
   onRules?: (() => void) | undefined
 }) {
   const period = useViewPeriod()
@@ -285,6 +301,7 @@ function BudgetLineCard({
             </Badge>
             <ForeignPrice line={line} />
             <StartsBadge startsOn={startsOn} />
+            <EndsBadge retiredOn={retiredOn} />
           </Group>
         </Stack>
         <Group gap="xxs" wrap="nowrap" style={{ flexShrink: 0 }}>
@@ -311,8 +328,8 @@ function BudgetLineCard({
 /**
  * A single budget line, rendered as a dense table-like row from the `sm`
  * breakpoint up and as a compact bordered card below it, with its actual spend
- * beneath when given. A line not yet started carries a "Starts <date>" badge; a
- * manual line spending has counted toward offers Stop budgeting in place of
+ * beneath when given. A line not yet started carries a "Starts <date>" badge, a
+ * Temporary line an "Ends <date>" one; a manual line spending has counted toward offers Stop budgeting in place of
  * delete.
  */
 export function BudgetLineItem({
@@ -327,6 +344,8 @@ export function BudgetLineItem({
   onRetire?: (() => void) | undefined
   /** The day a line not yet started starts; listed but not yet in the plan. */
   startsOn?: string | undefined
+  /** The day a Temporary line leaves the plan. */
+  retiredOn?: string | undefined
   /** Opens the line's spend rules; omitted shows no rules control. */
   onRules?: (() => void) | undefined
   spend?: ItemSpend | null | undefined

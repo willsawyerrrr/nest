@@ -109,7 +109,6 @@ describe('summarise with allowances', () => {
     afterTaxIncomeAnnualCents: 130_000_00,
     nonTaxableInflows: [],
     budgetLines: [{ group: 'discretionary', amountCents: 50_00, frequency: 'fortnightly' }],
-    temporaryItems: [],
   }
 
   it('counts the allowance as Discretionary, with drawn lines inside it', () => {

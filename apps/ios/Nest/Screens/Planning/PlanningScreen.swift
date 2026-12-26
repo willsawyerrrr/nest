@@ -132,7 +132,7 @@ struct PlanningContentView: View {
     }
 
     private var editCard: some View {
-        let rows = PlanningPresentation.editable(content.proposed)
+        let rows = PlanningPresentation.editable(content.proposed, on: content.today)
         return NestCard {
             VStack(alignment: .leading, spacing: NestSpacing.xs) {
                 Text("Try a change").font(NestFont.heading).foregroundStyle(NestColor.text)

@@ -179,12 +179,6 @@ export interface MemberAllowanceRow {
   interval_count: number | null
 }
 
-/** A `temporary_item` row: a fortnightly contribution running through a target date. */
-export interface TemporaryItemRow {
-  contribution_cents: number
-  target_date: string
-}
-
 /** The rows a household tax estimate is built from. */
 export interface TaxEstimateRows {
   inflows: readonly InflowRow[]
@@ -207,7 +201,6 @@ export interface BudgetSummaryBundle extends TaxEstimateRows {
   timeZone: string
   /** Members' spending allowances — each the Discretionary outgoing for its member, with drawn lines counting against it. */
   memberAllowances: readonly MemberAllowanceRow[]
-  temporaryItems: readonly TemporaryItemRow[]
   /** Savings goals — a goal modelling an interest rate feeds projected interest into the estimate. */
   savingsGoals: readonly InterestGoalRow[]
   /** Synced Up savers (`source = 'up'`, `type = 'savings'`) — resolves a goal's linked-saver balance. */

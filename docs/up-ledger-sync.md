@@ -637,8 +637,8 @@ the buffer moves with spend.
   against the absolute amount, so a refund matches its purchase's rule); the Up
   message, Up note, or the household's note contains a pattern. Up exposes no
   counterparty BSB or account number, so a bank payment matches on payee name.
-- **Items catch their own spending.** Every manual Needs, Wants and
-  Discretionary item (not derived from a breakdown or the gift tables) has an
+- **Items catch their own spending.** Every manual Needs, Wants, Discretionary
+  and Temporary item (not derived from a breakdown or the gift tables) has an
   implicit rule from its details: the payee contains the item's name, ignoring
   case; the absolute amount is within 10% of the item's per-occurrence amount,
   both bounds inclusive; and, when the item has a funding account, the spend is

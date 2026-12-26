@@ -28,7 +28,7 @@ describe('isPlanningTable', () => {
     expect(isPlanningTable('inflows')).toBe(true)
     expect(isPlanningTable('budget_line')).toBe(true)
     expect(isPlanningTable('savings_goal')).toBe(true)
-    expect(isPlanningTable('temporary_item')).toBe(false)
+    expect(isPlanningTable('wishlist_item')).toBe(false)
   })
 })
 

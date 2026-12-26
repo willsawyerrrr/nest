@@ -44,7 +44,6 @@ function fakeBundle(overrides: Partial<BudgetSummaryBundle> = {}): BudgetSummary
       interval_count: null,
     }],
     memberAllowances: [],
-    temporaryItems: [],
     savingsGoals: [],
     savers: [],
     timeZone: 'Australia/Sydney',

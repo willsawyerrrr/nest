@@ -25,7 +25,6 @@ interface SummaryRows {
   members: Tables<'members'>[]
   budgetLines: Tables<'budget_line'>[]
   memberAllowances: Tables<'member_allowance'>[]
-  temporaryItems: Tables<'temporary_item'>[]
   savingsGoals: Tables<'savings_goal'>[]
   savers: Tables<'accounts_with_balance'>[]
 }
@@ -123,7 +122,6 @@ const summarise = (
           owner_member_id: account.owner_member_id,
         })),
         derivedAmounts: derivedAmountContext([breakdown], breakdownItems, [], [], null),
-        temporaryItems: rows.temporaryItems,
         now: new Date(now),
       }),
     ),

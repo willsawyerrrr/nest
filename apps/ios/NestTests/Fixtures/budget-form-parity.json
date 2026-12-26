@@ -365,6 +365,50 @@
           "management_url": null
         }
       }
+    },
+    {
+      "name": "a quarterly temporary line with a funding account",
+      "line": {
+        "id": "course",
+        "starts_on": "2026-01-01",
+        "retired_on": "2027-04-01",
+        "household_id": "h1",
+        "line_group": "temporary",
+        "name": "Line",
+        "amount_cents": 45000,
+        "frequency": "quarterly",
+        "interval_count": null,
+        "goal_id": null,
+        "destination_account_id": "a1",
+        "breakdown_id": null,
+        "gift_recipient_member_id": null,
+        "is_gift_line": false,
+        "management_url": null,
+        "foreign_currency": null,
+        "foreign_amount_cents": null,
+        "allowance_member_id": null,
+        "created_at": "2026-01-01T00:00:00Z",
+        "updated_at": "2026-01-01T00:00:00Z"
+      },
+      "allowances": [],
+      "expected": {
+        "canSubmit": true,
+        "input": {
+          "line_group": "temporary",
+          "name": "Line",
+          "amount_cents": 45000,
+          "frequency": "quarterly",
+          "interval_count": null,
+          "goal_id": null,
+          "breakdown_id": null,
+          "destination_account_id": "a1",
+          "allowance_member_id": null,
+          "gift_recipient_member_id": null,
+          "is_gift_line": false,
+          "management_url": null,
+          "retired_on": "2027-04-01"
+        }
+      }
     }
   ],
   "allowances": [

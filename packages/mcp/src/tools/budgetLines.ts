@@ -1,11 +1,18 @@
 import { z } from 'zod'
-import type { Frequency } from '@nest/plan'
+import { retiredOnAfter, type Frequency } from '@nest/plan'
 import { householdToday, resolveMember, selectAll, type NestContext } from '../context.ts'
 import { fixedError, ToolError, writeError } from '../errors.ts'
 import { requireAccount, requireAllowances } from './shared.ts'
 import { centsSchema, isoDateSchema } from './write.ts'
 
-export const BUDGET_GROUPS = ['needs', 'wants', 'discretionary', 'savings', 'investments'] as const
+export const BUDGET_GROUPS = [
+  'needs',
+  'wants',
+  'discretionary',
+  'temporary',
+  'savings',
+  'investments',
+] as const
 
 export const FREQUENCIES = [
   'weekly',
@@ -60,6 +67,7 @@ export const addBudgetLineInput = z.object({
   destination_account_id: z.uuid().optional(),
   allowance_member: z.string().trim().min(1).optional(),
   starts_on: isoDateSchema.optional(),
+  ends_on: isoDateSchema.optional(),
 })
 
 export const updateBudgetLineInput = z.object({
@@ -76,6 +84,7 @@ export const updateBudgetLineInput = z.object({
   destination_account_id: z.uuid().nullable().optional(),
   allowance_member: z.string().trim().min(1).nullable().optional(),
   starts_on: isoDateSchema.optional(),
+  ends_on: isoDateSchema.optional(),
   change_from: isoDateSchema.optional(),
 })
 
@@ -139,6 +148,29 @@ const BOTH_PRICES = new ToolError(
 type Group = (typeof BUDGET_GROUPS)[number]
 
 const linksGoal = (group: Group) => group === 'savings' || group === 'investments'
+
+/**
+ * The `retired_on` a line in `group` is written with: the day after `endsOn`, its
+ * last active day, or `current` when none is given. Only a Temporary line has
+ * one, and it always does; any other group's is left out of the write.
+ */
+function endFor(
+  group: Group,
+  endsOn: string | undefined,
+  current?: string | null,
+): { retired_on?: string } {
+  if (group !== 'temporary') {
+    if (endsOn !== undefined) {
+      throw new ToolError('invalid_details', 'Only temporary lines have an ends_on.')
+    }
+    return {}
+  }
+  const retiredOn = endsOn === undefined ? current : retiredOnAfter(endsOn)
+  if (!retiredOn) {
+    throw new ToolError('invalid_details', 'A temporary line needs an ends_on.')
+  }
+  return { retired_on: retiredOn }
+}
 
 interface Links {
   goal_id: string | null
@@ -236,6 +268,7 @@ export async function addBudgetLine(ctx: NestContext, input: z.infer<typeof addB
   const intervalCount = intervalFor(input.frequency, input.interval_count)
   const managementUrl =
     input.management_url === undefined ? null : normaliseManagementUrl(input.management_url)
+  const end = endFor(input.group, input.ends_on)
   const links = await resolveLinks(
     ctx,
     input.group,
@@ -253,6 +286,7 @@ export async function addBudgetLine(ctx: NestContext, input: z.infer<typeof addB
       interval_count: intervalCount,
       management_url: managementUrl,
       ...links,
+      ...end,
       ...(input.starts_on !== undefined && { starts_on: input.starts_on }),
     })
     .select('id, starts_on, amount_cents')
@@ -273,6 +307,7 @@ export async function addBudgetLine(ctx: NestContext, input: z.infer<typeof addB
     interval_count: intervalCount,
     management_url: managementUrl,
     ...links,
+    ...(input.ends_on !== undefined && { ends_on: input.ends_on }),
   }
 }
 
@@ -372,6 +407,7 @@ async function mergedFields(
     interval_count: intervalCount,
     management_url: managementUrl,
     ...links,
+    ...endFor(group, input.ends_on, line.line_group === 'temporary' ? line.retired_on : null),
   }
 }
 
@@ -441,6 +477,7 @@ async function changeBudgetLineFrom(
       management_url: next.management_url,
       foreign_currency: next.foreign_currency,
       foreign_amount_cents: next.foreign_amount_cents,
+      ...(next.retired_on !== undefined && { retired_on: next.retired_on }),
     },
   })
   if (error || typeof data !== 'string') {

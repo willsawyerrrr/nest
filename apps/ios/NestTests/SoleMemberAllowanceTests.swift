@@ -57,8 +57,7 @@ import Testing
         // Even an engine reporting the allowance renders nothing of it.
         let overview = BudgetOverview(
             lines: [], groups: .init(needs: 0, wants: 0, discretionary: 0, savings: 0, investments: 0),
-            allowances: [.init(memberId: "m1", allowance: zero, drawn: zero, remaining: zero)],
-            temporaryActive: [])
+            allowances: [.init(memberId: "m1", allowance: zero, drawn: zero, remaining: zero)])
         let presentation = BudgetPresentation(
             content: BudgetContent(rows: rows, overview: overview, currentMemberID: "m1", now: .now))
         #expect(presentation.isSoleMember)

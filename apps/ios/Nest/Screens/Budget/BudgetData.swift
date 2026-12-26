@@ -9,7 +9,6 @@ struct BudgetRows: Codable, Sendable, Equatable {
     /// account by name only.
     var accounts: [AccountDirectoryEntry] = []
     var savingsGoals: [SavingsGoal] = []
-    var temporaryItems: [TemporaryItem] = []
     /// The generic breakdowns, which own their derived line's name and group.
     var breakdowns: [Breakdown] = []
     /// The super profiles, whose linked balance accounts cannot fund a line.
@@ -31,7 +30,6 @@ struct BudgetRows: Codable, Sendable, Equatable {
             .table(Member.self) { $0.members = $1 },
             .table(AccountDirectoryEntry.self, order: [Order(column: "name")]) { $0.accounts = $1 },
             .table(SavingsGoal.self) { $0.savingsGoals = $1 },
-            .table(TemporaryItem.self) { $0.temporaryItems = $1 },
             .table(Breakdown.self) { $0.breakdowns = $1 },
             .table(SuperProfile.self, filters: [.eq("financial_year", String(financialYear))]) {
                 $0.superProfiles = $1
@@ -88,14 +86,13 @@ struct BudgetRows: Codable, Sendable, Equatable {
         BudgetOverviewInput(
             lines: budgetLines.map(BudgetOverviewInput.Line.init),
             allowances: allowances.map(BudgetOverviewInput.Allowance.init),
-            temporaryItems: temporaryItems.map(BudgetOverviewInput.Temporary.init),
-            now: SummaryRows.iso(now), today: today(at: now))
+            today: today(at: now))
     }
 }
 
 extension BudgetRows {
     private enum CodingKeys: String, CodingKey {
-        case budgetLines, memberAllowances, members, accounts, savingsGoals, temporaryItems
+        case budgetLines, memberAllowances, members, accounts, savingsGoals
         case breakdowns, superProfiles, defaultLines, countedSpendLineIDs, households
         case exchangeRates
     }
@@ -109,7 +106,6 @@ extension BudgetRows {
             members: try c.decode([Member].self, forKey: .members),
             accounts: try c.decode([AccountDirectoryEntry].self, forKey: .accounts),
             savingsGoals: try c.decode([SavingsGoal].self, forKey: .savingsGoals),
-            temporaryItems: try c.decode([TemporaryItem].self, forKey: .temporaryItems),
             breakdowns: try c.decode([Breakdown].self, forKey: .breakdowns),
             superProfiles: try c.decode([SuperProfile].self, forKey: .superProfiles),
             defaultLines: try c.decodeIfPresent(
@@ -168,20 +164,8 @@ struct BudgetOverviewInput: Encodable, Sendable {
         }
     }
 
-    struct Temporary: Encodable, Sendable {
-        let contributionCents: Int
-        let targetDate: String
-
-        init(_ item: TemporaryItem) {
-            contributionCents = item.contributionCents
-            targetDate = item.targetDate
-        }
-    }
-
     let lines: [Line]
     let allowances: [Allowance]
-    let temporaryItems: [Temporary]
-    let now: String
     /// The household's local day; only lines active on it count toward the totals.
     var today: String?
 }

@@ -231,6 +231,14 @@ export const rows = {
       amount_cents: 500_00,
       frequency: 'monthly',
     }),
+    budgetLine({
+      id: 'tmp1',
+      name: 'Course',
+      line_group: 'temporary',
+      amount_cents: 80_00,
+      frequency: 'fortnightly',
+      retired_on: '2027-04-01',
+    }),
   ],
   memberAllowances: [
     {
@@ -243,9 +251,6 @@ export const rows = {
       destination_account_id: null,
       remainder_budget_line_id: null,
     },
-  ],
-  temporaryItems: [
-    { ...base, id: 'tmp1', name: 'Course', contribution_cents: 80_00, target_date: '2027-03-31' },
   ],
   savingsGoals: [
     {

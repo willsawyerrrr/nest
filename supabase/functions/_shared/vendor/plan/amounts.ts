@@ -9,7 +9,7 @@
  */
 
 import type { Frequency, Money } from './index.ts'
-import { annualCents, FORTNIGHTS_PER_YEAR, perPeriodCents } from './normalize.ts'
+import { annualCents, perPeriodCents } from './normalize.ts'
 
 /** A period the plan can be read in. */
 export type PlanPeriod = 'weekly' | 'fortnightly' | 'monthly'
@@ -62,11 +62,6 @@ export function amountsFromAnnual(annual: Money): Amounts {
 /** An amount on a frequency in every period. */
 export function amountsOf(amountCents: Money, frequency: Frequency, interval?: number): Amounts {
   return amountsFromAnnual(annualCents(amountCents, frequency, interval))
-}
-
-/** An amount stored per fortnight in every period, its fortnightly figure kept exact. */
-export function amountsFromFortnightly(fortnightlyCents: Money): Amounts {
-  return amountsFromAnnual(fortnightlyCents * FORTNIGHTS_PER_YEAR)
 }
 
 /** Adds two figures period by period. */

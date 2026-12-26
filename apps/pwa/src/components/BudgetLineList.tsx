@@ -75,7 +75,7 @@ interface BudgetLineListProps {
 type AddContext = { kind: 'item' } | { kind: 'group'; group: BudgetGroup }
 
 /**
- * The household's budget lines grouped by the five groups, each group showing a
+ * The household's budget lines grouped by the six groups, each group showing a
  * subtotal in the view period, a per-group add affordance, and inline add/edit forms.
  * A derived line (a gift line or one owned by a generic breakdown) edits inline
  * like a manual line — a generic line's name and group flow to the breakdown and
@@ -254,6 +254,7 @@ export function BudgetLineList({
         line={line}
         route={resolveRoute(line, goals, accountNames, allowanceNames)}
         startsOn={upcomingStart(line, today)}
+        retiredOn={line.line_group === 'temporary' ? (line.retired_on ?? undefined) : undefined}
         onEdit={() => startEditing(line.id)}
         onDelete={
           hasCountedSpend

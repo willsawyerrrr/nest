@@ -41,6 +41,8 @@ export interface BudgetLineInput {
   foreign_amount_cents?: number | null
   /** The first local day the line applies, written only when stated: a new line without one starts today, an edit without one keeps its own. */
   starts_on?: string
+  /** The first local day the line no longer applies: required in the Temporary group, `null` on leaving it, absent otherwise. */
+  retired_on?: string | null
 }
 
 export interface UseBudgetLinesResult {

@@ -172,18 +172,13 @@ import Testing
         #expect(PlanPeriod.allCases.map(\.suffix) == ["/ wk", "/ fn", "/ mo"])
     }
 
-    @Test func anAmountStoredPerFortnightSpreadsOverTheYear() {
-        let amounts = BudgetSummary.Amounts(perFortnight: 100_00)
-        #expect(PlanPeriod.allCases.map(amounts.cents) == [50_00, 100_00, 216_67])
-        #expect(amounts.annualCents == 2600_00)
-    }
-
     /// Weekly rounding ties two lines the fortnightly figure separates.
     @Test func amountSortKeepsItsOrderInEveryPeriod() {
         func row(_ id: String, fortnightly: Int64, _ period: PlanPeriod) -> BudgetLineRow {
             BudgetLineRow(
                 id: id, name: id, amountCents: 0, cadence: "", fortnightlyCents: fortnightly,
-                periodCents: BudgetSummary.Amounts(perFortnight: fortnightly).cents(in: period),
+                periodCents: Int64(
+                    (Double(fortnightly * 26) / Double(period.perYear)).rounded()),
                 period: period, route: nil)
         }
         for period in PlanPeriod.allCases {

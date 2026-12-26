@@ -1,8 +1,9 @@
 import { z } from 'zod'
-import { amountsFromFortnightly } from '@nest/plan'
+import { amountsOf, lastActiveDay, retiredOnAfter, type Frequency } from '@nest/plan'
 import { selectAll, type NestContext } from '../context.ts'
 import { ToolError, writeError } from '../errors.ts'
-import { deleteById, shapeAmounts } from './shared.ts'
+import { deleteBudgetLine } from './budgetLines.ts'
+import { shapeAmounts } from './shared.ts'
 import { centsSchema, isoDateSchema } from './write.ts'
 
 export const addTemporaryItemInput = z.object({
@@ -20,91 +21,110 @@ export const updateTemporaryItemInput = z.object({
 
 export const deleteTemporaryItemInput = z.object({ id: z.uuid() })
 
-interface TemporaryItemRow {
+/** The `budget_line` columns a Temporary line is listed from. */
+interface TemporaryLine {
   id: string
   name: string
-  contribution_cents: number
-  target_date: string
+  amount_cents: number
+  frequency: Frequency
+  interval_count: number | null
+  retired_on: string
 }
 
-/** The household's temporary items: fortnightly outflows that run until their target date. */
+/** The household's Temporary budget lines, ended ones included, by last active day. */
 export async function listTemporaryItems(ctx: NestContext) {
-  const rows = await selectAll<TemporaryItemRow>(ctx, 'temporary_item')
+  const rows = await selectAll<TemporaryLine>(ctx, 'budget_line', { line_group: 'temporary' })
   const items = rows
-    .map((row) => {
-      const { weekly_cents, fortnightly_cents, monthly_cents } = shapeAmounts(
-        amountsFromFortnightly(row.contribution_cents),
-      )
-      return {
-        id: row.id,
-        name: row.name,
-        contribution_cents: row.contribution_cents,
-        weekly_cents,
-        fortnightly_cents,
-        monthly_cents,
-        target_date: row.target_date,
-      }
-    })
+    .map((row) => ({ ...temporaryItem(row), ...perPeriod(row) }))
     .sort((a, b) => a.target_date.localeCompare(b.target_date) || a.name.localeCompare(b.name))
   return { items }
 }
 
-/** Adds a temporary item contributing `contribution_cents` each fortnight until `target_date`. */
+function perPeriod(row: TemporaryLine) {
+  const { weekly_cents, fortnightly_cents, monthly_cents } = shapeAmounts(
+    amountsOf(row.amount_cents, row.frequency, row.interval_count ?? undefined),
+  )
+  return { weekly_cents, fortnightly_cents, monthly_cents }
+}
+
+/** A Temporary line as the tools report it: its cost per fortnight and last active day. */
+function temporaryItem(row: TemporaryLine) {
+  return {
+    id: row.id,
+    name: row.name,
+    contribution_cents: perPeriod(row).fortnightly_cents,
+    target_date: lastActiveDay(row.retired_on),
+  }
+}
+
+/** Adds a fortnightly Temporary line of `contribution_cents` from today through `target_date`. */
 export async function addTemporaryItem(
   ctx: NestContext,
   input: z.infer<typeof addTemporaryItemInput>,
 ) {
   const { data, error } = await ctx.supabase
-    .from('temporary_item')
+    .from('budget_line')
     .insert({
       household_id: ctx.householdId,
+      line_group: 'temporary',
       name: input.name,
-      contribution_cents: input.contribution_cents,
-      target_date: input.target_date,
+      amount_cents: input.contribution_cents,
+      frequency: 'fortnightly',
+      retired_on: retiredOnAfter(input.target_date),
     })
     .select('id')
     .single()
   if (error || !data) {
     throw writeError(error)
   }
-  return {
-    id: (data as { id: string }).id,
-    name: input.name,
-    contribution_cents: input.contribution_cents,
-    target_date: input.target_date,
-  }
+  return { id: (data as { id: string }).id, ...input }
 }
 
-/** Edits a temporary item, changing only the fields given. */
+/** The Temporary line `id`. */
+async function temporaryLine(ctx: NestContext, id: string): Promise<TemporaryLine> {
+  const [line] = await selectAll<TemporaryLine>(ctx, 'budget_line', { id, line_group: 'temporary' })
+  if (!line) {
+    throw new ToolError('not_found', 'No temporary item matches that id.')
+  }
+  return line
+}
+
+/** Edits a Temporary line, changing only the fields given; a contribution makes it fortnightly. */
 export async function updateTemporaryItem(
   ctx: NestContext,
   input: z.infer<typeof updateTemporaryItemInput>,
 ) {
-  const [existing] = await selectAll<TemporaryItemRow>(ctx, 'temporary_item', { id: input.id })
-  if (!existing) {
-    throw new ToolError('not_found', 'No temporary item matches that id.')
+  const line = await temporaryLine(ctx, input.id)
+  const patch = {
+    ...(input.name !== undefined && { name: input.name }),
+    ...(input.contribution_cents !== undefined && {
+      amount_cents: input.contribution_cents,
+      frequency: 'fortnightly' as const,
+      interval_count: null,
+      foreign_currency: null,
+      foreign_amount_cents: null,
+    }),
+    ...(input.target_date !== undefined && { retired_on: retiredOnAfter(input.target_date) }),
   }
-  const next = {
-    name: input.name ?? existing.name,
-    contribution_cents: input.contribution_cents ?? existing.contribution_cents,
-    target_date: input.target_date ?? existing.target_date,
+  if (Object.keys(patch).length > 0) {
+    const { data, error } = await ctx.supabase
+      .from('budget_line')
+      .update(patch)
+      .eq('id', input.id)
+      .eq('household_id', ctx.householdId)
+      .select('id')
+    if (error || !data || data.length === 0) {
+      throw writeError(error)
+    }
   }
-  const { data, error } = await ctx.supabase
-    .from('temporary_item')
-    .update(next)
-    .eq('id', input.id)
-    .eq('household_id', ctx.householdId)
-    .select('id')
-  if (error || !data || data.length === 0) {
-    throw writeError(error)
-  }
-  return { id: input.id, ...next }
+  return temporaryItem({ ...line, ...patch })
 }
 
-/** Deletes a temporary item. */
+/** Deletes a Temporary line no spending has counted toward. */
 export async function deleteTemporaryItem(
   ctx: NestContext,
   input: z.infer<typeof deleteTemporaryItemInput>,
 ) {
-  return deleteById(ctx, 'temporary_item', input.id, 'temporary item')
+  await temporaryLine(ctx, input.id)
+  return deleteBudgetLine(ctx, input)
 }

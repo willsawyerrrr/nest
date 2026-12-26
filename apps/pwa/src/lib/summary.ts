@@ -10,7 +10,6 @@ import type { MemberAllowance } from '../hooks/useMemberAllowances'
 import type { Member } from '../hooks/useMembers'
 import type { SuperContribution } from '../hooks/useSuperContributions'
 import type { TaxProfile } from '../hooks/useTaxProfiles'
-import type { TemporaryItem } from '../hooks/useTemporaryItems'
 import type { DerivedAmountContext } from './breakdowns'
 import { applyBreakdownAmounts } from './derivedBudget'
 
@@ -30,7 +29,6 @@ export interface HouseholdSummarySources {
   /** Accounts with balances — resolves a goal's linked saver balance and its ownership for interest attribution. */
   accounts: readonly Pick<Account, 'id' | 'balance_cents' | 'owner_member_id'>[]
   derivedAmounts: DerivedAmountContext
-  temporaryItems: TemporaryItem[]
   /** The household's timezone (`households.timezone`), whose local day decides which budget lines count. */
   timeZone: string
   now?: Date
@@ -59,7 +57,6 @@ export function summariseHousehold({
   goals,
   accounts,
   derivedAmounts,
-  temporaryItems,
   timeZone,
   now = new Date(),
 }: HouseholdSummarySources): BudgetSummary {
@@ -73,7 +70,6 @@ export function summariseHousehold({
       members,
       budgetLines: applyBreakdownAmounts(budgetLines, derivedAmounts),
       memberAllowances,
-      temporaryItems,
       savingsGoals: goals,
       savers: accounts,
       timeZone,

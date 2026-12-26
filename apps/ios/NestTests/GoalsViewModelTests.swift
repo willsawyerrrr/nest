@@ -70,7 +70,7 @@ import Testing
                 BudgetOverview(
                     lines: input.lines.map { _ in .init(fortnightlyCents: 0, annualCents: 0) },
                     groups: .init(needs: 0, wants: 0, discretionary: 0, savings: 0, investments: 0),
-                    allowances: [], temporaryActive: [])
+                    allowances: [])
             },
             queue: { input in
                 GoalQueueProjection(

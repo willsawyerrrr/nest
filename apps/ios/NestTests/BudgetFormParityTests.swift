@@ -109,15 +109,4 @@ import Testing
         #expect(form.group == .discretionary && form.frequency == .fortnightly)
         #expect(form.initial == nil)
     }
-
-    @Test func aTemporaryItemNeedsANameAContributionAndADate() throws {
-        var form = TemporaryItemFormState(today: "2026-11-19")
-        #expect(form.targetDate == "2026-11-19" && !form.canSubmit)
-        form.name = " Car rego "
-        form.contribution = "40"
-        let input = try #require(form.input)
-        #expect(input == TemporaryItemInput(name: "Car rego", contributionCents: 40_00, targetDate: "2026-11-19"))
-        form.targetDate = nil
-        #expect(!form.canSubmit)
-    }
 }

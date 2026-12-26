@@ -1,5 +1,5 @@
 import { assert, assertEquals } from '@std/assert'
-import type { PlanPeriod } from '@nest/plan'
+import { localIsoDate, type PlanPeriod, retiredOnAfter } from '@nest/plan'
 import type { ReviewTransactionRow } from '../_shared/transactionReview.ts'
 import type { DeliveryOutcome, PushDevice, PushPayload } from '../_shared/webpush.ts'
 import {
@@ -54,7 +54,6 @@ function bundle(overrides: Partial<HouseholdBundle> = {}): HouseholdBundle {
     budgetLines: [],
     memberAllowances: [],
     savingsGoals: [],
-    temporaryItems: [],
     accountBalances: [],
     giftPurchases: [],
     transactions: [],
@@ -79,6 +78,8 @@ Deno.test('buffer_negative fires when the plan spends more than comes in', () =>
       inflows: [],
       taxProfiles: [],
       budgetLines: [{
+        id: 'line-1',
+        name: 'Line',
         line_group: 'needs',
         amount_cents: 500_00,
         frequency: 'fortnightly',
@@ -102,6 +103,8 @@ Deno.test('buffer_negative states the shortfall for the pay cycle, on one dedupe
         taxProfiles: [],
         payCycles: cadence ? [{ valid_from: '1970-01-01', cadence, payday_anchor: null }] : [],
         budgetLines: [{
+          id: 'line-1',
+          name: 'Line',
           line_group: 'needs',
           amount_cents: amountCents,
           frequency: 'fortnightly',
@@ -136,6 +139,8 @@ Deno.test("buffer_negative keys on the year the household's day falls in, not UT
       inflows: [],
       taxProfiles: [],
       budgetLines: [{
+        id: 'line-1',
+        name: 'Line',
         line_group: 'needs',
         amount_cents: 500_00,
         frequency: 'fortnightly',
@@ -155,6 +160,8 @@ Deno.test('buffer_negative does not fire when income covers the plan', () => {
       inflows: [SALARY],
       taxProfiles: [{ member_id: 'm-1', residency: 'resident', has_private_hospital_cover: false }],
       budgetLines: [{
+        id: 'line-1',
+        name: 'Line',
         line_group: 'needs',
         amount_cents: 100_00,
         frequency: 'fortnightly',
@@ -172,6 +179,8 @@ Deno.test('a non-taxable inflow lifts available cash and clears the buffer', () 
     bundle({
       inflows: [{ ...SALARY, taxable: false, type: 'reimbursement', amount_cents: 800_00 }],
       budgetLines: [{
+        id: 'line-1',
+        name: 'Line',
         line_group: 'needs',
         amount_cents: 500_00,
         frequency: 'fortnightly',
@@ -199,6 +208,8 @@ Deno.test('goal_eta_slipped fires for a dated goal the contribution cannot reach
         managed_by: null,
       }],
       budgetLines: [{
+        id: 'line-1',
+        name: 'Line',
         line_group: 'savings',
         amount_cents: 100_00,
         frequency: 'fortnightly',
@@ -228,6 +239,8 @@ Deno.test('goal_eta_slipped does not fire when the contribution reaches the targ
         managed_by: null,
       }],
       budgetLines: [{
+        id: 'line-1',
+        name: 'Line',
         line_group: 'savings',
         amount_cents: 200_00,
         frequency: 'fortnightly',
@@ -286,6 +299,8 @@ Deno.test('goal_eta_slipped reads a linked saver balance over the entered one', 
     managed_by: null,
   }
   const contributing = [{
+    id: 'line-1',
+    name: 'Line',
     line_group: 'savings',
     amount_cents: 100_00,
     frequency: 'fortnightly',
@@ -326,6 +341,8 @@ Deno.test('goal_eta_slipped for an owned Up goal waits for funding and reaches o
     bundle({
       savingsGoals: [goal],
       budgetLines: [{
+        id: 'line-1',
+        name: 'Line',
         line_group: 'savings',
         amount_cents: 100_00,
         frequency: 'fortnightly',
@@ -341,11 +358,16 @@ Deno.test('goal_eta_slipped for an owned Up goal waits for funding and reaches o
 Deno.test('temporary_item_expiring fires inside the 14-day window only', () => {
   const soon = evaluateHousehold(
     bundle({
-      temporaryItems: [{
+      budgetLines: [{
         id: 't-1',
         name: 'Car rego',
-        contribution_cents: 50_00,
-        target_date: '2027-02-25',
+        line_group: 'temporary',
+        amount_cents: 50_00,
+        frequency: 'fortnightly',
+        interval_count: null,
+        goal_id: null,
+        starts_on: '2027-01-01',
+        retired_on: '2027-02-26',
       }],
     }),
     NOW,
@@ -355,16 +377,48 @@ Deno.test('temporary_item_expiring fires inside the 14-day window only', () => {
 
   const later = evaluateHousehold(
     bundle({
-      temporaryItems: [{
+      budgetLines: [{
         id: 't-1',
         name: 'Car rego',
-        contribution_cents: 50_00,
-        target_date: '2027-04-01',
+        line_group: 'temporary',
+        amount_cents: 50_00,
+        frequency: 'fortnightly',
+        interval_count: null,
+        goal_id: null,
+        starts_on: '2027-01-01',
+        retired_on: '2027-04-02',
       }],
     }),
     NOW,
   )
   assertEquals(later, [])
+})
+
+Deno.test('temporary_item_expiring holds until the line starts and stops after its last day', () => {
+  const expiring = (startsOn: string, retiredOn: string) =>
+    evaluateHousehold(
+      bundle({
+        budgetLines: [{
+          id: 't-1',
+          name: 'Car rego',
+          line_group: 'temporary',
+          amount_cents: 50_00,
+          frequency: 'fortnightly',
+          interval_count: null,
+          goal_id: null,
+          starts_on: startsOn,
+          retired_on: retiredOn,
+        }],
+      }),
+      NOW,
+    ).map((firing) => firing.payload.body)
+  const today = localIsoDate(NOW, 'Australia/Sydney')
+
+  assertEquals(expiring(today, retiredOnAfter(today)), [
+    `"Car rego" is set to end on ${today}.`,
+  ])
+  assertEquals(expiring('2027-01-01', today), [])
+  assertEquals(expiring(retiredOnAfter(today), '2027-02-25'), [])
 })
 
 Deno.test('fy_boundary fires within 14 days of 30 June', () => {
@@ -748,11 +802,16 @@ function apnsDevice(id: string, memberId: string): ApnsDeviceRow {
 /** A household whose only firing is the expiring temporary item `t-1`. */
 function tempItemBundle(): HouseholdBundle {
   return bundle({
-    temporaryItems: [{
+    budgetLines: [{
       id: 't-1',
       name: 'Rego',
-      contribution_cents: 50_00,
-      target_date: '2027-02-20',
+      line_group: 'temporary',
+      amount_cents: 50_00,
+      frequency: 'fortnightly',
+      interval_count: null,
+      goal_id: null,
+      starts_on: '2027-01-01',
+      retired_on: '2027-02-21',
     }],
   })
 }
@@ -885,6 +944,8 @@ Deno.test('runNotifyEval re-notifies a stale buffer warning but not a fresh one'
     inflows: [],
     taxProfiles: [],
     budgetLines: [{
+      id: 'line-1',
+      name: 'Line',
       line_group: 'needs',
       amount_cents: 500_00,
       frequency: 'fortnightly',

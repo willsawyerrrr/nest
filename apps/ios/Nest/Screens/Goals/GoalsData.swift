@@ -67,10 +67,10 @@ struct GoalsRows: Codable, Sendable, Equatable {
     /// The `budgetOverview` input whose `lines` are parallel to `budgetLines`. The
     /// PWA reads a funding line's fortnightly figure without its interval, so the
     /// interval is withheld here too.
-    func overviewInput(now: Date) -> BudgetOverviewInput {
+    func overviewInput() -> BudgetOverviewInput {
         BudgetOverviewInput(
             lines: budgetLines.map(BudgetOverviewInput.Line.fundingLine),
-            allowances: [], temporaryItems: [], now: SummaryRows.iso(now))
+            allowances: [])
     }
 
     /// Each goal's fortnightly funding: the sum of the fortnightly figures of its
@@ -167,7 +167,7 @@ struct GoalsEngine: Sendable {
 
     func figures(for rows: GoalsRows, now: Date) async throws -> GoalsFigures {
         let contributions = rows.contributions(
-            overview: try await overview(rows.overviewInput(now: now)), now: now)
+            overview: try await overview(rows.overviewInput()), now: now)
         let (active, queued) = rows.partition(contributions: contributions)
         let projection = try await queue(rows.queueInput(contributions: contributions, now: now))
         return GoalsFigures(

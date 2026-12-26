@@ -6,15 +6,16 @@ import Testing
 /// Budget item lifespans on the native side: which lines are active, what the
 /// form writes for a start date, and the "Stop budgeting" form's rules.
 @Suite struct BudgetLifespanTests {
-    private func line(id: String = "b1", startsOn: String?, retiredOn: String? = nil) throws
-        -> BudgetLine
+    private func line(
+        id: String = "b1", group: String = "needs", startsOn: String?, retiredOn: String? = nil
+    ) throws -> BudgetLine
     {
         var row: [String: Any] = [
             "allowance_member_id": NSNull(), "amount_cents": 100_00, "breakdown_id": NSNull(),
             "created_at": "2026-01-01T00:00:00Z", "destination_account_id": NSNull(),
             "frequency": "fortnightly", "gift_recipient_member_id": NSNull(), "goal_id": NSNull(),
             "household_id": "h1", "id": id, "interval_count": NSNull(), "is_gift_line": false,
-            "line_group": "needs", "management_url": NSNull(), "name": "Rent",
+            "line_group": group, "management_url": NSNull(), "name": "Rent",
             "retired_on": retiredOn ?? NSNull(), "updated_at": "2026-01-01T00:00:00Z",
         ]
         row["starts_on"] = startsOn ?? NSNull()
@@ -75,6 +76,98 @@ import Testing
         #expect(details["goal_id"] is NSNull)
         #expect(details["allowance_member_id"] is NSNull)
         #expect(details["management_url"] is NSNull)
+    }
+
+    /// The value `input` writes for `retired_on`: absent when unstated, else the day or `null`.
+    private func retiredOn(_ input: BudgetLineInput?) throws -> Any? {
+        let data = try JSONEncoder().encode(try #require(input))
+        return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])["retired_on"]
+    }
+
+    @Test func aTemporaryItemNeedsAnEndOnOrAfterItsFirstDay() throws {
+        var form = BudgetLineFormState(defaultGroup: .temporary, today: "2026-11-25")
+        form.name = "Car rego"
+        form.amount = "40"
+        #expect(form.isTemporary && !form.canSubmit)
+        form.endsOn = "2026-11-24"
+        #expect(!form.canSubmit)
+        form.endsOn = "2026-11-25"
+        #expect(try retiredOn(form.input) as? String == "2026-11-26")
+        form.startsOn = "2027-01-01"
+        #expect(!form.canSubmit)
+        form.endsOn = "2027-02-28"
+        #expect(try retiredOn(form.input) as? String == "2027-03-01")
+    }
+
+    @Test func onlyAMoveInOrOutOfTemporaryStatesAnEnd() throws {
+        var needs = BudgetLineFormState(initial: try line(startsOn: "2026-01-01"), today: "2026-11-25")
+        #expect(try retiredOn(needs.input) == nil)
+        needs.setGroup(.temporary)
+        #expect(!needs.canSubmit)
+        needs.endsOn = "2026-12-31"
+        #expect(try retiredOn(needs.input) as? String == "2027-01-01")
+
+        let course = try line(group: "temporary", startsOn: "2026-01-01", retiredOn: "2027-04-01")
+        var temporary = BudgetLineFormState(initial: course, today: "2026-11-25")
+        #expect(temporary.endsOn == "2027-03-31")
+        #expect(try retiredOn(temporary.input) as? String == "2027-04-01")
+        temporary.setGroup(.wants)
+        #expect(try retiredOn(temporary.input) is NSNull)
+    }
+
+    @Test func aTemporaryItemStopsOrChangesOnlyWithinItsRun() throws {
+        let course = try line(group: "temporary", startsOn: "2026-01-01", retiredOn: "2027-04-01")
+        #expect(course.isOpen(on: "2027-03-31") && !course.isOpen(on: "2027-04-01"))
+        #expect(try !line(startsOn: "2026-01-01", retiredOn: "2027-04-01").isOpen(on: "2026-11-25"))
+
+        var form = BudgetLineFormState(initial: course, today: "2026-11-25")
+        #expect(form.canChangeFrom)
+        form.changeFrom = "2027-04-01"
+        form.endsOn = "2027-06-30"
+        #expect(form.changeFromError == BudgetLifespanCopy.changeAfterEnd && !form.canSubmit)
+        form.changeFrom = "2027-01-01"
+        let params = BudgetLineChangeParams(
+            budgetLineID: "b1", changeOn: "2027-01-01", input: try #require(form.input))
+        let json = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(params)) as? [String: Any])
+        #expect((json["p_details"] as? [String: Any])?["retired_on"] as? String == "2027-07-01")
+
+        var stop = BudgetLineRetireFormState(
+            line: course, today: "2026-11-25", isDefault: { _ in false }, defaultCandidates: { _ in [] })
+        #expect(stop.canSubmit)
+        stop.retireOn = "2027-04-01"
+        #expect(stop.dayError == BudgetLifespanCopy.changeAfterEnd && !stop.canSubmit)
+    }
+
+    @Test func aTemporaryItemShowsItsLastDayAndCanBeTheDefaultUntilThen() throws {
+        var rows = BudgetRows()
+        rows.budgetLines = [
+            try line(group: "temporary", startsOn: "2026-01-01", retiredOn: "2026-12-01"),
+            try line(id: "b2", startsOn: "2026-01-01"),
+        ]
+        let overview = BudgetOverview(
+            lines: [
+                .init(fortnightlyCents: 100_00, annualCents: 2_600_00),
+                .init(fortnightlyCents: 100_00, annualCents: 2_600_00),
+            ],
+            groups: .init(needs: 0, wants: 0, discretionary: 0, savings: 0, investments: 0),
+            allowances: [])
+        let instant = ISO8601DateFormatter().date(from: "2026-11-25T02:00:00Z")!
+        let content = BudgetContent(
+            rows: rows, overview: overview, currentMemberID: nil, now: instant)
+        let current = BudgetPresentation(content: content)
+        let temporary = try #require(current.groups.first { $0.group == .temporary }?.lines.first)
+        #expect(temporary.subtitle == "Fortnightly · Ends 30 Nov 2026")
+        #expect(temporary.lifespanNote == nil)
+        #expect(current.defaultCandidates(replacing: "b2", on: "2026-11-30").map(\.id) == ["b1"])
+        #expect(current.defaultCandidates(replacing: "b2", on: "2026-12-01").isEmpty)
+
+        let earlier = BudgetPresentation(
+            content: content,
+            viewing: SpendPeriod(periodStart: "2026-11-19", periodEnd: "2026-12-02"))
+        #expect(
+            earlier.groups.first { $0.group == .temporary }?.lines.first?.lifespanNote
+                == "Ended 30 Nov 2026")
     }
 
     @Test func stoppingTheDefaultNeedsTheItemThatTakesOver() throws {
@@ -186,7 +279,7 @@ import Testing
         let overview = BudgetOverview(
             lines: [amounts(1400_00), amounts(1440_00), amounts(1440_00), amounts(300_00), amounts(40_00)],
             groups: .init(needs: 300_00, wants: 0, discretionary: 0, savings: 0, investments: 0),
-            allowances: [], temporaryActive: [])
+            allowances: [])
         // Midday UTC on 2 December 2026.
         return BudgetContent(
             rows: rows, overview: overview, currentMemberID: nil,

@@ -43,7 +43,6 @@ import {
   NEW_GIFT_CANDIDATE_WINDOW_DAYS,
   runNotifyEval,
   type SavingsGoalRow,
-  type TemporaryItemRow,
   type TransactionRow,
   UP_GIFT_CATEGORY,
 } from './eval.ts'
@@ -152,7 +151,6 @@ Deno.serve(withTelemetry('notify-eval', async (request) => {
         ...base,
         budgetLines: base.budgetLines as BudgetLineRow[],
         savingsGoals: base.savingsGoals as SavingsGoalRow[],
-        temporaryItems: base.temporaryItems as TemporaryItemRow[],
         accountBalances: accountBalances as AccountBalanceRow[],
         giftPurchases: giftPurchases as GiftPurchaseRow[],
         transactions,

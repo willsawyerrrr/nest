@@ -104,6 +104,9 @@ struct BudgetLineInput: Codable, Equatable, Sendable {
     /// The first local day the line applies, written only when stated: a new
     /// line without one starts today, an edit without one keeps its own.
     var startsOn: String?
+    /// The first local day out of the plan, written only when stated: a Temporary
+    /// line's, or an explicit `null` for one leaving Temporary.
+    var retiredOn: String??
 
     enum CodingKeys: String, CodingKey {
         case name, frequency
@@ -120,6 +123,7 @@ struct BudgetLineInput: Codable, Equatable, Sendable {
         case foreignCurrency = "foreign_currency"
         case foreignAmountCents = "foreign_amount_cents"
         case startsOn = "starts_on"
+        case retiredOn = "retired_on"
     }
 
     func encode(to encoder: Encoder) throws {
@@ -143,6 +147,7 @@ struct BudgetLineInput: Codable, Equatable, Sendable {
         try c.encode(foreignCurrency, forKey: .foreignCurrency)
         try c.encode(foreignAmountCents, forKey: .foreignAmountCents)
         try c.encodeIfPresent(startsOn, forKey: .startsOn)
+        if let retiredOn { try c.encode(retiredOn, forKey: .retiredOn) }
     }
 
     /// The input that rewrites `line` unchanged.
@@ -167,7 +172,7 @@ struct BudgetLineInput: Codable, Equatable, Sendable {
         lineGroup: BudgetGroup, name: String, amountCents: Int, frequency: Frequency,
         intervalCount: Int?, goalId: String?, destinationAccountId: String?,
         allowanceMemberId: String?, managementUrl: String?, foreignCurrency: String? = nil,
-        foreignAmountCents: Int? = nil, startsOn: String? = nil
+        foreignAmountCents: Int? = nil, startsOn: String? = nil, retiredOn: String?? = nil
     ) {
         self.lineGroup = lineGroup
         self.name = name
@@ -184,6 +189,7 @@ struct BudgetLineInput: Codable, Equatable, Sendable {
         self.foreignCurrency = foreignCurrency
         self.foreignAmountCents = foreignAmountCents
         self.startsOn = startsOn
+        self.retiredOn = retiredOn
     }
 
     /// The columns an update writes. A foreign-priced line leaves `amount_cents`
@@ -235,6 +241,8 @@ struct BudgetLineFormState: Codable, Equatable, Sendable {
     /// The first day the line applies; a new line's starts on `today`, and a
     /// cleared one starts today too.
     var startsOn: String?
+    /// A Temporary item's last active day, which it must have; every other group is open-ended.
+    var endsOn: String?
     /// The day an edit applies from, or `nil` to edit in place (correcting the
     /// line for every period). Set, the line retires that day and a replacement
     /// starts with the form's fields.
@@ -263,6 +271,7 @@ struct BudgetLineFormState: Codable, Equatable, Sendable {
         currency = initial?.foreignCurrency
         self.today = today
         startsOn = initial.map(\.startsOn) ?? today
+        endsOn = initial?.endsOn
         group = initial?.lineGroup ?? defaultGroup ?? .needs
         name = initial?.name ?? draft?.name ?? ""
         frequency = initial?.frequency ?? .fortnightly
@@ -289,6 +298,7 @@ struct BudgetLineFormState: Codable, Equatable, Sendable {
         if next != .discretionary { allowanceMemberId = nil }
     }
 
+    var isTemporary: Bool { group == .temporary }
     var showsGoalPicker: Bool { Self.linksGoal(group) }
     var showsAllowancePicker: Bool { group == .discretionary && !allowances.isEmpty }
 
@@ -305,20 +315,35 @@ struct BudgetLineFormState: Codable, Equatable, Sendable {
     var isIntervalValid: Bool { InflowFormState.isIntervalValid(interval) }
     var isManagementUrlValid: Bool { ManagementURL.isValid(managementUrl) }
 
-    /// Whether the line can change from a date: an existing, live line.
-    var canChangeFrom: Bool { initial.map { $0.retiredOn == nil } ?? false }
+    /// Whether the line can change from a date: an existing line still open.
+    var canChangeFrom: Bool {
+        guard let initial else { return false }
+        return today.map(initial.isOpen(on:)) ?? (initial.retiredOn == nil)
+    }
 
-    /// Whether the start date lies before the line's retirement, where it has one.
+    /// Whether the start date lies before the line's retirement, where it has one
+    /// the form does not set.
     var isStartValid: Bool {
-        guard let startsOn, let retiredOn = initial?.retiredOn else { return true }
+        guard let startsOn, let initial, let retiredOn = initial.retiredOn,
+            initial.lineGroup != .temporary
+        else { return true }
         return startsOn < retiredOn
     }
 
-    /// Whether the change day falls after the line's start, as it must.
-    var isChangeFromValid: Bool {
-        guard let changeFrom else { return true }
-        return initial?.startsOn.map { changeFrom > $0 } ?? true
+    /// Why the change day is refused: it falls outside the line's own run; `nil` when it is not.
+    var changeFromError: String? {
+        guard let changeFrom, let initial else { return nil }
+        return BudgetLifespanCopy.outsideRun(changeFrom, of: initial)
     }
+
+    /// Whether a Temporary item ends on or after its first day; every other group has no end.
+    var isEndValid: Bool {
+        guard isTemporary else { return true }
+        guard let endsOn else { return false }
+        guard let firstDay = changeFrom ?? startsOn ?? initial?.startsOn ?? today else { return true }
+        return endsOn >= firstDay
+    }
+
     /// The amount as typed, in the form's currency.
     var typedCents: Int { InflowFormState.cents(amount) ?? 0 }
 
@@ -382,7 +407,8 @@ struct BudgetLineFormState: Codable, Equatable, Sendable {
             && (!frequency.isEveryN || isIntervalValid)
             && isManagementUrlValid
             && isStartValid
-            && isChangeFromValid
+            && changeFromError == nil
+            && isEndValid
             && !overdraws
     }
 
@@ -398,7 +424,14 @@ struct BudgetLineFormState: Codable, Equatable, Sendable {
             allowanceMemberId: drawnFrom?.memberId,
             managementUrl: ManagementURL.normalise(managementUrl),
             foreignCurrency: currency, foreignAmountCents: currency == nil ? nil : typedCents,
-            startsOn: startsOn == initial?.startsOn ? nil : startsOn)
+            startsOn: startsOn == initial?.startsOn ? nil : startsOn, retiredOn: retirement)
+    }
+
+    /// The day out of the plan the save states: the one after a Temporary item's
+    /// last, `null` for an item leaving Temporary, and nothing otherwise.
+    private var retirement: String?? {
+        if isTemporary { return .some(endsOn.map { SpendDates.adding(1, to: $0) }) }
+        return initial?.lineGroup == .temporary ? .some(nil) : nil
     }
 
     /// The copy a failed save shows: a guard's refusal's own, else the generic.
@@ -421,6 +454,10 @@ enum BudgetLifespanCopy {
     static let changeFromDescription =
         "Stops this item on that day and starts a new one with these details and its rules, so earlier spending stays here. Leave it off to correct the item for every period."
     static let changeBeforeStart = "Pick a day after this item starts."
+    static let changeAfterEnd = "Pick a day no later than this item ends."
+    static let startAfterStop = "Pick a day before this item stops."
+    static let endsDescription = "The last day it counts toward the plan and its spending."
+    static let endBeforeStart = "Pick a day on or after this item starts."
     static let alreadyRetired = "This item has already stopped."
     static let stopDescription =
         "It leaves the plan from that day and its rules stop there. Spending already counted toward it stays."
@@ -435,6 +472,20 @@ enum BudgetLifespanCopy {
 
     /// `Stopped 18 Nov 2026`.
     static func stopped(_ iso: String) -> String { "Stopped \(BudgetPresentation.date(iso))" }
+
+    /// `Ends 28 Feb 2027`.
+    static func ends(_ iso: String) -> String { "Ends \(BudgetPresentation.date(iso))" }
+
+    /// `Ended 31 Jan 2027`.
+    static func ended(_ iso: String) -> String { "Ended \(BudgetPresentation.date(iso))" }
+
+    /// Why `line` cannot stop or change on `day`: it is not after the line's start,
+    /// or is past its last day; `nil` when it can.
+    static func outsideRun(_ day: String, of line: BudgetLine) -> String? {
+        if let startsOn = line.startsOn, day <= startsOn { return changeBeforeStart }
+        if let retiredOn = line.retiredOn, day >= retiredOn { return changeAfterEnd }
+        return nil
+    }
 }
 
 /// What stopping a line saves: the day it stops, and the default that takes over.
@@ -444,7 +495,7 @@ struct BudgetLineRetirement: Equatable, Sendable {
 }
 
 /// The "Stop budgeting" form's fields and rules: a stop day after the line's
-/// start, defaulting to today, and a new default where the line is the default.
+/// start and no later than any end, defaulting to today, and a new default where the line is the default.
 struct BudgetLineRetireFormState: Equatable, Sendable {
     let line: BudgetLine
     var retireOn: String?
@@ -468,11 +519,13 @@ struct BudgetLineRetireFormState: Equatable, Sendable {
         a.line == b.line && a.retireOn == b.retireOn && a.newDefaultLineId == b.newDefaultLineId
     }
 
-    /// Whether the stop day falls after the line's start.
-    var isDayValid: Bool {
-        guard let retireOn else { return false }
-        return line.startsOn.map { retireOn > $0 } ?? true
+    /// Why the stop day is refused: it falls outside the line's own run; `nil` when it is not.
+    var dayError: String? {
+        retireOn.flatMap { BudgetLifespanCopy.outsideRun($0, of: line) }
     }
+
+    /// Whether a stop day is picked and falls within the line's own run.
+    var isDayValid: Bool { retireOn != nil && dayError == nil }
 
     /// Whether the form asks for a new default.
     var needsNewDefault: Bool { retireOn.map(isDefault) ?? false }
@@ -604,65 +657,5 @@ struct DerivedLineFormState: Equatable, Sendable {
         DerivedLineValues(
             name: name.trimmingCharacters(in: .whitespaces), group: group,
             destinationAccountId: destinationAccountId)
-    }
-}
-
-/// The columns a temporary item's save writes.
-struct TemporaryItemInput: Codable, Equatable, Sendable {
-    var name: String
-    var contributionCents: Int
-    var targetDate: String
-
-    enum CodingKeys: String, CodingKey {
-        case name
-        case contributionCents = "contribution_cents"
-        case targetDate = "target_date"
-    }
-
-    /// The row a create writes: the columns plus the household.
-    func insertValues(householdID: String) -> InsertValues {
-        InsertValues(input: self, householdId: householdID)
-    }
-
-    struct InsertValues: Encodable, Sendable {
-        let input: TemporaryItemInput
-        let householdId: String
-
-        func encode(to encoder: Encoder) throws {
-            try input.encode(to: encoder)
-            var container = encoder.container(keyedBy: ExtraKey.self)
-            try container.encode(householdId, forKey: .householdId)
-        }
-
-        private enum ExtraKey: String, CodingKey { case householdId = "household_id" }
-    }
-}
-
-/// The temporary item add/edit form's fields and rules, mirroring the PWA's
-/// `TemporaryItemForm`: a new item's target date starts on `today`.
-struct TemporaryItemFormState: Equatable, Sendable {
-    var name: String
-    var contribution: String
-    var targetDate: String?
-    let isEditing: Bool
-
-    init(initial: TemporaryItem? = nil, today: String) {
-        name = initial?.name ?? ""
-        contribution = InflowFormState.dollars(initial?.contributionCents)
-        targetDate = initial?.targetDate ?? today
-        isEditing = initial != nil
-    }
-
-    private var cents: Int? { InflowFormState.cents(contribution).flatMap { $0 >= 0 ? $0 : nil } }
-
-    var canSubmit: Bool {
-        !name.trimmingCharacters(in: .whitespaces).isEmpty && cents != nil && targetDate != nil
-    }
-
-    var input: TemporaryItemInput? {
-        guard canSubmit, let cents, let targetDate else { return nil }
-        return TemporaryItemInput(
-            name: name.trimmingCharacters(in: .whitespaces), contributionCents: cents,
-            targetDate: targetDate)
     }
 }

@@ -221,7 +221,7 @@ export function registerPlanningTools(server: McpServer, ctx: NestContext, respo
     'list_temporary_items',
     {
       description:
-        'List temporary items: outflows that run until their target date. contribution_cents is per fortnight, also given per week and month.',
+        "List the household's temporary budget lines by the day they end. target_date is the last day each is in the plan, and contribution_cents its cost per fortnight, also given per week and month. list_budget_lines gives each one's own cadence, start, funding account, and spending.",
       annotations: { readOnlyHint: true },
     },
     () => respond(() => listTemporaryItems(ctx)),
@@ -231,7 +231,7 @@ export function registerPlanningTools(server: McpServer, ctx: NestContext, respo
     'add_temporary_item',
     {
       description:
-        'Add a temporary item: contribution_cents (integer cents) put aside each fortnight until target_date (YYYY-MM-DD).',
+        'Add a fortnightly temporary budget line: contribution_cents (integer cents) each fortnight from today through target_date (YYYY-MM-DD). For any other cadence, start, or funding account use add_budget_line with group temporary.',
       inputSchema: addTemporaryItemInput.shape,
     },
     (input) => respond(() => addTemporaryItem(ctx, input)),
@@ -240,7 +240,8 @@ export function registerPlanningTools(server: McpServer, ctx: NestContext, respo
   server.registerTool(
     'update_temporary_item',
     {
-      description: 'Edit a temporary item by id; only the fields given change.',
+      description:
+        'Edit a temporary budget line by id; only the fields given change, and a contribution_cents makes it fortnightly.',
       inputSchema: updateTemporaryItemInput.shape,
     },
     (input) => respond(() => updateTemporaryItem(ctx, input)),
@@ -249,7 +250,8 @@ export function registerPlanningTools(server: McpServer, ctx: NestContext, respo
   server.registerTool(
     'delete_temporary_item',
     {
-      description: 'Delete a temporary item.',
+      description:
+        'Delete a temporary budget line that no spending has counted toward (has_counted_spend otherwise; move its target_date instead).',
       inputSchema: deleteTemporaryItemInput.shape,
       annotations: { destructiveHint: true },
     },

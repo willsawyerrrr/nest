@@ -121,7 +121,6 @@ describe('applyBreakdownAmounts', () => {
           amountCents: entry.amount_cents,
           frequency: entry.frequency,
         })),
-        temporaryItems: [],
       },
       new Date('2026-01-01'),
     )

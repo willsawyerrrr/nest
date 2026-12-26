@@ -14,7 +14,7 @@
  * MONTHLY figures — so the buffer reflects the income landing now rather than a
  * fraction of pay that has stopped or not yet started. Projected savings
  * interest feeds both. The after-tax cash is then reconciled against the budget
- * lines and temporary items by `@nest/plan`'s `summarise`.
+ * lines by `@nest/plan`'s `summarise`.
  *
  * Budget lines are read straight, at the `amount_cents` and `frequency` the row
  * carries, and only those active on the household's local day at `now` count:
@@ -42,13 +42,7 @@ import {
   isDateInFinancialYear,
   type HouseholdTaxEstimate,
 } from '@nest/tax'
-import type {
-  BudgetLineRow,
-  BudgetSummaryBundle,
-  InflowRow,
-  MemberAllowanceRow,
-  TemporaryItemRow,
-} from './rows.ts'
+import type { BudgetLineRow, BudgetSummaryBundle, InflowRow, MemberAllowanceRow } from './rows.ts'
 import {
   activeNowTaxableInflows,
   estimateHouseholdTaxFromRows,
@@ -69,7 +63,6 @@ export interface SummarySources {
   /** The household's local day the budget lines' lifespans are read on; absent ⇒ every line counts. */
   today?: string
   memberAllowances: readonly MemberAllowanceRow[]
-  temporaryItems: readonly TemporaryItemRow[]
   /** Annual income tax and levies (including the 15% super contributions tax) for the gross-basis view. */
   taxAnnualCents?: number
   /**
@@ -84,8 +77,8 @@ export interface SummarySources {
  * Adapts the household's rows to the plan's `SummaryInput`: non-taxable inflows
  * become the available-cash top-up, carrying their effective window so
  * `summarise` can gate each one in or out by whether it is active at `now`; each
- * budget line contributes its normalised amount and each temporary item its
- * dated contribution. A member's allowance carries through with the lines drawn
+ * budget line contributes its normalised amount. A member's allowance carries
+ * through with the lines drawn
  * from it, which `summarise` counts against the allowance rather than on top.
  *
  * ONE-OFF money — taxable and non-taxable alike — is gathered into `oneOffCents`
@@ -103,7 +96,6 @@ export function toSummaryInput({
   budgetLines,
   today,
   memberAllowances,
-  temporaryItems,
   taxAnnualCents = 0,
   salarySacrificeAnnualCents = 0,
 }: SummarySources): SummaryInput {
@@ -147,10 +139,6 @@ export function toSummaryInput({
       frequency: allowance.frequency as Frequency,
       ...(allowance.interval_count != null && { interval: allowance.interval_count }),
     })),
-    temporaryItems: temporaryItems.map((item) => ({
-      contributionCents: item.contribution_cents,
-      targetDate: item.target_date,
-    })),
   }
 }
 
@@ -158,7 +146,7 @@ export function toSummaryInput({
  * Combines two reconciliations of the same plan into the figures the Summary
  * reports: every ANNUAL figure from `wholeYear`, every WEEKLY, FORTNIGHTLY and
  * MONTHLY figure (and the group portions that divide by fortnightly available
- * cash) from `activeNow`. Budget lines, allowances, temporary items, and one-off money are identical in
+ * cash) from `activeNow`. Budget lines, allowances and one-off money are identical in
  * both runs and pass straight through.
  *
  * The two bases deliberately disagree for a dated inflow exactly as they already
@@ -226,7 +214,6 @@ export function summariseHouseholdFromRows(bundle: BudgetSummaryBundle, now: Dat
       budgetLines: bundle.budgetLines,
       today,
       memberAllowances: budgetedAllowances(bundle.memberAllowances, bundle.members.length),
-      temporaryItems: bundle.temporaryItems,
       salarySacrificeAnnualCents: estimate.annualNetConcessionalSuperCents,
       taxAnnualCents:
         estimate.annualTaxCents -

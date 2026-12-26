@@ -68,18 +68,18 @@ enum PlanningPresentation {
         }
     }
 
-    /// The rows a what-if amount edit is offered on: inflows with a stated
-    /// amount, manual budget lines (a line derived from a breakdown or gifts is
+    /// The rows a what-if amount edit is offered on, on the local day `today`: inflows with a stated
+    /// amount, open manual budget lines (a line derived from a breakdown or gifts is
     /// read-only), and savings goals' targets, bar those Up manages. Reads the
     /// sandboxed rows, so each amount is what the plan currently holds.
-    static func editable(_ rows: SummaryRows) -> [EditableAmount] {
+    static func editable(_ rows: SummaryRows, on today: String) -> [EditableAmount] {
         rows.inflows.compactMap { row in
             row.amountCents.map {
                 EditableAmount(
                     table: .inflows, rowID: row.id, name: row.name, column: "amount_cents", cents: $0)
             }
         }
-            + rows.budgetLines.filter { $0.breakdownId == nil && !$0.isGiftLine && $0.retiredOn == nil }
+            + rows.budgetLines.filter { $0.breakdownId == nil && !$0.isGiftLine && $0.isOpen(on: today) }
                 .map {
                 EditableAmount(
                     table: .budgetLine, rowID: $0.id, name: $0.name, column: "amount_cents",
@@ -140,6 +140,7 @@ enum PlanningPresentation {
     }
 
     private static func label(_ column: String) -> String {
+        if column == "retired_on" { return "Ends" }
         let words = column.replacingOccurrences(of: "_cents", with: "").split(separator: "_")
         return words.joined(separator: " ").capitalized
     }
@@ -149,6 +150,8 @@ enum PlanningPresentation {
         case .int(let cents)? where column.hasSuffix("_cents"): MoneyFormat.cents(cents)
         case .int(let number)?: String(number)
         case .double(let number)?: String(number)
+        case .string(let day)? where column == "retired_on":
+            BudgetPresentation.date(SpendDates.adding(-1, to: day))
         case .string(let text)?: text
         case .bool(let flag)?: flag ? "yes" : "no"
         default: "none"

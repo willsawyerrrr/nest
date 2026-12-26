@@ -1,8 +1,10 @@
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LIFESPAN_COPY } from '../lib/budgetLineLifespan'
 import { makeBudgetLine as line } from '../test/fixtures'
 import { render, screen, setWideViewport, waitFor, within } from '../test/render'
+import { enter } from '../test/userInput'
 import { BudgetLineList } from './BudgetLineList'
 
 const TODAY = '2026-06-01'
@@ -1030,6 +1032,39 @@ describe('BudgetLineList', () => {
       )
       expect(screen.getByText('Starts 1 July 2026')).toBeInTheDocument()
       expect(screen.getByLabelText('Needs fortnightly subtotal')).toHaveTextContent('$100.00 / fn')
+    })
+
+    it('stops a Temporary line only before its end', async () => {
+      const user = userEvent.setup()
+      render(
+        <BudgetLineList
+          today={TODAY}
+          lines={[
+            line({
+              id: 'course',
+              name: 'Course',
+              line_group: 'temporary',
+              starts_on: '2020-01-01',
+              retired_on: '2026-06-02',
+            }),
+          ]}
+          countedSpendIds={new Set(['course'])}
+          goals={[]}
+          onCreate={vi.fn()}
+          onUpdate={vi.fn()}
+          onDelete={vi.fn()}
+          onRetire={vi.fn()}
+        />,
+      )
+      await user.click(screen.getByRole('button', { name: 'Stop budgeting for Course' }))
+      expect(screen.getByRole('button', { name: 'Stop budgeting' })).toBeEnabled()
+
+      const stopOn = screen.getByRole('textbox', { name: 'Stop on' })
+      await user.clear(stopOn)
+      await enter(user, stopOn, '1 January 2099')
+      await user.tab()
+      expect(screen.getByText(LIFESPAN_COPY.changeAfterEnd)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Stop budgeting' })).toBeDisabled()
     })
 
     it('stops a line spending has counted toward instead of deleting it, naming the new default', async () => {

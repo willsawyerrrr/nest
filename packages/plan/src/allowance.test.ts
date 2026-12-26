@@ -12,8 +12,6 @@ import {
   type SummaryInput,
 } from './index.ts'
 
-const NOW = new Date('2026-07-19T00:00:00Z')
-
 const ADA: MemberAllowance = { memberId: 'ada', amountCents: 200_00, frequency: 'fortnightly' }
 
 /** A Discretionary line drawn from Ada's allowance. */
@@ -112,14 +110,11 @@ describe('summarise with allowances', () => {
   }
 
   it('counts the allowance as Discretionary, with drawn lines inside it', () => {
-    const summary = summarise(
-      {
-        ...base,
-        budgetLines: [...base.budgetLines, drawn(60_00), drawn(40_00)],
-        memberAllowances: [ADA],
-      },
-      NOW,
-    )
+    const summary = summarise({
+      ...base,
+      budgetLines: [...base.budgetLines, drawn(60_00), drawn(40_00)],
+      memberAllowances: [ADA],
+    })
     // $50 undrawn + the $200 allowance; the $100 drawn adds nothing.
     expect(summary.groups.discretionary.fortnightlyCents).toBe(250_00)
     expect(summary.groups.discretionary.annualCents).toBe(6_500_00)
@@ -129,22 +124,23 @@ describe('summarise with allowances', () => {
   })
 
   it('counts an allowance with nothing drawn in full', () => {
-    const summary = summarise({ ...base, memberAllowances: [ADA] }, NOW)
+    const summary = summarise({ ...base, memberAllowances: [ADA] })
     expect(summary.groups.discretionary.fortnightlyCents).toBe(250_00)
   })
 
   it('treats a line drawn from a member with no allowance as an ordinary line', () => {
-    const summary = summarise({ ...base, budgetLines: [drawn(60_00)] }, NOW)
+    const summary = summarise({ ...base, budgetLines: [drawn(60_00)] })
     expect(summary.groups.discretionary.fortnightlyCents).toBe(60_00)
     expect(summary.allowances).toEqual([])
   })
 
   it('leaves the buffer unchanged by drawing a line within the allowance', () => {
-    const without = summarise({ ...base, memberAllowances: [ADA] }, NOW)
-    const within = summarise(
-      { ...base, budgetLines: [...base.budgetLines, drawn(120_00)], memberAllowances: [ADA] },
-      NOW,
-    )
+    const without = summarise({ ...base, memberAllowances: [ADA] })
+    const within = summarise({
+      ...base,
+      budgetLines: [...base.budgetLines, drawn(120_00)],
+      memberAllowances: [ADA],
+    })
     expect(within.afterSaving).toEqual(without.afterSaving)
   })
 })

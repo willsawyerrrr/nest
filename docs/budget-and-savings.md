@@ -594,12 +594,12 @@ money against outgoings and money set aside, leaving a buffer.
 - **Available** = after-tax income (from the tax estimate over taxable inflows) +
   non-taxable inflows, both recurring only. A non-taxable inflow with an
   effective window (`starts_on` / `ends_on`) is gated fully in or out by whether
-  it is active **now**: counted at its full fortnightly and annual rate while
-  `now` is within `[starts_on, ends_on]` (either side open-ended), excluded
-  entirely otherwise.
+  it is active **today** in the household's timezone: counted at its full
+  fortnightly and annual rate from `starts_on` through the whole of `ends_on`
+  (either side open-ended), excluded entirely otherwise.
   - The **weekly, fortnightly and monthly** after-tax figures gate taxable inflows
     the same way. A
-    second tax estimate runs over only the taxable inflows active at `now` —
+    second tax estimate runs over only the taxable inflows active today —
     each active recurring inflow at its **full** annual rate (its `starts_on` /
     `ends_on` cleared), each inactive one dropped, one-offs already excluded — and
     that estimate's after-tax (and, for the gross basis, its tax and salary

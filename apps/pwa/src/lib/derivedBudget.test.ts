@@ -112,18 +112,15 @@ describe('applyBreakdownAmounts', () => {
       lines,
       context({ genericTotalsByBreakdownId: new Map([['b1', 260_00]]) }),
     )
-    const summary = summarise(
-      {
-        afterTaxIncomeAnnualCents: 0,
-        nonTaxableInflows: [],
-        budgetLines: substituted.map((entry) => ({
-          group: entry.line_group,
-          amountCents: entry.amount_cents,
-          frequency: entry.frequency,
-        })),
-      },
-      new Date('2026-01-01'),
-    )
+    const summary = summarise({
+      afterTaxIncomeAnnualCents: 0,
+      nonTaxableInflows: [],
+      budgetLines: substituted.map((entry) => ({
+        group: entry.line_group,
+        amountCents: entry.amount_cents,
+        frequency: entry.frequency,
+      })),
+    })
     // $260/year of the breakdown lands in Wants as an annual outgoing.
     expect(summary.groups.wants.annualCents).toBe(260_00)
     expect(summary.outgoings.annualCents).toBe(260_00)

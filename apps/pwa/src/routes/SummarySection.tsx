@@ -1,3 +1,4 @@
+import { localIsoDate } from '@nest/plan'
 import { useHouseholdTimeZone } from '../components/HouseholdProvider'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { usePlanningMode } from '../components/PlanningModeProvider'
@@ -95,7 +96,7 @@ export function SummarySection() {
     toAssignableAllowances(memberAllowances.allowances ?? [], members),
   )
 
-  const sources = inflowSources(inflows.inflows ?? [], now)
+  const sources = inflowSources(inflows.inflows ?? [], localIsoDate(now, timeZone))
 
   return (
     <SummaryView

@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { isActiveOn, summarise, ZERO_AMOUNTS, type SummaryInput } from './index.ts'
 
-const NOW = new Date('2026-07-19T00:00:00Z')
-
-/** A realistic single household plan evaluated at NOW. */
+/** A realistic single household plan evaluated on 2026-07-19. */
 const HOUSEHOLD: SummaryInput = {
   today: '2026-07-19',
   afterTaxIncomeAnnualCents: 120_000_00,
@@ -25,44 +23,41 @@ const HOUSEHOLD: SummaryInput = {
 }
 
 describe('isActiveOn', () => {
-  const now = new Date('2026-09-04T00:00:00Z')
+  const today = '2026-09-04'
 
   it('is active when no dates are set', () => {
-    expect(isActiveOn({}, now)).toBe(true)
-    expect(isActiveOn({ startsOn: null, endsOn: null }, now)).toBe(true)
+    expect(isActiveOn({}, today)).toBe(true)
+    expect(isActiveOn({ startsOn: null, endsOn: null }, today)).toBe(true)
   })
 
   it('honours an open-ended start (active from startsOn onwards)', () => {
-    expect(isActiveOn({ startsOn: '2026-09-04' }, now)).toBe(true)
-    expect(isActiveOn({ startsOn: '2026-09-05' }, now)).toBe(false)
+    expect(isActiveOn({ startsOn: '2026-09-04' }, today)).toBe(true)
+    expect(isActiveOn({ startsOn: '2026-09-05' }, today)).toBe(false)
   })
 
   it('honours an open-ended end (active up to and including endsOn)', () => {
-    expect(isActiveOn({ endsOn: '2026-09-04' }, now)).toBe(true)
-    expect(isActiveOn({ endsOn: '2026-09-03' }, now)).toBe(false)
+    expect(isActiveOn({ endsOn: '2026-09-04' }, today)).toBe(true)
+    expect(isActiveOn({ endsOn: '2026-09-03' }, today)).toBe(false)
   })
 
-  it('requires now to fall within a closed window', () => {
-    expect(isActiveOn({ startsOn: '2026-09-01', endsOn: '2026-09-30' }, now)).toBe(true)
-    expect(isActiveOn({ startsOn: '2026-01-01', endsOn: '2026-06-30' }, now)).toBe(false)
-    expect(isActiveOn({ startsOn: '2026-10-01', endsOn: '2026-12-31' }, now)).toBe(false)
+  it('requires the day to fall within a closed window', () => {
+    expect(isActiveOn({ startsOn: '2026-09-01', endsOn: '2026-09-30' }, today)).toBe(true)
+    expect(isActiveOn({ startsOn: '2026-01-01', endsOn: '2026-06-30' }, today)).toBe(false)
+    expect(isActiveOn({ startsOn: '2026-10-01', endsOn: '2026-12-31' }, today)).toBe(false)
   })
 })
 
 describe('summarise', () => {
-  const summary = summarise(HOUSEHOLD, NOW)
+  const summary = summarise(HOUSEHOLD)
 
   it('normalizes an every-N-weeks budget line by its interval', () => {
     // $40 every 4 weeks → annual round(40_00 × 52 / 4) = 520_00, fortnightly round(520_00 / 26) = 20_00.
-    const withInterval = summarise(
-      {
-        ...HOUSEHOLD,
-        budgetLines: [
-          { group: 'wants', amountCents: 40_00, frequency: 'every_n_weeks', interval: 4 },
-        ],
-      },
-      NOW,
-    )
+    const withInterval = summarise({
+      ...HOUSEHOLD,
+      budgetLines: [
+        { group: 'wants', amountCents: 40_00, frequency: 'every_n_weeks', interval: 4 },
+      ],
+    })
     expect(withInterval.groups.wants.annualCents).toBe(520_00)
     expect(withInterval.groups.wants.fortnightlyCents).toBe(20_00)
   })
@@ -86,12 +81,12 @@ describe('summarise', () => {
     expect(summary.groups.temporary.annualCents).toBe(2_600_00)
   })
 
-  it('counts a non-taxable inflow only while its effective window contains now', () => {
+  it('counts a non-taxable inflow only while its effective window contains today', () => {
     const base = { amountCents: 200_00, frequency: 'fortnightly' } as const
     const at = (window: { startsOn?: string; endsOn?: string }) =>
-      summarise({ ...HOUSEHOLD, nonTaxableInflows: [{ ...base, ...window }] }, NOW).available
+      summarise({ ...HOUSEHOLD, nonTaxableInflows: [{ ...base, ...window }] }).available
 
-    // NOW is 2026-07-19. Within, before, and after a closed window.
+    // Within, before, and after a closed window.
     expect(at({ startsOn: '2026-07-01', endsOn: '2026-12-31' })).toEqual(summary.available)
     expect(at({ startsOn: '2026-08-01', endsOn: '2026-12-31' }).annualCents).toBe(120_000_00)
     expect(at({ startsOn: '2026-08-01', endsOn: '2026-12-31' }).fortnightlyCents).toBe(
@@ -99,7 +94,10 @@ describe('summarise', () => {
     )
     expect(at({ startsOn: '2026-01-01', endsOn: '2026-06-30' }).annualCents).toBe(120_000_00)
 
-    // Open-ended each side: active when the set bound still contains NOW.
+    // Its first and last days both count.
+    expect(at({ startsOn: '2026-07-19', endsOn: '2026-07-19' })).toEqual(summary.available)
+
+    // Open-ended each side: active when the set bound still contains today.
     expect(at({ startsOn: '2026-07-01' })).toEqual(summary.available)
     expect(at({ endsOn: '2026-12-31' })).toEqual(summary.available)
     expect(at({ startsOn: '2026-08-01' }).annualCents).toBe(120_000_00)
@@ -132,10 +130,11 @@ describe('summarise', () => {
   })
 
   it('derives the gross-basis tax and salary-sacrifice slices from the supplied annuals', () => {
-    const withGross = summarise(
-      { ...HOUSEHOLD, taxAnnualCents: 39_000_00, salarySacrificeAnnualCents: 13_000_00 },
-      NOW,
-    )
+    const withGross = summarise({
+      ...HOUSEHOLD,
+      taxAnnualCents: 39_000_00,
+      salarySacrificeAnnualCents: 13_000_00,
+    })
     expect(withGross.tax.annualCents).toBe(39_000_00)
     expect(withGross.tax.fortnightlyCents).toBe(Math.round(39_000_00 / 26))
     expect(withGross.salarySacrifice.annualCents).toBe(13_000_00)
@@ -148,17 +147,14 @@ describe('summarise', () => {
   })
 
   it('reads every figure weekly and monthly', () => {
-    const read = summarise(
-      {
-        afterTaxIncomeAnnualCents: 52_000_00,
-        nonTaxableInflows: [{ amountCents: 150_00, frequency: 'monthly' }],
-        budgetLines: [
-          { group: 'needs', amountCents: 45_00, frequency: 'monthly' },
-          { group: 'temporary', amountCents: 33_33, frequency: 'fortnightly' },
-        ],
-      },
-      NOW,
-    )
+    const read = summarise({
+      afterTaxIncomeAnnualCents: 52_000_00,
+      nonTaxableInflows: [{ amountCents: 150_00, frequency: 'monthly' }],
+      budgetLines: [
+        { group: 'needs', amountCents: 45_00, frequency: 'monthly' },
+        { group: 'temporary', amountCents: 33_33, frequency: 'fortnightly' },
+      ],
+    })
     expect(read.available.weeklyCents).toBe(1_000_00 + 34_62)
     expect(read.available.monthlyCents).toBe(4_333_33 + 150_00)
     expect(read.groups.needs.monthlyCents).toBe(45_00)
@@ -175,7 +171,7 @@ describe('summarise', () => {
   it('reports one-off money beside the plan, out of available and every total', () => {
     // A $40,000 redundancy lands in the year. Were it available, the buffer would
     // rise by $1,538.46 every fortnight of the year on the strength of one payment.
-    const withOneOff = summarise({ ...HOUSEHOLD, oneOffCents: 40_000_00 }, NOW)
+    const withOneOff = summarise({ ...HOUSEHOLD, oneOffCents: 40_000_00 })
     expect(withOneOff.oneOffCents).toBe(40_000_00)
     expect(withOneOff.available).toEqual(summary.available)
     expect(withOneOff.afterSaving).toEqual(summary.afterSaving)
@@ -187,14 +183,11 @@ describe('summarise', () => {
   })
 
   it('guards portion against divide-by-zero when nothing is available', () => {
-    const broke = summarise(
-      {
-        afterTaxIncomeAnnualCents: 0,
-        nonTaxableInflows: [],
-        budgetLines: HOUSEHOLD.budgetLines,
-      },
-      NOW,
-    )
+    const broke = summarise({
+      afterTaxIncomeAnnualCents: 0,
+      nonTaxableInflows: [],
+      budgetLines: HOUSEHOLD.budgetLines,
+    })
     expect(broke.available.fortnightlyCents).toBe(0)
     expect(broke.groups.needs.portion).toBe(0)
   })
@@ -214,39 +207,36 @@ describe('summarise with budget line lifespans', () => {
   }
 
   it('counts only the lines active today, so a future item stays out of the buffer', () => {
-    const summary = summarise(input, NOW)
+    const summary = summarise(input)
     expect(summary.groups.needs.fortnightlyCents).toBe(1_100_00)
     expect(summary.groups.wants.fortnightlyCents).toBe(0)
     expect(summary.afterSaving.fortnightlyCents).toBe(2_000_00 - 1_100_00)
   })
 
   it('counts the future item once it starts', () => {
-    const summary = summarise({ ...input, today: '2026-08-01' }, NOW)
+    const summary = summarise({ ...input, today: '2026-08-01' })
     expect(summary.groups.wants.fortnightlyCents).toBe(500_00)
   })
 
   it('counts every line without a day to read the lifespans on', () => {
     const { today: _today, ...undated } = input
-    expect(summarise(undated, NOW).groups.needs.fortnightlyCents).toBe(2_100_00)
+    expect(summarise(undated).groups.needs.fortnightlyCents).toBe(2_100_00)
   })
 
   it('leaves a retired line drawn from an allowance out of what is drawn', () => {
-    const summary = summarise(
-      {
-        ...input,
-        budgetLines: [
-          {
-            group: 'discretionary',
-            amountCents: 50_00,
-            frequency: 'fortnightly',
-            allowanceMemberId: 'ada',
-            retiredOn: '2026-07-01',
-          },
-        ],
-        memberAllowances: [{ memberId: 'ada', amountCents: 200_00, frequency: 'fortnightly' }],
-      },
-      NOW,
-    )
+    const summary = summarise({
+      ...input,
+      budgetLines: [
+        {
+          group: 'discretionary',
+          amountCents: 50_00,
+          frequency: 'fortnightly',
+          allowanceMemberId: 'ada',
+          retiredOn: '2026-07-01',
+        },
+      ],
+      memberAllowances: [{ memberId: 'ada', amountCents: 200_00, frequency: 'fortnightly' }],
+    })
     expect(summary.allowances[0]!.drawn.fortnightlyCents).toBe(0)
   })
 })

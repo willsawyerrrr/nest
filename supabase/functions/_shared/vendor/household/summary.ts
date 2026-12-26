@@ -60,7 +60,7 @@ export interface SummarySources {
   financialYear: number
   inflows: readonly InflowRow[]
   budgetLines: readonly BudgetLineRow[]
-  /** The household's local day the budget lines' lifespans are read on; absent ⇒ every line counts. */
+  /** The household's local day the plan is read on; absent ⇒ every line and inflow counts. */
   today?: string
   memberAllowances: readonly MemberAllowanceRow[]
   /** Annual income tax and levies (including the 15% super contributions tax) for the gross-basis view. */
@@ -76,7 +76,7 @@ export interface SummarySources {
 /**
  * Adapts the household's rows to the plan's `SummaryInput`: non-taxable inflows
  * become the available-cash top-up, carrying their effective window so
- * `summarise` can gate each one in or out by whether it is active at `now`; each
+ * `summarise` can gate each one in or out by whether it is active on `today`; each
  * budget line contributes its normalised amount. A member's allowance carries
  * through with the lines drawn
  * from it, which `summarise` counts against the allowance rather than on top.
@@ -185,7 +185,7 @@ function reportedSummary(wholeYear: BudgetSummary, activeNow: BudgetSummary): Bu
 /**
  * The whole Summary reconciliation from the household's rows, at `now`. Pure —
  * the same rows in always give the same buffer out. The financial year, its tax
- * config and the budget lines' lifespans are read from `now`'s local day in
+ * config, the budget lines' lifespans and the inflows' windows are read from `now`'s local day in
  * `bundle.timeZone`.
  *
  * One-off money is reported beside the plan, never inside it, so the take-home
@@ -234,10 +234,9 @@ export function summariseHouseholdFromRows(bundle: BudgetSummaryBundle, now: Dat
       interestIncomes,
     )
 
-  const wholeYear = summarise(inputFor(estimateOver(bundle.inflows)), now)
+  const wholeYear = summarise(inputFor(estimateOver(bundle.inflows)))
   const activeNow = summarise(
-    inputFor(estimateOver(activeNowTaxableInflows(bundle.inflows, now))),
-    now,
+    inputFor(estimateOver(activeNowTaxableInflows(bundle.inflows, today))),
   )
   return reportedSummary(wholeYear, activeNow)
 }

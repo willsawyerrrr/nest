@@ -13,7 +13,7 @@ import type { InflowRow } from '../rows.ts'
 /**
  * The taxable inflows the fortnightly budget basis is estimated over: the income
  * landing NOW, each at its full annual rate. A recurring inflow is kept only
- * while `now` falls within its effective window (either side open-ended), with
+ * while the household's local day `today` falls within its effective window (either side open-ended), with
  * `starts_on` / `ends_on` cleared so the engine annualises it at the full rate
  * rather than its FY-active share — a salary that ended months ago or starts
  * months from now is dropped entirely rather than smeared into the buffer. A
@@ -24,7 +24,7 @@ import type { InflowRow } from '../rows.ts'
  * The whole-year tax estimate keeps reading the inflows as they are, windows and
  * all; only this second, budget-only estimate reads the active-now set.
  */
-export function activeNowTaxableInflows(inflows: readonly InflowRow[], now: Date): InflowRow[] {
+export function activeNowTaxableInflows(inflows: readonly InflowRow[], today: string): InflowRow[] {
   return inflows.flatMap((inflow) => {
     if (!inflow.taxable) {
       return []
@@ -32,7 +32,7 @@ export function activeNowTaxableInflows(inflows: readonly InflowRow[], now: Date
     if (inflow.paid_on != null) {
       return [inflow]
     }
-    if (!isActiveOn({ startsOn: inflow.starts_on, endsOn: inflow.ends_on }, now)) {
+    if (!isActiveOn({ startsOn: inflow.starts_on, endsOn: inflow.ends_on }, today)) {
       return []
     }
     return [{ ...inflow, starts_on: null, ends_on: null }]

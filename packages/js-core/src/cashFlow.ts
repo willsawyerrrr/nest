@@ -88,15 +88,15 @@ export interface CashFlowBundle extends BudgetSummaryBundle {
 }
 
 /**
- * The recurring inflows landing at `now`, each at its full gross
+ * The recurring inflows landing on the household's local day `today`, each at its full gross
  * amount in each period. A one-off is left out, as it is of `available`.
  */
-export function inflowSources(inflows: CashFlowBundle['inflows'], now: Date): InflowSource[] {
+export function inflowSources(inflows: CashFlowBundle['inflows'], today: string): InflowSource[] {
   return inflows
     .filter(
       (inflow) =>
         inflow.paid_on == null &&
-        isActiveOn({ startsOn: inflow.starts_on, endsOn: inflow.ends_on }, now),
+        isActiveOn({ startsOn: inflow.starts_on, endsOn: inflow.ends_on }, today),
     )
     .map((inflow) => ({
       id: inflow.id,
@@ -341,7 +341,7 @@ export function cashFlowOf({ bundle, now, period }: CashFlowInput) {
   const at = new Date(now)
   const summary = summariseHouseholdFromRows(bundle, at)
   const lines = cashFlowLines(bundle, at)
-  const sources = inflowSources(bundle.inflows, at)
+  const sources = inflowSources(bundle.inflows, localIsoDate(at, bundle.timeZone))
   const basis = (mode: IncomeBasis): CashFlowBasisGraphs => ({
     grouped: cashFlowGraph(summary, mode, [], sources, period),
     drilled: cashFlowGraph(summary, mode, lines, sources, period),

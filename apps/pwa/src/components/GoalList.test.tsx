@@ -47,6 +47,8 @@ describe('GoalList', () => {
     const lines = [line({ goal_id: 'g1', amount_cents: 50_000, frequency: 'fortnightly' })]
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={goals}
         lines={lines}
         savers={[]}
@@ -76,6 +78,8 @@ describe('GoalList', () => {
     const lines = [line({ goal_id: 'g1', amount_cents: 50_000, frequency: 'fortnightly' })]
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={goals}
         lines={lines}
         savers={[]}
@@ -104,6 +108,8 @@ describe('GoalList', () => {
     const lines = [line({ goal_id: 'g1', amount_cents: 50_000, frequency: 'fortnightly' })]
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={goals}
         lines={lines}
         savers={[]}
@@ -131,6 +137,8 @@ describe('GoalList', () => {
     const lines = [line({ goal_id: 'g1', amount_cents: 1_00, frequency: 'fortnightly' })]
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={goals}
         lines={lines}
         savers={[]}
@@ -150,6 +158,8 @@ describe('GoalList', () => {
     const lines = [line({ goal_id: 'g1', amount_cents: 50_000, frequency: 'fortnightly' })]
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={goals}
         lines={lines}
         savers={[]}
@@ -167,6 +177,8 @@ describe('GoalList', () => {
     const goals = [goal({ id: 'g1', name: 'Placeholder', target_amount_cents: 0 })]
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={goals}
         lines={[]}
         savers={[]}
@@ -190,6 +202,8 @@ describe('GoalList', () => {
     ]
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={goals}
         lines={[]}
         savers={[]}
@@ -209,6 +223,8 @@ describe('GoalList', () => {
     const goals = [goal({ id: 'g1', name: 'Someday', target_amount_cents: 1_000_000 })]
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={goals}
         lines={[]}
         savers={[]}
@@ -234,6 +250,8 @@ describe('GoalList', () => {
     ]
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={goals}
         lines={lines}
         savers={[]}
@@ -252,6 +270,8 @@ describe('GoalList', () => {
     const lines = [line({ goal_id: 'g2', amount_cents: 50_000, frequency: 'fortnightly' })]
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={goals}
         lines={lines}
         savers={[]}
@@ -273,6 +293,8 @@ describe('GoalList', () => {
     const lines = [line({ goal_id: 'a1', amount_cents: 50_000, frequency: 'fortnightly' })]
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={goals}
         lines={lines}
         savers={[]}
@@ -301,6 +323,8 @@ describe('GoalList', () => {
     const completion = (planned: number | null) => {
       const { unmount } = render(
         <GoalList
+          onCreateLine={vi.fn()}
+          today="2026-06-01"
           goals={[activeGoal, goal({ ...base, planned_contribution_cents: planned })]}
           lines={lines}
           savers={[]}
@@ -327,6 +351,8 @@ describe('GoalList', () => {
     const onReorderQueue = vi.fn()
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={[
           goal({ id: 'g1', name: 'Boat', queue_position: 0 }),
           goal({ id: 'g2', name: 'Car', queue_position: 1 }),
@@ -355,6 +381,8 @@ describe('GoalList', () => {
     const onDelete = vi.fn()
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={[goal({ id: 'g1', name: 'Car' })]}
         lines={[line({ goal_id: 'g1', amount_cents: 50_000, frequency: 'fortnightly' })]}
         savers={[]}
@@ -374,6 +402,8 @@ describe('GoalList', () => {
     const user = userEvent.setup()
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={[goal({ id: 'g1', name: 'Car' })]}
         lines={[]}
         savers={[]}
@@ -393,6 +423,8 @@ describe('GoalList', () => {
     const user = userEvent.setup()
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={[]}
         lines={[]}
         savers={[]}
@@ -413,6 +445,8 @@ describe('GoalList', () => {
     const onUpdate = vi.fn().mockResolvedValue(undefined)
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={[goal({ id: 'g1', name: 'Car' })]}
         lines={[]}
         savers={[]}
@@ -436,6 +470,8 @@ describe('GoalList', () => {
     const onCreate = vi.fn().mockResolvedValue(undefined)
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={[]}
         lines={[]}
         savers={[]}
@@ -463,6 +499,8 @@ describe('GoalList', () => {
     const onDelete = vi.fn()
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={[goal({ id: 'g1', name: 'Car' })]}
         lines={[]}
         savers={[]}
@@ -490,6 +528,8 @@ describe('GoalList', () => {
     ]
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={goals}
         lines={[]}
         savers={[saver({ id: 'a1', name: 'Up House', balance_cents: 600_000 })]}
@@ -512,6 +552,8 @@ describe('GoalList', () => {
     ]
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={goals}
         lines={[]}
         savers={[
@@ -544,6 +586,8 @@ describe('GoalList', () => {
     ]
     render(
       <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
         goals={goals}
         lines={[]}
         savers={[saver({ id: 'a1', balance_cents: 900_000 })]}
@@ -574,6 +618,8 @@ describe('GoalList', () => {
       ]
       renderPlanning(
         <GoalList
+          onCreateLine={vi.fn()}
+          today="2026-06-01"
           goals={goals}
           lines={[activeLine]}
           savers={[]}
@@ -597,6 +643,8 @@ describe('GoalList', () => {
       ]
       renderPlanning(
         <GoalList
+          onCreateLine={vi.fn()}
+          today="2026-06-01"
           goals={goals}
           lines={lines}
           savers={[]}
@@ -617,6 +665,8 @@ describe('GoalList', () => {
       const lines = [line({ goal_id: 'g1', amount_cents: 50_000, frequency: 'fortnightly' })]
       renderPlanning(
         <GoalList
+          onCreateLine={vi.fn()}
+          today="2026-06-01"
           goals={goals}
           lines={lines}
           savers={[]}
@@ -642,6 +692,8 @@ describe('GoalList', () => {
       const lines = [line({ goal_id: 'g1', amount_cents: 50_000, frequency: 'fortnightly' })]
       render(
         <GoalList
+          onCreateLine={vi.fn()}
+          today="2026-06-01"
           goals={goals}
           lines={lines}
           savers={[saver({ id: 'a1', name: 'Up Car', balance_cents: 500_000 })]}
@@ -666,6 +718,8 @@ describe('GoalList', () => {
       const goals = [goal({ id: 'g1', name: 'Someday', target_amount_cents: 250_000 })]
       render(
         <GoalList
+          onCreateLine={vi.fn()}
+          today="2026-06-01"
           goals={goals}
           lines={[]}
           savers={[]}
@@ -700,7 +754,7 @@ describe('a goal Up manages', () => {
 
   it.each([false, true])('is marked, with no delete or relink (wide: %s)', (wide) => {
     if (wide) setWideViewport()
-    render(<GoalList {...props} onUpdate={vi.fn()} />)
+    render(<GoalList onCreateLine={vi.fn()} today="2026-06-01" {...props} onUpdate={vi.fn()} />)
     expect(screen.getByText('Managed in Up')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
     expect(screen.queryByText(/relink/i)).not.toBeInTheDocument()
@@ -709,7 +763,7 @@ describe('a goal Up manages', () => {
   it('shows Up’s details read-only and saves only the planning settings', async () => {
     const user = userEvent.setup()
     const onUpdate = vi.fn().mockResolvedValue(undefined)
-    render(<GoalList {...props} onUpdate={onUpdate} />)
+    render(<GoalList onCreateLine={vi.fn()} today="2026-06-01" {...props} onUpdate={onUpdate} />)
     await user.click(screen.getByRole('button', { name: 'Planning settings' }))
 
     expect(screen.getByText('30 Apr 2027')).toBeInTheDocument()
@@ -732,9 +786,78 @@ describe('a goal Up manages', () => {
 
   it('opens the Up app from a phone', async () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone)')
-    render(<GoalList {...props} onUpdate={vi.fn()} />)
+    render(<GoalList onCreateLine={vi.fn()} today="2026-06-01" {...props} onUpdate={vi.fn()} />)
     await userEvent.click(screen.getByRole('button', { name: 'Planning settings' }))
     expect(screen.getByRole('link', { name: 'Open Up' })).toHaveAttribute('href', 'up://')
     vi.restoreAllMocks()
+  })
+})
+
+describe('GoalList add budget item', () => {
+  const goals = [
+    goal({ id: 'g1', name: 'Car' }),
+    goal({ id: 'g2', name: 'Boat', planned_contribution_cents: 75_00 }),
+  ]
+
+  function renderList(onCreateLine: Parameters<typeof GoalList>[0]['onCreateLine']) {
+    return render(
+      <GoalList
+        goals={goals}
+        lines={[line({ goal_id: 'g1', amount_cents: 500_00, frequency: 'fortnightly' })]}
+        savers={[]}
+        onCreate={vi.fn()}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+        onCreateLine={onCreateLine}
+        today="2026-06-01"
+      />,
+    )
+  }
+
+  it('adds a Savings item linked to an upcoming goal at its planned contribution', async () => {
+    const user = userEvent.setup()
+    const onCreateLine = vi.fn().mockResolvedValue(undefined)
+    renderList(onCreateLine)
+
+    await user.click(within(card('Boat')).getByRole('button', { name: 'Add budget item' }))
+    expect(screen.getByLabelText('Name')).toHaveValue('Boat')
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+
+    await waitFor(() =>
+      expect(onCreateLine).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line_group: 'savings',
+          name: 'Boat',
+          amount_cents: 75_00,
+          frequency: 'fortnightly',
+          goal_id: 'g2',
+        }),
+      ),
+    )
+    await waitFor(() => expect(screen.queryByLabelText('Name')).not.toBeInTheDocument())
+  })
+
+  it('leaves the amount to type for a goal with no planned contribution, and cancels', async () => {
+    setWideViewport()
+    const user = userEvent.setup()
+    const onCreateLine = vi.fn()
+    renderList(onCreateLine)
+
+    await user.click(screen.getAllByRole('button', { name: 'Add budget item' })[0]!)
+    expect(screen.getByLabelText('Name')).toHaveValue('Car')
+    expect(screen.getByRole('button', { name: 'Add item' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument()
+    expect(onCreateLine).not.toHaveBeenCalled()
+  })
+
+  it('keeps the form open with an error when the save fails', async () => {
+    const user = userEvent.setup()
+    renderList(vi.fn().mockRejectedValue(new Error('nope')))
+
+    await user.click(within(card('Boat')).getByRole('button', { name: 'Add budget item' }))
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    expect(await screen.findByText(/could not save this budget item/i)).toBeInTheDocument()
   })
 })

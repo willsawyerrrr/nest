@@ -30,8 +30,11 @@ import { MoneyInput } from './MoneyInput'
 
 interface BudgetLineFormProps {
   initial?: BudgetLine
-  /** Seeds a new line's name and amount from a wishlist item; ignored when editing. */
-  draft?: { name: string; amountCents: number } | undefined
+  /**
+   * Seeds a new line from a wishlist item, or from the savings goal it is to fund
+   * (`goalId`), which offers only the groups that can link one; ignored when editing.
+   */
+  draft?: { name: string; amountCents?: number | undefined; goalId?: string } | undefined
   defaultGroup?: BudgetGroup
   /** The allowance a new item is drawn from by default; ignored when editing. */
   defaultAllowanceMemberId?: string
@@ -105,7 +108,7 @@ export function BudgetLineForm({
   const [amount, setAmount] = useState<number | string>(
     centsToDollars(initial?.foreign_amount_cents ?? initial?.amount_cents ?? draft?.amountCents),
   )
-  const [goalId, setGoalId] = useState<string | null>(initial?.goal_id ?? null)
+  const [goalId, setGoalId] = useState<string | null>(initial?.goal_id ?? draft?.goalId ?? null)
   const [destinationAccountId, setDestinationAccountId] = useState<string | null>(
     initial?.destination_account_id ?? null,
   )
@@ -122,6 +125,10 @@ export function BudgetLineForm({
   const startValid = !startsOn || !initial?.retired_on || startsOn < initial.retired_on
   const changeFromValid = !changeFrom || !initial?.starts_on || changeFrom > initial.starts_on
   const showGoalPicker = groupLinksGoal(group)
+  const groups =
+    !initial && draft?.goalId
+      ? BUDGET_GROUPS.filter(({ value }) => groupLinksGoal(value))
+      : BUDGET_GROUPS
   // Only a Discretionary item can be drawn from a member's allowance (the DB CHECK
   // allows only these), and one that is takes its funding from the allowance.
   const showAllowancePicker = group === 'discretionary' && allowances.length > 0
@@ -221,7 +228,7 @@ export function BudgetLineForm({
       <EnumSelect
         label="Group"
         size="sm"
-        data={BUDGET_GROUPS}
+        data={groups}
         value={group}
         onChange={(value) => value && changeGroup(value)}
         allowDeselect={false}

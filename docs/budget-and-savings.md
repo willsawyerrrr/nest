@@ -453,6 +453,10 @@ math).
 - A Savings budget line links to a goal. Allow **many lines → one goal**; the
   goal's fortnightly contribution is the sum of its linked lines. Only the
   contribution is entered, never derived.
+- Every goal, funded or upcoming, offers **Add budget item**: the budget line
+  form opens beneath it, in Savings, named after the goal, linked to it and at its
+  planned contribution where it has one (fortnightly). Only Savings and
+  Investments are offered, the groups that can link a goal.
 - Progress and ETA are projected from `current + contribution × fortnights`.
 - A goal may carry a **modelled interest rate** (`annual_interest_bps`, basis
   points, entered as a percent per annum). It is a household modelling

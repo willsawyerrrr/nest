@@ -892,3 +892,23 @@ describe('BudgetLineForm', () => {
     })
   })
 })
+
+describe('BudgetLineForm for a goal', () => {
+  it('offers only the groups that can fund the goal', async () => {
+    const user = userEvent.setup()
+    render(
+      <BudgetLineForm
+        draft={{ name: 'Car', goalId: 'g1' }}
+        defaultGroup="savings"
+        goals={[{ id: 'g1', name: 'Car' }]}
+        today="2026-06-01"
+        onSubmit={vi.fn()}
+      />,
+    )
+    await user.click(screen.getByRole('combobox', { name: 'Group' }))
+    expect(screen.getAllByRole('option', { hidden: false }).map((o) => o.textContent)).toEqual([
+      'Savings',
+      'Investments',
+    ])
+  })
+})

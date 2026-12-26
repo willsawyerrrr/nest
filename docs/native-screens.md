@@ -473,6 +473,12 @@ queued goal moves it there and writes `queue_position` alone on the goals that m
 Move up and Move down actions. While planning mode is on, create, edit, delete and
 reorder go to the sandbox (`PlanningStore.create`/`update`/`delete`), not the database.
 
+Each goal's "Add budget item" (a labelled button on the card, a plus icon on the
+row) opens `GoalBudgetLineForm` beneath it: `BudgetLineFormView` seeded by
+`BudgetLineFormState(funding:)`, limited to the groups that can link a goal, and
+saved through its own `BudgetViewModel`, which also loads the rates and goals it
+offers and sandboxes the item in planning mode. The goals reload once it saves.
+
 The page title is the shell's navigation title. `GoalsScreen(draft:)` opens a
 prefilled add form (name and target, no date, as `GoalDraft(promoted:)`) above the
 list with the PWA's wishlist note, the entry point for a promoted wishlist item.

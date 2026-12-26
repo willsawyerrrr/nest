@@ -3,6 +3,7 @@ import { GoalScreen } from '../components/GoalScreen'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { usePlanningMode } from '../components/PlanningModeProvider'
 import { useBudgetLines } from '../hooks/useBudgetLines'
+import { useExchangeRates } from '../hooks/useExchangeRates'
 import { useGoals } from '../hooks/useGoals'
 import { useSavers } from '../hooks/useSavers'
 import { useUpSync } from '../hooks/useUpSync'
@@ -15,6 +16,7 @@ export function GoalsSection() {
   const goals = useGoals()
   const budgetLines = useBudgetLines()
   const savers = useSavers()
+  const exchangeRates = useExchangeRates()
 
   // Refreshing pulls fresh Up balances, so the savers and the goals that read
   // from them are reloaded. The sync also rewrites synced accounts, which drives
@@ -45,6 +47,9 @@ export function GoalsSection() {
       onUpdateGoal={goals.update}
       onDeleteGoal={goals.remove}
       onReorderQueue={goals.reorderQueue}
+      onCreateLine={budgetLines.create}
+      today={budgetLines.today}
+      exchangeRates={exchangeRates}
       onRefresh={() => void refresh.refresh()}
       refreshing={refresh.refreshing}
       refreshError={refresh.error}

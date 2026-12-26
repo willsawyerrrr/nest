@@ -74,6 +74,7 @@ struct GoalsContent: Equatable, Sendable {
 /// `GoalList` so both surfaces label and divide identically.
 struct GoalsPresentation: Equatable, Sendable {
     static let managedLabel = "Managed in Up"
+    static let addLineLabel = "Add budget item"
     static let managedNote =
         "Up sets this goal’s name, target, date and balance. Nest picks up changes when it next syncs."
     static let settingsNote =

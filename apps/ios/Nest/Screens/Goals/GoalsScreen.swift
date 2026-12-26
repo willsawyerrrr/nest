@@ -131,7 +131,11 @@ struct GoalsContentView: View {
         if editing == .editing(goal.id),
             let stored = content.rows.savingsGoals.first(where: { $0.id == goal.id })
         {
-            form(editing: stored)
+            if stored.isManagedInUp {
+                managed(stored, row: goal)
+            } else {
+                form(editing: stored)
+            }
         } else if reorderable {
             queuedItem(goal)
         } else {
@@ -148,6 +152,16 @@ struct GoalsContentView: View {
                 } else {
                     try await model.create(input)
                 }
+                editing = .none
+            },
+            onCancel: { editing = .none })
+    }
+
+    private func managed(_ stored: SavingsGoal, row: GoalRow) -> some View {
+        ManagedGoalForm(
+            goal: stored, row: row,
+            onSubmit: { settings in
+                try await model.update(id: stored.id, settings: settings)
                 editing = .none
             },
             onCancel: { editing = .none })
@@ -236,7 +250,8 @@ struct GoalCard: View {
                     HStack(spacing: 4) {
                         GoalBadge(text: goal.status.label, tone: goal.status.tone)
                         if let handle { handle }
-                        GoalEditDeleteActions(onEdit: onEdit, onDelete: onDelete)
+                        GoalEditDeleteActions(
+                            isManagedInUp: goal.isManagedInUp, onEdit: onEdit, onDelete: onDelete)
                     }
                 }
                 HStack(alignment: .firstTextBaseline) {
@@ -253,6 +268,7 @@ struct GoalCard: View {
                         Text("From synced saver \(saver)")
                             .font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
                         if goal.saverDeleted { GoalBadge(text: "Deleted at source", tone: .warning) }
+                        if goal.isManagedInUp { GoalBadge(text: GoalsPresentation.managedLabel) }
                     }
                 }
                 if goal.saverDeleted {
@@ -285,6 +301,7 @@ struct GoalListRow: View {
                         .lineLimit(1)
                     GoalBadge(text: goal.status.label, tone: goal.status.tone)
                     if goal.saverDeleted { GoalBadge(text: "Deleted at source", tone: .warning) }
+                    if goal.isManagedInUp { GoalBadge(text: GoalsPresentation.managedLabel) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text("\(goal.roundedPercent)%")
@@ -305,7 +322,8 @@ struct GoalListRow: View {
                 .frame(width: 112, alignment: .trailing)
                 HStack(spacing: 4) {
                     if let handle { handle }
-                    GoalEditDeleteActions(onEdit: onEdit, onDelete: onDelete)
+                    GoalEditDeleteActions(
+                        isManagedInUp: goal.isManagedInUp, onEdit: onEdit, onDelete: onDelete)
                 }
             }
             HStack(spacing: 0) {

@@ -57,7 +57,8 @@ One table, `share_grant` (`supabase/migrations/20260831000000_share_grant.sql`):
   `super_contribution`, `super_profile`, `help_debt`, `deduction`,
   `deduction_group`, `deduction_receipt`, `payslip`, `savings_goal`, `trade`, `equity_grant`, `equity_exercise`, `equity_sale`, `accounts`,
   `account_balance`) — surgical per-feature grants, following
-  `docs/operations.md`'s `service_role` grants stance. `savings_goal` and the
+  `docs/operations.md`'s `service_role` grants stance. `savings_goal` (its rate,
+  manual balance and saver link only, never a name, target or date) and the
   account identity/balance pair feed projected savings interest into the
   shared tax estimate exactly as `useGoals`/`useSavers` do the household's own
   (`accounts_with_balance` is granted to `authenticated` alone, so the
@@ -142,7 +143,8 @@ user_id, and never rendered — so the shared estimate cannot silently
 diverge from the household's own for a redundancy near preservation age.
 It also serves the household's `timeZone`, from which the HELP payoff
 projection takes the household's current financial year, as
-`EofySection.tsx` does. For the same reason `eofy-share` serves `savingsGoals` and a minimal
+`EofySection.tsx` does. For the same reason `eofy-share` serves `savingsGoals`
+(`{ annual_interest_bps, current_balance_cents, linked_account_id }`) and a minimal
 `accounts` set (`{ id, owner_member_id, balance_cents }`): the shared
 `estimateHouseholdTaxFromRows` call passes them through
 `projectedInterestIncomeInputs` exactly as `EofySection.tsx` does, so a

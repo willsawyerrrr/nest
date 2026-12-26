@@ -164,7 +164,11 @@ async function loadEofyShareRows(
     deductionGroups,
     deductionReceipts,
     payslips,
-    savingsGoals,
+    savingsGoals: savingsGoals.map((goal) => ({
+      annual_interest_bps: goal.annual_interest_bps,
+      current_balance_cents: goal.current_balance_cents,
+      linked_account_id: goal.linked_account_id,
+    })),
     trades,
     equityGrants,
     equityExercises,

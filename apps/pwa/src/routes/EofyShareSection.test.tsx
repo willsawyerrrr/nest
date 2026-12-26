@@ -138,18 +138,9 @@ describe('EofyShareSection', () => {
         ],
         savingsGoals: [
           {
-            id: 'g1',
-            household_id: 'h1',
-            name: 'House',
-            target_amount_cents: 1_000_000_00,
-            target_date: null,
             current_balance_cents: 100_000_00,
             linked_account_id: null,
             annual_interest_bps: 450,
-            queue_position: null,
-            planned_contribution_cents: null,
-            created_at: '',
-            updated_at: '',
           },
         ],
       },

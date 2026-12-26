@@ -100,6 +100,14 @@ instance and can also be run locally.
   reports (its `account_balance` cascading away), flags `deleted_from_source_at`
   when a savings goal still holds it, clears the flag when the account reappears,
   and leaves individually-owned accounts and other households' rows alone.
+- `up_managed_goals.sql` — the assertions for the savings goals Up manages:
+  `sync_up_goals` (SECURITY DEFINER, `service_role` only) makes one per saver with
+  a target, takes over a goal already linked to one with its planning settings and
+  budget lines, and removes one only when its saver was read without a target; a
+  member never sees a co-member's individual saver through its goal; the guard
+  trigger refuses every client write to what Up owns, `commit_planning_changes`
+  included; and disconnecting, closing a saver, and leaving the household each
+  keep the budget lines that funded a goal.
 - `notification_preference.sql` — the assertions that a member's notification
   on/off choices are theirs alone, the same boundary `push_subscription` draws:
   a member reads and changes only their own rows, cannot attribute one to a
@@ -327,6 +335,7 @@ instance and can also be run locally.
 `deduction_donation_group.sql` → `share_grant.sql` →
 `notification_preference.sql` → `apns_device.sql` → `notification_log.sql` →
 `reconcile_source_accounts.sql` → `reconcile_joint_up_accounts.sql` →
+`up_managed_goals.sql` →
 `member_vault_cleanup.sql` → `redbark_connection.sql` → `wishlist_item.sql` → `calendar_feed.sql` →
 `inflow_joint_split.sql` → `trade.sql` → `trade_unit_price.sql` →
 `equity_exercise_sale.sql` → `leave_household.sql` → `household_name.sql` →
@@ -363,6 +372,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/apns_device.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/notification_log.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/reconcile_source_accounts.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/reconcile_joint_up_accounts.sql
+psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/up_managed_goals.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/member_vault_cleanup.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/redbark_connection.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/wishlist_item.sql

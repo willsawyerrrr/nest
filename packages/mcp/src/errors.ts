@@ -37,6 +37,7 @@ export const ERROR_CODES = [
   'pay_cycle_cadence_invalid',
   'pay_cycle_from_past',
   'automatic_group',
+  'managed_in_up',
   'not_categorisable',
   'invalid_category',
   'up_not_connected',
@@ -74,6 +75,8 @@ export const FIXED_MESSAGES = {
   allowance_overdrawn: 'The allowance cannot cover what is drawn from it.',
   allowance_sole_member: 'A household with one member budgets with plain items, not an allowance.',
   invalid_account: 'That account cannot be used here.',
+  managed_in_up:
+    'Up manages this goal: its name, target, date, balance and saver change only in the Up app, and it is removed when its saver has no target there.',
   unknown_currency:
     'Nest holds no exchange rate for that currency, so nothing can be priced in it.',
 } as const satisfies Partial<Record<ErrorCode, string>>
@@ -169,8 +172,8 @@ export function spendError(error: unknown): ToolError {
 /**
  * The failure for a rejected write: the allowance guards' and the lifespan
  * guards' refusals by name (raised as the message, or a check constraint named
- * in it), a currency with no exchange rate (its foreign key refusing), anything
- * else a plain save failure.
+ * in it), a change to what Up manages on a goal, a currency with no exchange rate
+ * (its foreign key refusing), anything else a plain save failure.
  */
 export function writeError(error: unknown): ToolError {
   const message =
@@ -183,6 +186,9 @@ export function writeError(error: unknown): ToolError {
   }
   if (message === 'allowance_overdrawn' || message === 'allowance_sole_member') {
     return fixedError(message)
+  }
+  if (message === 'savings_goal_managed') {
+    return fixedError('managed_in_up')
   }
   if (typeof message === 'string' && message.includes('budget_line_foreign_currency_fkey')) {
     return fixedError('unknown_currency')

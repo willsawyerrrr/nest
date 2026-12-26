@@ -20,7 +20,7 @@ Only three tables are sandboxed:
 | -------------- | ------------------------------------------------------------- |
 | `inflows`      | every field, plus new and deleted inflows                     |
 | `budget_line`  | **manual lines only** — amount, group, frequency, routing, start date |
-| `savings_goal` | every field, plus new and deleted goals                       |
+| `savings_goal` | every field, plus new and deleted goals; a goal Up manages only by its planning settings |
 
 Everything else keeps writing real data while planning mode is on:
 
@@ -184,7 +184,10 @@ data either ends up fully reflecting the sandbox or is untouched; there is no
 state where only some of a save landed. The function runs as the caller
 (`security invoker`, the default), so the same household-membership RLS that
 gates a direct write to `inflows`, `budget_line`, or `savings_goal` gates every
-statement inside it — nothing is elevated.
+statement inside it — nothing is elevated. So does the guard on a goal Up manages:
+a plan that changes one's name, target, date, balance or saver, held from before Up
+took the goal over, is refused whole (`savings_goal_managed`), and both apps say to
+reset that change.
 
 A sandbox-created row's client-generated id becomes the row's real id (an
 ordinary `insert`, not an upsert — a create can only ever land once, since the

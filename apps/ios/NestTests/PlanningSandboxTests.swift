@@ -7,7 +7,7 @@ import Testing
 @Suite struct PlanningSandboxTests {
     private let goal = SavingsGoal(
         annualInterestBps: nil, createdAt: "t", currentBalanceCents: 0, householdId: "h", id: "g1",
-        linkedAccountId: nil, name: "Holiday", plannedContributionCents: nil, queuePosition: nil,
+        linkedAccountId: nil, managedBy: nil, name: "Holiday", ownerMemberId: nil, plannedContributionCents: nil, queuePosition: nil,
         targetAmountCents: 100_00, targetDate: nil, updatedAt: "t")
 
     private func newGoal(_ id: String) -> JSONRow {

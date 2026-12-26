@@ -14,10 +14,11 @@
  * name to disambiguate them. The token is read server-side only, via the
  * service-role-only Vault RPC.
  *
- * It then lands every Up transaction on those accounts in `transactions`, each
- * account resuming from its latest synced transaction, and rescans the
- * gift category over a trailing window so a transaction recategorised into or
- * out of gifts in the Up app is refreshed (see docs/up-ledger-sync.md). A cover
+ * It keeps a savings goal in step with every saver that has a target
+ * (`sync_up_goals`), lands every Up transaction on those accounts in
+ * `transactions`, each account resuming from its latest synced transaction, and
+ * rescans the gift category over a trailing window so a transaction recategorised
+ * into or out of gifts in the Up app is refreshed (see docs/up-ledger-sync.md). A cover
  * from a saver is never landed, but marks the purchase it covered. Once
  * per run it also refreshes `up_category` from Up's category taxonomy, and it
  * registers an Up webhook for any connected member without one. The rows it
@@ -115,9 +116,21 @@ Deno.serve(withTelemetry('up-sync', async (request) => {
       })
       if (error) throw new Error(`Failed to reconcile accounts: ${error.message}`)
     },
-    // The joint twin of the above, keyed on `owner_member_id IS NULL`. Called
-    // once per household, and only when every connected member synced with a
-    // readable token, against the union of the ids their tokens returned.
+    listSavers: (token) => new UpClient(token).listSavers(),
+    // A SECURITY DEFINER RPC: service_role holds no write grant on
+    // `savings_goal`.
+    syncGoals: async ({ householdId, ownerMemberId, targets, unreadExternalIds }) => {
+      const { error } = await supabase.rpc('sync_up_goals', {
+        p_household_id: householdId,
+        p_owner_member_id: ownerMemberId,
+        p_targets: targets,
+        p_unread_external_ids: unreadExternalIds,
+      })
+      if (error) throw new Error(`Failed to sync goals: ${error.message}`)
+    },
+    // The joint twin of `reconcileAccounts`, keyed on `owner_member_id IS NULL`.
+    // Called once per household, and only when every connected member synced with
+    // a readable token, against the union of the ids their tokens returned.
     reconcileJointAccounts: async ({ householdId, presentExternalIds }) => {
       const { error } = await supabase.rpc('reconcile_joint_up_accounts', {
         p_household_id: householdId,

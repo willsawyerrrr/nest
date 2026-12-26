@@ -65,6 +65,33 @@ struct GoalInput: Encodable, Equatable, Sendable {
     }
 }
 
+/// The settings a member keeps on a goal Up manages. Both keys are always sent, so
+/// clearing a field clears the column.
+struct GoalSettings: Encodable, Equatable, Sendable {
+    var annualInterestBps: Int?
+    var plannedContributionCents: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case annualInterestBps = "annual_interest_bps"
+        case plannedContributionCents = "planned_contribution_cents"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(annualInterestBps, forKey: .annualInterestBps)
+        try container.encode(plannedContributionCents, forKey: .plannedContributionCents)
+    }
+}
+
+/// A goal's place in the Upcoming queue.
+private struct GoalPosition: Encodable, Sendable {
+    let queuePosition: Int
+
+    enum CodingKeys: String, CodingKey {
+        case queuePosition = "queue_position"
+    }
+}
+
 /// A new goal's insert body: the input plus the household.
 private struct GoalInsert: Encodable, Sendable {
     let input: GoalInput
@@ -179,12 +206,21 @@ final class GoalsViewModel {
 
     /// Saves changes to a goal.
     func update(id: String, input: GoalInput) async throws {
+        try await write(input, to: id)
+    }
+
+    /// Saves the planning settings of a goal Up manages.
+    func update(id: String, settings: GoalSettings) async throws {
+        try await write(settings, to: id)
+    }
+
+    private func write<Values: Encodable & Sendable>(_ values: Values, to id: String) async throws {
         if planning.state.active {
-            guard let patch = PlanningLayer.json(of: input) else { throw NestError(.invalidRequest) }
+            guard let patch = PlanningLayer.json(of: values) else { throw NestError(.invalidRequest) }
             planning.update(.savingsGoal, id: id, patch: patch)
             return
         }
-        try await data.update(SavingsGoal.self, values: input, filters: [.eq("id", id)])
+        try await data.update(SavingsGoal.self, values: values, filters: [.eq("id", id)])
         await load()
     }
 
@@ -202,13 +238,13 @@ final class GoalsViewModel {
     func reorder(_ orderedIDs: [String]) async throws {
         let goals = Dictionary(
             (state.value?.rows.savingsGoals ?? []).map { ($0.id, $0) }, uniquingKeysWith: { $1 })
-        let moves = orderedIDs.enumerated().compactMap { position, id -> (String, GoalInput)? in
+        let moves = orderedIDs.enumerated().compactMap { position, id -> (String, GoalPosition)? in
             guard let goal = goals[id], goal.queuePosition != position else { return nil }
-            return (id, GoalInput(goal, queuePosition: position))
+            return (id, GoalPosition(queuePosition: position))
         }
         if planning.state.active {
-            for (id, input) in moves {
-                if let patch = PlanningLayer.json(of: input) {
+            for (id, values) in moves {
+                if let patch = PlanningLayer.json(of: values) {
                     planning.update(.savingsGoal, id: id, patch: patch)
                 }
             }
@@ -217,9 +253,9 @@ final class GoalsViewModel {
         let data = data
         do {
             try await withThrowingTaskGroup(of: Void.self) { group in
-                for (id, input) in moves {
+                for (id, values) in moves {
                     group.addTask {
-                        try await data.update(SavingsGoal.self, values: input, filters: [.eq("id", id)])
+                        try await data.update(SavingsGoal.self, values: values, filters: [.eq("id", id)])
                     }
                 }
                 try await group.waitForAll()

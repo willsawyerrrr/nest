@@ -418,7 +418,9 @@ export function PlanningSection() {
           ? PLAN_OVERDRAWS_ALLOWANCE
           : refusal(thrown) === 'budget_line_has_spend'
             ? LIFESPAN_COPY.planDeletesCountedItem
-            : 'Could not save your changes. Nothing was lost — try again.',
+            : refusal(thrown) === 'savings_goal_managed'
+              ? 'This plan changes a goal that is managed in Up. Reset that change to save the rest.'
+              : 'Could not save your changes. Nothing was lost — try again.',
       )
     } finally {
       setSaving(false)

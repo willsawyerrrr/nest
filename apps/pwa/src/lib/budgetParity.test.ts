@@ -154,6 +154,8 @@ const rows = {
       current_balance_cents: 3_000_00,
       annual_interest_bps: null,
       linked_account_id: null,
+      managed_by: null,
+      owner_member_id: null,
       planned_contribution_cents: null,
       queue_position: null,
       target_date: null,

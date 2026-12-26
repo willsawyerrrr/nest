@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { writeError } from '../errors.ts'
 import { failure } from '../test/failure.ts'
 import { fakeContext } from '../test/fakeContext.ts'
 import {
@@ -158,5 +159,39 @@ describe('reorderSavingsGoalQueue', () => {
     expect((await failure(reorderSavingsGoalQueue(ctx, { goal_ids: [G1, 'unknown'] }))).code).toBe(
       'not_found',
     )
+  })
+})
+
+describe('a goal Up manages', () => {
+  const managed = { ...goal, linked_account_id: SAVER, managed_by: 'up' }
+
+  it('takes the planning settings alone', async () => {
+    const { ctx, state } = fakeContext({ tables: { savings_goal: [managed] } })
+    await updateSavingsGoal(ctx, { id: G1, planned_contribution_cents: 50_00 })
+    expect(state.updates[0]).toMatchObject({
+      row: { annual_interest_bps: 450, planned_contribution_cents: 50_00 },
+    })
+    expect(Object.keys(state.updates[0]!.row)).toHaveLength(2)
+  })
+
+  it('refuses a change to what Up sets, and a delete', async () => {
+    const { ctx, state } = fakeContext({ tables: { savings_goal: [managed] } })
+    for (const input of [
+      { name: 'Mine' },
+      { target_amount_cents: 1 },
+      { target_date: null },
+      { current_balance_cents: 1 },
+      { linked_account_id: null },
+    ]) {
+      expect((await failure(updateSavingsGoal(ctx, { id: G1, ...input }))).code).toBe(
+        'managed_in_up',
+      )
+    }
+    expect((await failure(deleteSavingsGoal(ctx, { id: G1 }))).code).toBe('managed_in_up')
+    expect(state.updates).toEqual([])
+  })
+
+  it("names the database guard's refusal", () => {
+    expect(writeError({ message: 'savings_goal_managed' }).code).toBe('managed_in_up')
   })
 })

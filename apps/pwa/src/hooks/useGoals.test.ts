@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeGoal } from '../test/fixtures'
 import { makeWrapper } from '../test/queryWrapper'
-import { goalInputFromRow, useGoals, type GoalInput } from './useGoals'
+import { useGoals, type GoalInput } from './useGoals'
 
 const { builder } = await vi.hoisted(async () => {
   const { makeSupabaseBuilder } = await import('../test/supabaseBuilder')
@@ -63,8 +63,8 @@ describe('useGoals', () => {
 
     // g2 moves from 1 → 0 and g1 from 0 → 1; both are written, nothing else.
     expect(builder.update).toHaveBeenCalledTimes(2)
-    expect(builder.update).toHaveBeenCalledWith(expect.objectContaining({ queue_position: 0 }))
-    expect(builder.update).toHaveBeenCalledWith(expect.objectContaining({ queue_position: 1 }))
+    expect(builder.update).toHaveBeenCalledWith({ queue_position: 0 })
+    expect(builder.update).toHaveBeenCalledWith({ queue_position: 1 })
   })
 
   it('writes nothing when a reorder leaves every goal where it was', async () => {
@@ -84,21 +84,5 @@ describe('useGoals', () => {
     })
 
     expect(builder.update).not.toHaveBeenCalled()
-  })
-})
-
-describe('goalInputFromRow', () => {
-  it('maps a row to a complete input and applies the patch', () => {
-    const row = makeGoal({ id: 'g1', name: 'Boat', queue_position: 3 })
-    expect(goalInputFromRow(row, { queue_position: 0 })).toEqual({
-      name: 'Boat',
-      target_amount_cents: row.target_amount_cents,
-      target_date: null,
-      current_balance_cents: 0,
-      linked_account_id: null,
-      annual_interest_bps: null,
-      queue_position: 0,
-      planned_contribution_cents: null,
-    })
   })
 })

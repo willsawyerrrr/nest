@@ -190,7 +190,7 @@ export function registerPlanningTools(server: McpServer, ctx: NestContext, respo
     'update_savings_goal',
     {
       description:
-        'Edit a savings goal by id (from list_savings_goals); only the fields given change. Pass null for target_date, linked_account_id, annual_interest_bps, or planned_contribution_cents to clear it.',
+        'Edit a savings goal by id (from list_savings_goals); only the fields given change. Pass null for target_date, linked_account_id, annual_interest_bps, or planned_contribution_cents to clear it. A goal managed_in_up takes only annual_interest_bps and planned_contribution_cents; anything else is refused with managed_in_up, since it changes in the Up app.',
       inputSchema: updateSavingsGoalInput.shape,
     },
     (input) => respond(() => updateSavingsGoal(ctx, input)),
@@ -199,7 +199,8 @@ export function registerPlanningTools(server: McpServer, ctx: NestContext, respo
   server.registerTool(
     'delete_savings_goal',
     {
-      description: 'Delete a savings goal. Budget lines that funded it remain, unlinked.',
+      description:
+        'Delete a savings goal. Budget lines that funded it remain, unlinked. Refused with managed_in_up for a goal Up manages.',
       inputSchema: deleteSavingsGoalInput.shape,
       annotations: { destructiveHint: true },
     },

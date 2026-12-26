@@ -105,7 +105,9 @@ webhooks, with a scheduled poll as a backstop.
   retries (see [`../../docs/up-ledger-sync.md`](../../docs/up-ledger-sync.md)).
 - **`up-sync`** — manual/scheduled poll that reads each member's token, fetches
   from Up, and upserts (deduping on `external_id`): every account's balance,
-  every transaction since each account's latest synced one (first run: from the
+  a savings goal for every saver with a target (`sync_up_goals`; a failed
+  `GET /savers` changes no goal and fails nothing else), every transaction since
+  each account's latest synced one (first run: from the
   start of the prior financial year), and a 365-day rescan of the gift category
   that refreshes a transaction recategorised in the Up app. Transactions land
   through the `sync_up_transactions` RPC, which never writes `notes`, and a
@@ -513,7 +515,8 @@ never a Supabase account or Google OAuth. Three functions:
   household's own EOFY tab (inflows, tax profiles, super contributions and
   profiles, HELP debts, deductions and their groups, and payslips), scoped by hand to the
   grant's household and, where the corresponding hook is FY-scoped, its
-  financial year. It also returns `savings_goal` and a minimal per-account
+  financial year. It also returns each `savings_goal`'s rate, manual balance and
+  saver link (never its name, target or date) and a minimal per-account
   balance set (`{ id, owner_member_id, balance_cents }`, rebuilt from `accounts`
   and `account_balance`) so the shared view feeds a goal's projected savings
   interest into the tax estimate the same way the household's own tab does.
@@ -561,7 +564,8 @@ credential — the same shape EOFY sharing uses, without the expiry.
   `?token=`, hashes it, and looks `calendar_feed` up by `token_hash`
   (`_shared/calendarFeed.ts`). A missing, malformed, or unknown token all get an
   identical bare `404`. On a match it reads the household's `inflows`,
-  `savings_goal`, and `temporary_item` rows on a service-role client (the
+  `savings_goal`, and `temporary_item` rows (a goal on a member's individual saver
+  only in a one-member household) on a service-role client (the
   subscriber has no `auth.uid()` for the household's own RLS to match) and
   renders them as all-day events over a rolling −1…+12-month window, each with a
   deterministic `UID` so a re-fetch updates an event in place. `runCalendarIcs`
@@ -644,7 +648,9 @@ that decides when to notify.
     pay cycle. Dedupe key: the financial year containing the household's local
     day, re-notified after 14 days.
   - **goal_eta_slipped** — a dated savings goal's `projectGoal()` completion is
-    past its `target_date` (or unreachable). Dedupe key: `<goal_id>:<target_date>`.
+    past its `target_date` (or unreachable); one Up manages only once a budget line
+    funds it. A goal on a member's individual saver reaches that member alone.
+    Dedupe key: `<goal_id>:<target_date>`.
   - **temporary_item_expiring** — a `temporary_item.target_date` is within 14
     days of the household's local day. Dedupe key: the item id.
   - **fy_boundary** — the household's local day is within 14 days of 30 June.
@@ -766,7 +772,8 @@ step.
   JWT-verified, the same caller → household resolution as `intent-summary`. Loads
   `savings_goal` plus the household's synced Up savers on a service-role client,
   resolves each goal's saved amount (a linked saver's synced balance where it
-  links one, else `current_balance_cents`), and answers
+  links one, else `current_balance_cents`), leaves out the goals on a co-member's
+  individual savers (`_shared/goalVisibility.ts`), and answers
   `{ goals: { name, savedCents, targetCents }[], totalSavedCents, totalTargetCents }`
   with `goals` ordered dated-first. The pure shaping and flow are
   `goal-progress/run.ts` (`shapeGoalProgress` / `runGoalProgress`), DI-tested.

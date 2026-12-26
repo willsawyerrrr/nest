@@ -27,7 +27,9 @@ from Nest are built and deployed.
   `category`, `parentCategory`, `transferAccount`) and exposes
   `listTransactions({ since, category })`, `listAccountTransactions(accountId,
   since)` and `getTransaction(id)` (null on a `404`), each list with
-  `page[size]=100`, walking `links.next` to completion. A `429` on a read is
+  `page[size]=100`, walking `links.next` to completion. `listSavers()` pages through
+  `GET /savers` the same way (`UpSaver`: `saverType`, `saverInfo`'s name, target
+  and date, and the `account` it belongs to). A `429` on a read is
   retried up to three times after Up's `Retry-After` (else an exponential
   backoff from one second), each wait capped at 30 seconds. `listCategories()`
   reads the unpaginated taxonomy, and `categoriseTransaction(id, categoryId)`
@@ -41,9 +43,10 @@ from Nest are built and deployed.
   resolving the account from a lookup the sync layer passes in and returning
   null — a skip — for an account that is not synced and for an
   [automatic transfer](#automatic-transfers). It stays pure, and never
-  produces `notes` or `category_id`.
-- **`up-sync/`** (index + sync) — three passes per member, in order: every
-  account's balance; every account's transactions since its own high-water mark;
+  produces `notes` or `category_id`. `mapSaverGoal(saver)` maps a saver onto the
+  goal it stands for, or null.
+- **`up-sync/`** (index + sync) — four passes per member, in order: every
+  account's balance; the [goals of savers with targets](#savers-with-targets); every account's transactions since its own high-water mark;
   a rescan of the gift category over a 365-day trailing window. Two callers: a
   member's manual refresh (JWT, scoped to their household) and the hourly
   `pg_cron` service-role invocation (all households), told apart by the JWT
@@ -117,6 +120,10 @@ transaction's category and tags and for webhooks:
   `filter[status]` (`HELD`/`SETTLED`), `filter[category]`, `filter[tag]`.
   Pagination is opaque cursors in `links.next` — follow until `null`, never
   construct URLs.
+- **Savers:** `GET /savers` — paginated, the token owner's active savers, joint
+  ones included. `saverType` (`SAVER`, `MAYBUY`, `SAVE_UP_1000`, `ESSENTIALS`,
+  `HOME_DEPOSIT`), `saverInfo` (`name`, `goalAmount` and `goalDate`, both
+  nullable), and an `account` relationship to the account holding the balance.
 - **Single:** `GET /transactions/{id}` — the gift rescan's re-read, and the
   webhook path's fetch; `404` once Up no longer has the transaction.
 - **Category write:** `PATCH /transactions/{id}/relationships/category` sets a
@@ -147,6 +154,26 @@ transaction's category and tags and for webhooks:
   assigned to a transaction. Mirrored into `up_category` each sync run.
 - **Tags:** `GET /tags` — paginated custom labels, max 6 per transaction.
 
+## Savers with targets
+
+`up-sync` keeps one savings goal per Up saver with a target, so a target set in Up
+is a goal in Nest without anyone adding it. What Up and Nest each own on such a
+goal is in [`budget-and-savings.md`](budget-and-savings.md#goals-up-manages).
+
+- After a member's accounts land, their savers are read and mapped
+  (`mapSaverGoal`: a target above zero, an account to link, not a `MAYBUY`).
+  Targets on their individual savers go to `sync_up_goals` for that member,
+  before their account reconcile, so a closed saver's goal is gone before the
+  reconcile looks for what still references its account.
+- Joint savers settle once per household after the member loop, before the joint
+  reconcile, each target taken once however many tokens reported it. A joint goal
+  is removed only when every connected member's savers were read in the run.
+- A saver whose account the token lists but `GET /savers` does not is unread, not
+  untargeted: its goal is left alone.
+- A failed read, whatever its status, changes no goal, is logged, and costs
+  nothing else in the run. It never marks the token rejected, since the same token
+  has just listed the member's accounts.
+
 ## 1. Transaction sync (foundation)
 
 Ingestion into `public.transactions` is idempotent on `(source='up',
@@ -155,7 +182,7 @@ seconds; the hourly poll is the backstop for any delivery that never arrives.
 
 ### Scheduled poll (built)
 
-Per connected member, after the account pass, `up-sync` runs two transaction
+Per connected member, after the account and savers passes, `up-sync` runs two transaction
 passes, each settled independently so a failure in one costs only that pass for
 that member.
 

@@ -340,7 +340,8 @@ become events with a service-role client (a subscribing calendar client has no
 granted (the EOFY-share and notification-evaluator paths); `households` gains a
 `service_role` `select` for the calendar's display name
 (`20260906020000_calendar_feed.sql`). It also holds `select` on `calendar_feed`
-itself, to resolve a feed token by `token_hash`; every write to that table goes
+itself, to resolve a feed token by `token_hash`, and reads `members` to leave a
+goal on a member's individual saver out of a feed a co-member may subscribe to; every write to that table goes
 through `create_calendar_feed_token` / `revoke_calendar_feed_token`
 (SECURITY DEFINER).
 
@@ -354,7 +355,9 @@ so it reads the same plan tables that path does.
 `goal-progress`, `budget-line` and `pay-split`, the other iOS Siri queries, are the same
 shape: JWT-verified, no secret, household resolved from the caller's JWT, then a
 service-role read across the whole household. `goal-progress` reads
-`savings_goal` plus `accounts` / `account_balance` for a linked saver's balance;
+`savings_goal` plus `accounts` / `account_balance` for a linked saver's balance,
+leaving out the goals on a co-member's individual savers (`_shared/goalVisibility.ts`), as
+`pay-split` does;
 `budget-line` reads `budget_line` and matches one line by the name in the request
 body, leaving out the lines drawn from a co-member's allowance (private to that member). `pay-split` reads `budget_line`, `savings_goal`, `member_allowance`, `members`,
 `accounts` and `households.pay_account_id`. Every table already carries a

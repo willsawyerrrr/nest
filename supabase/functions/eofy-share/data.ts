@@ -49,7 +49,9 @@ export interface EofyShareRows {
   deductionReceipts: Row[]
   payslips: Row[]
   /**
-   * Savings goals, unfiltered by financial year (matching `useGoals`): a goal
+   * `{ annual_interest_bps, current_balance_cents, linked_account_id }` per
+   * savings goal — never its name, target or date, since a goal may be one
+   * member's own and the link is shared — unfiltered by financial year (matching `useGoals`): a goal
    * modelling an interest rate (`annual_interest_bps`) feeds projected savings
    * interest into `estimateHouseholdTaxFromRows` as assessable `other` income,
    * so the shared estimate agrees with the household's own.

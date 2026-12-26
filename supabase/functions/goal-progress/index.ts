@@ -4,7 +4,8 @@
  * (the default, so no `config.toml` entry): the caller is resolved from their
  * Authorization JWT via `_shared/caller.ts`, then one `members` read gives their
  * household. The goals load on a service-role client (a goal's progress reads
- * across the whole household, past any per-account balance-privacy boundary), and
+ * across the whole household, past any per-account balance-privacy boundary),
+ * leaving out a co-member's own (`_shared/goalVisibility.ts`), and
  * a linked saver's balance is resolved the same way the PWA Goals screen does.
  *
  * Request: `POST` with a `Bearer` Supabase access token, no body.
@@ -19,6 +20,7 @@ import {
   readHouseholdTable,
   toSaverRows,
 } from '../_shared/householdBuffer.ts'
+import { goalsVisibleTo, type OwnedGoal } from '../_shared/goalVisibility.ts'
 import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import { type GoalRow, runGoalProgress } from './run.ts'
 import { withTelemetry } from '../_shared/telemetry.ts'
@@ -31,6 +33,7 @@ Deno.serve(withTelemetry('goal-progress', async (request) => {
 
   // Captured by resolveHousehold and reused for the goal load.
   let admin: SupabaseClient | null = null
+  let memberId = ''
 
   const result = await runGoalProgress({
     resolveHousehold: async () => {
@@ -39,10 +42,11 @@ Deno.serve(withTelemetry('goal-progress', async (request) => {
         return { error: resolved.error }
       }
       admin = resolved.caller.admin
+      memberId = resolved.caller.memberId
       const { data, error } = await admin
         .from('members')
         .select('household_id')
-        .eq('id', resolved.caller.memberId)
+        .eq('id', memberId)
         .maybeSingle()
       if (error) {
         return { error: { status: 500, message: 'Could not resolve household' } }
@@ -59,7 +63,7 @@ Deno.serve(withTelemetry('goal-progress', async (request) => {
         readHouseholdTable(admin!, householdId, 'account_balance'),
       ])
       return {
-        goals: goals as GoalRow[],
+        goals: goalsVisibleTo(goals as (GoalRow & OwnedGoal)[], memberId),
         savers: toSaverRows(accounts as AccountRow[], balances as BalanceRow[]),
       }
     },

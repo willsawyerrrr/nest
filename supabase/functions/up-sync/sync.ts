@@ -15,6 +15,11 @@
  * same run, so they are reconciled once per household after the member loop,
  * against the union of the ids those members' tokens returned.
  *
+ * Before that reconcile, a savers pass keeps one savings goal in step with every
+ * saver that has a target, so a closed saver's goal goes before the reconcile
+ * looks for what still references its account. Joint savers' goals settle once
+ * per household, before the joint reconcile.
+ *
  * Once per run, the first member whose token lists their accounts also
  * refreshes `up_category` from Up's category taxonomy, which is the same for
  * every token. A member whose token lists their accounts but who has no Up
@@ -26,15 +31,18 @@ import {
   isUpAuthError,
   type UpAccount,
   type UpCategory,
+  type UpSaver,
   type UpTransaction,
 } from '../_shared/up.ts'
 import {
   type AccountUpsert,
   type CategoryUpsert,
   type CoverUpsert,
+  type GoalTarget,
   mapAccount,
   mapCategory,
   mapCover,
+  mapSaverGoal,
   mapTransaction,
   type SyncedAccount,
   type TransactionUpsert,
@@ -185,6 +193,21 @@ export interface JointAccountReconcile {
   presentExternalIds: string[]
 }
 
+/** The goals of one member's individual savers, or of a household's joint ones. */
+export interface GoalSync {
+  householdId: string
+  /** The member whose individual savers these are; null for the household's joint ones. */
+  ownerMemberId: string | null
+  /** Every saver in scope with a target. */
+  targets: GoalTarget[]
+  /**
+   * The Up account ids of savers in scope whose target Up did not report, so
+   * their goals are left alone; null when some savers in scope went unread and
+   * no goal may be removed.
+   */
+  unreadExternalIds: string[] | null
+}
+
 export interface SyncDeps {
   /** Members whose Up token is stored (up_connected_at is not null). */
   listConnectedMembers: () => Promise<ConnectedMember[]>
@@ -192,6 +215,13 @@ export interface SyncDeps {
   tokenFor: (memberId: string) => Promise<string | null>
   /** Lists the token owner's Up accounts. */
   listAccounts: (token: string) => Promise<UpAccount[]>
+  /** Lists the token owner's Up savers. */
+  listSavers: (token: string) => Promise<UpSaver[]>
+  /**
+   * Creates, updates, and removes the savings goals Up manages so they match the
+   * savers in scope.
+   */
+  syncGoals: (goals: GoalSync) => Promise<void>
   /** Upserts account rows on conflict (source, external_id). */
   upsertAccounts: (rows: AccountRow[]) => Promise<void>
   /**
@@ -319,6 +349,30 @@ export function buildAccountRows(
       owner_member_id: shared ? null : member.memberId,
     }
   })
+}
+
+/**
+ * The targets among `accounts`, and which of its savers' targets are unknown
+ * because `savers` does not list them. A joint saver read through both partners'
+ * tokens yields one target.
+ */
+export function goalTargets(
+  accounts: UpAccount[],
+  savers: UpSaver[],
+): { targets: GoalTarget[]; unreadExternalIds: string[] } {
+  const accountIds = new Set(
+    accounts.filter((account) => account.attributes.accountType === 'SAVER').map(({ id }) => id),
+  )
+  const read = new Set(savers.map((saver) => saver.relationships.account.data?.id))
+  const targets = new Map<string, GoalTarget>()
+  for (const saver of savers) {
+    const target = mapSaverGoal(saver)
+    if (target && accountIds.has(target.external_id)) targets.set(target.external_id, target)
+  }
+  return {
+    targets: [...targets.values()],
+    unreadExternalIds: [...accountIds].filter((id) => !read.has(id)),
+  }
 }
 
 /**
@@ -474,6 +528,12 @@ async function syncGiftWindow(
  * retried forever; a transient failure (a 5xx, a network error) leaves the
  * connection alone and is simply retried next run.
  *
+ * A saver with a target keeps a savings goal, whose name, target and date follow
+ * Up's. A failure to read savers, whatever its status, changes no goal and costs
+ * nothing else: the token has already listed accounts, so it is no sign the
+ * token was rejected. Joint savers' goals settle once per household, and one is
+ * removed only when every connected member's savers were read this run.
+ *
  * A joint account surfaces through both partners' tokens under the same Up id;
  * it is processed once, on its first sighting, so its shared ownership stays
  * stable rather than being rewritten by whichever member syncs last.
@@ -534,14 +594,31 @@ export async function runSync(
 
   // Per household in scope: how many connected members it has, how many of them
   // synced with a readable token this run, and the union of the Up account ids
-  // their tokens returned — the inputs the joint reconcile is gated on.
+  // their tokens returned — the inputs the joint reconcile is gated on — and the
+  // joint accounts and savers behind its joint goals.
   const households = new Map<
     string,
-    { connected: number; synced: number; presentExternalIds: Set<string>; inserted: string[] }
+    {
+      connected: number
+      synced: number
+      presentExternalIds: Set<string>
+      inserted: string[]
+      saversRead: number
+      jointAccounts: UpAccount[]
+      savers: UpSaver[]
+    }
   >()
   for (const member of members) {
     const household = households.get(member.householdId) ??
-      { connected: 0, synced: 0, presentExternalIds: new Set<string>(), inserted: [] }
+      {
+        connected: 0,
+        synced: 0,
+        presentExternalIds: new Set<string>(),
+        inserted: [],
+        saversRead: 0,
+        jointAccounts: [],
+        savers: [],
+      }
     household.connected += 1
     households.set(member.householdId, household)
   }
@@ -601,6 +678,21 @@ export async function runSync(
     household.synced += 1
     for (const externalId of externalIds) household.presentExternalIds.add(externalId)
 
+    const isJoint = (account: UpAccount) => account.attributes.ownershipType === 'JOINT'
+    try {
+      const savers = await deps.listSavers(token)
+      household.saversRead += 1
+      household.savers.push(...savers)
+      household.jointAccounts.push(...upAccounts.filter(isJoint))
+      await deps.syncGoals({
+        householdId: member.householdId,
+        ownerMemberId: member.memberId,
+        ...goalTargets(upAccounts.filter((account) => !isJoint(account)), savers),
+      })
+    } catch (error) {
+      log.error(`Savers sync failed for member ${member.memberId}:`, error)
+    }
+
     // The token read succeeded, so its ids are authoritative for this member's
     // own Up accounts: drop the ones it no longer reports, flag the referenced
     // ones. A failure here costs only this member's reconcile.
@@ -648,6 +740,21 @@ export async function runSync(
       )
     } catch (error) {
       log.error(`Gift transaction rescan failed for member ${member.memberId}:`, error)
+    }
+  }
+
+  for (const [householdId, household] of households) {
+    if (household.saversRead === 0) continue
+    const { targets, unreadExternalIds } = goalTargets(household.jointAccounts, household.savers)
+    try {
+      await deps.syncGoals({
+        householdId,
+        ownerMemberId: null,
+        targets,
+        unreadExternalIds: household.saversRead === household.connected ? unreadExternalIds : null,
+      })
+    } catch (error) {
+      log.error(`Joint savers sync failed for household ${householdId}:`, error)
     }
   }
 

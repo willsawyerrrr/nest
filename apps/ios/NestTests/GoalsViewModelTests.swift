@@ -9,6 +9,9 @@ import Testing
         private let lock = NSLock()
         var bodies: [String: String] = [:]
         var failing: Set<String> = []
+        private var patches: [String] = []
+        var patched: [String] { lock.withLock { patches } }
+        func patch(_ body: String) { lock.withLock { patches.append(body) } }
         private var recorded: [String] = []
         var requests: [String] { lock.withLock { recorded } }
         func record(_ request: String) { lock.withLock { recorded.append(request) } }
@@ -21,6 +24,9 @@ import Testing
         "annual_interest_bps":null,"linked_account_id":null,"planned_contribution_cents":null,\
         "queue_position":null}
         """
+    private static let managedRow = goalRow.replacingOccurrences(
+        of: #""linked_account_id":null"#,
+        with: #""linked_account_id":"a1","managed_by":"up","owner_member_id":"m1""#)
     private static let member = """
         {"household_id":"h","created_at":"\(stamp)","updated_at":"\(stamp)","id":"m1","name":"Ada",\
         "date_of_birth":null,"email":null,"up_connected_at":null,"up_sync_failed_at":null,\
@@ -35,6 +41,9 @@ import Testing
                 send: { request in
                     let table = request.url!.path.split(separator: "/").last.map(String.init) ?? ""
                     server.record("\(request.httpMethod ?? "") \(table)")
+                    if request.httpMethod == "PATCH", let body = request.httpBody {
+                        server.patch(String(decoding: body, as: UTF8.self))
+                    }
                     let failed = server.failing.contains(table)
                     return (
                         Data((failed ? "{}" : server.bodies[table] ?? "[]").utf8),
@@ -158,6 +167,42 @@ import Testing
         #expect(server.requests.filter { $0 == "PATCH savings_goal" }.count == before)
         try await model.reorder(["g2", "g1"])
         #expect(server.requests.filter { $0 == "PATCH savings_goal" }.count == before + 2)
+        #expect(Set(server.patched) == [#"{"queue_position":0}"#, #"{"queue_position":1}"#])
+    }
+
+    @Test func aManagedGoalsSettingsLeaveItsDetailsAlone() async throws {
+        let server = Server()
+        server.bodies["savings_goal"] = "[\(Self.managedRow)]"
+        server.bodies["members"] = "[\(Self.member)]"
+        let store = planning()
+        let model = model(makeData(server, directory: directory()), planning: store)
+        await model.load()
+        var draft = GoalDraft(goal: try #require(model.state.value?.rows.savingsGoals.first))
+        draft.interestRate = "4.5"
+        try await model.update(id: "g1", settings: draft.settings)
+        let body = try #require(server.patched.first)
+        let sent = try #require(JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any])
+        #expect(Set(sent.keys) == ["annual_interest_bps", "planned_contribution_cents"])
+        #expect(sent["annual_interest_bps"] as? Int == 450)
+
+        store.enter()
+        try await model.update(id: "g1", settings: draft.settings)
+        #expect(
+            store.state.layer(.savingsGoal).updates["g1"] == [
+                "annual_interest_bps": .int(450), "planned_contribution_cents": .null,
+            ])
+    }
+
+    @Test func aManagedGoalIsMarkedAndNeverAsksToBeRelinked() async throws {
+        let server = Server()
+        server.bodies["savings_goal"] = "[\(Self.managedRow)]"
+        server.bodies["members"] = "[\(Self.member)]"
+        let model = model(makeData(server, directory: directory()))
+        await model.load()
+        let content = try #require(model.state.value)
+        let goal = try #require(content.rows.savingsGoals.first)
+        let row = try #require(GoalsPresentation(content: content).queued.first)
+        #expect(goal.isManagedInUp && row.isManagedInUp && !row.saverDeleted)
     }
 
     @Test func planningModeKeepsEditsInTheSandbox() async throws {

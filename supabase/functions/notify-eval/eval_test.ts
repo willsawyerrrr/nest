@@ -195,6 +195,8 @@ Deno.test('goal_eta_slipped fires for a dated goal the contribution cannot reach
         target_date: '2027-06-01',
         annual_interest_bps: null,
         linked_account_id: null,
+        owner_member_id: null,
+        managed_by: null,
       }],
       budgetLines: [{
         line_group: 'savings',
@@ -222,6 +224,8 @@ Deno.test('goal_eta_slipped does not fire when the contribution reaches the targ
         target_date: '2028-01-01',
         annual_interest_bps: null,
         linked_account_id: null,
+        owner_member_id: null,
+        managed_by: null,
       }],
       budgetLines: [{
         line_group: 'savings',
@@ -248,6 +252,8 @@ Deno.test('goal_eta_slipped ignores an undated or already-met goal', () => {
           target_date: null,
           annual_interest_bps: null,
           linked_account_id: null,
+          owner_member_id: null,
+          managed_by: null,
         },
         {
           id: 'g-met',
@@ -257,6 +263,8 @@ Deno.test('goal_eta_slipped ignores an undated or already-met goal', () => {
           target_date: '2020-01-01',
           annual_interest_bps: null,
           linked_account_id: null,
+          owner_member_id: null,
+          managed_by: null,
         },
       ],
     }),
@@ -274,6 +282,8 @@ Deno.test('goal_eta_slipped reads a linked saver balance over the entered one', 
     target_date: '2027-08-01',
     annual_interest_bps: null,
     linked_account_id: 'acct-1',
+    owner_member_id: null,
+    managed_by: null,
   }
   const contributing = [{
     line_group: 'savings',
@@ -296,6 +306,36 @@ Deno.test('goal_eta_slipped reads a linked saver balance over the entered one', 
     NOW,
   )
   assertEquals(met, [])
+})
+
+Deno.test('goal_eta_slipped for an owned Up goal waits for funding and reaches only its owner', () => {
+  const goal = {
+    id: 'g-1',
+    name: 'Car',
+    target_amount_cents: 20_000_00,
+    current_balance_cents: 0,
+    target_date: '2027-08-01',
+    annual_interest_bps: null,
+    linked_account_id: 'acct-1',
+    owner_member_id: 'm-1',
+    managed_by: 'up',
+  }
+  assertEquals(evaluateHousehold(bundle({ savingsGoals: [goal] }), NOW), [])
+
+  const funded = evaluateHousehold(
+    bundle({
+      savingsGoals: [goal],
+      budgetLines: [{
+        line_group: 'savings',
+        amount_cents: 100_00,
+        frequency: 'fortnightly',
+        interval_count: null,
+        goal_id: 'g-1',
+      }],
+    }),
+    NOW,
+  )
+  assertEquals(funded.map((f) => f.visibleToMemberId), ['m-1'])
 })
 
 Deno.test('temporary_item_expiring fires inside the 14-day window only', () => {

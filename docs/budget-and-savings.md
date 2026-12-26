@@ -478,6 +478,30 @@ math).
     `@nest/household` adapter concern (`projectedInterestIncomeInputs`), so
     `@nest/tax` and `@nest/plan` are untouched.
 
+#### Goals Up manages
+
+An Up saver with a target is a goal already: `up-sync` keeps one goal per such
+saver, created without asking and marked `managed_by = 'up'`, whether or not the
+saver has reached its target. Maybuys are left out. See
+[`up-ledger-sync.md`](up-ledger-sync.md#savers-with-targets) for the sync.
+
+- **Up owns** the name, target, target date, balance and saver link. Nest shows
+  them read-only, labelled "Managed in Up", with "Open Up" on a phone and a note
+  to use the Up app elsewhere. The goal cannot be deleted in Nest.
+- **Nest keeps** the planning settings: the budget lines that fund the goal, its
+  place under Upcoming, its planned contribution, and its modelled rate.
+- A goal the household had already linked to the saver becomes Up's rather than
+  gaining a twin, and keeps those settings. Where several goals link one saver,
+  one becomes Up's (a funded one first, then the oldest) and the rest stay the
+  household's.
+- A goal on a member's individual saver is theirs alone to see. A budget line
+  funding it stays in the shared plan; a co-member sees the line and its amount,
+  but no goal on it.
+- The goal goes when its saver loses its target or closes, leaving its budget
+  lines unlinked. Disconnecting Up hands it back as an ordinary goal, still
+  private to its owner; reconnecting returns it to Up.
+- It never notifies as running late until a budget line funds it.
+
 #### Queued goals — the "Upcoming" list
 
 A goal with no linked Savings/Investments line is **queued**: it is saved
@@ -730,7 +754,8 @@ income tables.
     Up saver; supplies the current balance when set), `annual_interest_bps`
     (nullable modelled rate), `queue_position` (nullable; orders the queued
     goals, blank sorting last), `planned_contribution_cents` (nullable; caps a
-    queued goal's draw from freed capacity).
+    queued goal's draw from freed capacity), `managed_by` (nullable; `up` for a
+    goal Up manages), `owner_member_id` (nullable; the only member who sees it).
   - Many budget lines link to one goal. A goal with none is **queued** and shown
     under "Upcoming", projected from the capacity freed as active goals finish.
 - **TemporaryItem** — a date-driven budget line.

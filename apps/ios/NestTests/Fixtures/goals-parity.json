@@ -115,6 +115,8 @@
           "current_balance_cents": 300000,
           "annual_interest_bps": null,
           "linked_account_id": null,
+          "managed_by": null,
+          "owner_member_id": null,
           "planned_contribution_cents": null,
           "queue_position": null,
           "target_date": null
@@ -129,6 +131,8 @@
           "current_balance_cents": 1000000,
           "annual_interest_bps": 450,
           "linked_account_id": null,
+          "managed_by": null,
+          "owner_member_id": null,
           "planned_contribution_cents": null,
           "queue_position": null,
           "target_date": "2029-06-30"
@@ -143,6 +147,8 @@
           "current_balance_cents": 0,
           "annual_interest_bps": null,
           "linked_account_id": "s1",
+          "managed_by": null,
+          "owner_member_id": null,
           "planned_contribution_cents": null,
           "queue_position": 0,
           "target_date": null
@@ -157,6 +163,8 @@
           "current_balance_cents": 50000,
           "annual_interest_bps": null,
           "linked_account_id": null,
+          "managed_by": null,
+          "owner_member_id": null,
           "planned_contribution_cents": 15000,
           "queue_position": 1,
           "target_date": "2032-01-31"
@@ -171,6 +179,8 @@
           "current_balance_cents": 200000,
           "annual_interest_bps": null,
           "linked_account_id": null,
+          "managed_by": null,
+          "owner_member_id": null,
           "planned_contribution_cents": null,
           "queue_position": 2,
           "target_date": null
@@ -185,6 +195,8 @@
           "current_balance_cents": 0,
           "annual_interest_bps": 300,
           "linked_account_id": "s2",
+          "managed_by": null,
+          "owner_member_id": null,
           "planned_contribution_cents": null,
           "queue_position": null,
           "target_date": null

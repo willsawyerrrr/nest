@@ -48,6 +48,13 @@ struct GoalDraft: Equatable, Sendable {
             plannedContributionCents: Self.cents(plannedContribution))
     }
 
+    /// The planning settings alone, for a goal Up manages.
+    var settings: GoalSettings {
+        GoalSettings(
+            annualInterestBps: Self.basisPoints(interestRate),
+            plannedContributionCents: Self.cents(plannedContribution))
+    }
+
     /// Selecting a saver names a still-unnamed goal after it.
     mutating func link(_ saver: GoalSaver?) {
         linkedAccountID = saver?.id

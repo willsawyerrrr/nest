@@ -25,32 +25,27 @@ export interface UseGoalsResult {
   loading: boolean
   reload: () => Promise<void>
   create: (input: GoalInput) => Promise<void>
-  update: (id: string, input: GoalInput) => Promise<void>
+  /** Writes only the fields given. */
+  update: (id: string, input: Partial<GoalInput>) => Promise<void>
   remove: (id: string) => Promise<void>
   /** Rewrites the queued goals' positions to `orderedIds`, writing only the goals that moved. */
   reorderQueue: (orderedIds: readonly string[]) => Promise<void>
 }
 
-/** A goal row as a complete {@link GoalInput}, with `patch` fields overridden. */
-export function goalInputFromRow(goal: Goal, patch: Partial<GoalInput> = {}): GoalInput {
-  return {
-    name: goal.name,
-    target_amount_cents: goal.target_amount_cents,
-    target_date: goal.target_date,
-    current_balance_cents: goal.current_balance_cents,
-    linked_account_id: goal.linked_account_id,
-    annual_interest_bps: goal.annual_interest_bps,
-    queue_position: goal.queue_position,
-    planned_contribution_cents: goal.planned_contribution_cents,
-    ...patch,
-  }
+/** The settings a member keeps on a goal Up manages. */
+export type GoalSettings = Pick<GoalInput, 'annual_interest_bps' | 'planned_contribution_cents'>
+
+/** Whether Up owns the goal's details, leaving Nest only its planning settings. */
+export function isManagedInUp(goal: Pick<Goal, 'managed_by'>): boolean {
+  return goal.managed_by === 'up'
 }
 
 /** Loads and mutates the household's savings goals. RLS scopes reads to the household. */
 export function useGoals(): UseGoalsResult {
   const { rows, baselineRows, loading, reload, create, update, remove } = useHouseholdCollection<
     'savings_goal',
-    GoalInput
+    GoalInput,
+    Partial<GoalInput>
   >({ table: 'savings_goal', orderBy: ['queue_position', 'name'] })
 
   const reorderQueue = async (orderedIds: readonly string[]): Promise<void> => {
@@ -61,7 +56,7 @@ export function useGoals(): UseGoalsResult {
         if (!goal || goal.queue_position === position) {
           return undefined
         }
-        return update(id, goalInputFromRow(goal, { queue_position: position }))
+        return update(id, { queue_position: position })
       }),
     )
   }

@@ -679,3 +679,62 @@ describe('GoalList', () => {
     })
   })
 })
+
+describe('a goal Up manages', () => {
+  const managed = goal({
+    id: 'g1',
+    name: 'Car',
+    target_amount_cents: 12_000_00,
+    target_date: '2027-04-30',
+    linked_account_id: 's1',
+    managed_by: 'up',
+    owner_member_id: 'm1',
+  })
+  const props = {
+    goals: [managed],
+    lines: [],
+    savers: [saver({ id: 's1', name: 'Car', deleted_from_source_at: '2026-01-01T00:00:00Z' })],
+    onCreate: vi.fn(),
+    onDelete: vi.fn(),
+  }
+
+  it.each([false, true])('is marked, with no delete or relink (wide: %s)', (wide) => {
+    if (wide) setWideViewport()
+    render(<GoalList {...props} onUpdate={vi.fn()} />)
+    expect(screen.getByText('Managed in Up')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/relink/i)).not.toBeInTheDocument()
+  })
+
+  it('shows Up’s details read-only and saves only the planning settings', async () => {
+    const user = userEvent.setup()
+    const onUpdate = vi.fn().mockResolvedValue(undefined)
+    render(<GoalList {...props} onUpdate={onUpdate} />)
+    await user.click(screen.getByRole('button', { name: 'Planning settings' }))
+
+    expect(screen.getByText('30 Apr 2027')).toBeInTheDocument()
+    expect(screen.getByText('Make changes in the Up app on your phone.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Target amount')).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Modelled interest rate (% p.a.)'), '4.5')
+    await user.type(screen.getByLabelText('Planned fortnightly contribution'), '75')
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+
+    expect(onUpdate).toHaveBeenCalledWith('g1', {
+      annual_interest_bps: 450,
+      planned_contribution_cents: 75_00,
+    })
+    await waitFor(() =>
+      expect(screen.queryByText('Nest planning settings')).not.toBeInTheDocument(),
+    )
+  })
+
+  it('opens the Up app from a phone', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone)')
+    render(<GoalList {...props} onUpdate={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Planning settings' }))
+    expect(screen.getByRole('link', { name: 'Open Up' })).toHaveAttribute('href', 'up://')
+    vi.restoreAllMocks()
+  })
+})

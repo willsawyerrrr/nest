@@ -385,7 +385,7 @@ Each is `POST {SUPABASE_URL}/functions/v1/<name>` with these headers:
   `{ "goals": { "name": string, "savedCents": number, "targetCents": number }[], "totalSavedCents": number, "totalTargetCents": number }`.
   `goals` is ordered dated-first by target date, then undated by name; a goal's
   `savedCents` is its linked Up saver's synced balance where it links one, else
-  the manually entered figure.
+  the manually entered figure. A goal on a co-member's individual saver is left out.
 - `budget-line` →
   `{ "match": Line | null, "lines": Line[], "names": string[] }` where `Line` is
   `{ "id": string, "name": string, "amountCents": number, "frequency": string, "intervalCount": number | null, "fortnightlyCents": number, "annualCents": number }`.

@@ -346,7 +346,7 @@ export function createServer(ctx: NestContext, transport: 'stdio' | 'http' = 'st
     'list_savings_goals',
     {
       description:
-        'List savings goals with saved and target cents, progress percent, target date, and whether each is active or queued.',
+        'List savings goals with saved and target cents, progress percent, target date, whether each is active or queued, and whether it is managed_in_up (made from an Up saver with a target, whose name, target, date and balance change only in the Up app).',
       annotations: { readOnlyHint: true },
     },
     () => respond(() => listSavingsGoals(ctx)),

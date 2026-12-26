@@ -383,7 +383,9 @@ struct SavingsGoal: NestRow {
     let householdId: String
     let id: String
     let linkedAccountId: String?
+    let managedBy: LedgerSource?
     let name: String
+    let ownerMemberId: String?
     let plannedContributionCents: Int?
     let queuePosition: Int?
     let targetAmountCents: Int
@@ -397,7 +399,9 @@ struct SavingsGoal: NestRow {
         case householdId = "household_id"
         case id
         case linkedAccountId = "linked_account_id"
+        case managedBy = "managed_by"
         case name
+        case ownerMemberId = "owner_member_id"
         case plannedContributionCents = "planned_contribution_cents"
         case queuePosition = "queue_position"
         case targetAmountCents = "target_amount_cents"

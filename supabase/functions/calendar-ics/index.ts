@@ -14,6 +14,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { corsHeaders } from '../_shared/cors.ts'
 import { resolveCalendarFeed } from '../_shared/calendarFeed.ts'
+import { goalsVisibleToAll, type OwnedGoal } from '../_shared/goalVisibility.ts'
 import type { CalendarDatedRow, CalendarInflowRow, CalendarRows } from './events.ts'
 import { runCalendarIcs, tokenFromRequest } from './feed.ts'
 import { withTelemetry } from '../_shared/telemetry.ts'
@@ -79,17 +80,17 @@ async function loadCalendarRows(
     throw new Error(`Failed to read households: ${householdError.message}`)
   }
 
-  const [inflows, savingsGoals, temporaryItems] = await Promise.all([
+  const [inflows, savingsGoals, temporaryItems, members] = await Promise.all([
     selectForHousehold<CalendarInflowRow>(
       admin,
       'inflows',
       'id, name, schedule, paid_on, interval_count, pay_schedule, pay_interval_count, starts_on, ends_on, pay_anchor_date',
       householdId,
     ),
-    selectForHousehold<CalendarDatedRow>(
+    selectForHousehold<CalendarDatedRow & OwnedGoal>(
       admin,
       'savings_goal',
-      'id, name, target_date',
+      'id, name, target_date, owner_member_id',
       householdId,
     ),
     selectForHousehold<CalendarDatedRow>(
@@ -98,13 +99,15 @@ async function loadCalendarRows(
       'id, name, target_date',
       householdId,
     ),
+    selectForHousehold<{ id: string }>(admin, 'members', 'id', householdId),
   ])
 
   const name = (household as { name: string } | null)?.name?.trim()
   return {
     householdName: name && name !== '' ? name : 'Your household',
     inflows,
-    savingsGoals,
+    // The whole household subscribes to one feed.
+    savingsGoals: goalsVisibleToAll(savingsGoals, members.length),
     temporaryItems,
   }
 }

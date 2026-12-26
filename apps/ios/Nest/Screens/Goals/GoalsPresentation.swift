@@ -53,7 +53,10 @@ struct GoalRow: Equatable, Identifiable, Sendable {
     let contribution: [GoalSegment]
     let contributionCents: Int
     let saverName: String?
+    /// Whether the linked saver is gone and the goal wants another. Never for a goal
+    /// Up manages, which goes with its saver.
     let saverDeleted: Bool
+    let isManagedInUp: Bool
 
     var roundedPercent: Int { Int(percent.rounded()) }
 }
@@ -70,6 +73,11 @@ struct GoalsContent: Equatable, Sendable {
 /// The Goals screen's rows and copy, mirroring the PWA's `goalProjection` and
 /// `GoalList` so both surfaces label and divide identically.
 struct GoalsPresentation: Equatable, Sendable {
+    static let managedLabel = "Managed in Up"
+    static let managedNote =
+        "Up sets this goal’s name, target, date and balance. Nest picks up changes when it next syncs."
+    static let settingsNote =
+        "Only Nest uses these. Fund the goal with a Savings or Investments budget line; until then, drag it under Upcoming to set its place."
     static let emptyMessage =
         "No goals yet. A new goal waits under Upcoming until a Savings or Investments budget line funds it."
     static let upcomingNote =
@@ -120,7 +128,9 @@ struct GoalsPresentation: Equatable, Sendable {
             contribution: compare(
                 baseline: baselineContributionCents ?? contributionCents, proposed: contributionCents),
             contributionCents: contributionCents,
-            saverName: saver.map(\.name), saverDeleted: saver?.isDeletedAtSource ?? false)
+            saverName: saver.map(\.name),
+            saverDeleted: !goal.isManagedInUp && saver?.isDeletedAtSource ?? false,
+            isManagedInUp: goal.isManagedInUp)
     }
 
     /// The percent of a target a balance covers, 100 for a zero target.

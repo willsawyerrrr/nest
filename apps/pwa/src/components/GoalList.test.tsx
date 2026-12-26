@@ -852,6 +852,17 @@ describe('GoalList add budget item', () => {
     expect(onCreateLine).not.toHaveBeenCalled()
   })
 
+  it.each(['Car', 'Boat'])('closes the budget item form when %s is edited', async (name) => {
+    const user = userEvent.setup()
+    renderList(vi.fn())
+
+    const goalCard = card(name)
+    await user.click(within(goalCard).getByRole('button', { name: 'Add budget item' }))
+    await user.click(within(goalCard).getByRole('button', { name: 'Edit' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument()
+  })
+
   it('keeps the form open with an error when the save fails', async () => {
     const user = userEvent.setup()
     renderList(vi.fn().mockRejectedValue(new Error('nope')))

@@ -4,7 +4,7 @@ import { Anchor, Group, Select, Stack, Text, TextInput } from '@mantine/core'
 import { amountIn, amountsOf } from '@nest/plan'
 import { useFormSubmit } from '../hooks/useFormSubmit'
 import { useViewPeriod } from '../hooks/useViewPeriod'
-import { BUDGET_GROUPS } from '../lib/budgetGroups'
+import { DERIVED_BUDGET_GROUPS } from '../lib/budgetGroups'
 import type { BudgetGroup, Frequency } from '../lib/domain'
 import { EnumSelect } from './EnumSelect'
 import { FormShell } from './FormShell'
@@ -54,7 +54,7 @@ interface DerivedBudgetLineFormProps {
 
 // A derived line's editor omits the goal-routed groups: those route through a
 // goal's saver rather than a funding account, which this editor does not handle.
-const ACCOUNT_FUNDED_GROUPS = BUDGET_GROUPS.filter(
+const ACCOUNT_FUNDED_GROUPS = DERIVED_BUDGET_GROUPS.filter(
   ({ value }) => value !== 'savings' && value !== 'investments',
 )
 

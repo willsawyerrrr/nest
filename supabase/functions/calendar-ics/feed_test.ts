@@ -3,7 +3,7 @@ import type { CalendarRows } from './events.ts'
 import { type CalendarIcsDeps, normaliseToken, runCalendarIcs, tokenFromRequest } from './feed.ts'
 
 function emptyRows(): CalendarRows {
-  return { householdName: 'Test', inflows: [], savingsGoals: [], temporaryItems: [] }
+  return { householdName: 'Test', inflows: [], savingsGoals: [], temporaryLines: [] }
 }
 
 function deps(overrides: Partial<CalendarIcsDeps> = {}): CalendarIcsDeps {

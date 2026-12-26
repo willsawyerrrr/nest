@@ -111,6 +111,11 @@ describe('PlanningScreen', () => {
     expect(screen.getByText(/destination account: — → Everyday/)).toBeInTheDocument()
   })
 
+  it('labels an end as ends', () => {
+    renderScreen([{ ...anUpdate, changes: [{ field: 'retired_on', was: '—', now: '2027-02-28' }] }])
+    expect(screen.getByText('ends: — → 2027-02-28')).toBeInTheDocument()
+  })
+
   it('resets one row through its Reset control', async () => {
     const onResetRow = vi.fn()
     renderScreen([anUpdate], { onResetRow })

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { NumberInput, Select, Switch, Text, TextInput } from '@mantine/core'
 import { DateInput } from '@mantine/dates'
-import { annualCents } from '@nest/plan'
+import { annualCents, lastActiveDay, retiredOnAfter } from '@nest/plan'
 import type { BudgetLine, BudgetLineInput } from '../hooks/useBudgetLines'
 import { useFormSubmit } from '../hooks/useFormSubmit'
 import {
@@ -12,7 +12,7 @@ import {
   type AllowanceChoice,
 } from '../lib/allowances'
 import { BUDGET_GROUPS } from '../lib/budgetGroups'
-import { LIFESPAN_COPY, refusal } from '../lib/budgetLineLifespan'
+import { isBudgetLineOpen, LIFESPAN_COPY, refusal } from '../lib/budgetLineLifespan'
 import type { BudgetGroup, Frequency } from '../lib/domain'
 import {
   AUD,
@@ -81,7 +81,7 @@ function groupLinksGoal(group: BudgetGroup): boolean {
 
 /**
  * Presentational add/edit form for a single manual budget line, with its start
- * date and, on an edit with `onChangeFrom`, "Change from a date". Once rates are
+ * date, a Temporary item's required end and, on an edit with `onChangeFrom`, "Change from a date". Once rates are
  * known, the amount may be priced in another currency, shown converted at the
  * latest rate. Persistence lives in the caller.
  */
@@ -119,11 +119,34 @@ export function BudgetLineForm({
   const [startsOn, setStartsOn] = useState<string | null>(initial?.starts_on ?? today)
   // The day an edit applies from, or null to edit in place (correcting the line for every period).
   const [changeFrom, setChangeFrom] = useState<string | null>(null)
+  // A Temporary item's last active day; every other group is open-ended.
+  const [endsOn, setEndsOn] = useState<string | null>(
+    initial?.line_group === 'temporary' && initial.retired_on
+      ? lastActiveDay(initial.retired_on)
+      : null,
+  )
+  const isTemporary = group === 'temporary'
   const changingFromADate = onChangeFrom !== undefined && changeFrom !== null
-  const canChangeFrom = onChangeFrom !== undefined && initial != null && initial.retired_on == null
-  // A start before the line's retirement, where it has one; a change day after its start.
-  const startValid = !startsOn || !initial?.retired_on || startsOn < initial.retired_on
-  const changeFromValid = !changeFrom || !initial?.starts_on || changeFrom > initial.starts_on
+  const canChangeFrom =
+    onChangeFrom !== undefined && initial != null && isBudgetLineOpen(initial, today)
+  // A start before the line's retirement, where it has one the form does not set.
+  const startValid =
+    !startsOn ||
+    !initial?.retired_on ||
+    initial.line_group === 'temporary' ||
+    startsOn < initial.retired_on
+  // The day a change is refused for: before the line's own run, or after it.
+  const changeFromError =
+    !changeFrom || !initial
+      ? undefined
+      : changeFrom <= initial.starts_on
+        ? LIFESPAN_COPY.changeBeforeStart
+        : initial.retired_on && changeFrom >= initial.retired_on
+          ? LIFESPAN_COPY.changeAfterEnd
+          : undefined
+  // The saved item's first day, which its end cannot come before.
+  const firstDay = (changingFromADate ? changeFrom : startsOn) ?? initial?.starts_on ?? today
+  const endValid = !isTemporary || (endsOn !== null && endsOn >= firstDay)
   const showGoalPicker = groupLinksGoal(group)
   const groups =
     !initial && draft?.goalId
@@ -184,7 +207,8 @@ export function BudgetLineForm({
     amount !== '' &&
     (isEveryN ? interval !== '' && intervalValid : true) &&
     managementUrlValid &&
-    (changingFromADate ? changeFromValid : startValid) &&
+    (changingFromADate ? changeFromError === undefined : startValid) &&
+    endValid &&
     !overdraws
 
   const { submitting, error, handleSubmit } = useFormSubmit({
@@ -211,6 +235,9 @@ export function BudgetLineForm({
       }),
       // Written only when moved: a new line starts today and an edit keeps its own start by default.
       ...(startsOn && startsOn !== (initial?.starts_on ?? today) && { starts_on: startsOn }),
+      ...(isTemporary && endsOn
+        ? { retired_on: retiredOnAfter(endsOn) }
+        : initial?.line_group === 'temporary' && { retired_on: null }),
     }),
   })
 
@@ -378,7 +405,7 @@ export function BudgetLineForm({
           valueFormat="D MMM YYYY"
           value={changeFrom}
           onChange={(value) => value && setChangeFrom(value)}
-          error={changeFromValid ? undefined : LIFESPAN_COPY.changeBeforeStart}
+          error={changeFromError}
         />
       ) : (
         <DateInput
@@ -391,6 +418,20 @@ export function BudgetLineForm({
           value={startsOn}
           onChange={setStartsOn}
           error={startValid ? undefined : LIFESPAN_COPY.startAfterStop}
+        />
+      )}
+
+      {isTemporary && (
+        <DateInput
+          label="Ends"
+          size="sm"
+          description={LIFESPAN_COPY.endsDescription}
+          placeholder="Pick a day"
+          valueFormat="D MMM YYYY"
+          required
+          value={endsOn}
+          onChange={setEndsOn}
+          error={endsOn !== null && !endValid ? LIFESPAN_COPY.endBeforeStart : undefined}
         />
       )}
     </FormShell>

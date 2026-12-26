@@ -7,6 +7,7 @@ import {
   amountsOf,
   isBudgetLineActive,
   isBudgetLineRetired,
+  lastActiveDay,
   type Amounts,
   type Frequency,
 } from '@nest/plan'
@@ -92,6 +93,10 @@ export async function listBudgetLines(
         allowance_member_id: row.allowance_member_id,
         starts_on: row.starts_on,
         retired_on: row.retired_on,
+        ends_on:
+          row.line_group === 'temporary' && row.retired_on !== null
+            ? lastActiveDay(row.retired_on)
+            : null,
         status: lifespanStatus(row, today),
         has_counted_spend: withSpend.has(row.id),
       }
@@ -258,7 +263,6 @@ export async function getFortnightlyBuffer(ctx: NestContext) {
     members,
     budgetLines,
     memberAllowances,
-    temporaryItems,
     savingsGoals,
     accounts,
     cadence,
@@ -271,7 +275,6 @@ export async function getFortnightlyBuffer(ctx: NestContext) {
     selectAll<BudgetSummaryBundle['members'][number] & { name: string }>(ctx, 'members'),
     selectAll<BudgetSummaryBundle['budgetLines'][number]>(ctx, 'budget_line'),
     selectAll<BudgetSummaryBundle['memberAllowances'][number]>(ctx, 'member_allowance'),
-    selectAll<BudgetSummaryBundle['temporaryItems'][number]>(ctx, 'temporary_item'),
     selectAll<BudgetSummaryBundle['savingsGoals'][number]>(ctx, 'savings_goal'),
     selectAll<AccountRecord>(ctx, 'accounts_with_balance'),
     payCadence(ctx),
@@ -294,7 +297,6 @@ export async function getFortnightlyBuffer(ctx: NestContext) {
       members,
       budgetLines,
       memberAllowances,
-      temporaryItems,
       savingsGoals,
       savers,
       timeZone,

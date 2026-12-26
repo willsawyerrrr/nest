@@ -8,6 +8,8 @@ struct PlanningContent: Equatable, Sendable {
     let proposed: SummaryRows
     let baseline: BudgetSummary
     let projected: BudgetSummary
+    /// The household's local day the figures are read on.
+    let today: String
 }
 
 /// The arguments of `commit_planning_changes`: every sandboxed table's creates,
@@ -97,7 +99,8 @@ final class PlanningViewModel {
                 state = .loaded(
                     PlanningContent(
                         real: snapshot.rows, proposed: proposed, baseline: baseline,
-                        projected: projected),
+                        projected: projected,
+                        today: InflowsPresentation.isoDate(instant, in: snapshot.rows.timeZone)),
                     isRefreshing: snapshot.isCached, refreshError: nil)
             }
         } catch is CancellationError {

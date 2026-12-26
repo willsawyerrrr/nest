@@ -2,7 +2,7 @@
 
 The plan-only, fortnightly budget: how money in (inflows) is classified for tax,
 how it is allocated across grouped budget lines, how savings goals project
-toward a target, and how short-lived temporary items run until a target date. It
+toward a target, and how short-lived temporary items run until an end date. It
 replaces the
 household's spreadsheet. The plan is projections only; the Spending
 screen sets each group's actual spend from synced Up transactions beside it.
@@ -71,9 +71,7 @@ user-supplied positive integer — annualises to `round(amount × 52 ÷ N)`, and
 Each period's amount is drawn from the annual one and rounded on its own: weekly =
 `round(annual ÷ 52)`, fortnightly = `round(annual ÷ 26)`, monthly =
 `round(annual ÷ 12)`. A month is a twelfth of the year, not two fortnights, so a
-monthly figure is an average rather than what lands in a given month. An amount
-stored per fortnight (a temporary item's contribution) keeps its fortnightly figure
-exact and annualises at ×26. `Amounts` in `@nest/plan` carries all four figures, and
+monthly figure is an average rather than what lands in a given month. `Amounts` in `@nest/plan` carries all four figures, and
 `amountIn` picks one by `PlanPeriod`. The clients show the
 annual one beside a week's, fortnight's or month's, as the member chooses (see
 [View period](#view-period)).
@@ -102,7 +100,7 @@ in the schema (the `budget_line` table and its `line_group` column).
 | **Needs**         | Regular essentials                                 |
 | **Wants**         | Regular quality-of-life                            |
 | **Discretionary** | Budgets for non-regular discretionary purchases    |
-| **Temporary**     | Short-term / one-off items that expire (see below) |
+| **Temporary**     | Short-term items with an end date (see below)      |
 | **Savings**       | Money set aside toward a goal                       |
 | **Investments**   | Money set aside to invest                           |
 
@@ -132,6 +130,14 @@ instead.
   Spending screen's current period (an earlier period still lists it; see
   below). An item no
   spending has counted toward can still be deleted.
+- **Temporary items end.** An item in the Temporary group must have an end date,
+  its last active day in the household's timezone, stored as `retired_on`, the day
+  after. The end is stated when the item is added, can be moved later, and needs
+  no Stop budgeting. The item counts in full on its last day and leaves the plan
+  the next, keeping the spending counted toward it; Budget hides it then, and
+  Spending's earlier periods still list it, saying "Ended <date>". Moving an item
+  into Temporary asks for an end, and moving one out clears it, leaving the item
+  open-ended. No other group has a required end.
 - **Change from a date.** For a change that applies from a day (a rent rise, a
   new gym price, funding rent from another saver): the item retires that day
   and a replacement starts with the new details — group, name, amount, cadence,
@@ -209,7 +215,7 @@ allowance, or **Not budgeted**. Where it counts, first that applies:
    suggestion. It never changes on its own.
 2. **Rules** — the household's ordered rules, under the versions in force when
    the transaction was posted; the first match wins.
-3. **The item's own details** — every Needs, Wants and Discretionary item
+3. **The item's own details** — every Needs, Wants, Discretionary and Temporary item
    typed by hand catches spend whose payee contains its name (ignoring case),
    within 10% of its amount, from (or covered from) its funding account when it
    has one.
@@ -438,11 +444,11 @@ and [`data-model.md`](data-model.md#breakdowns).
 
 ## Targets — goals & temporary items
 
-A goal and a temporary item are both budget lines with a completion condition,
+A goal and a temporary item both complete,
 but they differ in how completion is defined: a **goal is target-driven** (an
 app-projected progress toward a target amount), while a **temporary item is
-date-driven** (an active outflow until a target date, with no app-side funding
-math).
+date-driven** (a budget line that runs through its end date, with no app-side
+funding math).
 
 ### Savings goal (persists)
 
@@ -544,15 +550,14 @@ contributions.
 
 ### Temporary item (date-driven)
 
-- The app does **not** calculate contributions, funding, or expiry from a target
+- A budget line in the Temporary group with a required end date (see
+  [Item lifespan](#item-lifespan)): any frequency, a start that may be in the future,
+  a funding account and so a place in the pay splits, spend rules, transaction choices,
+  and actual spend against the plan.
+- The app does **not** calculate contributions, funding, or the end from a target
   amount. An **external source of truth** (e.g. an Up Saver or Maybuy) owns the
-  actual balance saved toward the item.
-- Fields: `name`, `contribution` (the fortnightly amount put in — a budget
-  outflow in the Temporary group), `target date`.
-- **Expiry is date-driven:** the item is an active fortnightly outflow until its
-  target date, after which it drops out of the live fortnightly buffer. There is
-  no auto-expire-when-funded calculation and no app-owned target-amount funding
-  math.
+  actual balance saved toward the item, and there is no
+  auto-expire-when-funded calculation.
 
 ## Wishlist
 
@@ -591,8 +596,7 @@ money against outgoings and money set aside, leaving a buffer.
   effective window (`starts_on` / `ends_on`) is gated fully in or out by whether
   it is active **now**: counted at its full fortnightly and annual rate while
   `now` is within `[starts_on, ends_on]` (either side open-ended), excluded
-  entirely otherwise — the same active-at-`now` test that expires a temporary
-  item.
+  entirely otherwise.
   - The **weekly, fortnightly and monthly** after-tax figures gate taxable inflows
     the same way. A
     second tax estimate runs over only the taxable inflows active at `now` —
@@ -666,7 +670,7 @@ the figures reconcile to the cent. A Sankey cannot draw a negative flow, so when
 the buffer is negative a **Shortfall** source feeds the groups for the part
 Available cannot cover, filling them in reconciliation order, and no Buffer node
 is drawn. A "Show budget lines" switch drills each group down to its budget lines
-and active temporary items (an **Other** node carries any unnamed remainder).
+(an **Other** node carries any unnamed remainder).
 One-off money stays out, as it does of `available`. The chart is plain SVG laid
 out by the pure `sankeyLayout` (`apps/pwa/src/lib/sankeyLayout.ts`, framed for
 the card's width by `sankeyFrame`): one value
@@ -736,8 +740,8 @@ income tables.
     manual line priced in another currency — see
     [Foreign prices](#foreign-prices)), `starts_on` (its first day), `retired_on` (nullable; the first day it no
     longer applies — see [Item lifespan](#item-lifespan)).
-  - Temporary is a Summary group derived from the `temporary_item` table, not a
-    `budget_group` value: a budget line is never authored as temporary.
+  - A line in the Temporary group always has a `retired_on`, the day after its last
+    active day.
 - **MemberAllowance** — a member's permanent discretionary allowance, one per
   member and never deleted.
   - `id`, `household_id`, `member_id` (unique), `amount_cents` (>= 0), `frequency`,
@@ -762,9 +766,6 @@ income tables.
     goal Up manages), `owner_member_id` (nullable; the only member who sees it).
   - Many budget lines link to one goal. A goal with none is **queued** and shown
     under "Upcoming", projected from the capacity freed as active goals finish.
-- **TemporaryItem** — a date-driven budget line.
-  - `id`, `household_id`, `name`, `contribution_cents` (fortnightly),
-    `target_date`.
 - **WishlistItem** — an aspirational purchase kept apart from the budget.
   - `id`, `household_id`, `name`, `amount_cents` (> 0), `member_id` (nullable;
     a display tag only, `on delete set null`), `note` (nullable).
@@ -776,8 +777,7 @@ income tables.
 - Weekly, fortnightly, monthly and annual normalization of every recurring inflow and budget line.
 - Summary reconciliation (Available, Outgoings, Savings block, buffer, portions,
   and the year's one-off money reported beside them).
-- Goal progress and ETA; temporary-item active/expired state from its target
-  date.
+- Goal progress and ETA.
 
 ## Computation
 
@@ -791,8 +791,8 @@ database access. It handles:
   buffer, and per-group portions.
 - **Goal projection** — progress and ETA from current balance, summed
   contribution, target, and an optional fortnightly-compounding interest rate.
-- **Temporary expiry** — determine whether a temporary item is still an active
-  fortnightly outflow from its target date.
+- **Lifespans** — whether a budget line is active on a local day, and a Temporary
+  line's last active day.
 
 ## UI (Mantine, mobile-first)
 
@@ -818,13 +818,13 @@ reload-safe; keyboard shortcuts jump between them.
    non-taxable do not. Extend the schedule enum with `quarterly` + `biannual`.
    Tax computation sums only taxable inflows. Migration, RLS, tests, regenerated
    types.
-2. **Budget + goals + temporary schema** — budget lines with groups; savings
-   goals; temporary items. RLS, tests, types.
+2. **Budget + goals schema** — budget lines with groups; savings
+   goals. RLS, tests, types.
 3. **`@nest/plan`** — pure computation package (normalization, summary, goal
-   projection, temporary expiry) + tests.
+   projection, lifespans) + tests.
 4. **Budget CRUD UI.**
 5. **Summary / reconciliation UI.**
-6. **Goals + Temporary UI.**
+6. **Goals UI.**
 
 ## Deferred
 

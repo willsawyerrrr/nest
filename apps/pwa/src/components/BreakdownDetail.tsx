@@ -20,7 +20,7 @@ import { useConfirmDelete } from '../hooks/useConfirmDelete'
 import { useInlineEditing } from '../hooks/useInlineEditing'
 import { useIsWide } from '../hooks/useIsWide'
 import { useViewPeriod } from '../hooks/useViewPeriod'
-import { BUDGET_GROUPS } from '../lib/budgetGroups'
+import { DERIVED_BUDGET_GROUPS } from '../lib/budgetGroups'
 import type { BudgetGroup } from '../lib/domain'
 import { formatFrequency } from '../lib/frequency'
 import { formatPer, formatPerYear } from '../lib/money'
@@ -89,7 +89,7 @@ function BreakdownSettings({
         <EnumSelect
           label="Group"
           size="sm"
-          data={BUDGET_GROUPS}
+          data={DERIVED_BUDGET_GROUPS}
           value={group}
           onChange={(value) => value && setGroup(value)}
           allowDeselect={false}

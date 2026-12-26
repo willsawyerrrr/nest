@@ -146,13 +146,23 @@ import Testing
         #expect(pending.count == 7)
     }
 
+    @Test func aChangedEndReadsAsLastActiveDays() throws {
+        var state = PlanningState(active: true)
+        state.overrides["budget_line"] = PlanningLayer().updating(
+            "tmp1", patch: ["retired_on": .string("2027-06-01")])
+        let pending = PlanningPresentation.pending(state, real: PlanningParityTests.fixtures[0].rows)
+        #expect(pending.map(\.detail) == ["Ends 31 Mar 2027 → 31 May 2027"])
+    }
+
     @Test func offersAmountEditsOnlyWhereTheSandboxCanHoldThem() throws {
         let rows = PlanningParityTests.fixtures[0].rows
-        let editable = PlanningPresentation.editable(rows)
+        let editable = PlanningPresentation.editable(rows, on: "2026-12-01")
         // Ben's wage is priced by the hour, and Utilities is derived from a breakdown.
         #expect(!editable.contains { $0.rowID == "i2" })
         #expect(!editable.contains { $0.rowID == "b2" })
         #expect(editable.contains { $0.table == .savingsGoal && $0.column == "target_amount_cents" })
         #expect(editable.contains { $0.rowID == "b1" && $0.column == "amount_cents" })
+        #expect(editable.contains { $0.rowID == "tmp1" })
+        #expect(!PlanningPresentation.editable(rows, on: "2027-04-01").contains { $0.rowID == "tmp1" })
     }
 }

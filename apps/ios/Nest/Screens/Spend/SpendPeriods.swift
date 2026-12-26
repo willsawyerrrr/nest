@@ -218,6 +218,12 @@ extension SpendPeriod {
 }
 
 extension BudgetLine {
+    /// The last local day a Temporary line applies, the day before `retiredOn`;
+    /// `nil` in every other group.
+    var endsOn: String? {
+        lineGroup == .temporary ? retiredOn.map { SpendDates.adding(-1, to: $0) } : nil
+    }
+
     /// Whether the line is in the plan on any day of `period`.
     func overlaps(_ period: SpendPeriod) -> Bool {
         (startsOn.map { $0 <= period.periodEnd } ?? true)

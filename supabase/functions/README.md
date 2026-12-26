@@ -564,7 +564,7 @@ credential — the same shape EOFY sharing uses, without the expiry.
   `?token=`, hashes it, and looks `calendar_feed` up by `token_hash`
   (`_shared/calendarFeed.ts`). A missing, malformed, or unknown token all get an
   identical bare `404`. On a match it reads the household's `inflows`,
-  `savings_goal`, and `temporary_item` rows (a goal on a member's individual saver
+  `savings_goal`, and Temporary `budget_line` rows (a goal on a member's individual saver
   only in a one-member household) on a service-role client (the
   subscriber has no `auth.uid()` for the household's own RLS to match) and
   renders them as all-day events over a rolling −1…+12-month window, each with a
@@ -651,8 +651,9 @@ that decides when to notify.
     past its `target_date` (or unreachable); one Up manages only once a budget line
     funds it. A goal on a member's individual saver reaches that member alone.
     Dedupe key: `<goal_id>:<target_date>`.
-  - **temporary_item_expiring** — a `temporary_item.target_date` is within 14
-    days of the household's local day. Dedupe key: the item id.
+  - **temporary_item_expiring** — a Temporary `budget_line` active today has
+    its last active day (the day before `retired_on`) within 14 days of the
+    household's local day. Dedupe key: the line id.
   - **fy_boundary** — the household's local day is within 14 days of 30 June.
     Dedupe key: the financial year containing it.
   - **gift_purchase_unassigned** — a `gift_purchase` created in the last 7 days

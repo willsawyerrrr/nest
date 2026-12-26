@@ -227,12 +227,12 @@ already is).
 `AllowanceScreen`), sharing `BudgetViewModel` and `BudgetPresentation` with
 [Spending](#spending). Budget shows the plan alone; Allowance also shows its
 items' actual spend and rules, as Spending does.
-Budget lists the five groups with the engine's subtotals in the
+Budget lists the six groups with the engine's subtotals in the
 [view period](#view-period) (a line
 drawn from an allowance counts inside the allowance, which joins Discretionary
 in full, so the subtotals equal the Summary's), each line's amount, cadence and
-figure in that period, where it routes (allowance, goal or account), every
-member's allowance, and temporary items. The signed-in member (the `members` row
+figure in that period, where it routes (allowance, goal or account), and every
+member's allowance. The signed-in member (the `members` row
 whose `user_id` is the session user) alone sees what is drawn from their
 allowance; their allowance links to Allowance, which lists the items drawn from
 it. Other members' drawn items never reach the device (row-level security), so
@@ -305,12 +305,16 @@ Both screens edit as the PWA does, inline in place of the row
   account, refused below what is drawn (pre-validated, and the refusal's fixed copy).
 - **Allowance** lists the member's drawn items with edit and delete, and "Add
   allowance item" opens the form in Discretionary drawn from their allowance.
-- **Temporary items** are a Temporary group (the active items' subtotal) with add,
-  edit and delete (`TemporaryItemForm`: name, contribution entered per fortnight, target date
-  defaulting to today).
+- **Temporary items** are budget lines in the Temporary group, so everything above
+  applies to them. In that group the form adds a required **Ends**, the last day the
+  item counts, on or after its first day; it writes `retired_on`, the day after.
+  Moving an item out of Temporary clears the end, and moving one in asks for it.
+  The row reads "Ends <date>", and an ended item is hidden from Budget. The end
+  can be edited, and an item that has not ended can still be stopped or
+  changed from a date before it does (`BudgetLine.isOpen`).
 
 Budget-line writes go to the database, or into the planning sandbox while it is on
-(a create included); allowances, breakdowns and temporary items are never
+(a create included); allowances and breakdowns are never
 sandboxed. `BudgetScreen(draft:)` opens a prefilled add form (name and amount,
 Discretionary) above the list with the PWA's wishlist note, the entry point for a
 promoted wishlist item.
@@ -339,12 +343,12 @@ from Budget and Spending; the sidebar's detail pane is a `NavigationStack` for t
 
 `Route.spending` (`/spending`, the first item of the Review nav group, as in
 the PWA) is native
-(`SpendingScreen`): actual spend against the plan. It lists Budget's five groups
+(`SpendingScreen`): actual spend against the plan. It lists Budget's six groups
 with their planned subtotals, and Budget's search box and sort, over
 `BudgetViewModel` for the plan and `ActualSpendViewModel` for the spend. Each
-item (`SpendingRow`) shows its name, any start or stop day, its rules button and
+item (`SpendingRow`) shows its name, any start, stop or end day, its rules button and
 its spend; the plan is edited on Budget. The member's own allowance links to
-Allowance, and temporary items are not listed.
+Allowance.
 
 At the top sits the actual-spend bar (`ActualSpendBar`): the Pay cycle / Calendar
 month switch (see [View period](#view-period)), "Spent this fortnight"
@@ -415,8 +419,8 @@ add, edit or stop to a chosen day (the financial year's start by default); the
 first press previews what would move (`preview_spend_rule`) and the second saves.
 Refusals show fixed copy (`SpendRuleCopy`). Closing the sheet reloads the spend.
 
-An item with an implicit rule (`item_spend_rules`: every manual Needs, Wants and
-Discretionary item) shows it read-only at the top of its sheet, above "The
+An item with an implicit rule (`item_spend_rules`: every manual Needs, Wants, Discretionary
+and Temporary item) shows it read-only at the top of its sheet, above "The
 household’s rules": "From the item’s details" with its conditions in words
 (payee contains its name, its funding account, amount 10% either side of its
 amount) and "Starts <date>" or "Until <date>" outside an open lifespan, then a

@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import {
-  isActiveOn,
-  isTemporaryActive,
-  summarise,
-  ZERO_AMOUNTS,
-  type SummaryInput,
-  type TemporaryItem,
-} from './index.ts'
+import { isActiveOn, summarise, ZERO_AMOUNTS, type SummaryInput } from './index.ts'
 
 const NOW = new Date('2026-07-19T00:00:00Z')
 
 /** A realistic single household plan evaluated at NOW. */
 const HOUSEHOLD: SummaryInput = {
+  today: '2026-07-19',
   afterTaxIncomeAnnualCents: 120_000_00,
   nonTaxableInflows: [
     // A capped work reimbursement, always spent, modelled as fortnightly cash in.
@@ -24,10 +18,9 @@ const HOUSEHOLD: SummaryInput = {
     { group: 'discretionary', amountCents: 300_00, frequency: 'fortnightly' },
     { group: 'savings', amountCents: 500_00, frequency: 'fortnightly' },
     { group: 'investments', amountCents: 250_00, frequency: 'fortnightly' },
-  ],
-  temporaryItems: [
-    { contributionCents: 100_00, targetDate: '2026-12-31' }, // active at NOW
-    { contributionCents: 75_00, targetDate: '2026-06-30' }, // expired before NOW
+    // Live on 2026-07-19, then ended the day before it.
+    { group: 'temporary', amountCents: 100_00, frequency: 'fortnightly', retiredOn: '2027-01-01' },
+    { group: 'temporary', amountCents: 75_00, frequency: 'fortnightly', retiredOn: '2026-07-19' },
   ],
 }
 
@@ -56,15 +49,6 @@ describe('isActiveOn', () => {
   })
 })
 
-describe('isTemporaryActive', () => {
-  it('is active up to and including the target date, expired after', () => {
-    const item: TemporaryItem = { contributionCents: 100_00, targetDate: '2026-12-31' }
-    expect(isTemporaryActive(item, new Date('2026-07-19T00:00:00Z'))).toBe(true)
-    expect(isTemporaryActive(item, new Date('2026-12-31T00:00:00Z'))).toBe(true)
-    expect(isTemporaryActive(item, new Date('2027-01-01T00:00:00Z'))).toBe(false)
-  })
-})
-
 describe('summarise', () => {
   const summary = summarise(HOUSEHOLD, NOW)
 
@@ -89,7 +73,7 @@ describe('summarise', () => {
     expect(summary.available.fortnightlyCents).toBe(4_815_38)
   })
 
-  it('totals each group, deriving Temporary from active items only', () => {
+  it('totals each group, Temporary included, from active lines only', () => {
     // Needs: $2,000/fn (200_000) + $800/mo (36_923) = 236_923.
     expect(summary.groups.needs.fortnightlyCents).toBe(2_369_23)
     expect(summary.groups.needs.annualCents).toBe(61_600_00)
@@ -97,18 +81,9 @@ describe('summarise', () => {
     expect(summary.groups.discretionary.fortnightlyCents).toBe(300_00)
     expect(summary.groups.savings.fortnightlyCents).toBe(500_00)
     expect(summary.groups.investments.fortnightlyCents).toBe(250_00)
-    // Only the active temporary item's $100 contributes; the expired one drops out.
+    // Only the live Temporary line's $100 contributes; the ended one drops out.
     expect(summary.groups.temporary.fortnightlyCents).toBe(100_00)
     expect(summary.groups.temporary.annualCents).toBe(2_600_00)
-  })
-
-  it('excludes an expired temporary item from Temporary', () => {
-    const expiredOnly = summarise(
-      { ...HOUSEHOLD, temporaryItems: [{ contributionCents: 75_00, targetDate: '2026-06-30' }] },
-      NOW,
-    )
-    expect(expiredOnly.groups.temporary.fortnightlyCents).toBe(0)
-    expect(expiredOnly.groups.temporary.annualCents).toBe(0)
   })
 
   it('counts a non-taxable inflow only while its effective window contains now', () => {
@@ -172,13 +147,15 @@ describe('summarise', () => {
     expect(summary.salarySacrifice).toEqual(ZERO_AMOUNTS)
   })
 
-  it('reads every figure weekly and monthly, a temporary item from its fortnightly amount', () => {
+  it('reads every figure weekly and monthly', () => {
     const read = summarise(
       {
         afterTaxIncomeAnnualCents: 52_000_00,
         nonTaxableInflows: [{ amountCents: 150_00, frequency: 'monthly' }],
-        budgetLines: [{ group: 'needs', amountCents: 45_00, frequency: 'monthly' }],
-        temporaryItems: [{ contributionCents: 33_33, targetDate: '2999-01-01' }],
+        budgetLines: [
+          { group: 'needs', amountCents: 45_00, frequency: 'monthly' },
+          { group: 'temporary', amountCents: 33_33, frequency: 'fortnightly' },
+        ],
       },
       NOW,
     )
@@ -215,7 +192,6 @@ describe('summarise', () => {
         afterTaxIncomeAnnualCents: 0,
         nonTaxableInflows: [],
         budgetLines: HOUSEHOLD.budgetLines,
-        temporaryItems: [],
       },
       NOW,
     )
@@ -229,7 +205,6 @@ describe('summarise with budget line lifespans', () => {
   const input: SummaryInput = {
     afterTaxIncomeAnnualCents: 52_000_00,
     nonTaxableInflows: [],
-    temporaryItems: [],
     budgetLines: [
       { ...rent, startsOn: '2026-01-01', retiredOn: '2026-07-19' },
       { ...rent, amountCents: 1_100_00, startsOn: '2026-07-19' },

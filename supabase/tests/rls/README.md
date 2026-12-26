@@ -325,6 +325,16 @@ instance and can also be run locally.
   member's own account counts toward the item; every use of an allowance is
   refused as `allowance_sole_member`; and when a second member joins nothing
   converts back, spend from before the join staying on the item.
+- `temporary_budget_lines.sql` — the assertions for Temporary budget lines:
+  rerunning the migration over representative `temporary_item` rows (live, ended,
+  ending today, created after their end, another household's) keeps each one's
+  id, name, amount, cadence, dates and timestamps; the end is required on a
+  Temporary line, editable, and refused on any other; a line moves into and out
+  of Temporary with a valid end; spend counts up to the end of the last active
+  day in the household's timezone and stays there after it, while rules and the
+  default stop; `change_budget_line_from` and `commit_planning_changes` carry the
+  end; `temporary_item` reads and writes the lines under household isolation; and
+  `budget_line` returns Temporary lines only to a request that reads them.
 
 ## What runs
 
@@ -340,14 +350,15 @@ instance and can also be run locally.
 `inflow_joint_split.sql` → `trade.sql` → `trade_unit_price.sql` →
 `equity_exercise_sale.sql` → `leave_household.sql` → `household_name.sql` →
 `household_pay_cycle.sql` → `pay_split_cadence.sql` →
-`sole_member_allowance.sql`.
+`sole_member_allowance.sql` → `temporary_budget_lines.sql`.
 Because the real migrations and policies are applied, the assertions test the
 actual security boundary and trigger behaviour, not a reimplementation.
 
 ## Run locally
 
 `payslip_financial_year.sql`, `payslip_lines.sql`,
-`deduction_donation_group.sql`, and `trade_unit_price.sql` include a migration by a path relative to their
+`deduction_donation_group.sql`, `trade_unit_price.sql`, and
+`temporary_budget_lines.sql` include a migration by a path relative to their
 own location, so run the scripts by path with a client on the
 host rather than piping them into the container on stdin.
 

@@ -316,7 +316,7 @@ and `trade` (`select`, `20261001000000_trade.sql`) to feed the shared estimate's
 net capital gain.
 `notify-eval`, the daily notification
 evaluator, reads the plan tables it reconciles the buffer and goal ETAs from:
-`budget_line`, `savings_goal`, and `temporary_item` gain a `service_role`
+`budget_line` and `savings_goal` have a `service_role`
 `select` (as does `member_allowance`, which the buffer reads for members'
 spending allowances, `20261004000000_member_allowance.sql`), joining the EOFY set
 (`members`, `inflows`, `tax_profile`, `super_contribution`, `help_debt`, `deduction`) and `account_balance` it already
@@ -336,7 +336,7 @@ existing `select`).
 
 `calendar-ics`, the anonymous iCalendar feed, reads the tables whose dated rows
 become events with a service-role client (a subscribing calendar client has no
-`auth.uid()`): `inflows`, `savings_goal`, and `temporary_item` are already
+`auth.uid()`): `inflows`, `savings_goal`, and `budget_line` are already
 granted (the EOFY-share and notification-evaluator paths); `households` gains a
 `service_role` `select` for the calendar's display name
 (`20260906020000_calendar_feed.sql`). It also holds `select` on `calendar_feed`

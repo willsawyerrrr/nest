@@ -246,7 +246,6 @@ describe('the server', () => {
         help_debt: [],
         deduction: [],
         members,
-        temporary_item: [],
       },
     })
     for (const name of ['list_budget_lines', 'list_savings_goals', 'get_fortnightly_buffer']) {

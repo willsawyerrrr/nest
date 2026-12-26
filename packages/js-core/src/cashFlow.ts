@@ -6,16 +6,13 @@ import {
   type BudgetSummaryBundle,
   type InflowRow,
   type MemberAllowanceRow,
-  type TemporaryItemRow,
 } from '@nest/household'
 import {
   amountIn,
   annualCents,
   budgetedAllowances,
-  FORTNIGHTS_PER_YEAR,
   isActiveOn,
   isDrawnFromAllowance,
-  isTemporaryActive,
   localIsoDate,
   periodAmountsFromAnnual,
   summariseAllowances,
@@ -55,7 +52,7 @@ const GROUP_ORDER: { key: GroupKey; label: string }[] = [
   { key: 'investments', label: 'Investments' },
 ]
 
-/** One budget line (or active temporary item) with its amount in each period, for the drill-down. */
+/** One budget line with its amount in each period, for the drill-down. */
 export interface CashFlowLine extends PeriodAmounts {
   group: GroupKey
   name: string
@@ -87,7 +84,6 @@ export interface CashFlowBundle extends BudgetSummaryBundle {
   inflows: readonly (InflowRow & Named & { id: string })[]
   budgetLines: readonly (BudgetLineRow & Named)[]
   memberAllowances: readonly MemberAllowanceRow[]
-  temporaryItems: readonly (TemporaryItemRow & Named)[]
   members: readonly (BudgetSummaryBundle['members'][number] & Named)[]
 }
 
@@ -112,7 +108,7 @@ export function inflowSources(inflows: CashFlowBundle['inflows'], now: Date): In
 
 /**
  * The figures of every budget line active on the household's local
- * day at `now`, and every active temporary item, read as stored (a derived
+ * day at `now`, read as stored (a derived
  * line's annual amount is canonical in the row). A line drawn
  * from a member's allowance is left out and the allowance appears in its place as
  * a Discretionary line, for what it costs the household; a household with one
@@ -167,18 +163,6 @@ export function cashFlowLines(bundle: CashFlowBundle, now: Date): CashFlowLine[]
       fortnightlyCents: summary.allowance.fortnightlyCents,
       monthlyCents: summary.allowance.monthlyCents,
     })),
-    ...bundle.temporaryItems
-      .filter((item) =>
-        isTemporaryActive(
-          { contributionCents: item.contribution_cents, targetDate: item.target_date },
-          now,
-        ),
-      )
-      .map((item) => ({
-        group: 'temporary' as const,
-        name: item.name,
-        ...periodAmountsFromAnnual(item.contribution_cents * FORTNIGHTS_PER_YEAR),
-      })),
   ]
 }
 

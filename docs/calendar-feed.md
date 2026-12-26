@@ -39,7 +39,7 @@ settings page.
   through the two RPCs.
 - `service_role` holds `select` on `calendar_feed` (to resolve a token) and on
   `households` (for the calendar name); `inflows`, `savings_goal`, and
-  `temporary_item` were already granted for other anonymous read paths. See
+  `budget_line` were already granted for other anonymous read paths. See
   [`operations.md`](operations.md#service_role-grants).
 
 ## Edge function
@@ -64,7 +64,8 @@ updates an event in place rather than duplicating it:
   financial-year epoch, so an inflow with neither stays put between fetches even
   though the projection stores no real payday for it.
 - **One-off inflows** — a single event on `paid_on`.
-- **Savings-goal and temporary-item target dates** — one event each. A goal on a
+- **Savings-goal target dates and Temporary budget lines' last active days** — one
+  event each. A goal on a
   member's individual saver appears only in a one-member household: a larger one
   shares the feed, and a co-member never sees that saver.
 - **Financial-year boundary** — 30 June (year ends) and 1 July (new FY — review

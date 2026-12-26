@@ -1,7 +1,6 @@
 import { Stack, Text } from '@mantine/core'
 import type { BudgetLine, BudgetLineInput } from '../hooks/useBudgetLines'
 import type { MemberAllowance, MemberAllowanceInput } from '../hooks/useMemberAllowances'
-import type { TemporaryItem, TemporaryItemInput } from '../hooks/useTemporaryItems'
 import { allowanceChoices, allowanceName, toPlanAllowance } from '../lib/allowances'
 import { activeBudgetLines, type BudgetLineRetirement } from '../lib/budgetLineLifespan'
 import type { BudgetGroup } from '../lib/domain'
@@ -13,7 +12,6 @@ import type { DerivedLineValues } from './DerivedBudgetLineForm'
 import { MemberAllowanceList } from './MemberAllowanceList'
 import { PageSection } from './PageSection'
 import { PeriodSwitch } from './PeriodSwitch'
-import { TemporaryItemList } from './TemporaryItemList'
 
 interface BudgetScreenProps {
   /** The lines not yet retired, including those not yet started. */
@@ -30,7 +28,6 @@ interface BudgetScreenProps {
   exchangeRates?: readonly ExchangeRate[] | undefined
   /** The household's generic breakdowns, naming the tap-through link on each derived line and seeding its editor. */
   breakdowns: { id: string; name: string; line_group: BudgetGroup }[]
-  temporaryItems: TemporaryItem[]
   /** The household's members, each of whom can have a spending allowance. */
   members: { id: string; name: string }[]
   allowances: MemberAllowance[]
@@ -51,9 +48,6 @@ interface BudgetScreenProps {
   /** Changes a line from a date. Omitted in planning mode. */
   onChangeLineFrom?:
     ((id: string, day: string, input: BudgetLineInput) => Promise<void>) | undefined
-  onCreateItem: (input: TemporaryItemInput) => Promise<void>
-  onUpdateItem: (id: string, input: TemporaryItemInput) => Promise<void>
-  onDeleteItem: (id: string) => Promise<void>
   /** A wishlist item promoted to a budget line: opens a prefilled add form above the list. */
   promoteDraft?: PromoteDraft | null
   /** Called once the promoted draft has been saved or dismissed, to clear it. */
@@ -61,7 +55,7 @@ interface BudgetScreenProps {
 }
 
 /**
- * Presentational budget-line + temporary-item management: the plan alone, its
+ * Presentational budget-line management: the plan alone, its
  * actual spend being the Spending screen's. Persistence lives in the caller.
  */
 export function BudgetScreen({
@@ -73,7 +67,6 @@ export function BudgetScreen({
   accounts,
   exchangeRates,
   breakdowns,
-  temporaryItems,
   members,
   allowances,
   currentMemberId,
@@ -84,9 +77,6 @@ export function BudgetScreen({
   onDeleteLine,
   onRetireLine,
   onChangeLineFrom,
-  onCreateItem,
-  onUpdateItem,
-  onDeleteItem,
   promoteDraft,
   onPromoteConsumed,
 }: BudgetScreenProps) {
@@ -151,12 +141,6 @@ export function BudgetScreen({
         onDelete={(id) => void onDeleteLine(id)}
         onRetire={onRetireLine}
         onChangeFrom={onChangeLineFrom}
-      />
-      <TemporaryItemList
-        items={temporaryItems}
-        onCreate={onCreateItem}
-        onUpdate={onUpdateItem}
-        onDelete={(id) => void onDeleteItem(id)}
       />
     </PageSection>
   )

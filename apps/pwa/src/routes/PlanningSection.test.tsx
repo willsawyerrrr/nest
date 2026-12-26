@@ -36,7 +36,6 @@ const hooks = vi.hoisted(() => ({
   useTrades: vi.fn(),
   useEquityExercises: vi.fn(),
   useEquitySales: vi.fn(),
-  useTemporaryItems: vi.fn(),
   useMemberAllowances: vi.fn(),
   useGifts: vi.fn(),
   useBreakdowns: vi.fn(),
@@ -73,7 +72,6 @@ vi.mock('../hooks/useEquityGrants', () => ({ useEquityGrants: hooks.useEquityGra
 vi.mock('../hooks/useTrades', () => ({ useTrades: hooks.useTrades }))
 vi.mock('../hooks/useEquityExercises', () => ({ useEquityExercises: hooks.useEquityExercises }))
 vi.mock('../hooks/useEquitySales', () => ({ useEquitySales: hooks.useEquitySales }))
-vi.mock('../hooks/useTemporaryItems', () => ({ useTemporaryItems: hooks.useTemporaryItems }))
 vi.mock('../hooks/useMemberAllowances', () => ({
   useMemberAllowances: hooks.useMemberAllowances,
 }))
@@ -94,7 +92,12 @@ function mockLoaded() {
   hooks.planning.layerFor.mockReturnValue(undefined)
   hooks.useMembers.mockReturnValue({ loading: false, members: [{ id: 'm1', name: 'Alex' }] })
   hooks.useInflows.mockReturnValue({ loading: false, inflows: [], baselineInflows: [] })
-  hooks.useBudgetLines.mockReturnValue({ loading: false, lines: [], baselineLines: [] })
+  hooks.useBudgetLines.mockReturnValue({
+    loading: false,
+    lines: [],
+    baselineLines: [],
+    allBaselineLines: [],
+  })
   hooks.useGoals.mockReturnValue({ loading: false, goals: [], baselineGoals: [] })
   hooks.useSavers.mockReturnValue({ loading: false, savers: [] })
   hooks.useAccounts.mockReturnValue({ loading: false, accounts: [] })
@@ -107,7 +110,6 @@ function mockLoaded() {
   hooks.useTrades.mockReturnValue({ loading: false, trades: [] })
   hooks.useEquityExercises.mockReturnValue({ loading: false, exercises: [] })
   hooks.useEquitySales.mockReturnValue({ loading: false, sales: [] })
-  hooks.useTemporaryItems.mockReturnValue({ loading: false, items: [] })
   hooks.useMemberAllowances.mockReturnValue({ loading: false, allowances: [] })
   hooks.useGifts.mockReturnValue({ loading: false, budgets: [], recipients: [] })
   hooks.useBreakdowns.mockReturnValue({ loading: false, breakdowns: [], items: [] })
@@ -157,6 +159,7 @@ describe('PlanningSection', () => {
       loading: false,
       lines: [],
       baselineLines: [makeBudgetLine({ id: 'b3', name: 'Gym' })],
+      allBaselineLines: [makeBudgetLine({ id: 'b3', name: 'Gym' })],
     })
     renderSection()
 
@@ -212,6 +215,35 @@ describe('PlanningSection', () => {
     expect(hooks.screenProps?.overrides).toEqual([])
   })
 
+  it('names an item yet to start and shows its end as the last active day', () => {
+    const upcoming = makeBudgetLine({
+      id: 't1',
+      name: 'Course',
+      line_group: 'temporary',
+      starts_on: '2099-01-01',
+      retired_on: '2099-02-01',
+    })
+    hooks.useBudgetLines.mockReturnValue({
+      loading: false,
+      lines: [],
+      baselineLines: [],
+      allBaselineLines: [upcoming],
+    })
+    hooks.planning.layerFor.mockImplementation((table: string) =>
+      table === 'budget_line'
+        ? { updates: { t1: { retired_on: '2099-03-01' } }, creates: [], deletes: [] }
+        : undefined,
+    )
+    renderSection()
+
+    expect(hooks.screenProps?.overrides).toEqual([
+      expect.objectContaining({
+        rowName: 'Course',
+        changes: [{ field: 'retired_on', was: '2099-01-31', now: '2099-02-28' }],
+      }),
+    ])
+  })
+
   it('resolves account, saver, and breakdown ids to names, and shows the id when nothing resolves', () => {
     mockLoaded()
     const line = (id: string) =>
@@ -220,6 +252,7 @@ describe('PlanningSection', () => {
       loading: false,
       lines: [line('b1'), line('b2')],
       baselineLines: [line('b1'), line('b2')],
+      allBaselineLines: [line('b1'), line('b2')],
     })
     hooks.useAccounts.mockReturnValue({
       loading: false,
@@ -348,6 +381,7 @@ describe('PlanningSection', () => {
       loading: false,
       lines: [externalGiftLine],
       baselineLines: [externalGiftLine],
+      allBaselineLines: [externalGiftLine],
     })
     const bufferCents = () => {
       const figures = hooks.screenProps?.figures as { label: string; proposedCents: number }[]
@@ -539,7 +573,12 @@ describe('PlanningSection', () => {
       amount_cents: 50_000,
       frequency: 'fortnightly',
     })
-    hooks.useBudgetLines.mockReturnValue({ loading: false, lines: [line], baselineLines: [line] })
+    hooks.useBudgetLines.mockReturnValue({
+      loading: false,
+      lines: [line],
+      baselineLines: [line],
+      allBaselineLines: [line],
+    })
     hooks.useInflows.mockReturnValue({
       loading: false,
       inflows: [makeInflow({ id: 'i1', name: 'Renamed', taxable: false, interval_count: 3 })],
@@ -583,7 +622,6 @@ describe('PlanningSection', () => {
     hooks.useHelpDebts.mockReturnValue({ loading: false })
     hooks.useDeductions.mockReturnValue({ loading: false })
     hooks.useEquityGrants.mockReturnValue({ loading: false })
-    hooks.useTemporaryItems.mockReturnValue({ loading: false })
     hooks.useGifts.mockReturnValue({ loading: false })
     hooks.useBreakdowns.mockReturnValue({ loading: false })
     renderSection()

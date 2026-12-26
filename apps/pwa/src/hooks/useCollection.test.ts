@@ -445,7 +445,7 @@ describe('useHouseholdCollection in planning mode', () => {
     builder.result = { data: [{ id: '1', name: 'A' }], error: null }
     const { result } = renderHook(
       () => ({
-        col: useHouseholdCollection({ table: 'temporary_item', orderBy: 'name' }),
+        col: useHouseholdCollection({ table: 'wishlist_item', orderBy: 'name' }),
         planning: usePlanningMode(),
       }),
       { wrapper: planningWrapper() },

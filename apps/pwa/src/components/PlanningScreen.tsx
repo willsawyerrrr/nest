@@ -163,8 +163,12 @@ function OverrideRow({ override, onReset }: { override: PlanningOverride; onRese
 /**
  * Humanises a column name for display: `amount_cents` → `amount`,
  * `target_date` → `target date`, `destination_account_id` → `destination account`.
+ * An end (`retired_on`) reads as `ends`.
  */
 export function fieldLabel(field: string): string {
+  if (field === 'retired_on') {
+    return 'ends'
+  }
   return field
     .replace(/_cents$/, '')
     .replace(/_id$/, '')

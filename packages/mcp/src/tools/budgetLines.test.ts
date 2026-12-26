@@ -493,3 +493,65 @@ describe('foreign prices', () => {
     expect(error.code).toBe('unknown_currency')
   })
 })
+
+describe('temporary lines', () => {
+  const temporary = {
+    ...line,
+    name: 'Flights',
+    line_group: 'temporary',
+    starts_on: '2026-09-01',
+    retired_on: '2027-01-01',
+  }
+
+  it('adds one ending after its last active day', async () => {
+    const { ctx, state } = fakeContext()
+    const result = await addBudgetLine(ctx, {
+      name: 'Flights',
+      group: 'temporary',
+      amount_cents: 100_00,
+      frequency: 'monthly',
+      ends_on: '2026-12-31',
+    })
+    expect(state.inserts[0]?.row).toMatchObject({
+      line_group: 'temporary',
+      retired_on: '2027-01-01',
+    })
+    expect(result).toMatchObject({ ends_on: '2026-12-31' })
+  })
+
+  it('needs an end, which no other group takes', async () => {
+    const { ctx, state } = fakeContext({ tables: { budget_line: [line] } })
+    const base = { name: 'Flights', amount_cents: 1_00, frequency: 'weekly' } as const
+    for (const run of [
+      addBudgetLine(ctx, { ...base, group: 'temporary' }),
+      addBudgetLine(ctx, { ...base, group: 'wants', ends_on: '2026-12-31' }),
+      updateBudgetLine(ctx, { id: ID, group: 'temporary' }),
+      updateBudgetLine(ctx, { id: ID, ends_on: '2026-12-31' }),
+    ]) {
+      expect((await failure(run)).code).toBe('invalid_details')
+    }
+    expect(state.inserts).toEqual([])
+    expect(state.updates).toEqual([])
+  })
+
+  it('keeps or moves the end when edited, and drops it on leaving', async () => {
+    const { ctx, state } = fakeContext({ tables: { budget_line: [temporary] } })
+    await updateBudgetLine(ctx, { id: ID, amount_cents: 5_00 })
+    await updateBudgetLine(ctx, { id: ID, ends_on: '2027-02-28' })
+    await updateBudgetLine(ctx, { id: ID, group: 'needs' })
+    expect(state.updates.map((update) => update.row['retired_on'])).toEqual([
+      '2027-01-01',
+      '2027-03-01',
+      undefined,
+    ])
+  })
+
+  it('carries the end into a change from a date', async () => {
+    const { ctx, state } = fakeContext({
+      tables: { budget_line: [temporary] },
+      rpcResults: { change_budget_line_from: 'replacement-id' },
+    })
+    await updateBudgetLine(ctx, { id: ID, amount_cents: 5_00, change_from: '2026-11-01' })
+    expect(state.rpcCalls[0]?.args).toMatchObject({ p_details: { retired_on: '2027-01-01' } })
+  })
+})

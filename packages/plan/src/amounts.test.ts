@@ -3,7 +3,6 @@ import {
   addAmounts,
   amountIn,
   amountsFromAnnual,
-  amountsFromFortnightly,
   amountsOf,
   subtractAmounts,
   ZERO_AMOUNTS,
@@ -29,12 +28,6 @@ describe('amountsOf', () => {
   it('reads an interval frequency, and zero without its interval', () => {
     expect(amountsOf(300_00, 'every_n_weeks', 3).annualCents).toBe(5_200_00)
     expect(amountsOf(300_00, 'every_n_weeks')).toEqual(ZERO_AMOUNTS)
-  })
-})
-
-describe('amountsFromFortnightly', () => {
-  it('keeps the fortnightly figure exact', () => {
-    expect(amountsFromFortnightly(33_33).fortnightlyCents).toBe(33_33)
   })
 })
 

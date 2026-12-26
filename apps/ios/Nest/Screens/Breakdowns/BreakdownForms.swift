@@ -1,9 +1,9 @@
 import SwiftUI
 
 private enum BreakdownFormOptions {
-    static let groups: [(value: BudgetGroup, label: String)] = BudgetGroup.allCases.map {
-        ($0, $0.title)
-    }
+    /// Every group but Temporary: a breakdown's line has no end date.
+    static let groups: [(value: BudgetGroup, label: String)] = BudgetGroup.allCases
+        .filter { $0 != .temporary }.map { ($0, $0.title) }
 }
 
 /// Runs `submit` with the form's in-flight and error state, showing `failure` if it throws.

@@ -22,7 +22,6 @@ const bundle: CashFlowBundle = {
     },
   ],
   memberAllowances: [],
-  temporaryItems: [],
   savingsGoals: [],
   savers: [],
   timeZone: 'Australia/Brisbane',

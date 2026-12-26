@@ -12,7 +12,6 @@ const hooks = vi.hoisted(() => ({
     retire: vi.fn(),
     changeFrom: vi.fn(),
   },
-  useTemporaryItems: vi.fn(),
   useGoals: vi.fn(),
   useGifts: vi.fn(),
   useBreakdowns: vi.fn(),
@@ -36,7 +35,6 @@ vi.mock('../hooks/useBudgetLines', () => ({ useBudgetLines: hooks.useBudgetLines
 vi.mock('../hooks/useBudgetLineLifespans', () => ({
   useBudgetLineLifespans: () => hooks.lifespans,
 }))
-vi.mock('../hooks/useTemporaryItems', () => ({ useTemporaryItems: hooks.useTemporaryItems }))
 vi.mock('../hooks/useGoals', () => ({ useGoals: hooks.useGoals }))
 vi.mock('../hooks/useGifts', () => ({ useGifts: hooks.useGifts }))
 vi.mock('../hooks/useBreakdowns', () => ({ useBreakdowns: hooks.useBreakdowns }))
@@ -72,13 +70,6 @@ function loadedHooks() {
     update: vi.fn(),
     remove: vi.fn(),
   })
-  hooks.useTemporaryItems.mockReturnValue({
-    loading: false,
-    items: [],
-    create: vi.fn(),
-    update: vi.fn(),
-    remove: vi.fn(),
-  })
   hooks.useGoals.mockReturnValue({ loading: false, goals: [] })
   hooks.useGifts.mockReturnValue({ loading: false, budgets: [] })
   hooks.useBreakdowns.mockReturnValue({
@@ -94,7 +85,6 @@ function loadedHooks() {
 describe('BudgetSection', () => {
   it('shows the loading screen until every source loads', () => {
     hooks.useBudgetLines.mockReturnValue({ loading: true })
-    hooks.useTemporaryItems.mockReturnValue({ loading: false })
     hooks.useGoals.mockReturnValue({ loading: false })
     hooks.useGifts.mockReturnValue({ loading: false })
     hooks.useBreakdowns.mockReturnValue({ loading: false })
@@ -110,13 +100,6 @@ describe('BudgetSection', () => {
       lines: [],
       liveLines: [],
       today: '2026-06-01',
-      create: vi.fn(),
-      update: vi.fn(),
-      remove: vi.fn(),
-    })
-    hooks.useTemporaryItems.mockReturnValue({
-      loading: false,
-      items: [],
       create: vi.fn(),
       update: vi.fn(),
       remove: vi.fn(),

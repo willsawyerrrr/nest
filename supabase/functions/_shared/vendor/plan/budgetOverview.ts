@@ -19,7 +19,14 @@ import type { BudgetGroup, BudgetLine } from './index.ts'
 import { isBudgetLineActive } from './lifespan.ts'
 
 /** The budget groups in display order. */
-const GROUPS: readonly BudgetGroup[] = ['needs', 'wants', 'discretionary', 'savings', 'investments']
+const GROUPS: readonly BudgetGroup[] = [
+  'needs',
+  'wants',
+  'discretionary',
+  'temporary',
+  'savings',
+  'investments',
+]
 
 /** The Budget screen's figures for a set of lines and allowances. */
 export interface BudgetOverview {

@@ -249,8 +249,8 @@ included), `projectGoalQueue` (the savings-goal queue), `summariseBreakdowns`
 (each breakdown's roll-up and each item's figure in every period, from
 `@nest/plan`'s `annualCents` / `periodAmountsFromAnnual`) and `budgetOverview`
 (`@nest/plan`'s `budgetOverview`: each budget line's amounts and each group's
-subtotal in every period, each allowance reconciled, and which
-temporary items are active) and, for the Tax estimate and EOFY screens, `taxScreen`
+subtotal in every period, and each allowance
+reconciled) and, for the Tax estimate and EOFY screens, `taxScreen`
 (the household and per-member estimate with each member's whole tax breakdown, super
 cap summary, HELP payoff, projected interest and payslip count), `salarySacrifice`,
 `mlsWhatIf` and `householdYear` (the what-if and household year summary the PWA runs

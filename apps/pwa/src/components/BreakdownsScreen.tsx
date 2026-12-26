@@ -6,7 +6,7 @@ import { amountIn, amountsFromAnnual } from '@nest/plan'
 import type { Breakdown, BreakdownInput } from '../hooks/useBreakdowns'
 import { useIsWide } from '../hooks/useIsWide'
 import { useViewPeriod } from '../hooks/useViewPeriod'
-import { BUDGET_GROUPS, groupLabel } from '../lib/budgetGroups'
+import { DERIVED_BUDGET_GROUPS, groupLabel } from '../lib/budgetGroups'
 import type { BudgetGroup } from '../lib/domain'
 import { formatPerYear } from '../lib/money'
 import { chartColorName } from '../lib/tokens'
@@ -69,7 +69,7 @@ function NewBreakdownForm({
           label="Group"
           size="sm"
           description="The budget group the rolled-up item belongs to."
-          data={BUDGET_GROUPS}
+          data={DERIVED_BUDGET_GROUPS}
           value={group}
           onChange={(value) => value && setGroup(value)}
           allowDeselect={false}

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The native Budget route, the plan alone: budget lines by group with their
-/// subtotals in the period shown, each member's allowance, and temporary items, with the
+/// subtotals in the period shown and each member's allowance, with the
 /// PWA's add, edit and delete for lines and the allowance edit. A `draft` (a
 /// wishlist item promoted to a budget line) opens a prefilled add form above the list.
 struct BudgetScreen: View {
@@ -35,9 +35,6 @@ enum BudgetEditing: Equatable {
     /// The "Stop budgeting" form of a line spending has counted toward.
     case retire(String)
     case allowance(String)
-    /// The temporary item add form.
-    case addTemporary
-    case temporary(String)
 }
 
 struct BudgetContentView: View {
@@ -47,7 +44,6 @@ struct BudgetContentView: View {
 
     @State private var editing: BudgetEditing?
     @State private var deleting: BudgetLineRow?
-    @State private var deletingTemporary: TemporaryRow?
     @State private var search = ""
 
     private var searching: Bool { !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -112,40 +108,8 @@ struct BudgetContentView: View {
                     }
                 }
             }
-            TemporaryCard(
-                presentation: presentation, editing: $editing, deleting: $deletingTemporary,
-                form: temporaryForm)
         }
         .budgetLineDeleteAlert($deleting) { try await model.deleteLine(id: $0) }
-        .alert(
-            "Delete temporary item?",
-            isPresented: Binding(
-                get: { deletingTemporary != nil }, set: { if !$0 { deletingTemporary = nil } }),
-            presenting: deletingTemporary
-        ) { row in
-            Button("Delete", role: .destructive) {
-                Task { try? await model.deleteTemporaryItem(id: row.id) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { row in
-            Text("Delete \(row.name)? This cannot be undone.")
-        }
-    }
-
-    private func temporaryForm(_ id: String?) -> AnyView {
-        AnyView(
-            TemporaryItemFormView(
-                form: TemporaryItemFormState(
-                    initial: id.flatMap(presentation.temporaryItem(id:)), today: model.today),
-                onSubmit: { input in
-                    if let id {
-                        try await model.updateTemporaryItem(id: id, input)
-                    } else {
-                        try await model.createTemporaryItem(input)
-                    }
-                    editing = nil
-                },
-                onCancel: { editing = nil }))
     }
 
     @ViewBuilder private func lineRow(_ row: BudgetLineRow) -> some View {
@@ -476,61 +440,5 @@ struct AllowanceRowView: View {
             NestColor.surfaceRaised,
             in: RoundedRectangle(cornerRadius: NestRadius.sm, style: .continuous))
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// The Temporary group: active items' subtotal, each item with its active or
-/// expired flag, edit and delete, and the add affordance, as the PWA's `TemporaryItemList`.
-private struct TemporaryCard: View {
-    let presentation: BudgetPresentation
-    @Binding var editing: BudgetEditing?
-    @Binding var deleting: TemporaryRow?
-    let form: (String?) -> AnyView
-
-    var body: some View {
-        NestCard {
-            VStack(alignment: .leading, spacing: NestSpacing.xs) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Temporary").font(NestFont.heading).foregroundStyle(NestColor.text)
-                    Spacer()
-                    Text(MoneyFormat.per(presentation.period, presentation.temporarySubtotalCents))
-                        .font(.system(size: 15, weight: .bold)).monospacedDigit()
-                        .foregroundStyle(NestColor.text)
-                }
-                if presentation.temporaryItems.isEmpty && editing != .addTemporary {
-                    NestEmptyState(text: "No temporary items yet.")
-                }
-                ForEach(presentation.temporaryItems) { item in
-                    if editing == .temporary(item.id) {
-                        form(item.id)
-                    } else {
-                        HStack(spacing: NestSpacing.xs) {
-                            NestListRow(
-                                title: item.name,
-                                subtitle: "until \(BudgetPresentation.date(item.targetDate))"
-                            ) {
-                                HStack(spacing: NestSpacing.xs) {
-                                    NestPill(
-                                        text: item.isActive ? "Active" : "Expired",
-                                        tone: item.isActive ? .positive : .neutral)
-                                    MoneyText(cents: item.periodCents, colouring: false)
-                                        .font(NestFont.body)
-                                        .accessibilityLabel(
-                                            "\(MoneyFormat.cents(item.periodCents)) a \(presentation.period.noun)")
-                                }
-                            }
-                            .accessibilityElement(children: .combine)
-                            EditDeleteActions(
-                                onEdit: { editing = .temporary(item.id) }, onDelete: { deleting = item })
-                        }
-                    }
-                }
-                if editing == .addTemporary {
-                    form(nil)
-                } else {
-                    InflowAddButton(label: "Add temporary item") { editing = .addTemporary }
-                }
-            }
-        }
     }
 }

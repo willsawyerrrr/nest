@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { amountsFromFortnightly, periodAmountsFromAnnual } from '@nest/plan'
+import { amountsOf, periodAmountsFromAnnual } from '@nest/plan'
 import {
   makeBudgetLine,
   makeGiftDiscretionaryBudget,
@@ -18,7 +18,6 @@ const hooks = vi.hoisted(() => ({
   useInflows: vi.fn(),
   useTaxProfiles: vi.fn(),
   useBudgetLines: vi.fn(),
-  useTemporaryItems: vi.fn(),
   useSuperContributions: vi.fn(),
   useGifts: vi.fn(),
   useBreakdowns: vi.fn(),
@@ -44,7 +43,6 @@ vi.mock('../components/PlanningModeProvider', () => ({
 vi.mock('../hooks/useInflows', () => ({ useInflows: hooks.useInflows }))
 vi.mock('../hooks/useTaxProfiles', () => ({ useTaxProfiles: hooks.useTaxProfiles }))
 vi.mock('../hooks/useBudgetLines', () => ({ useBudgetLines: hooks.useBudgetLines }))
-vi.mock('../hooks/useTemporaryItems', () => ({ useTemporaryItems: hooks.useTemporaryItems }))
 vi.mock('../hooks/useSuperContributions', () => ({
   useSuperContributions: hooks.useSuperContributions,
 }))
@@ -86,7 +84,6 @@ describe('SummarySection', () => {
     hooks.useInflows.mockReturnValue({ loading: false, inflows: [] })
     hooks.useTaxProfiles.mockReturnValue({ loading: false, profiles: [], financialYear: 2027 })
     hooks.useBudgetLines.mockReturnValue({ loading: false, lines: [] })
-    hooks.useTemporaryItems.mockReturnValue({ loading: false, items: [] })
     hooks.useSuperContributions.mockReturnValue({ loading: false, contributions: [] })
     hooks.useGifts.mockReturnValue({ loading: false, budgets: [] })
     hooks.useBreakdowns.mockReturnValue({ loading: false, breakdowns: [], items: [] })
@@ -113,7 +110,6 @@ describe('SummarySection', () => {
     hooks.useInflows.mockReturnValue({ loading: true })
     hooks.useTaxProfiles.mockReturnValue({ loading: false })
     hooks.useBudgetLines.mockReturnValue({ loading: false })
-    hooks.useTemporaryItems.mockReturnValue({ loading: false })
     hooks.useSuperContributions.mockReturnValue({ loading: false })
     hooks.useGifts.mockReturnValue({ loading: false })
     hooks.useBreakdowns.mockReturnValue({ loading: false })
@@ -128,7 +124,6 @@ describe('SummarySection', () => {
     hooks.useInflows.mockReturnValue({ loading: false, inflows: [] })
     hooks.useTaxProfiles.mockReturnValue({ loading: false, profiles: [], financialYear: 2027 })
     hooks.useBudgetLines.mockReturnValue({ loading: false, lines: [] })
-    hooks.useTemporaryItems.mockReturnValue({ loading: false, items: [] })
     hooks.useSuperContributions.mockReturnValue({ loading: false, contributions: [] })
     hooks.useGifts.mockReturnValue({ loading: false, budgets: [] })
     hooks.useBreakdowns.mockReturnValue({ loading: false, breakdowns: [], items: [] })
@@ -186,7 +181,6 @@ describe('SummarySection', () => {
       financialYear: 2027,
     })
     hooks.useBudgetLines.mockReturnValue({ loading: false, lines: [] })
-    hooks.useTemporaryItems.mockReturnValue({ loading: false, items: [] })
     hooks.useSuperContributions.mockReturnValue({ loading: false, contributions: [] })
     hooks.useGifts.mockReturnValue({ loading: false, budgets: [] })
     hooks.useBreakdowns.mockReturnValue({ loading: false, breakdowns: [], items: [] })
@@ -213,7 +207,6 @@ describe('SummarySection', () => {
     })
     hooks.useTaxProfiles.mockReturnValue({ loading: false, profiles: [], financialYear: 2027 })
     hooks.useBudgetLines.mockReturnValue({ loading: false, lines: [] })
-    hooks.useTemporaryItems.mockReturnValue({ loading: false, items: [] })
     hooks.useSuperContributions.mockReturnValue({ loading: false, contributions: [] })
     hooks.useGifts.mockReturnValue({ loading: false, budgets: [] })
     hooks.useBreakdowns.mockReturnValue({ loading: false, breakdowns: [], items: [] })
@@ -238,7 +231,6 @@ describe('SummarySection', () => {
         financialYear: 2027,
       })
       hooks.useBudgetLines.mockReturnValue({ loading: false, lines: [] })
-      hooks.useTemporaryItems.mockReturnValue({ loading: false, items: [] })
       hooks.useSuperContributions.mockReturnValue({ loading: false, contributions: [] })
       hooks.useGifts.mockReturnValue({ loading: false, budgets: [] })
       hooks.useBreakdowns.mockReturnValue({ loading: false, breakdowns: [], items: [] })
@@ -280,7 +272,6 @@ describe('SummarySection', () => {
     hooks.useInflows.mockReturnValue({ loading: false, inflows: [] })
     hooks.useTaxProfiles.mockReturnValue({ loading: false, profiles: [], financialYear: 2027 })
     hooks.useBudgetLines.mockReturnValue({ loading: false, lines: [externalGiftLine] })
-    hooks.useTemporaryItems.mockReturnValue({ loading: false, items: [] })
     hooks.useSuperContributions.mockReturnValue({ loading: false, contributions: [] })
     hooks.useGifts.mockReturnValue({
       loading: false,
@@ -306,7 +297,6 @@ describe('SummarySection', () => {
     hooks.useInflows.mockReturnValue({ loading: false, inflows: [], baselineInflows: [] })
     hooks.useTaxProfiles.mockReturnValue({ loading: false, profiles: [], financialYear: 2027 })
     hooks.useBudgetLines.mockReturnValue({ loading: false, lines: [], baselineLines: [] })
-    hooks.useTemporaryItems.mockReturnValue({ loading: false, items: [] })
     hooks.useSuperContributions.mockReturnValue({ loading: false, contributions: [] })
     hooks.useGifts.mockReturnValue({ loading: false, budgets: [] })
     hooks.useBreakdowns.mockReturnValue({ loading: false, breakdowns: [], items: [] })
@@ -337,7 +327,6 @@ describe('SummarySection', () => {
       loading: false,
       allowances: [makeMemberAllowance()],
     })
-    hooks.useTemporaryItems.mockReturnValue({ loading: false, items: [] })
     hooks.useSuperContributions.mockReturnValue({ loading: false, contributions: [] })
     hooks.useGifts.mockReturnValue({ loading: false, budgets: [] })
     hooks.useBreakdowns.mockReturnValue({ loading: false, breakdowns: [], items: [] })
@@ -357,7 +346,7 @@ describe('SummarySection', () => {
     }
     expect(summary.groups.discretionary.fortnightlyCents).toBe(200_00)
     expect(hooks.screenProps?.lines).toEqual([
-      { group: 'discretionary', name: 'Ada’s allowance', ...amountsFromFortnightly(200_00) },
+      { group: 'discretionary', name: 'Ada’s allowance', ...amountsOf(200_00, 'fortnightly') },
     ])
   })
 })

@@ -168,12 +168,14 @@ select set_config('test.gid', :'gid', false);
 insert into public.budget_line (household_id, line_group, name, amount_cents, frequency, goal_id)
   values (current_setting('test.hid')::uuid, 'savings', 'Emergency fund top-up', 500_00, 'fortnightly', current_setting('test.gid')::uuid);
 
+-- Marks the requests below as ones that read Temporary budget lines.
+select set_config('request.headers', '{"x-client-info":"temporary-lines"}', true);
 insert into public.temporary_item (household_id, name, contribution_cents, target_date)
   values (current_setting('test.hid')::uuid, 'Ski trip', 200_00, '2027-08-01');
 
 do $$ begin
   assert (select count(*) from public.savings_goal) = 1, 'Alice should see her savings goal';
-  assert (select count(*) from public.budget_line) = 1, 'Alice should see her budget line';
+  assert (select count(*) from public.budget_line) = 2, 'Alice should see her budget lines';
   assert (select count(*) from public.budget_line where goal_id = current_setting('test.gid')::uuid) = 1,
     'Alice''s budget line should link to her savings goal';
   assert (select count(*) from public.temporary_item) = 1, 'Alice should see her temporary item';
@@ -723,7 +725,7 @@ do $$ begin
   assert (select count(*) from public.inflows) = 4, 'Carol should see Alice''s inflows';
   assert (select count(*) from public.tax_profile) = 1, 'Carol should see Alice''s tax profile';
   assert (select count(*) from public.savings_goal) = 1, 'Carol should see Alice''s savings goal';
-  assert (select count(*) from public.budget_line) = 4, 'Carol should see all four of Alice''s budget lines';
+  assert (select count(*) from public.budget_line) = 5, 'Carol should see all five of Alice''s budget lines';
   assert (select count(*) from public.budget_line where is_gift_line) = 2,
     'Carol should see both of Alice''s gift-derived budget lines';
   assert (select count(*) from public.temporary_item) = 1, 'Carol should see Alice''s temporary item';

@@ -765,6 +765,112 @@ describe('BudgetLineForm', () => {
     })
   })
 
+  describe('a Temporary item', () => {
+    const temporary = makeBudgetLine({
+      line_group: 'temporary',
+      name: 'Course',
+      starts_on: '2026-01-01',
+      retired_on: '2026-08-04',
+    })
+    const pickDay = async (
+      user: ReturnType<typeof userEvent.setup>,
+      label: RegExp,
+      day: string,
+    ) => {
+      const input = screen.getByRole('textbox', { name: label })
+      await user.clear(input)
+      await enter(user, input, day)
+      await user.tab()
+    }
+
+    it('requires a last day on or after its start, saved as the day after', async () => {
+      const user = userEvent.setup()
+      const onSubmit = vi.fn()
+      render(<BudgetLineForm today={TODAY} defaultGroup="temporary" onSubmit={onSubmit} />)
+      await enter(user, screen.getByLabelText(/name/i), 'Course')
+      await enter(user, screen.getByLabelText(/amount/i), '80')
+      const add = screen.getByRole('button', { name: /add item/i })
+      expect(add).toBeDisabled()
+
+      await pickDay(user, /ends/i, '31 May 2026')
+      expect(screen.getByText(LIFESPAN_COPY.endBeforeStart)).toBeInTheDocument()
+      expect(add).toBeDisabled()
+
+      await pickDay(user, /ends/i, '1 June 2026')
+      await user.click(add)
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({ line_group: 'temporary', retired_on: '2026-06-02' }),
+        ),
+      )
+    })
+
+    it('opens on its last day and drops it when the item leaves Temporary', async () => {
+      const user = userEvent.setup()
+      const onSubmit = vi.fn()
+      render(<BudgetLineForm today={TODAY} initial={temporary} onSubmit={onSubmit} />)
+      expect(screen.getByRole('textbox', { name: /ends/i })).toHaveValue('3 Aug 2026')
+
+      await selectOption(user, /group/i, 'Wants')
+      expect(screen.queryByRole('textbox', { name: /ends/i })).toBeNull()
+      await user.click(screen.getByRole('button', { name: /save changes/i }))
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({ line_group: 'wants', retired_on: null }),
+        ),
+      )
+    })
+
+    it('asks an item joining Temporary for its last day', async () => {
+      const user = userEvent.setup()
+      const onSubmit = vi.fn()
+      render(
+        <BudgetLineForm
+          today={TODAY}
+          initial={makeBudgetLine({ line_group: 'wants', starts_on: '2026-01-01' })}
+          onSubmit={onSubmit}
+        />,
+      )
+      await selectOption(user, /group/i, 'Temporary')
+      const save = screen.getByRole('button', { name: /save changes/i })
+      expect(save).toBeDisabled()
+      await pickDay(user, /ends/i, '31 August 2026')
+      await user.click(save)
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({ line_group: 'temporary', retired_on: '2026-09-01' }),
+        ),
+      )
+    })
+
+    it('changes from a day before it ends', async () => {
+      const user = userEvent.setup()
+      const onChangeFrom = vi.fn().mockResolvedValue(undefined)
+      render(
+        <BudgetLineForm
+          today={TODAY}
+          initial={temporary}
+          onSubmit={vi.fn()}
+          onChangeFrom={onChangeFrom}
+        />,
+      )
+      await user.click(screen.getByRole('switch', { name: /change from a date/i }))
+      const save = screen.getByRole('button', { name: 'Save from that day' })
+      await pickDay(user, /from/i, '4 August 2026')
+      expect(screen.getByText(LIFESPAN_COPY.changeAfterEnd)).toBeInTheDocument()
+      expect(save).toBeDisabled()
+
+      await pickDay(user, /from/i, '1 July 2026')
+      await user.click(save)
+      await waitFor(() =>
+        expect(onChangeFrom).toHaveBeenCalledWith(
+          '2026-07-01',
+          expect.objectContaining({ retired_on: '2026-08-04' }),
+        ),
+      )
+    })
+  })
+
   describe('foreign price', () => {
     const rates: ExchangeRate[] = [
       { currency: 'USD', units_per_aud: 0.65, rate_on: '2026-12-15' },

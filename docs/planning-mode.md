@@ -38,12 +38,13 @@ Everything else keeps writing real data while planning mode is on:
   refused when the sandbox is saved (`budget_line_has_spend`), failing the
   whole save, so neither app offers delete for such an item; should one reach
   the save anyway, the PWA names the refusal rather than the generic failure.
-  A start date is an ordinary column, so it is sandboxed like any other edit.
+  A start date is an ordinary column, so it is sandboxed like any other edit, as is
+  a Temporary item's end date.
   The sandbox's planned figures read only the items active today, so a retired
   or not-yet-started item is out of every one.
 - **Everything RPC-backed or outside the three tables** — tax profile, HELP
   debt, super contributions, deductions, equity, payslips, gifts, breakdowns,
-  account balances, pay splits, temporary items. These forms stay live and save
+  account balances, pay splits. These forms stay live and save
   to Postgres as normal. Disabling each one is invasive and spread across many
   components; the boundary is documented here and stated on the entry control
   instead. The tax estimate still recomputes in the sandbox, because it is

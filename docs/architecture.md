@@ -150,7 +150,7 @@ RLS.
   `perPeriodCents`) and the shared time constants, so the annualisation of an
   income and of a budget line round the same way. See [`tax.md`](tax.md).
 - **Plan engine** — pure `@nest/plan` package: schedule normalization, summary
-  reconciliation, goal projection, temporary expiry, the `Frequency` type, and
+  reconciliation, goal projection, budget line lifespans, the `Frequency` type, and
   the `MS_PER_DAY` / fortnight constants both engines share.
 - **Household shaping** — pure `@nest/household` package (depends on `@nest/plan`
   + `@nest/tax`): shapes a household's raw database rows into engine inputs and
@@ -389,8 +389,9 @@ channel:
     days.
   - **goal_eta_slipped** — a dated goal's `projectGoal()` completion is past its
     `target_date` or unreachable. Dedupe: `<goal_id>:<target_date>`.
-  - **temporary_item_expiring** — a `temporary_item.target_date` within 14 days
-    of the household's local day. Dedupe: the item id.
+  - **temporary_item_expiring** — an active Temporary budget line whose last active
+    day (the day before `retired_on`) is within 14 days of the household's local
+    day. Dedupe: the line id.
   - **fy_boundary** — the household's local day is within 14 days of 30 June.
     Dedupe: the financial year containing it.
   - **gift_purchase_unassigned** — a `gift_purchase` created within the last 7
@@ -479,8 +480,8 @@ established (see *Security*), applied to a feed rather than a page:
     skipped, and one anchored on no `starts_on` is stepped from a fixed epoch so
     its dates do not move between fetches;
   - each **one-off inflow** on its `paid_on`;
-  - each dated **savings goal** and **temporary item** on its target date (a goal
-    on a member's individual saver only in a one-member household);
+  - each dated **savings goal** on its target date and each **Temporary budget
+    line** on its last active day (a goal on a member's individual saver only in a one-member household);
   - the **30 June / 1 July** financial-year boundary for every year the window
     spans.
 - Every event is all-day (`DTSTART;VALUE=DATE`) with a stable

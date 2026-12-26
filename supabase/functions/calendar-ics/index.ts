@@ -15,7 +15,12 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { corsHeaders } from '../_shared/cors.ts'
 import { resolveCalendarFeed } from '../_shared/calendarFeed.ts'
 import { goalsVisibleToAll, type OwnedGoal } from '../_shared/goalVisibility.ts'
-import type { CalendarDatedRow, CalendarInflowRow, CalendarRows } from './events.ts'
+import type {
+  CalendarDatedRow,
+  CalendarInflowRow,
+  CalendarRows,
+  CalendarTemporaryLineRow,
+} from './events.ts'
 import { runCalendarIcs, tokenFromRequest } from './feed.ts'
 import { withTelemetry } from '../_shared/telemetry.ts'
 
@@ -66,6 +71,22 @@ async function selectForHousehold<T>(
   return (data ?? []) as T[]
 }
 
+/** The household's Temporary budget lines. */
+async function loadTemporaryLines(
+  admin: SupabaseClient,
+  householdId: string,
+): Promise<CalendarTemporaryLineRow[]> {
+  const { data, error } = await admin
+    .from('budget_line')
+    .select('id, name, retired_on')
+    .eq('household_id', householdId)
+    .eq('line_group', 'temporary')
+  if (error) {
+    throw new Error(`Failed to read budget_line: ${error.message}`)
+  }
+  return (data ?? []) as CalendarTemporaryLineRow[]
+}
+
 /** Loads every dated row the feed needs, scoped to the resolved feed's household. */
 async function loadCalendarRows(
   admin: SupabaseClient,
@@ -80,7 +101,7 @@ async function loadCalendarRows(
     throw new Error(`Failed to read households: ${householdError.message}`)
   }
 
-  const [inflows, savingsGoals, temporaryItems, members] = await Promise.all([
+  const [inflows, savingsGoals, temporaryLines, members] = await Promise.all([
     selectForHousehold<CalendarInflowRow>(
       admin,
       'inflows',
@@ -93,12 +114,7 @@ async function loadCalendarRows(
       'id, name, target_date, owner_member_id',
       householdId,
     ),
-    selectForHousehold<CalendarDatedRow>(
-      admin,
-      'temporary_item',
-      'id, name, target_date',
-      householdId,
-    ),
+    loadTemporaryLines(admin, householdId),
     selectForHousehold<{ id: string }>(admin, 'members', 'id', householdId),
   ])
 
@@ -108,6 +124,6 @@ async function loadCalendarRows(
     inflows,
     // The whole household subscribes to one feed.
     savingsGoals: goalsVisibleToAll(savingsGoals, members.length),
-    temporaryItems,
+    temporaryLines,
   }
 }

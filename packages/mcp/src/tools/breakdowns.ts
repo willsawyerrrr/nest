@@ -2,19 +2,22 @@ import { z } from 'zod'
 import { amountsOf, type Frequency } from '@nest/plan'
 import { selectAll, type NestContext } from '../context.ts'
 import { ToolError, writeError } from '../errors.ts'
-import { BUDGET_GROUPS, FREQUENCIES, intervalFor, intervalSchema } from './budgetLines.ts'
+import { FREQUENCIES, intervalFor, intervalSchema } from './budgetLines.ts'
 import { deleteById, shapeAmounts } from './shared.ts'
 import { centsSchema } from './write.ts'
 
+/** The groups a breakdown can sit in: its derived line has no end, so not Temporary. */
+const BREAKDOWN_GROUPS = ['needs', 'wants', 'discretionary', 'savings', 'investments'] as const
+
 export const addBreakdownInput = z.object({
   name: z.string().trim().min(1),
-  group: z.enum(BUDGET_GROUPS),
+  group: z.enum(BREAKDOWN_GROUPS),
 })
 
 export const updateBreakdownInput = z.object({
   id: z.uuid(),
   name: z.string().trim().min(1).optional(),
-  group: z.enum(BUDGET_GROUPS).optional(),
+  group: z.enum(BREAKDOWN_GROUPS).optional(),
 })
 
 export const deleteBreakdownInput = z.object({ id: z.uuid() })
@@ -40,7 +43,7 @@ export const deleteBreakdownItemInput = z.object({ id: z.uuid() })
 interface BreakdownRecord {
   id: string
   name: string
-  line_group: (typeof BUDGET_GROUPS)[number]
+  line_group: (typeof BREAKDOWN_GROUPS)[number]
 }
 
 interface ItemRecord {

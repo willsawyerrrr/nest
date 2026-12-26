@@ -1,6 +1,6 @@
 -- RLS isolation assertions for the wishlist table.
 --
--- `wishlist_item` carries the same household-wide policy as `temporary_item` and
+-- `wishlist_item` carries the same household-wide policy as `savings_goal` and
 -- the other planning tables: a member reads and writes only their own
 -- household's rows, a co-member in the same household sees them, and another
 -- household is fully isolated. `member_id` is a display tag, not a privacy

@@ -1,6 +1,6 @@
 /**
  * Shared, framework-agnostic plan-only budget domain. Imported by the PWA to
- * turn a household's budget lines, inflows, temporary items, and savings goals
+ * turn a household's budget lines, inflows, and savings goals
  * into the weekly/fortnightly/monthly/annual reconciliation Summary and goal projections. Pure
  * — no I/O, no database access, no dependency on the tax package (the PWA feeds
  * this package the after-tax income the tax engine produces).
@@ -23,7 +23,6 @@ export {
   addAmounts,
   amountIn,
   amountsFromAnnual,
-  amountsFromFortnightly,
   amountsOf,
   periodAmountsFromAnnual,
   subtractAmounts,
@@ -33,7 +32,13 @@ export type { Amounts, PeriodAmounts, PlanPeriod } from './amounts.ts'
 
 export { MS_PER_DAY } from './constants.ts'
 
-export { isBudgetLineActive, isBudgetLineRetired, localIsoDate } from './lifespan.ts'
+export {
+  isBudgetLineActive,
+  isBudgetLineRetired,
+  lastActiveDay,
+  localIsoDate,
+  retiredOnAfter,
+} from './lifespan.ts'
 export type { Lifespan } from './lifespan.ts'
 
 export { budgetedAllowances, isDrawnFromAllowance, summariseAllowances } from './allowance.ts'
@@ -45,7 +50,7 @@ export type { BudgetOverview } from './budgetOverview.ts'
 export { PAY_CYCLE_EPOCH, payCycleAnchor, payCycleOffer, payCyclePeriod } from './payCycle.ts'
 export type { PayCadenceInflow, PayCycle, PayCycleInflow, PayCyclePeriod } from './payCycle.ts'
 
-export { isActiveOn, isTemporaryActive, summarise } from './summary.ts'
+export { isActiveOn, summarise } from './summary.ts'
 export type { BudgetSummary, EffectiveWindow, GroupSummary, SummaryInput } from './summary.ts'
 
 export { projectGoal } from './goal.ts'
@@ -179,11 +184,11 @@ export type Frequency =
   | 'every_n_months'
 
 /**
- * The six fixed groups a budget line can belong to. `temporary` is absent: a
- * budget line is never authored as temporary — the Temporary group of the
- * Summary is derived from active temporary items, not from budget lines.
+ * The six fixed groups a budget line can belong to. A `temporary` line always
+ * has an end (`retiredOn`), the day after its last active day.
  */
-export type BudgetGroup = 'needs' | 'wants' | 'discretionary' | 'savings' | 'investments'
+export type BudgetGroup =
+  'needs' | 'wants' | 'discretionary' | 'temporary' | 'savings' | 'investments'
 
 /**
  * A planned recurring allocation to one group, at an amount on a frequency,
@@ -230,19 +235,6 @@ export interface NonTaxableInflow {
   readonly startsOn?: string | null
   /** ISO date (YYYY-MM-DD) the inflow last applies on, inclusive; null or absent means open-ended. */
   readonly endsOn?: string | null
-}
-
-/**
- * A date-driven budget item. `contributionCents` is the fortnightly amount put
- * in — an outflow in the Temporary group — and the item is an active outflow
- * while `now <= targetDate`, dropping out of the live buffer once expired. The
- * app owns no target-amount funding math; an external source of truth owns the
- * balance saved toward the item.
- */
-export interface TemporaryItem {
-  readonly contributionCents: Money
-  /** ISO date (YYYY-MM-DD) the item's active outflow runs through, inclusive. */
-  readonly targetDate: string
 }
 
 /**

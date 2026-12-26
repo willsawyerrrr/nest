@@ -1,6 +1,13 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { amountIn, fortnightlyCents, grantValueCents, localIsoDate, projectGoal } from '@nest/plan'
+import {
+  amountIn,
+  fortnightlyCents,
+  grantValueCents,
+  lastActiveDay,
+  localIsoDate,
+  projectGoal,
+} from '@nest/plan'
 import { useHouseholdTimeZone } from '../components/HouseholdProvider'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { PayCycleOffer } from '../components/PayCycleModal'
@@ -29,7 +36,6 @@ import { useSavers } from '../hooks/useSavers'
 import { useSuperContributions } from '../hooks/useSuperContributions'
 import { useSuperProfiles } from '../hooks/useSuperProfiles'
 import { useTaxProfiles } from '../hooks/useTaxProfiles'
-import { useTemporaryItems } from '../hooks/useTemporaryItems'
 import { useTrades } from '../hooks/useTrades'
 import { useViewPeriod } from '../hooks/useViewPeriod'
 import { isAllowanceOverdrawn, PLAN_OVERDRAWS_ALLOWANCE } from '../lib/allowances'
@@ -85,8 +91,8 @@ function rowName(row: FieldRow | undefined, id: string): string {
 
 /**
  * Formats a field value for the was → now line: an id-typed field as the row's
- * display name (its id when nothing resolves), money fields as currency, the rest
- * plainly.
+ * display name (its id when nothing resolves), money fields as currency, an end as
+ * the last active day, the rest plainly.
  */
 function formatFieldValue(field: string, value: unknown, lookups: NameLookups): string {
   if (value === null || value === undefined) {
@@ -95,6 +101,9 @@ function formatFieldValue(field: string, value: unknown, lookups: NameLookups): 
   const lookup = ID_FIELD[field]
   if (lookup && typeof value === 'string') {
     return lookups[lookup].get(value) ?? value
+  }
+  if (field === 'retired_on' && typeof value === 'string') {
+    return lastActiveDay(value)
   }
   if (typeof value === 'boolean') {
     return value ? 'yes' : 'no'
@@ -194,7 +203,6 @@ export function PlanningSection() {
   const equityExercises = useEquityExercises()
   const equitySales = useEquitySales()
   const trades = useTrades()
-  const temporaryItems = useTemporaryItems()
   const memberAllowances = useMemberAllowances()
   const { breakdowns, context, loading: derivedAmountsLoading } = useDerivedAmounts()
 
@@ -218,7 +226,6 @@ export function PlanningSection() {
     equityExercises.loading ||
     equitySales.loading ||
     trades.loading ||
-    temporaryItems.loading ||
     memberAllowances.loading ||
     derivedAmountsLoading ||
     !members
@@ -247,7 +254,12 @@ export function PlanningSection() {
 
   const overrides: PlanningOverride[] = [
     ...overridesForTable('inflows', planning.layerFor('inflows'), baselineInflows, lookups),
-    ...overridesForTable('budget_line', planning.layerFor('budget_line'), baselineLines, lookups),
+    ...overridesForTable(
+      'budget_line',
+      planning.layerFor('budget_line'),
+      budgetLines.allBaselineLines ?? [],
+      lookups,
+    ),
     ...overridesForTable('savings_goal', planning.layerFor('savings_goal'), baselineGoals, lookups),
   ]
 
@@ -271,7 +283,6 @@ export function PlanningSection() {
       goals: gls,
       accounts: saverRows,
       derivedAmounts: context,
-      temporaryItems: temporaryItems.items ?? [],
       timeZone,
       now: today,
     })

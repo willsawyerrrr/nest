@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetOverview, isTemporaryActive } from '@nest/plan'
+import { budgetOverview, localIsoDate } from '@nest/plan'
 import { toPlanAllowance, toPlanBudgetLine } from './allowances'
 import { derivedAmountContext } from './breakdowns'
 import type { Tables } from './database.types'
@@ -118,6 +118,22 @@ const rows = {
       amount_cents: 6_000_00,
       frequency: 'annual',
     }),
+    line({
+      id: 't1',
+      name: 'Course',
+      line_group: 'temporary',
+      amount_cents: 80_00,
+      frequency: 'fortnightly',
+      retired_on: '2027-04-01',
+    }),
+    line({
+      id: 't2',
+      name: 'Old',
+      line_group: 'temporary',
+      amount_cents: 25_00,
+      frequency: 'fortnightly',
+      retired_on: '2026-02-01',
+    }),
   ],
   memberAllowances: [
     {
@@ -141,10 +157,6 @@ const rows = {
       remainder_budget_line_id: null,
     },
   ],
-  temporaryItems: [
-    { ...base, id: 't1', name: 'Course', contribution_cents: 80_00, target_date: '2027-03-31' },
-    { ...base, id: 't2', name: 'Old', contribution_cents: 25_00, target_date: '2026-01-31' },
-  ],
   savingsGoals: [
     {
       ...base,
@@ -166,17 +178,12 @@ const rows = {
 const overview = budgetOverview(
   rows.budgetLines.map(toPlanBudgetLine),
   rows.memberAllowances.map(toPlanAllowance),
+  localIsoDate(new Date(NOW), 'Australia/Sydney'),
 )
 
 const expected = JSON.parse(
   JSON.stringify({
     ...overview,
-    temporaryActive: rows.temporaryItems.map((item) =>
-      isTemporaryActive(
-        { contributionCents: item.contribution_cents, targetDate: item.target_date },
-        new Date(NOW),
-      ),
-    ),
   }),
 ) as unknown
 
@@ -201,10 +208,16 @@ describe('the native Budget parity fixture', () => {
       goals: rows.savingsGoals,
       accounts: [],
       derivedAmounts: derivedAmountContext([], [], [], [], null),
-      temporaryItems: [],
       now: new Date(NOW),
     })
-    for (const group of ['needs', 'wants', 'discretionary', 'savings', 'investments'] as const) {
+    for (const group of [
+      'needs',
+      'wants',
+      'discretionary',
+      'temporary',
+      'savings',
+      'investments',
+    ] as const) {
       expect(overview.groups[group]).toBe(summary.groups[group].fortnightlyCents)
     }
   })

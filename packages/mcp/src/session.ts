@@ -3,7 +3,7 @@ import { dirname } from 'node:path'
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import type { Config } from './config.ts'
-import type { NestContext } from './context.ts'
+import { CLIENT_HEADERS, type NestContext } from './context.ts'
 
 const storedSession = z.object({
   /** The environment refresh token this session was started from. */
@@ -94,6 +94,7 @@ export async function createContext(
 ): Promise<NestContext> {
   const supabase = createClient(config.supabaseUrl, config.anonKey, {
     auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false },
+    global: { headers: CLIENT_HEADERS },
   })
   await signIn(supabase, config)
 

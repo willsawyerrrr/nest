@@ -27,6 +27,7 @@ extension BudgetGroup {
         case .needs: "Needs"
         case .wants: "Wants"
         case .discretionary: "Discretionary"
+        case .temporary: "Temporary"
         case .savings: "Savings"
         case .investments: "Investments"
         }
@@ -67,22 +68,27 @@ struct BudgetLineRow: Equatable, Identifiable, Sendable {
     var startedOn: String?
     /// The day the line stopped, when that falls inside an earlier span being viewed.
     var stoppedOn: String?
+    /// A Temporary line's last active day, when that falls inside an earlier span being viewed.
+    var endedOn: String?
+    /// The last day a Temporary line in today's plan applies.
+    var endsOn: String?
     /// Whether the line is still live today, so its spend rules can be edited.
     var isLive = true
 
     /// The price as charged, for a line in another currency: `US$27.50`.
     var foreignPrice: String?
 
-    /// The cadence, route, any foreign price and any start or stop day, as the row's subtitle reads them.
+    /// The cadence, route, any foreign price and any start, stop or end day, as the row's subtitle reads them.
     var subtitle: String {
-        [cadence, route, foreignPrice, lifespanNote].compactMap { $0 }.joined(separator: " · ")
+        [cadence, route, foreignPrice, lifespanNote, endsOn.map(BudgetLifespanCopy.ends)]
+            .compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// Any start or stop day alone: `Starts 10 Dec 2026`; `nil` with none.
+    /// Any start or stop day alone: `Starts 10 Dec 2026`; `nil` with none. A coming end is not one.
     var lifespanNote: String? {
         let notes = [
             startsOn.map(BudgetLifespanCopy.starts), startedOn.map(BudgetLifespanCopy.started),
-            stoppedOn.map(BudgetLifespanCopy.stopped),
+            stoppedOn.map(BudgetLifespanCopy.stopped), endedOn.map(BudgetLifespanCopy.ended),
         ]
         .compactMap { $0 }
         return notes.isEmpty ? nil : notes.joined(separator: " · ")
@@ -149,15 +155,6 @@ struct AllowanceRow: Equatable, Identifiable, Sendable {
     }
 }
 
-struct TemporaryRow: Equatable, Identifiable, Sendable {
-    let id: String
-    let name: String
-    /// The contribution in the period shown.
-    let periodCents: Int
-    let targetDate: String
-    let isActive: Bool
-}
-
 /// The Budget, Spending and Allowance screens' derived rows, mirroring the PWA's
 /// `BudgetLineList`, `MemberAllowanceList` and `AllowanceScreen` so both
 /// surfaces list, route and label the engine's figures identically.
@@ -195,7 +192,10 @@ struct BudgetPresentation: Sendable {
     static func allowanceName(_ memberName: String) -> String { "\(memberName)’s allowance" }
 
     private func row(_ line: BudgetLine, at index: Int) -> BudgetLineRow {
-        BudgetLineRow(
+        let stopped = viewing.flatMap { period in
+            line.retiredOn.flatMap { $0 <= period.periodEnd ? $0 : nil }
+        }
+        return BudgetLineRow(
             id: line.id, name: line.name, amountCents: line.amountCents,
             cadence: line.frequency.label(interval: line.intervalCount),
             fortnightlyCents: content.overview.lines[index].fortnightlyCents,
@@ -209,9 +209,9 @@ struct BudgetPresentation: Sendable {
             startedOn: viewing.flatMap { period in
                 line.startsOn.flatMap { $0 > period.periodStart ? $0 : nil }
             },
-            stoppedOn: viewing.flatMap { period in
-                line.retiredOn.flatMap { $0 <= period.periodEnd ? $0 : nil }
-            },
+            stoppedOn: line.lineGroup == .temporary ? nil : stopped,
+            endedOn: stopped == nil ? nil : line.endsOn,
+            endsOn: viewing == nil ? line.endsOn : nil,
             isLive: !line.isRetired(on: today),
             foreignPrice: line.foreignCurrency.flatMap { currency in
                 line.foreignAmountCents.map { MoneyFormat.foreign($0, currency: currency) }
@@ -221,12 +221,12 @@ struct BudgetPresentation: Sendable {
     /// Whether the line `id` is the household default on `day` or later.
     func isDefault(_ id: String, from day: String) -> Bool { rows.isDefault(id, from: day) }
 
-    /// The lines that may take over from `id` as the default on `day`: live
-    /// there, not drawn from an allowance, and not `id` itself.
+    /// The lines that may take over from `id` as the default on `day`: open
+    /// and started that day, not drawn from an allowance, and not `id` itself.
     func defaultCandidates(replacing id: String, on day: String) -> [(id: String, name: String)] {
         rows.budgetLines
             .filter {
-                $0.id != id && $0.allowanceMemberId == nil && $0.retiredOn == nil
+                $0.id != id && $0.allowanceMemberId == nil && $0.isOpen(on: day)
                     && ($0.startsOn.map { $0 <= day } ?? true)
             }
             .sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
@@ -294,7 +294,7 @@ struct BudgetPresentation: Sendable {
         return rows.accounts.first { $0.id == line.destinationAccountId }?.name.map(accountLabel)
     }
 
-    /// The five groups. For today's plan: the engine's subtotals over every
+    /// The six groups. For today's plan: the engine's subtotals over every
     /// line not yet retired (one not yet started shows its start day and is not
     /// totalled). For an earlier span being viewed: every line in the plan on
     /// any of its days, totalled over the share of the span each was in it.
@@ -398,27 +398,6 @@ struct BudgetPresentation: Sendable {
         guard let own = content.currentMemberID else { return [] }
         return rows.budgetLines.enumerated().compactMap { index, line in
             line.allowanceMemberId == own && !line.isRetired(on: today) ? row(line, at: index) : nil
-        }
-    }
-
-    /// The temporary item `id`, as stored.
-    func temporaryItem(id: String) -> TemporaryItem? { rows.temporaryItems.first { $0.id == id } }
-
-    /// The active temporary items' contributions, the Temporary group's subtotal.
-    var temporarySubtotalCents: Int {
-        let fortnightly = zip(rows.temporaryItems, content.overview.temporaryActive)
-            .reduce(0) { $1.1 ? $0 + $1.0.contributionCents : $0 }
-        return Int(BudgetSummary.Amounts(perFortnight: Int64(fortnightly)).cents(in: period))
-    }
-
-    var temporaryItems: [TemporaryRow] {
-        rows.temporaryItems.enumerated().map { index, item in
-            TemporaryRow(
-                id: item.id, name: item.name,
-                periodCents: Int(
-                    BudgetSummary.Amounts(perFortnight: Int64(item.contributionCents)).cents(in: period)),
-                targetDate: item.targetDate,
-                isActive: content.overview.temporaryActive[index])
         }
     }
 

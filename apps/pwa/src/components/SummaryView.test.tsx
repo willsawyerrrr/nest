@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   amountsFromAnnual,
-  amountsFromFortnightly,
+  amountsOf,
   ZERO_AMOUNTS,
   type BudgetSummary,
   type GroupSummary,
@@ -378,8 +378,8 @@ describe('SummaryView', () => {
         <SummaryView
           summary={summary}
           sources={[
-            { id: 'a', name: 'Salary', taxable: true, ...amountsFromFortnightly(600_000) },
-            { id: 'b', name: 'Rent', taxable: false, ...amountsFromFortnightly(50_000) },
+            { id: 'a', name: 'Salary', taxable: true, ...amountsOf(600_000, 'fortnightly') },
+            { id: 'b', name: 'Rent', taxable: false, ...amountsOf(50_000, 'fortnightly') },
           ]}
         />,
       )
@@ -413,7 +413,7 @@ describe('SummaryView', () => {
       render(
         <SummaryView
           summary={summary}
-          lines={[{ group: 'needs', name: 'Rent', ...amountsFromFortnightly(200_000) }]}
+          lines={[{ group: 'needs', name: 'Rent', ...amountsOf(200_000, 'fortnightly') }]}
         />,
       )
       expect(flows().queryByText(/Rent/)).not.toBeInTheDocument()
@@ -425,7 +425,7 @@ describe('SummaryView', () => {
       render(
         <SummaryView
           summary={summary}
-          lines={[{ group: 'needs', name: 'Rent', ...amountsFromFortnightly(200_000) }]}
+          lines={[{ group: 'needs', name: 'Rent', ...amountsOf(200_000, 'fortnightly') }]}
         />,
       )
       expect(screen.queryByRole('combobox', { name: 'Order budget lines' })).not.toBeInTheDocument()

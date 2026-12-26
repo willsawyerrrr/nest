@@ -13,7 +13,6 @@ import { useGoals } from '../hooks/useGoals'
 import { useMemberAllowances } from '../hooks/useMemberAllowances'
 import { useMembers } from '../hooks/useMembers'
 import { useSuperProfiles } from '../hooks/useSuperProfiles'
-import { useTemporaryItems } from '../hooks/useTemporaryItems'
 import { isDefaultBudgetLineFrom } from '../lib/budgetLineLifespan'
 import { applyBreakdownAmounts } from '../lib/derivedBudget'
 import { takeBudgetDraft } from '../lib/promoteDraft'
@@ -22,7 +21,6 @@ import { superAccountIds } from '../lib/super'
 export function BudgetSection() {
   const budgetLines = useBudgetLines()
   const lifespans = useBudgetLineLifespans()
-  const temporaryItems = useTemporaryItems()
   const goals = useGoals()
   const exchangeRates = useExchangeRates()
   const { breakdowns, context, loading: derivedAmountsLoading } = useDerivedAmounts()
@@ -50,7 +48,6 @@ export function BudgetSection() {
   if (
     budgetLines.loading ||
     lifespans.loading ||
-    temporaryItems.loading ||
     goals.loading ||
     derivedAmountsLoading ||
     accounts.loading ||
@@ -84,7 +81,6 @@ export function BudgetSection() {
         name: breakdown.name,
         line_group: breakdown.line_group,
       }))}
-      temporaryItems={temporaryItems.items ?? []}
       members={members.members ?? []}
       allowances={memberAllowances.allowances ?? []}
       currentMemberId={currentMember.member?.id ?? null}
@@ -95,9 +91,6 @@ export function BudgetSection() {
       onDeleteLine={budgetLines.remove}
       onRetireLine={planning ? undefined : lifespans.retire}
       onChangeLineFrom={planning ? undefined : lifespans.changeFrom}
-      onCreateItem={temporaryItems.create}
-      onUpdateItem={temporaryItems.update}
-      onDeleteItem={temporaryItems.remove}
       promoteDraft={promoteDraft}
       onPromoteConsumed={() => setPromoteDraft(null)}
     />

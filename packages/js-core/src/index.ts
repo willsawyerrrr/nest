@@ -17,7 +17,6 @@ import {
 import {
   assignmentsByAccount,
   budgetOverview,
-  isTemporaryActive,
   projectGoalQueue,
   type ActiveGoalFunding,
   type AssignableAllowance,
@@ -26,7 +25,6 @@ import {
   type MemberAllowance,
   type QueuedGoalFunding,
   type RoutableGoal,
-  type TemporaryItem,
 } from '@nest/plan'
 import { configsByYear, FY2027_CONFIG } from '@nest/tax'
 import { summariseBreakdowns } from './breakdowns.ts'
@@ -127,24 +125,16 @@ export function projectGoalQueueAt(input: GoalQueueInput) {
 export interface BudgetOverviewInput {
   lines: BudgetLine[]
   allowances: MemberAllowance[]
-  temporaryItems: TemporaryItem[]
-  /** ISO 8601 instant; it decides which temporary items are still active. */
-  now: string
   /** The household's local day (ISO date); only lines active on it count toward the subtotals and allowances. */
   today?: string
 }
 
 /**
- * The Budget screen's figures at `input.now`: each line's amounts, each group's
- * subtotal and each allowance over the lines active on `input.today`, and
- * whether each temporary item is active.
+ * The Budget screen's figures: each line's amounts, and each group's subtotal and
+ * each allowance over the lines active on `input.today`.
  */
 export function budgetOverviewOf(input: BudgetOverviewInput) {
-  const now = new Date(input.now)
-  return {
-    ...budgetOverview(input.lines, input.allowances, input.today),
-    temporaryActive: input.temporaryItems.map((item) => isTemporaryActive(item, now)),
-  }
+  return budgetOverview(input.lines, input.allowances, input.today)
 }
 
 /** The input of {@link paySplitRoutes}. */

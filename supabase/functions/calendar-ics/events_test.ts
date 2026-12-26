@@ -36,7 +36,7 @@ function rows(overrides: Partial<CalendarRows> = {}): CalendarRows {
     householdName: 'Alex & Sam',
     inflows: [],
     savingsGoals: [],
-    temporaryItems: [],
+    temporaryLines: [],
     ...overrides,
   }
 }
@@ -199,7 +199,7 @@ Deno.test('deriveEvents places a one-off inflow on paid_on only when it is a val
   )
 })
 
-Deno.test('deriveEvents turns dated goals and temporary items into one event each', () => {
+Deno.test('deriveEvents turns dated goals and temporary lines into one event each', () => {
   const events = deriveEvents(
     rows({
       savingsGoals: [
@@ -207,7 +207,7 @@ Deno.test('deriveEvents turns dated goals and temporary items into one event eac
         { id: 'g-2', name: 'No date', target_date: null },
         { id: 'g-3', name: 'Too far', target_date: '2030-01-01' },
       ],
-      temporaryItems: [{ id: 't-1', name: 'Car service fund', target_date: '2027-06-01' }],
+      temporaryLines: [{ id: 't-1', name: 'Car service fund', retired_on: '2027-06-02' }],
     }),
     NOW,
   )

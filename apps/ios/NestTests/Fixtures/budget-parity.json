@@ -197,6 +197,50 @@
           "management_url": null,
           "foreign_currency": null,
           "foreign_amount_cents": null
+        },
+        {
+          "household_id": "h1",
+          "created_at": "2026-01-01T00:00:00Z",
+          "updated_at": "2026-01-01T00:00:00Z",
+          "id": "t1",
+          "starts_on": "2026-01-01",
+          "retired_on": "2027-04-01",
+          "name": "Course",
+          "line_group": "temporary",
+          "amount_cents": 8000,
+          "frequency": "fortnightly",
+          "interval_count": null,
+          "allowance_member_id": null,
+          "breakdown_id": null,
+          "destination_account_id": null,
+          "gift_recipient_member_id": null,
+          "goal_id": null,
+          "is_gift_line": false,
+          "management_url": null,
+          "foreign_currency": null,
+          "foreign_amount_cents": null
+        },
+        {
+          "household_id": "h1",
+          "created_at": "2026-01-01T00:00:00Z",
+          "updated_at": "2026-01-01T00:00:00Z",
+          "id": "t2",
+          "starts_on": "2026-01-01",
+          "retired_on": "2026-02-01",
+          "name": "Old",
+          "line_group": "temporary",
+          "amount_cents": 2500,
+          "frequency": "fortnightly",
+          "interval_count": null,
+          "allowance_member_id": null,
+          "breakdown_id": null,
+          "destination_account_id": null,
+          "gift_recipient_member_id": null,
+          "goal_id": null,
+          "is_gift_line": false,
+          "management_url": null,
+          "foreign_currency": null,
+          "foreign_amount_cents": null
         }
       ],
       "memberAllowances": [
@@ -223,26 +267,6 @@
           "interval_count": null,
           "destination_account_id": "a2",
           "remainder_budget_line_id": null
-        }
-      ],
-      "temporaryItems": [
-        {
-          "household_id": "h1",
-          "created_at": "2026-01-01T00:00:00Z",
-          "updated_at": "2026-01-01T00:00:00Z",
-          "id": "t1",
-          "name": "Course",
-          "contribution_cents": 8000,
-          "target_date": "2027-03-31"
-        },
-        {
-          "household_id": "h1",
-          "created_at": "2026-01-01T00:00:00Z",
-          "updated_at": "2026-01-01T00:00:00Z",
-          "id": "t2",
-          "name": "Old",
-          "contribution_cents": 2500,
-          "target_date": "2026-01-31"
         }
       ],
       "savingsGoals": [
@@ -301,12 +325,25 @@
           "fortnightlyCents": 23077,
           "monthlyCents": 50000,
           "annualCents": 600000
+        },
+        {
+          "weeklyCents": 4000,
+          "fortnightlyCents": 8000,
+          "monthlyCents": 17333,
+          "annualCents": 208000
+        },
+        {
+          "weeklyCents": 1250,
+          "fortnightlyCents": 2500,
+          "monthlyCents": 5417,
+          "annualCents": 65000
         }
       ],
       "groups": {
         "needs": 110769,
         "wants": 5000,
         "discretionary": 48692,
+        "temporary": 8000,
         "savings": 30000,
         "investments": 23077
       },
@@ -328,6 +365,12 @@
           "fortnightlyCents": 48692,
           "monthlyCents": 105500,
           "annualCents": 1266000
+        },
+        "temporary": {
+          "weeklyCents": 4000,
+          "fortnightlyCents": 8000,
+          "monthlyCents": 17333,
+          "annualCents": 208000
         },
         "savings": {
           "weeklyCents": 15000,
@@ -385,10 +428,6 @@
             "annualCents": 720000
           }
         }
-      ],
-      "temporaryActive": [
-        true,
-        false
       ]
     }
   }

@@ -30,7 +30,6 @@ const expected = JSON.parse(
         owner_member_id: account.owner_member_id,
       })),
       derivedAmounts: derivedAmountContext([breakdown], breakdownItems, [], [], null),
-      temporaryItems: rows.temporaryItems,
       now: new Date(NOW),
     }),
   ),

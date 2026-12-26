@@ -101,7 +101,6 @@ const sources = (inflows: Inflow[], budgetLines: BudgetLine[] = []) => ({
   goals: [],
   accounts: [],
   derivedAmounts: context(),
-  temporaryItems: [],
   timeZone: 'Australia/Sydney',
   now,
 })

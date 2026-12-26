@@ -11,7 +11,7 @@
  * plan package's pay-period arithmetic uses.
  */
 
-import type { Frequency } from '@nest/plan'
+import { type Frequency, lastActiveDay } from '@nest/plan'
 
 /** How far back and forward the feed lists recurring-inflow occurrences. */
 export const WINDOW_MONTHS_BACK = 1
@@ -47,11 +47,18 @@ export interface CalendarInflowRow {
   pay_anchor_date: string | null
 }
 
-/** A savings goal or temporary item — a name and a single target date. */
+/** A savings goal — a name and a single target date. */
 export interface CalendarDatedRow {
   id: string
   name: string
   target_date: string | null
+}
+
+/** A Temporary budget line — a name and the first day it no longer applies. */
+export interface CalendarTemporaryLineRow {
+  id: string
+  name: string
+  retired_on: string
 }
 
 /** Everything the feed needs, already scoped to one household. */
@@ -59,7 +66,7 @@ export interface CalendarRows {
   householdName: string
   inflows: CalendarInflowRow[]
   savingsGoals: CalendarDatedRow[]
-  temporaryItems: CalendarDatedRow[]
+  temporaryLines: CalendarTemporaryLineRow[]
 }
 
 /** One derived all-day event, before serialisation. */
@@ -270,12 +277,13 @@ export function deriveEvents(rows: CalendarRows, now: Date): CalendarEvent[] {
     }
   }
 
-  for (const item of rows.temporaryItems) {
-    if (item.target_date && isValidIso(item.target_date) && inWindow(item.target_date, window)) {
+  for (const line of rows.temporaryLines) {
+    const endsOn = lastActiveDay(line.retired_on)
+    if (inWindow(endsOn, window)) {
       events.push({
-        uid: `temp-item-${item.id}-${item.target_date}@nest`,
-        date: item.target_date,
-        summary: `${item.name} — ends`,
+        uid: `temp-item-${line.id}-${endsOn}@nest`,
+        date: endsOn,
+        summary: `${line.name} — ends`,
       })
     }
   }

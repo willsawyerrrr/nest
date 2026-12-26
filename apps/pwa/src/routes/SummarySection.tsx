@@ -16,7 +16,6 @@ import { useNow } from '../hooks/useNow'
 import { useSavers } from '../hooks/useSavers'
 import { useSuperContributions } from '../hooks/useSuperContributions'
 import { useTaxProfiles } from '../hooks/useTaxProfiles'
-import { useTemporaryItems } from '../hooks/useTemporaryItems'
 import { useTransactionReviewCount } from '../hooks/useTransactionReviewCount'
 import { toAssignableAllowances } from '../lib/allowances'
 import { cashFlowLines, inflowSources } from '../lib/cashFlow'
@@ -30,7 +29,6 @@ export function SummarySection() {
   const taxProfiles = useTaxProfiles()
   const budgetLines = useBudgetLines()
   const timeZone = useHouseholdTimeZone()
-  const temporaryItems = useTemporaryItems()
   const memberAllowances = useMemberAllowances()
   const contributions = useSuperContributions()
   const { context, loading: derivedAmountsLoading } = useDerivedAmounts()
@@ -51,7 +49,6 @@ export function SummarySection() {
     inflows.loading ||
     taxProfiles.loading ||
     budgetLines.loading ||
-    temporaryItems.loading ||
     memberAllowances.loading ||
     contributions.loading ||
     derivedAmountsLoading ||
@@ -80,7 +77,6 @@ export function SummarySection() {
       goals: goalRows,
       accounts: savers.savers ?? [],
       derivedAmounts: context,
-      temporaryItems: temporaryItems.items ?? [],
       timeZone,
     })
 
@@ -95,9 +91,7 @@ export function SummarySection() {
 
   const lines = cashFlowLines(
     budgetLines.lines ?? [],
-    temporaryItems.items ?? [],
     context,
-    now,
     toAssignableAllowances(memberAllowances.allowances ?? [], members),
   )
 

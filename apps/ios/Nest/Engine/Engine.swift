@@ -121,8 +121,8 @@ actor Engine {
         try call(.summariseBreakdowns, input)
     }
 
-    /// The Budget screen's figures: each line's amounts, each group's subtotal,
-    /// each allowance reconciled and which temporary items are active.
+    /// The Budget screen's figures: each line's amounts, each group's subtotal
+    /// and each allowance reconciled.
     func budgetOverview(_ input: some Encodable) throws -> BudgetOverview {
         try call(.budgetOverview, input)
     }

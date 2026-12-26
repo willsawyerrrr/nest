@@ -292,6 +292,8 @@ struct SupabaseAPI: Sendable {
         request.httpMethod = method
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue(anonKey, forHTTPHeaderField: "apikey")
+        // Tells the database this client reads Temporary lines from `budget_line`.
+        request.setValue("nest-apple temporary-lines", forHTTPHeaderField: "X-Client-Info")
         if let body {
             request.httpBody = body
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")

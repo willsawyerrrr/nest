@@ -14,7 +14,6 @@ import type { PayslipLineRow } from '../hooks/usePayslipLines'
 import type { PayslipRow } from '../hooks/usePayslips'
 import type { Saver } from '../hooks/useSavers'
 import type { TaxProfile } from '../hooks/useTaxProfiles'
-import type { TemporaryItem } from '../hooks/useTemporaryItems'
 import type { WishlistItem } from '../hooks/useWishlist'
 import {
   spendChoices,
@@ -367,20 +366,6 @@ export function makeGiftTransactionDismissal(
     id: 'd1',
     household_id: 'h1',
     transaction_id: 't1',
-    created_at: '',
-    updated_at: '',
-    ...overrides,
-  }
-}
-
-/** Builds a temporary-item row with a dated contribution. */
-export function makeTemporaryItem(overrides: Partial<TemporaryItem> = {}): TemporaryItem {
-  return {
-    id: 't1',
-    household_id: 'h1',
-    name: 'Holiday',
-    contribution_cents: 120_00,
-    target_date: '2027-08-03',
     created_at: '',
     updated_at: '',
     ...overrides,

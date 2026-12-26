@@ -20,8 +20,7 @@ extension BudgetSummary.Group {
 
 extension BudgetOverview {
     init(
-        lines: [BudgetSummary.Amounts], groups: Groups, allowances: [BudgetSummary.Allowance],
-        temporaryActive: [Bool]
+        lines: [BudgetSummary.Amounts], groups: Groups, allowances: [BudgetSummary.Allowance]
     ) {
         func amounts(_ cents: Int64) -> BudgetSummary.Amounts {
             .init(fortnightlyCents: cents, annualCents: cents * 26)
@@ -30,9 +29,19 @@ extension BudgetOverview {
             lines: lines, groups: groups,
             groupAmounts: .init(
                 needs: amounts(groups.needs), wants: amounts(groups.wants),
-                discretionary: amounts(groups.discretionary), savings: amounts(groups.savings),
+                discretionary: amounts(groups.discretionary),
+                temporary: amounts(groups.temporary), savings: amounts(groups.savings),
                 investments: amounts(groups.investments)),
-            allowances: allowances, temporaryActive: temporaryActive)
+            allowances: allowances)
+    }
+}
+
+extension BudgetOverview.Groups {
+    /// A plan with no Temporary items.
+    init(needs: Int64, wants: Int64, discretionary: Int64, savings: Int64, investments: Int64) {
+        self.init(
+            needs: needs, wants: wants, discretionary: discretionary, temporary: 0,
+            savings: savings, investments: investments)
     }
 }
 

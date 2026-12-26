@@ -11,7 +11,7 @@ import {
 import { FormShell } from './FormShell'
 
 interface BudgetLineRetireFormProps {
-  line: Pick<BudgetLine, 'name' | 'starts_on'>
+  line: Pick<BudgetLine, 'name' | 'starts_on' | 'retired_on'>
   /** The household's local day, the default stop day. */
   today: string
   /** Whether the line is the household default on a day or later, so stopping it needs a new one. */
@@ -37,10 +37,19 @@ export function BudgetLineRetireForm({
 }: BudgetLineRetireFormProps) {
   const [retireOn, setRetireOn] = useState<string | null>(today)
   const [newDefaultLineId, setNewDefaultLineId] = useState<string | null>(null)
-  const dayValid = retireOn !== null && (line.starts_on == null || retireOn > line.starts_on)
+  // A Temporary line with an end still to come can only stop before it.
+  const dayError =
+    retireOn === null
+      ? undefined
+      : retireOn <= line.starts_on
+        ? LIFESPAN_COPY.changeBeforeStart
+        : line.retired_on && retireOn >= line.retired_on
+          ? LIFESPAN_COPY.changeAfterEnd
+          : undefined
   const needsNewDefault = retireOn !== null && isDefaultFrom(retireOn)
   const candidates = retireOn ? defaultCandidates(retireOn) : []
-  const canSubmit = dayValid && (!needsNewDefault || newDefaultLineId !== null)
+  const canSubmit =
+    retireOn !== null && dayError === undefined && (!needsNewDefault || newDefaultLineId !== null)
 
   const { submitting, error, handleSubmit } = useFormSubmit({
     canSubmit,
@@ -71,7 +80,7 @@ export function BudgetLineRetireForm({
         valueFormat="D MMM YYYY"
         value={retireOn}
         onChange={setRetireOn}
-        error={retireOn === null || dayValid ? undefined : LIFESPAN_COPY.changeBeforeStart}
+        error={dayError}
       />
       {needsNewDefault && (
         <Select

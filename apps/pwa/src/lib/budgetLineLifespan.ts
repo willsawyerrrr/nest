@@ -1,4 +1,4 @@
-import { isBudgetLineActive, isBudgetLineRetired, type PayPeriod } from '@nest/plan'
+import { isBudgetLineActive, isBudgetLineRetired, lastActiveDay, type PayPeriod } from '@nest/plan'
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import { formatIsoDate } from './dates'
 
@@ -24,6 +24,9 @@ export const LIFESPAN_COPY = {
     'Stops this item on that day and starts a new one with these details and its rules, so earlier spending stays here. Leave it off to correct the item for every period.',
   changeBeforeStart: 'Pick a day after this item starts.',
   startAfterStop: 'Pick a day before this item stops.',
+  endsDescription: 'The last day it counts toward the plan and its spending.',
+  endBeforeStart: 'Pick a day on or after this item starts.',
+  changeAfterEnd: 'Pick a day no later than this item ends.',
   alreadyRetired: 'This item has already stopped.',
   stopDescription:
     'It leaves the plan from that day and its rules stop there. Spending already counted toward it stays.',
@@ -39,9 +42,19 @@ export function startsLabel(iso: string): string {
   return `Starts ${formatIsoDate(iso)}`
 }
 
+/** `Ends 28 Feb 2027`: the last active day of an item leaving the plan on `retiredOn`. */
+export function endsLabel(retiredOn: string): string {
+  return `Ends ${formatIsoDate(lastActiveDay(retiredOn))}`
+}
+
 /** `Started 29 Jan 2026`. */
 export function startedLabel(iso: string): string {
   return `Started ${formatIsoDate(iso)}`
+}
+
+/** `Ended 31 Jan 2027`: the last active day of an item that left the plan on `retiredOn`. */
+export function endedLabel(retiredOn: string): string {
+  return `Ended ${formatIsoDate(lastActiveDay(retiredOn))}`
 }
 
 /** `Stopped 18 Nov 2026`. */
@@ -52,10 +65,10 @@ export function stoppedLabel(iso: string): string {
 /**
  * Any start or stop day a line shows on the Spending screen: today, the day a
  * line not yet started starts; viewing an earlier `period`, the day it started
- * or stopped within it. Null with none.
+ * or stopped within it, a Temporary line naming its last active day. Null with none.
  */
 export function lifespanNote(
-  line: Pick<BudgetLine, 'starts_on' | 'retired_on'>,
+  line: Pick<BudgetLine, 'line_group' | 'starts_on' | 'retired_on'>,
   today: string,
   period: PayPeriod | null,
 ): string | null {
@@ -63,7 +76,7 @@ export function lifespanNote(
     ? [
         line.starts_on > period.periodStart ? startedLabel(line.starts_on) : null,
         line.retired_on !== null && line.retired_on <= period.periodEnd
-          ? stoppedLabel(line.retired_on)
+          ? (line.line_group === 'temporary' ? endedLabel : stoppedLabel)(line.retired_on)
           : null,
       ]
     : [line.starts_on > today ? startsLabel(line.starts_on) : null]
@@ -89,6 +102,14 @@ export function activeBudgetLines<Line extends Pick<BudgetLine, 'starts_on' | 'r
   )
 }
 
+/** Whether a line can still be stopped or changed from a date: open-ended, or a Temporary one yet to end. */
+export function isBudgetLineOpen(
+  line: Pick<BudgetLine, 'line_group' | 'retired_on'>,
+  today: string,
+): boolean {
+  return line.retired_on == null || (line.line_group === 'temporary' && today < line.retired_on)
+}
+
 /** The day a line not yet started starts, or undefined once it is in the plan. */
 export function upcomingStart(
   line: Pick<BudgetLine, 'starts_on'>,
@@ -112,8 +133,8 @@ export function isDefaultBudgetLineFrom(
 }
 
 /**
- * The lines that may take over from `id` as the default on `day`: live there,
- * not drawn from an allowance, and not `id` itself, by name.
+ * The lines that may take over from `id` as the default on `day`: open
+ * and started that day, not drawn from an allowance, and not `id` itself, by name.
  */
 export function defaultCandidates(
   lines: readonly BudgetLine[],
@@ -125,7 +146,7 @@ export function defaultCandidates(
       (line) =>
         line.id !== id &&
         line.allowance_member_id == null &&
-        line.retired_on == null &&
+        isBudgetLineOpen(line, day) &&
         line.starts_on <= day,
     )
     .sort((a, b) => a.name.localeCompare(b.name))

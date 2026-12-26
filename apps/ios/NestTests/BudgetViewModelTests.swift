@@ -6,7 +6,7 @@ import Testing
 private enum BudgetFixtures {
     static let overview = BudgetOverview(
         lines: [], groups: .init(needs: 1, wants: 2, discretionary: 3, savings: 4, investments: 5),
-        allowances: [], temporaryActive: [])
+        allowances: [])
 }
 
 @MainActor
@@ -108,7 +108,7 @@ private enum BudgetFixtures {
         #expect(
             Set(server.paths) == [
                 "budget_line", "member_allowance", "members", "account_directory", "savings_goal",
-                "temporary_item", "breakdown", "super_profile", "household_default_budget_line",
+                "breakdown", "super_profile", "household_default_budget_line",
                 "budget_lines_with_counted_spend", "households", "exchange_rate",
             ])
     }

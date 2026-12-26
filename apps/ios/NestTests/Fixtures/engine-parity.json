@@ -740,7 +740,6 @@
         ],
         "budgetLines": [],
         "memberAllowances": [],
-        "temporaryItems": [],
         "savingsGoals": [],
         "savers": [],
         "timeZone": "Australia/Sydney"
@@ -894,7 +893,6 @@
           }
         ],
         "memberAllowances": [],
-        "temporaryItems": [],
         "savingsGoals": [],
         "savers": [],
         "timeZone": "Australia/Sydney"
@@ -1042,7 +1040,6 @@
           }
         ],
         "memberAllowances": [],
-        "temporaryItems": [],
         "savingsGoals": [],
         "savers": [],
         "timeZone": "Australia/Sydney"
@@ -1208,7 +1205,6 @@
           }
         ],
         "memberAllowances": [],
-        "temporaryItems": [],
         "savingsGoals": [],
         "savers": [],
         "timeZone": "Australia/Sydney"
@@ -1356,7 +1352,6 @@
           }
         ],
         "memberAllowances": [],
-        "temporaryItems": [],
         "savingsGoals": [
           {
             "annual_interest_bps": 500,
@@ -1546,7 +1541,6 @@
           }
         ],
         "memberAllowances": [],
-        "temporaryItems": [],
         "savingsGoals": [],
         "savers": [],
         "timeZone": "Australia/Sydney"
@@ -1725,7 +1719,6 @@
             "interval_count": null
           }
         ],
-        "temporaryItems": [],
         "savingsGoals": [],
         "savers": [],
         "timeZone": "Australia/Sydney"
@@ -1923,16 +1916,17 @@
             "amount_cents": 10101,
             "frequency": "weekly",
             "interval_count": null
+          },
+          {
+            "name": "Trip",
+            "line_group": "temporary",
+            "amount_cents": 3333,
+            "frequency": "fortnightly",
+            "interval_count": null,
+            "retired_on": "2027-07-01"
           }
         ],
         "memberAllowances": [],
-        "temporaryItems": [
-          {
-            "name": "Trip",
-            "contribution_cents": 3333,
-            "target_date": "2027-06-30"
-          }
-        ],
         "savingsGoals": [],
         "savers": [],
         "timeZone": "Australia/Sydney"
@@ -2370,16 +2364,17 @@
             "amount_cents": 10101,
             "frequency": "weekly",
             "interval_count": null
+          },
+          {
+            "name": "Trip",
+            "line_group": "temporary",
+            "amount_cents": 3333,
+            "frequency": "fortnightly",
+            "interval_count": null,
+            "retired_on": "2027-07-01"
           }
         ],
         "memberAllowances": [],
-        "temporaryItems": [
-          {
-            "name": "Trip",
-            "contribution_cents": 3333,
-            "target_date": "2027-06-30"
-          }
-        ],
         "savingsGoals": [],
         "savers": [],
         "timeZone": "Australia/Sydney"
@@ -2817,16 +2812,17 @@
             "amount_cents": 10101,
             "frequency": "weekly",
             "interval_count": null
+          },
+          {
+            "name": "Trip",
+            "line_group": "temporary",
+            "amount_cents": 3333,
+            "frequency": "fortnightly",
+            "interval_count": null,
+            "retired_on": "2027-07-01"
           }
         ],
         "memberAllowances": [],
-        "temporaryItems": [
-          {
-            "name": "Trip",
-            "contribution_cents": 3333,
-            "target_date": "2027-06-30"
-          }
-        ],
         "savingsGoals": [],
         "savers": [],
         "timeZone": "Australia/Sydney"
@@ -3589,6 +3585,18 @@
           "group": "investments",
           "amountCents": 120000,
           "frequency": "annual"
+        },
+        {
+          "group": "temporary",
+          "amountCents": 8000,
+          "frequency": "monthly",
+          "retiredOn": "2027-04-01"
+        },
+        {
+          "group": "temporary",
+          "amountCents": 2500,
+          "frequency": "fortnightly",
+          "retiredOn": "2026-12-01"
         }
       ],
       "allowances": [
@@ -3598,17 +3606,7 @@
           "frequency": "fortnightly"
         }
       ],
-      "temporaryItems": [
-        {
-          "contributionCents": 8000,
-          "targetDate": "2027-03-31"
-        },
-        {
-          "contributionCents": 2500,
-          "targetDate": "2026-01-31"
-        }
-      ],
-      "now": "2026-12-01T00:00:00Z"
+      "today": "2026-12-01"
     },
     "expected": {
       "lines": [
@@ -3641,12 +3639,25 @@
           "fortnightlyCents": 4615,
           "monthlyCents": 10000,
           "annualCents": 120000
+        },
+        {
+          "weeklyCents": 1846,
+          "fortnightlyCents": 3692,
+          "monthlyCents": 8000,
+          "annualCents": 96000
+        },
+        {
+          "weeklyCents": 1250,
+          "fortnightlyCents": 2500,
+          "monthlyCents": 5417,
+          "annualCents": 65000
         }
       ],
       "groups": {
         "needs": 46154,
         "wants": 0,
         "discretionary": 25000,
+        "temporary": 3692,
         "savings": 20000,
         "investments": 4615
       },
@@ -3668,6 +3679,12 @@
           "fortnightlyCents": 25000,
           "monthlyCents": 54166,
           "annualCents": 650000
+        },
+        "temporary": {
+          "weeklyCents": 1846,
+          "fortnightlyCents": 3692,
+          "monthlyCents": 8000,
+          "annualCents": 96000
         },
         "savings": {
           "weeklyCents": 10000,
@@ -3704,10 +3721,6 @@
             "annualCents": 312000
           }
         }
-      ],
-      "temporaryActive": [
-        true,
-        false
       ]
     }
   },

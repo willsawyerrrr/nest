@@ -37,6 +37,18 @@ import Testing
         #expect(GoalsPresentation.nextQueueOrder(ids, dragged: "a", over: "z") == nil)
     }
 
+    @Test func aDropLandsOnTheRowUnderItOrTheNearest() {
+        let frames = Dictionary(
+            uniqueKeysWithValues: ["a", "b", "c"].enumerated().map {
+                ($1, CGRect(x: 0, y: Double($0) * 110, width: 300, height: 100))
+            })
+        let target = { (y: CGFloat) in GoalsPresentation.dropTarget(at: y, ids: ["a", "b", "c"], frames: frames) }
+        #expect(target(150) == "b")
+        #expect(target(108) == "b")
+        #expect(target(-50) == "a")
+        #expect(target(900) == "c")
+    }
+
     @Test func notesTheAssumedRateOnlyWhenOneIsModelled() {
         #expect(GoalsPresentation.rateNote(bps: 450) == "4.50% p.a. assumed")
         #expect(GoalsPresentation.rateNote(bps: 0) == nil)

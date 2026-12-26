@@ -126,9 +126,10 @@ struct DeductionItemView: View {
     private var controls: some View {
         HStack(spacing: 4) {
             if let drag {
-                Image(systemName: "circle.grid.2x3.fill")
+                Image(systemName: "line.3.horizontal")
                     .font(.system(size: 13)).foregroundStyle(NestColor.dimmedText)
                     .frame(width: 24, height: 28)
+                    .contentShape(Rectangle())
                     .onDrag {
                         drag.draggingID = deduction.id
                         return NSItemProvider(object: deduction.id as NSString)

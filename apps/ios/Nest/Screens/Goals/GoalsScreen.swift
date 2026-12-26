@@ -38,6 +38,10 @@ struct GoalsContentView: View {
     @State private var editing = GoalEditing.none
     @State private var deleting: GoalRow?
     @State private var width: CGFloat = 0
+    @State private var queueFrames: [String: CGRect] = [:]
+    @GestureState private var drag: QueueDrag?
+
+    private static let queueSpace = "goal-queue"
 
     private var presentation: GoalsPresentation { GoalsPresentation(content: content) }
     private var savers: [GoalSaver] { content.rows.saverList }
@@ -122,10 +126,12 @@ struct GoalsContentView: View {
                 .foregroundStyle(NestColor.text)
             Text(GoalsPresentation.upcomingNote)
                 .font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
+            if let error = model.reorderError { GoalAlert(text: error) }
             ForEach(presentation.queued) { goal in
-                item(goal, reorderable: true)
+                item(goal, reorderable: presentation.queued.count > 1)
             }
         }
+        .coordinateSpace(.named(Self.queueSpace))
     }
 
     @ViewBuilder
@@ -209,38 +215,90 @@ struct GoalsContentView: View {
     }
 
     private func queuedItem(_ goal: GoalRow) -> some View {
-        let ids = presentation.queued.map(\.id)
-        let index = ids.firstIndex(of: goal.id) ?? 0
-        let handle = AnyView(
-            Image(systemName: "circle.grid.2x3")
-                .font(.system(size: 12))
-                .foregroundStyle(NestColor.dimmedText)
-                .frame(width: 24, height: 24)
-                .contentShape(Rectangle())
-                .draggable(goal.id) {
-                    display(goal, handle: nil).frame(width: max(width - 2 * NestSpacing.md, 240))
+        let isDragged = drag?.id == goal.id
+        return display(goal, handle: AnyView(reorderControls(goal)))
+            .background(isDragged ? NestColor.surface : .clear)
+            .overlay {
+                if let drag, !isDragged, dropTarget(at: drag.y) == goal.id {
+                    RoundedRectangle(cornerRadius: NestRadius.md, style: .continuous)
+                        .strokeBorder(NestColor.brand, style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
+                        .allowsHitTesting(false)
                 }
-                .accessibilityLabel("Reorder \(goal.name)"))
-        return display(goal, handle: handle)
-            .dropDestination(for: String.self) { dropped, _ in
-                guard let dragged = dropped.first,
-                    let order = GoalsPresentation.nextQueueOrder(ids, dragged: dragged, over: goal.id)
-                else { return false }
-                Task { try? await model.reorder(order) }
-                return true
             }
-            .accessibilityAction(named: "Move up") {
-                guard index > 0, let order = GoalsPresentation.nextQueueOrder(ids, dragged: goal.id, over: ids[index - 1])
-                else { return }
-                Task { try? await model.reorder(order) }
+            .opacity(isDragged ? 0.8 : 1)
+            .offset(y: isDragged ? drag?.translation ?? 0 : 0)
+            .zIndex(isDragged ? 1 : 0)
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .named(Self.queueSpace))
+            } action: {
+                queueFrames[goal.id] = $0
             }
-            .accessibilityAction(named: "Move down") {
-                guard index < ids.count - 1,
-                    let order = GoalsPresentation.nextQueueOrder(ids, dragged: goal.id, over: ids[index + 1])
-                else { return }
-                Task { try? await model.reorder(order) }
-            }
+            .accessibilityAction(named: "Move up") { move(goal, by: -1) }
+            .accessibilityAction(named: "Move down") { move(goal, by: 1) }
     }
+
+    /// The grip that drags a queued goal, and the menu that moves it a place at a time.
+    private func reorderControls(_ goal: GoalRow) -> some View {
+        let ids = presentation.queued.map(\.id)
+        return HStack(spacing: 4) {
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(NestColor.dimmedText)
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+                .highPriorityGesture(
+                    DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.queueSpace))
+                        .updating($drag) { value, drag, _ in
+                            drag = QueueDrag(
+                                id: goal.id, y: value.location.y, translation: value.translation.height)
+                        }
+                        .onEnded { value in
+                            if let target = dropTarget(at: value.location.y) { move(goal, over: target) }
+                        }
+                )
+                .accessibilityElement()
+                .accessibilityLabel("Reorder \(goal.name)")
+            Menu {
+                Button("Move up", systemImage: "arrow.up") { move(goal, by: -1) }
+                    .disabled(goal.id == ids.first)
+                Button("Move down", systemImage: "arrow.down") { move(goal, by: 1) }
+                    .disabled(goal.id == ids.last)
+            } label: {
+                Image(systemName: "arrow.up.arrow.down")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(NestColor.brand)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .menuIndicator(.hidden)
+            .buttonStyle(.plain)
+            .fixedSize()
+            .accessibilityLabel("Move \(goal.name)")
+        }
+    }
+
+    private func dropTarget(at y: CGFloat) -> String? {
+        GoalsPresentation.dropTarget(at: y, ids: presentation.queued.map(\.id), frames: queueFrames)
+    }
+
+    private func move(_ goal: GoalRow, by step: Int) {
+        let ids = presentation.queued.map(\.id)
+        guard let index = ids.firstIndex(of: goal.id), ids.indices.contains(index + step) else { return }
+        move(goal, over: ids[index + step])
+    }
+
+    private func move(_ goal: GoalRow, over target: String) {
+        let ids = presentation.queued.map(\.id)
+        guard let order = GoalsPresentation.nextQueueOrder(ids, dragged: goal.id, over: target) else { return }
+        Task { await model.reorder(order) }
+    }
+}
+
+/// A queued goal under the pointer, in the queue's coordinate space.
+private struct QueueDrag {
+    let id: String
+    let y: CGFloat
+    let translation: CGFloat
 }
 
 /// One goal as a compact bordered card, for narrow widths.

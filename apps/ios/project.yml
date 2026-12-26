@@ -224,6 +224,19 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.willsawyerrrr.nest.tests
         GENERATE_INFOPLIST_FILE: true
 
+  # Real gestures over the Goals screen's in-memory fixture.
+  NestUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: NestUITests
+    dependencies:
+      - target: Nest
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.willsawyerrrr.nest.ui-tests
+        GENERATE_INFOPLIST_FILE: true
+
   # The native Mac app: the same shell, sign-in, and App Intents sources as
   # `Nest`, built for macOS (AppKit).
   NestMac:
@@ -344,9 +357,11 @@ schemes:
       targets:
         Nest: all
         NestTests: [test]
+        NestUITests: [test]
     test:
       targets:
         - NestTests
+        - NestUITests
     run:
       config: Debug
   NestMac:

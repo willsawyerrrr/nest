@@ -18,29 +18,37 @@ struct NestApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .environment(auth)
-                .task {
-                    auth.start()
-                    requestNotificationAuthorization()
-                }
-                .onChange(of: auth.state) { _, state in
-                    refreshSystemSurfaces(for: state)
-                    if state == .signedOut {
-                        ViewPeriodStore.shared.reset()
-                        PayCycleStore.shared.clear()
-                    }
-                }
-                .onChange(of: scenePhase) { _, phase in
-                    #if os(iOS)
-                        noteAbsence(phase)
-                    #endif
-                    if phase == .active { refreshSystemSurfaces(for: auth.state) }
-                }
-                .onOpenURL { url in
-                    _ = GIDSignIn.sharedInstance.handle(url)
-                }
+            #if DEBUG
+                if GoalsFixture.isRequested { GoalsFixture.screen() } else { content }
+            #else
+                content
+            #endif
         }
+    }
+
+    private var content: some View {
+        ContentView()
+            .environment(auth)
+            .task {
+                auth.start()
+                requestNotificationAuthorization()
+            }
+            .onChange(of: auth.state) { _, state in
+                refreshSystemSurfaces(for: state)
+                if state == .signedOut {
+                    ViewPeriodStore.shared.reset()
+                    PayCycleStore.shared.clear()
+                }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                #if os(iOS)
+                    noteAbsence(phase)
+                #endif
+                if phase == .active { refreshSystemSurfaces(for: auth.state) }
+            }
+            .onOpenURL { url in
+                _ = GIDSignIn.sharedInstance.handle(url)
+            }
     }
 
     #if os(iOS)

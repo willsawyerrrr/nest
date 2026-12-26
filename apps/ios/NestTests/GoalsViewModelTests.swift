@@ -15,18 +15,39 @@ import Testing
         private var recorded: [String] = []
         var requests: [String] { lock.withLock { recorded } }
         func record(_ request: String) { lock.withLock { recorded.append(request) } }
+
+        var refusesWrites = false
+        private var stored: [(id: String, position: Int?)] = []
+        /// The queue as the database holds it, served as the `savings_goal` rows once set.
+        var queue: [(id: String, position: Int?)] {
+            get { lock.withLock { stored } }
+            set { lock.withLock { stored = newValue } }
+        }
+        func move(_ id: String, to position: Int) {
+            lock.withLock {
+                guard let index = stored.firstIndex(where: { $0.id == id }) else { return }
+                stored[index].position = position
+            }
+        }
     }
 
-    private static let stamp = "2026-01-01T00:00:00Z"
-    private static let goalRow = """
+    private nonisolated static let stamp = "2026-01-01T00:00:00Z"
+    private nonisolated static let goalRow = """
         {"id":"g1","household_id":"h","created_at":"\(stamp)","updated_at":"\(stamp)","name":"Car",\
         "target_amount_cents":500000,"current_balance_cents":100000,"target_date":null,\
         "annual_interest_bps":null,"linked_account_id":null,"planned_contribution_cents":null,\
         "queue_position":null}
         """
-    private static let managedRow = goalRow.replacingOccurrences(
+    private nonisolated static let managedRow = goalRow.replacingOccurrences(
         of: #""linked_account_id":null"#,
         with: #""linked_account_id":"a1","managed_by":"up","owner_member_id":"m1""#)
+    private nonisolated static func managedRow(id: String, position: Int?) -> String {
+        managedRow.replacingOccurrences(of: #""id":"g1""#, with: #""id":"\#(id)""#)
+            .replacingOccurrences(of: #""name":"Car""#, with: #""name":"\#(id)""#)
+            .replacingOccurrences(
+                of: #""queue_position":null"#,
+                with: #""queue_position":\#(position.map(String.init) ?? "null")"#)
+    }
     private static let member = """
         {"household_id":"h","created_at":"\(stamp)","updated_at":"\(stamp)","id":"m1","name":"Ada",\
         "date_of_birth":null,"email":null,"up_connected_at":null,"up_sync_failed_at":null,\
@@ -43,10 +64,21 @@ import Testing
                     server.record("\(request.httpMethod ?? "") \(table)")
                     if request.httpMethod == "PATCH", let body = request.httpBody {
                         server.patch(String(decoding: body, as: UTF8.self))
+                        if !server.refusesWrites, let id = request.url!.query()?.split(separator: "eq.").last,
+                            let position = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?[
+                                "queue_position"] as? Int
+                        {
+                            server.move(String(id), to: position)
+                        }
                     }
-                    let failed = server.failing.contains(table)
+                    let failed =
+                        server.failing.contains(table) || (server.refusesWrites && request.httpMethod == "PATCH")
+                    var body = server.bodies[table] ?? "[]"
+                    if table == "savings_goal", !server.queue.isEmpty {
+                        body = "[\(server.queue.map(Self.managedRow).joined(separator: ","))]"
+                    }
                     return (
-                        Data((failed ? "{}" : server.bodies[table] ?? "[]").utf8),
+                        Data((failed ? "{}" : body).utf8),
                         HTTPURLResponse(
                             url: request.url!, statusCode: failed ? 500 : 200, httpVersion: nil,
                             headerFields: nil)!)
@@ -163,11 +195,76 @@ import Testing
         let model = model(makeData(server, directory: directory()))
         await model.load()
         let before = server.requests.filter { $0 == "PATCH savings_goal" }.count
-        try await model.reorder(["g1", "g2"])
+        await model.reorder(["g1", "g2"])
         #expect(server.requests.filter { $0 == "PATCH savings_goal" }.count == before)
-        try await model.reorder(["g2", "g1"])
+        await model.reorder(["g2", "g1"])
         #expect(server.requests.filter { $0 == "PATCH savings_goal" }.count == before + 2)
         #expect(Set(server.patched) == [#"{"queue_position":0}"#, #"{"queue_position":1}"#])
+    }
+
+    private func queueModel(_ server: Server, planning: PlanningStore? = nil) async -> GoalsViewModel {
+        server.queue = (1...6).map { ("g\($0)", nil) }
+        server.bodies["members"] = "[\(Self.member)]"
+        let model = model(makeData(server, directory: directory()), planning: planning)
+        await model.load()
+        return model
+    }
+
+    private func queued(_ model: GoalsViewModel) -> [String] {
+        model.state.value.map { GoalsPresentation(content: $0).queued.map(\.id) } ?? []
+    }
+
+    @Test func theFirstReorderPlacesEveryUnplacedGoal() async {
+        let server = Server()
+        let model = await queueModel(server)
+        #expect(queued(model) == ["g1", "g2", "g3", "g4", "g5", "g6"])
+        let order = ["g2", "g3", "g1", "g4", "g5", "g6"]
+        await model.reorder(order)
+        #expect(server.queue.sorted { $0.position ?? .max < $1.position ?? .max }.map(\.id) == order)
+        #expect(server.queue.compactMap(\.position).sorted() == Array(0..<6))
+        #expect(queued(model) == order)
+        #expect(model.reorderError == nil)
+    }
+
+    @Test func aReorderShowsAtOnceAndOneMadeMeanwhileIsSavedToo() async {
+        let server = Server()
+        let model = await queueModel(server)
+        let first = Task { await model.reorder(["g2", "g1", "g3", "g4", "g5", "g6"]) }
+        while queued(model).first == "g1" { await Task.yield() }
+        let order = ["g3", "g2", "g1", "g4", "g5", "g6"]
+        await model.reorder(order)
+        #expect(queued(model) == order)
+        await first.value
+        #expect(queued(model) == order)
+        #expect(server.queue.sorted { $0.position ?? .max < $1.position ?? .max }.map(\.id) == order)
+    }
+
+    @Test func aFailedReorderSaysSoAndRestoresTheOrder() async {
+        let server = Server()
+        let model = await queueModel(server)
+        server.refusesWrites = true
+        await model.reorder(["g2", "g1", "g3", "g4", "g5", "g6"])
+        #expect(model.reorderError == GoalsViewModel.reorderFailure)
+        #expect(queued(model) == ["g1", "g2", "g3", "g4", "g5", "g6"])
+        server.refusesWrites = false
+        await model.reorder(["g2", "g1", "g3", "g4", "g5", "g6"])
+        #expect(model.reorderError == nil)
+        #expect(queued(model).first == "g2")
+    }
+
+    @Test func planningModeReordersUnplacedGoalsInTheSandbox() async {
+        let server = Server()
+        let store = planning()
+        let model = await queueModel(server, planning: store)
+        store.enter()
+        await model.load()
+        let order = ["g6", "g1", "g2", "g3", "g4", "g5"]
+        await model.reorder(order)
+        #expect(queued(model) == order)
+        await model.load()
+        #expect(queued(model) == order)
+        #expect(store.state.layer(.savingsGoal).updates.count == 6)
+        #expect(server.patched.isEmpty)
     }
 
     @Test func aManagedGoalsSettingsLeaveItsDetailsAlone() async throws {

@@ -756,7 +756,10 @@ the household clears it too, since every cached row belongs to the household lef
   its loaded and failed states), money formatting and sign
   colour, the route table and route-to-URL mapping, for the data layer (request
   shapes, error mapping, the row cache and its invalidation, and the model-vs-schema
-  drift guard), and for `Engine` (the parity fixtures in `NestTests/Fixtures/`).
+  drift guard), for `Engine` (the parity fixtures in `NestTests/Fixtures/`), and for
+  every SF Symbol name in the sources existing on the platform.
+- `NestUITests/` — XCUITest gestures on the iOS app over a Debug-only in-memory
+  fixture (`GoalsFixture`), run by the `Nest` scheme.
 
 See [`apps/ios/README.md`](../apps/ios/README.md) for build and sign-in-flow
 instructions.
@@ -773,8 +776,9 @@ Each job runs `xcodegen generate`, then a single `xcodebuild test`, whose build
 runs `appintentsmetadataprocessor`, so a malformed App Shortcut phrase — a
 missing `\(.applicationName)`, a duplicate identifier, an unresolvable
 parameter type — fails the job on both destinations. The suite uses Swift
-Testing, so xcodebuild's XCTest summary reads "Executed 0 tests" even though
-every test runs. `build-macos` skips the image text recognition test, which
+Testing, so xcodebuild's XCTest summary for `NestTests` reads "Executed 0 tests"
+even though every test runs; `build-ios` also runs the `NestUITests` gestures.
+`build-macos` skips the image text recognition test, which
 Vision cannot run on a virtualised Mac; `build-ios` runs it. Neither overrides
 `SWIFT_EXEC` (that drops `--compile-time-extraction` and breaks App Intents
 metadata extraction on Xcode 16+) and both pass `-skipMacroValidation` /

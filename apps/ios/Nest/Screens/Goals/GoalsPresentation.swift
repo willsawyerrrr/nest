@@ -288,4 +288,13 @@ struct GoalsPresentation: Equatable, Sendable {
         reordered.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
         return reordered
     }
+
+    /// The queued goal whose row is at `y`, or the nearest to it.
+    static func dropTarget(at y: CGFloat, ids: [String], frames: [String: CGRect]) -> String? {
+        func distance(_ id: String) -> CGFloat {
+            guard let frame = frames[id] else { return .infinity }
+            return max(frame.minY - y, y - frame.maxY, 0)
+        }
+        return ids.min { distance($0) < distance($1) }
+    }
 }

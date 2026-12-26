@@ -114,6 +114,8 @@ and Spotlight still work on both platforms.
   plus `SessionBridge` (the injected sign-in JavaScript and its string
   escaping), the share inbox, and `Engine` (`EngineParityTests` runs the shared
   fixtures from `NestTests/Fixtures/`).
+- `NestUITests/` — XCUITest gestures on the iOS app, over the in-memory household a
+  Debug build shows for `-goals-fixture`.
 
 ## Building
 
@@ -158,7 +160,8 @@ never prompts for the keychain.
 Do not pass `SWIFT_EXEC=` — it breaks App Intents metadata extraction.
 
 `xcodebuild test` (with a concrete simulator `-destination`, or the `NestMac`
-scheme) runs the `NestTests` suite, which passes identically on both.
+scheme) runs the `NestTests` suite, which passes identically on both; the `Nest`
+scheme also runs `NestUITests`.
 `.github/workflows/ci.yml`'s `build-ios` / `build-macos` jobs do the
 generate + build + test for each on every PR/push that touches
 `apps/ios/**`; both are required checks (see

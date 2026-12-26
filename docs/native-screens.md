@@ -471,10 +471,13 @@ on your phone." instead.
 Writes use the PWA's calls: `POST`, `PATCH` and `DELETE` on `savings_goal`, the form
 sending every column it edits (`null` included) so clearing a field clears it. The form
 (`GoalForm`/`GoalDraft`) has the PWA's fields, validation (name and target required)
-and copy; delete asks for confirmation. Dragging a queued goal's grip onto another
-queued goal moves it there and writes `queue_position` alone on the goals that moved
-(as `reorderQueue` does, and the MCP `reorder_savings_goal_queue`); VoiceOver gets
-Move up and Move down actions. While planning mode is on, create, edit, delete and
+and copy; delete asks for confirmation. A queued goal's grip drags it, without a long
+press, onto the outlined row, and the menu beside the grip (and VoiceOver actions)
+moves it up or down a place. The drag is a `DragGesture` on the grip alone, so a swipe
+elsewhere scrolls. Either writes `queue_position` alone on the goals that moved (as
+`reorderQueue` does, and the MCP `reorder_savings_goal_queue`). The order shows at once
+and holds until its save and reload land; a failed save restores the stored order and
+shows an error above the list. While planning mode is on, create, edit, delete and
 reorder go to the sandbox (`PlanningStore.create`/`update`/`delete`), not the database.
 
 Each goal's "Add budget item" (a labelled button on the card, a plus icon on the
@@ -491,7 +494,8 @@ list with the PWA's wishlist note, the entry point for a promoted wishlist item.
 flag and ETA with the PWA's own `goalProjection` helpers and snapshots rows and
 figures into `apps/ios/NestTests/Fixtures/goals-parity.json`; `GoalsParityTests` runs
 the same rows through `GoalsEngine` and `GoalsPresentation` over the bundled engine
-and asserts identical figures.
+and asserts identical figures. `NestUITests` drags, swipes and uses the menu on
+`GoalsFixture`, an in-memory household a Debug build shows for `-goals-fixture`.
 
 ## Deductions
 

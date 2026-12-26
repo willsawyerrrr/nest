@@ -394,7 +394,7 @@ struct SavingsGoal: NestRow {
     let name: String
     let ownerMemberId: String?
     let plannedContributionCents: Int?
-    let queuePosition: Int?
+    var queuePosition: Int?
     let targetAmountCents: Int
     let targetDate: String?
     let updatedAt: String

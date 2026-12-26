@@ -118,10 +118,15 @@ private struct GoalInsert: Encodable, Sendable {
 @MainActor @Observable
 final class GoalsViewModel {
     static let syncFailure = "Could not refresh from Up. Try again."
+    static let reorderFailure = "Could not reorder the goals. Please try again."
 
     private(set) var state: ScreenState<GoalsContent> = .loading
     private(set) var isSyncing = false
     private(set) var syncError: String?
+    /// Why the last reorder failed.
+    private(set) var reorderError: String?
+    /// The queue order being saved, laid over rows loaded meanwhile.
+    private var savingOrder: [String]?
 
     private let data: NestData
     private let engine: GoalsEngine
@@ -151,7 +156,7 @@ final class GoalsViewModel {
             for try await snapshot in stream {
                 planning.select(household: snapshot.rows.members.first?.householdId)
                 let sandboxing = planning.state.active
-                let rows = sandboxing ? snapshot.rows.sandboxed(by: planning.state) : snapshot.rows
+                let rows = sandboxing ? snapshot.rows.sandboxed(by: planning.state) : saving(snapshot.rows)
                 let figures = try await engine.figures(for: rows, now: instant)
                 var baseline: GoalsBaseline?
                 if sandboxing {
@@ -159,7 +164,7 @@ final class GoalsViewModel {
                 }
                 state = .loaded(
                     GoalsContent(
-                        rows: rows, figures: figures, baseline: baseline,
+                        rows: sandboxing ? rows : saving(rows), figures: figures, baseline: baseline,
                         householdID: snapshot.rows.members.first?.householdId, now: instant),
                     isRefreshing: snapshot.isCached, refreshError: nil)
             }
@@ -234,37 +239,79 @@ final class GoalsViewModel {
         await load()
     }
 
-    /// Rewrites the queued goals' positions to `orderedIDs`, writing only the goals that moved.
-    func reorder(_ orderedIDs: [String]) async throws {
-        let goals = Dictionary(
-            (state.value?.rows.savingsGoals ?? []).map { ($0.id, $0) }, uniquingKeysWith: { $1 })
-        let moves = orderedIDs.enumerated().compactMap { position, id -> (String, GoalPosition)? in
-            guard let goal = goals[id], goal.queuePosition != position else { return nil }
-            return (id, GoalPosition(queuePosition: position))
-        }
+    /// Rewrites the queued goals' positions to `orderedIDs`, writing only the goals that
+    /// moved. The order shows at once; one given while another is saving is saved after
+    /// it. A failure restores the stored order and sets `reorderError`.
+    func reorder(_ orderedIDs: [String]) async {
+        guard let content = state.value else { return }
+        reorderError = nil
+        var stored = content.rows.queuePositions
         if planning.state.active {
-            for (id, values) in moves {
+            for (id, values) in Self.moves(to: orderedIDs, from: stored) {
                 if let patch = PlanningLayer.json(of: values) {
                     planning.update(.savingsGoal, id: id, patch: patch)
                 }
             }
+            show(positions: Self.positions(orderedIDs))
             return
         }
-        let data = data
-        do {
-            try await withThrowingTaskGroup(of: Void.self) { group in
-                for (id, values) in moves {
-                    group.addTask {
-                        try await data.update(SavingsGoal.self, values: values, filters: [.eq("id", id)])
-                    }
-                }
-                try await group.waitForAll()
+        let isSaving = savingOrder != nil
+        savingOrder = orderedIDs
+        show(positions: Self.positions(orderedIDs))
+        if isSaving { return }
+        defer { savingOrder = nil }
+        while let order = savingOrder {
+            do {
+                try await save(Self.moves(to: order, from: stored))
+            } catch {
+                savingOrder = nil
+                reorderError = Self.reorderFailure
+                show(positions: stored)
+                await load()
+                return
             }
-        } catch {
+            stored.merge(Self.positions(order)) { $1 }
             await load()
-            throw error
+            if savingOrder == order { return }
         }
-        await load()
+    }
+
+    /// `rows` in the order being saved, if any.
+    private func saving(_ rows: GoalsRows) -> GoalsRows {
+        savingOrder.map { rows.positioned(Self.positions($0)) } ?? rows
+    }
+
+    private static func positions(_ orderedIDs: [String]) -> [String: Int?] {
+        Dictionary(orderedIDs.enumerated().map { ($1, $0) }, uniquingKeysWith: { $1 })
+    }
+
+    private static func moves(to orderedIDs: [String], from stored: [String: Int?]) -> [(String, GoalPosition)] {
+        orderedIDs.enumerated().compactMap { position, id in
+            guard let current = stored[id], current != position else { return nil }
+            return (id, GoalPosition(queuePosition: position))
+        }
+    }
+
+    private func save(_ moves: [(String, GoalPosition)]) async throws {
+        let data = data
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for (id, values) in moves {
+                group.addTask {
+                    try await data.update(SavingsGoal.self, values: values, filters: [.eq("id", id)])
+                }
+            }
+            try await group.waitForAll()
+        }
+    }
+
+    /// Shows the loaded goals at `positions`, keeping their figures until the next load.
+    private func show(positions: [String: Int?]) {
+        guard case .loaded(let content, let isRefreshing, let refreshError) = state else { return }
+        state = .loaded(
+            GoalsContent(
+                rows: content.rows.positioned(positions), figures: content.figures,
+                baseline: content.baseline, householdID: content.householdID, now: content.now),
+            isRefreshing: isRefreshing, refreshError: refreshError)
     }
 
     /// Pulls fresh Up balances, then reloads.
@@ -287,6 +334,22 @@ final class GoalsViewModel {
 }
 
 extension GoalsRows {
+    /// Every goal's queue position by id, `nil` for one never placed.
+    var queuePositions: [String: Int?] {
+        Dictionary(savingsGoals.map { ($0.id, $0.queuePosition) }, uniquingKeysWith: { $1 })
+    }
+
+    /// The rows with each goal in `positions` at its position there.
+    func positioned(_ positions: [String: Int?]) -> GoalsRows {
+        var rows = self
+        for index in rows.savingsGoals.indices {
+            if let position = positions[rows.savingsGoals[index].id] {
+                rows.savingsGoals[index].queuePosition = position
+            }
+        }
+        return rows
+    }
+
     /// The rows with the sandbox laid over the two tables it covers here.
     func sandboxed(by state: PlanningState) -> GoalsRows {
         var rows = self

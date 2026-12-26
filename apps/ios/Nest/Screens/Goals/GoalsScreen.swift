@@ -26,6 +26,8 @@ private enum GoalEditing: Equatable {
     case none
     case adding
     case editing(String)
+    /// Adding a budget item that funds the goal.
+    case funding(String)
 }
 
 struct GoalsContentView: View {
@@ -136,10 +138,19 @@ struct GoalsContentView: View {
             } else {
                 form(editing: stored)
             }
-        } else if reorderable {
-            queuedItem(goal)
         } else {
-            display(goal, handle: nil)
+            if reorderable { queuedItem(goal) } else { display(goal, handle: nil) }
+            if editing == .funding(goal.id),
+                let stored = content.rows.savingsGoals.first(where: { $0.id == goal.id })
+            {
+                GoalBudgetLineForm(
+                    goal: stored,
+                    onSaved: {
+                        editing = .none
+                        await model.load()
+                    },
+                    onCancel: { editing = .none })
+            }
         }
     }
 
@@ -187,12 +198,12 @@ struct GoalsContentView: View {
         Group {
             if isWide {
                 GoalListRow(
-                    goal: goal, handle: handle, onEdit: { editing = .editing(goal.id) },
-                    onDelete: { deleting = goal })
+                    goal: goal, handle: handle, onAddLine: { editing = .funding(goal.id) },
+                    onEdit: { editing = .editing(goal.id) }, onDelete: { deleting = goal })
             } else {
                 GoalCard(
-                    goal: goal, handle: handle, onEdit: { editing = .editing(goal.id) },
-                    onDelete: { deleting = goal })
+                    goal: goal, handle: handle, onAddLine: { editing = .funding(goal.id) },
+                    onEdit: { editing = .editing(goal.id) }, onDelete: { deleting = goal })
             }
         }
     }
@@ -236,6 +247,7 @@ struct GoalsContentView: View {
 struct GoalCard: View {
     let goal: GoalRow
     let handle: AnyView?
+    let onAddLine: () -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
 
@@ -279,6 +291,12 @@ struct GoalCard: View {
                     Text("Linked contribution \(MoneyFormat.perFortnight(goal.contributionCents))")
                         .font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
                 }
+                Button(action: onAddLine) {
+                    Label(GoalsPresentation.addLineLabel, systemImage: "plus")
+                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(NestColor.brand)
+                        .frame(minHeight: 28).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
         .accessibilityElement(children: .contain)
@@ -289,6 +307,7 @@ struct GoalCard: View {
 struct GoalListRow: View {
     let goal: GoalRow
     let handle: AnyView?
+    let onAddLine: () -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
 
@@ -322,6 +341,8 @@ struct GoalListRow: View {
                 .frame(width: 112, alignment: .trailing)
                 HStack(spacing: 4) {
                     if let handle { handle }
+                    GoalActionIcon(
+                        systemImage: "plus", label: GoalsPresentation.addLineLabel, action: onAddLine)
                     GoalEditDeleteActions(
                         isManagedInUp: goal.isManagedInUp, onEdit: onEdit, onDelete: onDelete)
                 }

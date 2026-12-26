@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   DndContext,
   KeyboardSensor,
@@ -16,13 +16,14 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ActionIcon, Badge, Group, Progress, Stack, Text, Title } from '@mantine/core'
-import { IconAdjustmentsHorizontal, IconGripVertical } from '@tabler/icons-react'
-import type { BudgetLine } from '../hooks/useBudgetLines'
+import { ActionIcon, Badge, Button, Group, Progress, Stack, Text, Title } from '@mantine/core'
+import { IconAdjustmentsHorizontal, IconGripVertical, IconPlus } from '@tabler/icons-react'
+import type { BudgetLine, BudgetLineInput } from '../hooks/useBudgetLines'
 import { isManagedInUp, type Goal, type GoalInput } from '../hooks/useGoals'
 import { useIsWide } from '../hooks/useIsWide'
 import { useNow } from '../hooks/useNow'
 import type { Saver } from '../hooks/useSavers'
+import type { ExchangeRate } from '../lib/foreignPrice'
 import {
   contributionForGoal,
   goalDisplay,
@@ -36,6 +37,7 @@ import {
 } from '../lib/goalProjection'
 import { formatCents, formatPerFortnight } from '../lib/money'
 import { AppCard } from './AppCard'
+import { BudgetLineForm } from './BudgetLineForm'
 import { DeletedInUpBadge } from './DeletedInUpBadge'
 import { EditableList, type FormControls } from './EditableList'
 import { EditDeleteActions } from './EditDeleteActions'
@@ -58,6 +60,12 @@ interface GoalListProps {
   onDelete: (id: string) => void
   /** Persists a new order for the queued goals; drag-reorder is inert without it. */
   onReorderQueue?: (orderedIds: readonly string[]) => Promise<void>
+  /** Adds a budget item funding a goal, from the form its "Add budget item" action opens. */
+  onCreateLine: (input: BudgetLineInput) => Promise<void>
+  /** The household's local day, a new budget item's default start. */
+  today: string
+  /** The rates a budget item may be priced in another currency at. */
+  exchangeRates?: readonly ExchangeRate[] | undefined
 }
 
 interface GoalItemProps {
@@ -70,6 +78,8 @@ interface GoalItemProps {
   baselineContributionCents: number
   /** A drag handle rendered beside the row's controls, for a reorderable queued goal. */
   dragHandle?: ReactNode
+  /** Opens the form adding a budget item that funds the goal. */
+  onAddLine: () => void
   onEdit: () => void
   onDelete: () => void
 }
@@ -107,6 +117,7 @@ function GoalRow({
   contributionCents,
   baselineContributionCents,
   dragHandle,
+  onAddLine,
   onEdit,
   onDelete,
 }: GoalItemProps) {
@@ -157,6 +168,9 @@ function GoalRow({
       )}
       <Group gap="xxs" wrap="nowrap" style={{ flexShrink: 0 }}>
         {dragHandle}
+        <ActionIcon variant="subtle" aria-label="Add budget item" onClick={onAddLine}>
+          <IconPlus size={16} />
+        </ActionIcon>
         <GoalActions goal={goal} onEdit={onEdit} onDelete={onDelete} />
       </Group>
     </ListRow>
@@ -170,6 +184,7 @@ function GoalCard({
   display,
   contributionCents,
   dragHandle,
+  onAddLine,
   onEdit,
   onDelete,
 }: GoalItemProps) {
@@ -227,6 +242,15 @@ function GoalCard({
             Linked contribution {formatPerFortnight(contributionCents)}
           </Text>
         )}
+        <Button
+          variant="subtle"
+          size="compact-xs"
+          leftSection={<IconPlus size={14} />}
+          onClick={onAddLine}
+          style={{ alignSelf: 'flex-start' }}
+        >
+          Add budget item
+        </Button>
       </Stack>
     </AppCard>
   )
@@ -275,12 +299,14 @@ function SortableGoalItem({
   goal,
   saver,
   display,
+  onAddLine,
   onEdit,
   onDelete,
 }: {
   goal: Goal
   saver: Saver | undefined
   display: GoalDisplay
+  onAddLine: () => void
   onEdit: () => void
   onDelete: () => void
 }) {
@@ -308,6 +334,7 @@ function SortableGoalItem({
             label={`Reorder ${goal.name}`}
           />
         }
+        onAddLine={onAddLine}
         onEdit={onEdit}
         onDelete={onDelete}
       />
@@ -326,7 +353,12 @@ export function GoalList({
   onUpdate,
   onDelete,
   onReorderQueue,
+  onCreateLine,
+  today,
+  exchangeRates,
 }: GoalListProps) {
+  // The goal whose add-budget-item form is open.
+  const [fundingId, setFundingId] = useState<string | null>(null)
   const now = useNow()
   const { active, queued } = partitionGoals(goals, lines)
   const queuedProjections = queuedProjectionsById(goals, lines, savers, now)
@@ -360,6 +392,27 @@ export function GoalList({
       <GoalForm initial={initial} savers={savers} onSubmit={onSubmit} onCancel={onCancel} />
     )
 
+  /** The form adding a budget item that funds `goal`, shown beneath it while open. */
+  const lineForm = (goal: Goal) =>
+    fundingId === goal.id && (
+      <BudgetLineForm
+        draft={{
+          name: goal.name,
+          amountCents: goal.planned_contribution_cents ?? undefined,
+          goalId: goal.id,
+        }}
+        defaultGroup="savings"
+        goals={goals}
+        exchangeRates={exchangeRates}
+        today={today}
+        onSubmit={async (input) => {
+          await onCreateLine(input)
+          setFundingId(null)
+        }}
+        onCancel={() => setFundingId(null)}
+      />
+    )
+
   const queuedIds = queued.map((goal) => goal.id)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -390,20 +443,27 @@ export function GoalList({
           const baseline = baselineFor(goal)
           const contributionCents = contributionForGoal(goal.id, lines)
           return (
-            <GoalItem
-              goal={goal}
-              saver={linkedSaver(goal, savers)}
-              display={goalDisplay(
-                goal,
-                linkedSaver(goal, savers),
-                contributionCents,
-                baseline.projection,
-              )}
-              contributionCents={contributionCents}
-              baselineContributionCents={baseline.contributionCents}
-              onEdit={onEdit}
-              onDelete={onDeleteItem}
-            />
+            <>
+              <GoalItem
+                goal={goal}
+                saver={linkedSaver(goal, savers)}
+                display={goalDisplay(
+                  goal,
+                  linkedSaver(goal, savers),
+                  contributionCents,
+                  baseline.projection,
+                )}
+                contributionCents={contributionCents}
+                baselineContributionCents={baseline.contributionCents}
+                onAddLine={() => setFundingId(goal.id)}
+                onEdit={() => {
+                  setFundingId(null)
+                  onEdit()
+                }}
+                onDelete={onDeleteItem}
+              />
+              {lineForm(goal)}
+            </>
           )
         }}
         renderForm={renderForm}
@@ -434,18 +494,25 @@ export function GoalList({
                 onUpdate={onUpdate}
                 onDelete={onDelete}
                 renderItem={(goal, { onEdit, onDelete: onDeleteItem }) => (
-                  <SortableGoalItem
-                    goal={goal}
-                    saver={linkedSaver(goal, savers)}
-                    display={queuedGoalDisplay(
-                      goal,
-                      linkedSaver(goal, savers),
-                      queuedProjections.get(goal.id)!,
-                      baselineQueuedProjections.get(goal.id),
-                    )}
-                    onEdit={onEdit}
-                    onDelete={onDeleteItem}
-                  />
+                  <>
+                    <SortableGoalItem
+                      goal={goal}
+                      saver={linkedSaver(goal, savers)}
+                      display={queuedGoalDisplay(
+                        goal,
+                        linkedSaver(goal, savers),
+                        queuedProjections.get(goal.id)!,
+                        baselineQueuedProjections.get(goal.id),
+                      )}
+                      onAddLine={() => setFundingId(goal.id)}
+                      onEdit={() => {
+                        setFundingId(null)
+                        onEdit()
+                      }}
+                      onDelete={onDeleteItem}
+                    />
+                    {lineForm(goal)}
+                  </>
                 )}
                 renderForm={renderForm}
               />

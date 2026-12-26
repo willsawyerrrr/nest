@@ -63,8 +63,6 @@ private struct ReadOnlyField: View {
 }
 
 private enum BudgetFormOptions {
-    static let groups: [(BudgetGroup, String)] = BudgetGroup.allCases.map { ($0, $0.title) }
-
     /// `options` behind a leading `nil` choice reading `placeholder`, as a clearable select.
     static func clearable(_ options: [(id: String, name: String)], placeholder: String)
         -> [(String?, String)]
@@ -114,6 +112,8 @@ private func save(
 struct BudgetLineFormView: View {
     let goals: [(id: String, name: String)]
     let accounts: [(id: String, name: String)]
+    /// The groups offered: every one, or those that can fund the goal the item is for.
+    let groups: [BudgetGroup]
     let onSubmit: (BudgetLineInput) async throws -> Void
     var onChangeFrom: ((String, BudgetLineInput) async throws -> Void)?
     let onCancel: () -> Void
@@ -124,7 +124,7 @@ struct BudgetLineFormView: View {
 
     init(
         form: BudgetLineFormState, goals: [(id: String, name: String)],
-        accounts: [(id: String, name: String)],
+        accounts: [(id: String, name: String)], groups: [BudgetGroup] = BudgetGroup.allCases,
         onSubmit: @escaping (BudgetLineInput) async throws -> Void,
         onChangeFrom: ((String, BudgetLineInput) async throws -> Void)? = nil,
         onCancel: @escaping () -> Void
@@ -132,6 +132,7 @@ struct BudgetLineFormView: View {
         _form = State(initialValue: form)
         self.goals = goals
         self.accounts = accounts
+        self.groups = groups
         self.onSubmit = onSubmit
         self.onChangeFrom = onChangeFrom
         self.onCancel = onCancel
@@ -148,7 +149,7 @@ struct BudgetLineFormView: View {
         ) {
             InflowField(label: "Group") {
                 InflowSelect(
-                    options: BudgetFormOptions.groups,
+                    options: groups.map { ($0, $0.title) },
                     selection: Binding(get: { form.group }, set: { form.setGroup($0) }))
             }
             InflowField(label: "Name") {

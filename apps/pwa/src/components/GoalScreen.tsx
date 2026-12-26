@@ -1,8 +1,9 @@
 import { Alert, Button, Group, Stack, Text } from '@mantine/core'
 import { IconRefresh } from '@tabler/icons-react'
-import type { BudgetLine } from '../hooks/useBudgetLines'
+import type { BudgetLine, BudgetLineInput } from '../hooks/useBudgetLines'
 import type { Goal, GoalInput } from '../hooks/useGoals'
 import type { Saver } from '../hooks/useSavers'
+import type { ExchangeRate } from '../lib/foreignPrice'
 import type { PromoteDraft } from '../lib/promoteDraft'
 import { GoalForm } from './GoalForm'
 import { GoalList } from './GoalList'
@@ -19,6 +20,12 @@ interface GoalScreenProps {
   onUpdateGoal: (id: string, input: Partial<GoalInput>) => Promise<void>
   onDeleteGoal: (id: string) => Promise<void>
   onReorderQueue: (orderedIds: readonly string[]) => Promise<void>
+  /** Adds a budget item funding a goal, from that goal's own form. */
+  onCreateLine: (input: BudgetLineInput) => Promise<void>
+  /** The household's local day, a new budget item's default start. */
+  today: string
+  /** The rates a budget item may be priced in another currency at. */
+  exchangeRates?: readonly ExchangeRate[] | undefined
   onRefresh: () => void
   refreshing: boolean
   refreshError: string | null
@@ -39,6 +46,9 @@ export function GoalScreen({
   onUpdateGoal,
   onDeleteGoal,
   onReorderQueue,
+  onCreateLine,
+  today,
+  exchangeRates,
   onRefresh,
   refreshing,
   refreshError,
@@ -90,6 +100,9 @@ export function GoalScreen({
         onUpdate={onUpdateGoal}
         onDelete={(id) => void onDeleteGoal(id)}
         onReorderQueue={onReorderQueue}
+        onCreateLine={onCreateLine}
+        today={today}
+        exchangeRates={exchangeRates}
       />
     </PageSection>
   )

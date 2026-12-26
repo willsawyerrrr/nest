@@ -25,34 +25,39 @@ function inflow(overrides: Partial<InflowRow> = {}): InflowRow {
 }
 
 describe('activeNowTaxableInflows', () => {
-  const now = new Date('2026-12-01T00:00:00Z')
+  const today = '2026-12-01'
   const recurring = inflow({ schedule: 'annual', interval_count: null })
 
   it('keeps an active recurring inflow with its effective dates cleared', () => {
     const dated = { ...recurring, starts_on: '2026-07-01', ends_on: '2027-06-30' }
-    expect(activeNowTaxableInflows([dated], now)).toEqual([
+    expect(activeNowTaxableInflows([dated], today)).toEqual([
       { ...dated, starts_on: null, ends_on: null },
     ])
   })
 
   it('keeps an open-ended recurring inflow untouched aside from the (already null) dates', () => {
-    expect(activeNowTaxableInflows([recurring], now)).toEqual([recurring])
+    expect(activeNowTaxableInflows([recurring], today)).toEqual([recurring])
   })
 
-  it('drops a recurring inflow that ended before now', () => {
-    expect(activeNowTaxableInflows([{ ...recurring, ends_on: '2026-09-30' }], now)).toEqual([])
+  it('drops a recurring inflow that ended before today', () => {
+    expect(activeNowTaxableInflows([{ ...recurring, ends_on: '2026-09-30' }], today)).toEqual([])
   })
 
-  it('drops a recurring inflow that starts after now', () => {
-    expect(activeNowTaxableInflows([{ ...recurring, starts_on: '2027-03-01' }], now)).toEqual([])
+  it('drops a recurring inflow that starts after today', () => {
+    expect(activeNowTaxableInflows([{ ...recurring, starts_on: '2027-03-01' }], today)).toEqual([])
+  })
+
+  it('keeps a recurring inflow on its first and last days', () => {
+    const oneDay = { ...recurring, starts_on: today, ends_on: today }
+    expect(activeNowTaxableInflows([oneDay], today)).toEqual([recurring])
   })
 
   it('passes a one-off through unchanged, dates and all', () => {
     const oneOff = inflow({ schedule: null, interval_count: null, paid_on: '2026-08-15' })
-    expect(activeNowTaxableInflows([oneOff], now)).toEqual([oneOff])
+    expect(activeNowTaxableInflows([oneOff], today)).toEqual([oneOff])
   })
 
   it('drops a non-taxable inflow', () => {
-    expect(activeNowTaxableInflows([{ ...recurring, taxable: false }], now)).toEqual([])
+    expect(activeNowTaxableInflows([{ ...recurring, taxable: false }], today)).toEqual([])
   })
 })

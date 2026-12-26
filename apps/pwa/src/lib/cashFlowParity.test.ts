@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { localIsoDate } from '@nest/plan'
 import { breakdown, breakdownItems, budgetLine, NOW, rows } from '../test/summaryRows'
 import { toAssignableAllowances } from './allowances'
 import { derivedAmountContext } from './breakdowns'
@@ -63,7 +64,7 @@ function graphs(household: typeof rows) {
     context,
     toAssignableAllowances(household.memberAllowances, household.members),
   )
-  const sources = inflowSources(household.inflows, now)
+  const sources = inflowSources(household.inflows, localIsoDate(now, 'Australia/Sydney'))
   const tokenised = ({ nodes, links }: CashFlowGraph) => ({
     nodes: nodes.map((node) => ({ ...node, color: colorKey.get(node.color)! })),
     links,

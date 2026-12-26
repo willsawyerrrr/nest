@@ -256,6 +256,29 @@ describe('toSummaryInput', () => {
     assert(summary.available.annualCents > 0)
   })
 
+  it('counts a dated inflow through the whole of its first and last days in the household’s timezone', () => {
+    const oneDay = bundle({
+      inflows: [
+        inflow({ starts_on: '2026-09-04', ends_on: '2026-09-04' }),
+        inflow({
+          taxable: false,
+          type: 'other',
+          amount_cents: 26_000_00,
+          starts_on: '2026-09-04',
+          ends_on: '2026-09-04',
+        }),
+      ],
+    })
+    const available = (instant: string) =>
+      summariseHouseholdFromRows(oneDay, new Date(instant)).available.fortnightlyCents
+
+    // 4 September in Sydney runs from 14:00Z on the 3rd to 14:00Z on the 4th.
+    expect(available('2026-09-03T13:59:00Z')).toBe(0)
+    expect(available('2026-09-03T14:00:00Z')).toBeGreaterThan(1_000_00)
+    expect(available('2026-09-04T13:59:00Z')).toBe(available('2026-09-03T14:00:00Z'))
+    expect(available('2026-09-04T14:00:00Z')).toBe(0)
+  })
+
   it('reads weekly and monthly from the income active now, not the prorated year', () => {
     // A $120,000 salary starting mid-year: the year holds part of it, each month now all of it.
     const started = summariseHouseholdFromRows(

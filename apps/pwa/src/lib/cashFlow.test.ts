@@ -258,7 +258,7 @@ describe('cashFlowLines', () => {
 })
 
 describe('inflowSources', () => {
-  const now = new Date('2026-06-01')
+  const today = '2026-06-01'
 
   it('reads each recurring inflow at its gross amount per period, whatever its cadence', () => {
     expect(
@@ -283,7 +283,7 @@ describe('inflowSources', () => {
             hours_per_period: 20,
           }),
         ],
-        now,
+        today,
       ),
     ).toEqual([
       { id: 'a', name: 'Salary', taxable: true, ...periodAmountsFromAnnual(26 * 5_000_00) },
@@ -300,10 +300,11 @@ describe('inflowSources', () => {
           makeInflow({ id: 'old', ends_on: '2026-01-31' }),
           makeInflow({ id: 'future', starts_on: '2026-09-01' }),
           makeInflow({ id: 'now', starts_on: '2026-01-01', ends_on: '2026-12-31' }),
+          makeInflow({ id: 'first and last day', starts_on: today, ends_on: today }),
         ],
-        now,
+        today,
       ).map((source) => source.id),
-    ).toEqual(['now'])
+    ).toEqual(['now', 'first and last day'])
   })
 })
 

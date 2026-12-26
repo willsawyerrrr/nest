@@ -248,9 +248,9 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   income that changes mid-year, a pay rise modelled as the old rate ending and a
   new dated inflow starting, is estimated correctly. The Summary's FORTNIGHTLY
   budget basis instead reads the income landing NOW: a non-taxable inflow is
-  gated fully in or out by whether `now` is within its window (full rate inside,
-  nothing outside), and the taxable side runs a SECOND tax estimate over only the taxable
-  inflows active at `now` — each at its full annual rate, inactive ones dropped —
+  gated fully in or out by whether today, the household's local day, is within its
+  window, first and last days included (full rate inside, nothing outside), and the taxable side runs a SECOND tax estimate over only the taxable
+  inflows active today — each at its full annual rate, inactive ones dropped —
   whose after-tax (and, on the gross basis, tax and salary sacrifice) is what the
   fortnightly slices divide by 26. So a salary that ended months ago or starts
   months from now feeds the fortnightly buffer nothing while still shaping the

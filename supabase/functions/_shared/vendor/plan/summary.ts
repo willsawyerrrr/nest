@@ -35,9 +35,9 @@ export interface SummaryInput {
   readonly nonTaxableInflows: readonly NonTaxableInflow[]
   readonly budgetLines: readonly BudgetLine[]
   /**
-   * The household's local day (ISO `YYYY-MM-DD`) the budget lines' lifespans are
-   * read on: a line not started or already retired then counts toward nothing.
-   * Absent ⇒ every line counts.
+   * The household's local day (ISO `YYYY-MM-DD`) the budget lines' lifespans and
+   * the inflows' effective windows are read on: a line or inflow outside its own
+   * then counts toward nothing. Absent ⇒ every one counts.
    */
   readonly today?: string
   /**
@@ -111,36 +111,36 @@ export interface EffectiveWindow {
 }
 
 /**
- * Whether `now` falls within an effective window — at or after its `startsOn` and
- * at or before its `endsOn`, either side open when unset. The bounds are parsed
- * as UTC midnight.
+ * Whether the local day `day` (ISO `YYYY-MM-DD`) falls within an effective
+ * window, its `startsOn` and `endsOn` both included, either side open when unset.
  */
-export function isActiveOn(window: EffectiveWindow, now: Date): boolean {
-  const nowMs = now.getTime()
-  return (
-    (window.startsOn == null || Date.parse(window.startsOn) <= nowMs) &&
-    (window.endsOn == null || nowMs <= Date.parse(window.endsOn))
-  )
+export function isActiveOn({ startsOn, endsOn }: EffectiveWindow, day: string): boolean {
+  return (startsOn == null || startsOn <= day) && (endsOn == null || day <= endsOn)
 }
 
 /**
- * Reconciles a household's plan into weekly, fortnightly, monthly and annual figures at `now`.
+ * Reconciles a household's plan into weekly, fortnightly, monthly and annual figures.
  * Each group total sums its lines' normalized amounts. A group's `portion` is its
  * fortnightly total over available fortnightly cash, guarded to 0 when no cash is
- * available. `now` is taken as a parameter for deterministic results.
+ * available.
  * One-off money passes straight through to `oneOffCents`, entering no total: it is
  * reported beside the plan rather than spent by it.
  *
  * A line drawn from a member's allowance adds nothing to its group: the
  * allowance's own amount joins Discretionary instead. With `input.today`, a line
- * outside its lifespan that day is left out entirely.
+ * outside its lifespan, or an inflow outside its effective window, that day is left
+ * out entirely.
  */
-export function summarise(input: SummaryInput, now: Date): BudgetSummary {
-  // A non-taxable inflow with an effective window counts in full while `now` is
+export function summarise(input: SummaryInput): BudgetSummary {
+  const { today } = input
+  // A non-taxable inflow with an effective window counts in full while `today` is
   // within it and not at all otherwise — the steady "what lands each fortnight
   // right now" reading, deliberately not the FY-share proration the tax estimate
   // applies to a taxable inflow.
-  const activeInflows = input.nonTaxableInflows.filter((inflow) => isActiveOn(inflow, now))
+  const activeInflows =
+    today === undefined
+      ? input.nonTaxableInflows
+      : input.nonTaxableInflows.filter((inflow) => isActiveOn(inflow, today))
   const available = activeInflows
     .map((inflow) => amountsOf(inflow.amountCents, inflow.frequency, inflow.interval))
     .reduce(addAmounts, amountsFromAnnual(input.afterTaxIncomeAnnualCents))
@@ -154,7 +154,6 @@ export function summarise(input: SummaryInput, now: Date): BudgetSummary {
     investments: ZERO_AMOUNTS,
   }
   const memberAllowances = input.memberAllowances ?? []
-  const { today } = input
   const budgetLines =
     today === undefined
       ? input.budgetLines

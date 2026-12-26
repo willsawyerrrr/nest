@@ -3304,6 +3304,68 @@
     }
   },
   {
+    "name": "goal queue: case 3",
+    "entry": "projectGoalQueue",
+    "input": {
+      "active": [
+        {
+          "goal": {
+            "targetAmountCents": 53901,
+            "currentBalanceCents": 13476,
+            "targetDate": "2027-01-12",
+            "instalmentsEndOn": "2027-01-12"
+          },
+          "fortnightlyContributionCents": 13475
+        },
+        {
+          "goal": {
+            "targetAmountCents": 90000,
+            "currentBalanceCents": 30000,
+            "instalmentsEndOn": null
+          },
+          "fortnightlyContributionCents": 0
+        }
+      ],
+      "queued": [
+        {
+          "goal": {
+            "targetAmountCents": 100000,
+            "currentBalanceCents": 0
+          }
+        }
+      ],
+      "now": "2026-12-01T00:00:00Z"
+    },
+    "expected": {
+      "active": [
+        {
+          "remainingCents": 40425,
+          "alreadyMet": false,
+          "fortnightsToTarget": 3,
+          "projectedCompletionDate": "2027-01-12",
+          "requiredFortnightlyContributionCents": 13475
+        },
+        {
+          "remainingCents": 60000,
+          "alreadyMet": false,
+          "fortnightsToTarget": null,
+          "projectedCompletionDate": null,
+          "requiredFortnightlyContributionCents": null
+        }
+      ],
+      "queued": [
+        {
+          "remainingCents": 100000,
+          "alreadyMet": false,
+          "fortnightsToTarget": 10,
+          "projectedCompletionDate": "2027-04-20",
+          "projectedStartDate": "2027-01-12",
+          "requiredFortnightlyContributionCents": null
+        }
+      ]
+    }
+  },
+  {
     "name": "breakdown roll-up: every frequency",
     "entry": "summariseBreakdowns",
     "input": {

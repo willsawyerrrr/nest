@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { GoalProjection, QueuedGoalProjection } from '@nest/plan'
-import { makeGoal } from '../test/fixtures'
+import { makeBudgetLine, makeGoal, makeInstalmentLine, makeMaybuy } from '../test/fixtures'
 import { render } from '../test/render'
-import { goalDisplay, partitionGoals, queuedGoalDisplay } from './goalProjection'
+import {
+  goalDisplay,
+  partitionGoals,
+  queuedGoalDisplay,
+  queuedProjectionsById,
+  toSavingsGoal,
+} from './goalProjection'
 
 describe('partitionGoals', () => {
   it('orders unpositioned queued goals by name', () => {
@@ -28,6 +34,52 @@ describe('partitionGoals', () => {
     )
 
     expect(queued.map((goal) => goal.id)).toEqual(['g2', 'g1'])
+  })
+})
+
+describe('a Maybuy', () => {
+  it('is active in every state, even with no instalments running', () => {
+    const goals = [
+      makeMaybuy(),
+      makeMaybuy({ id: 'paused', maybuy_status: 'paused', target_date: null }),
+      makeMaybuy({ id: 'saved', maybuy_status: 'saved', target_date: null }),
+    ]
+    expect(partitionGoals(goals, [])).toEqual({ active: goals, queued: [] })
+  })
+
+  it('projects from its last instalment only while they run', () => {
+    expect(toSavingsGoal(makeMaybuy(), undefined).instalmentsEndOn).toBe('2027-01-12')
+    expect(toSavingsGoal(makeMaybuy({ maybuy_status: 'paused' }), undefined)).not.toHaveProperty(
+      'instalmentsEndOn',
+    )
+  })
+
+  it('frees its contribution into the queue once the last instalment is taken', () => {
+    const queued = makeGoal({ id: 'next', target_amount_cents: 134_75 })
+    const projection = queuedProjectionsById(
+      [makeMaybuy({ current_balance_cents: 539_01 }), queued],
+      [makeInstalmentLine()],
+      [],
+      new Date('2026-12-01T00:00:00Z'),
+    ).get('next')!
+    expect(projection.projectedStartDate).toBe('2027-01-12')
+  })
+
+  it.each([
+    [{}, 'On track', '$134.75 a fortnight · last on 12 Jan 2027'],
+    [{ target_date: null }, 'On track', '$134.75 a fortnight'],
+    [{ current_balance_cents: 539_01 }, 'Reached', '$134.75 a fortnight · last on 12 Jan 2027'],
+    [{ maybuy_status: 'paused' }, 'Paused', '$134.75 a fortnight · paused in Up'],
+    [{ maybuy_status: 'saved' }, 'Reached', 'Saved. Buy it or keep the money in Up.'],
+  ] as const)('shows %j as %s', (overrides, label, eta) => {
+    const display = goalDisplay(makeMaybuy(overrides), undefined, 134_75)
+    expect(display.status.label).toBe(label)
+    expect(display.eta).toBe(eta)
+  })
+
+  it('leaves an ordinary goal funded by its lines alone', () => {
+    const goal = makeGoal({ id: 'g1' })
+    expect(partitionGoals([goal], [makeBudgetLine({ goal_id: 'g1' })]).active).toEqual([goal])
   })
 })
 

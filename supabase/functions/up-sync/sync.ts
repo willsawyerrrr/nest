@@ -44,6 +44,7 @@ import {
   mapCover,
   mapSaverGoal,
   mapTransaction,
+  readMaybuy,
   type SyncedAccount,
   type TransactionUpsert,
 } from './map.ts'
@@ -198,14 +199,19 @@ export interface GoalSync {
   householdId: string
   /** The member whose individual savers these are; null for the household's joint ones. */
   ownerMemberId: string | null
-  /** Every saver in scope with a target. */
+  /** Every saver in scope with a target, Maybuys included. */
   targets: GoalTarget[]
   /**
-   * The Up account ids of savers in scope whose target Up did not report, so
-   * their goals are left alone; null when some savers in scope went unread and
-   * no goal may be removed.
+   * The Up account ids of savers in scope Up reported in a form that cannot be
+   * read, so their goals are left alone; null when some savers in scope went
+   * unread and no goal may be removed.
    */
   unreadExternalIds: string[] | null
+  /**
+   * The Up account ids in scope with no saver reported: a Maybuy there is over,
+   * and any other saver's goal is left alone.
+   */
+  missingExternalIds: string[]
 }
 
 export interface SyncDeps {
@@ -352,26 +358,48 @@ export function buildAccountRows(
 }
 
 /**
- * The targets among `accounts`, and which of its savers' targets are unknown
- * because `savers` does not list them. A joint saver read through both partners'
- * tokens yields one target.
+ * The targets among `accounts`, and which of its savers' targets are unknown:
+ * `unread` ones are a Maybuy that cannot be read, `missing` ones an account
+ * `savers` does not list, which for a Maybuy means it is over. A joint saver read
+ * through both partners' tokens yields one target.
  */
 export function goalTargets(
   accounts: UpAccount[],
   savers: UpSaver[],
-): { targets: GoalTarget[]; unreadExternalIds: string[] } {
+): Pick<GoalSync, 'targets' | 'missingExternalIds'> & { unreadExternalIds: string[] } {
   const accountIds = new Set(
     accounts.filter((account) => account.attributes.accountType === 'SAVER').map(({ id }) => id),
   )
-  const read = new Set(savers.map((saver) => saver.relationships.account.data?.id))
+  const read = new Set<string>()
+  const unread = new Set<string>()
   const targets = new Map<string, GoalTarget>()
+  let unplaced = false
   for (const saver of savers) {
-    const target = mapSaverGoal(saver)
-    if (target && accountIds.has(target.external_id)) targets.set(target.external_id, target)
+    const accountId = saver.relationships?.account?.data?.id
+    if (!accountId) {
+      unplaced = true
+      continue
+    }
+    if (!accountIds.has(accountId)) continue
+    read.add(accountId)
+    if (saver.attributes.saverType !== 'MAYBUY') {
+      const target = mapSaverGoal(saver)
+      if (target) targets.set(accountId, target)
+      continue
+    }
+    const reading = readMaybuy(saver, accountId)
+    if (reading.kind === 'goal') targets.set(accountId, reading.target)
+    if (reading.kind === 'unreadable') {
+      unread.add(accountId)
+      log.warn(`Skipping Maybuy ${saver.id}: ${reading.reason}`)
+    }
   }
+  const missing = [...accountIds].filter((id) => !read.has(id))
+  // A saver naming no account could be any of them.
   return {
     targets: [...targets.values()],
-    unreadExternalIds: [...accountIds].filter((id) => !read.has(id)),
+    unreadExternalIds: unplaced ? [...unread, ...missing] : [...unread],
+    missingExternalIds: unplaced ? [] : missing,
   }
 }
 
@@ -745,13 +773,15 @@ export async function runSync(
 
   for (const [householdId, household] of households) {
     if (household.saversRead === 0) continue
-    const { targets, unreadExternalIds } = goalTargets(household.jointAccounts, household.savers)
+    const goals = goalTargets(household.jointAccounts, household.savers)
     try {
       await deps.syncGoals({
         householdId,
         ownerMemberId: null,
-        targets,
-        unreadExternalIds: household.saversRead === household.connected ? unreadExternalIds : null,
+        ...goals,
+        unreadExternalIds: household.saversRead === household.connected
+          ? goals.unreadExternalIds
+          : null,
       })
     } catch (error) {
       log.error(`Joint savers sync failed for household ${householdId}:`, error)

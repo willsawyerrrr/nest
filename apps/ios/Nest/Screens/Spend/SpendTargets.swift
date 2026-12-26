@@ -22,14 +22,16 @@ struct SpendTargets: Equatable, Sendable {
     }
 
     /// The targets a transaction posted on local day `day` may be sent to: each
-    /// group's items live that day, the member's own allowance (none in a
+    /// group's items live that day (bar those managed in Up), the member's own allowance (none in a
     /// household with one member), and Not budgeted.
     func choices(on day: String) -> [SpendChoiceSection] {
         let byName: (BudgetLine, BudgetLine) -> Bool = {
             $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
         let groups = BudgetGroup.allCases.compactMap { group -> SpendChoiceSection? in
-            let live = lines.filter { $0.lineGroup == group && $0.isActive(on: day) }.sorted(by: byName)
+            let live = lines.filter {
+                $0.lineGroup == group && !$0.isManagedInUp && $0.isActive(on: day)
+            }.sorted(by: byName)
             return live.isEmpty
                 ? nil
                 : SpendChoiceSection(

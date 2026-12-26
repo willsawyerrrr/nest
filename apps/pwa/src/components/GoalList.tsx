@@ -19,7 +19,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { ActionIcon, Badge, Button, Group, Progress, Stack, Text, Title } from '@mantine/core'
 import { IconAdjustmentsHorizontal, IconGripVertical, IconPlus } from '@tabler/icons-react'
 import type { BudgetLine, BudgetLineInput } from '../hooks/useBudgetLines'
-import { isManagedInUp, type Goal, type GoalInput } from '../hooks/useGoals'
+import type { Goal, GoalInput } from '../hooks/useGoals'
 import { useIsWide } from '../hooks/useIsWide'
 import { useNow } from '../hooks/useNow'
 import type { Saver } from '../hooks/useSavers'
@@ -35,6 +35,7 @@ import {
   queuedProjectionsById,
   type GoalDisplay,
 } from '../lib/goalProjection'
+import { isManagedInUp, isMaybuy } from '../lib/managedInUp'
 import { formatCents, formatPerFortnight } from '../lib/money'
 import { AppCard } from './AppCard'
 import { BudgetLineForm } from './BudgetLineForm'
@@ -78,8 +79,8 @@ interface GoalItemProps {
   baselineContributionCents: number
   /** A drag handle rendered beside the row's controls, for a reorderable queued goal. */
   dragHandle?: ReactNode
-  /** Opens the form adding a budget item that funds the goal. */
-  onAddLine: () => void
+  /** Opens the form adding a budget item that funds the goal; omitted for a Maybuy, which funds itself. */
+  onAddLine?: (() => void) | undefined
   onEdit: () => void
   onDelete: () => void
 }
@@ -168,9 +169,11 @@ function GoalRow({
       )}
       <Group gap="xxs" wrap="nowrap" style={{ flexShrink: 0 }}>
         {dragHandle}
-        <ActionIcon variant="subtle" aria-label="Add budget item" onClick={onAddLine}>
-          <IconPlus size={16} />
-        </ActionIcon>
+        {onAddLine && (
+          <ActionIcon variant="subtle" aria-label="Add budget item" onClick={onAddLine}>
+            <IconPlus size={16} />
+          </ActionIcon>
+        )}
         <GoalActions goal={goal} onEdit={onEdit} onDelete={onDelete} />
       </Group>
     </ListRow>
@@ -242,15 +245,17 @@ function GoalCard({
             Linked contribution {formatPerFortnight(contributionCents)}
           </Text>
         )}
-        <Button
-          variant="subtle"
-          size="compact-xs"
-          leftSection={<IconPlus size={14} />}
-          onClick={onAddLine}
-          style={{ alignSelf: 'flex-start' }}
-        >
-          Add budget item
-        </Button>
+        {onAddLine && (
+          <Button
+            variant="subtle"
+            size="compact-xs"
+            leftSection={<IconPlus size={14} />}
+            onClick={onAddLine}
+            style={{ alignSelf: 'flex-start' }}
+          >
+            Add budget item
+          </Button>
+        )}
       </Stack>
     </AppCard>
   )
@@ -455,7 +460,7 @@ export function GoalList({
                 )}
                 contributionCents={contributionCents}
                 baselineContributionCents={baseline.contributionCents}
-                onAddLine={() => setFundingId(goal.id)}
+                onAddLine={isMaybuy(goal) ? undefined : () => setFundingId(goal.id)}
                 onEdit={() => {
                   setFundingId(null)
                   onEdit()

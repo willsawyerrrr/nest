@@ -135,6 +135,25 @@ describe('projectNetWorth', () => {
     expect(points.map((p) => p.otherCents)).toEqual([8_000_00, 10_000_00, 10_000_00])
   })
 
+  it('never funds a stopped Maybuy from the pool other goals free', () => {
+    const met = {
+      targetAmountCents: 5_000_00,
+      currentBalanceCents: 5_000_00,
+      fortnightlyContributionCents: 100_00,
+    }
+    const stopped = {
+      targetAmountCents: 1_000_00,
+      currentBalanceCents: 0,
+      fortnightlyContributionCents: 0,
+    }
+    const cashIn = (savingsGoals: NetWorthProjectionInput['savingsGoals']) =>
+      projectNetWorth(input({ horizonYears: 1, otherCents: 0, savingsGoals })).map(
+        (point) => point.otherCents,
+      )
+    expect(cashIn([met, stopped])).toEqual([0, 1_000_00])
+    expect(cashIn([met, { ...stopped, fundedByInstalments: true }])).toEqual([0, 0])
+  })
+
   it('adds nothing for a goal already at its target', () => {
     const points = projectNetWorth(
       input({

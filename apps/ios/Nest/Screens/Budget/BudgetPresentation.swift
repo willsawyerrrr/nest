@@ -64,6 +64,8 @@ struct BudgetLineRow: Equatable, Identifiable, Sendable {
     var startsOn: String?
     /// Whether spending has counted toward the line, so it stops rather than deletes.
     var hasCountedSpend = false
+    /// Whether Up keeps the line, so nothing here changes it.
+    var isManagedInUp = false
     /// The day the line started, when that falls inside an earlier span being viewed.
     var startedOn: String?
     /// The day the line stopped, when that falls inside an earlier span being viewed.
@@ -78,9 +80,13 @@ struct BudgetLineRow: Equatable, Identifiable, Sendable {
     /// The price as charged, for a line in another currency: `US$27.50`.
     var foreignPrice: String?
 
-    /// The cadence, route, any foreign price and any start, stop or end day, as the row's subtitle reads them.
+    /// The cadence, route, any foreign price, any start, stop or end day and who keeps the line,
+    /// as the row's subtitle reads them.
     var subtitle: String {
-        [cadence, route, foreignPrice, lifespanNote, endsOn.map(BudgetLifespanCopy.ends)]
+        [
+            cadence, route, foreignPrice, lifespanNote, endsOn.map(BudgetLifespanCopy.ends),
+            isManagedInUp ? GoalsPresentation.managedLabel : nil,
+        ]
             .compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -205,7 +211,7 @@ struct BudgetPresentation: Sendable {
             source: line.isGiftLine
                 ? .gifts : line.breakdownId.map { BudgetLineRow.DerivedSource.breakdown(id: $0) },
             startsOn: viewing == nil && line.isUpcoming(on: today) ? line.startsOn : nil,
-            hasCountedSpend: rows.hasCountedSpend(line.id),
+            hasCountedSpend: rows.hasCountedSpend(line.id), isManagedInUp: line.isManagedInUp,
             startedOn: viewing.flatMap { period in
                 line.startsOn.flatMap { $0 > period.periodStart ? $0 : nil }
             },
@@ -222,11 +228,11 @@ struct BudgetPresentation: Sendable {
     func isDefault(_ id: String, from day: String) -> Bool { rows.isDefault(id, from: day) }
 
     /// The lines that may take over from `id` as the default on `day`: open
-    /// and started that day, not drawn from an allowance, and not `id` itself.
+    /// and started that day, not drawn from an allowance, managed in Up or `id` itself.
     func defaultCandidates(replacing id: String, on day: String) -> [(id: String, name: String)] {
         rows.budgetLines
             .filter {
-                $0.id != id && $0.allowanceMemberId == nil && $0.isOpen(on: day)
+                $0.id != id && $0.allowanceMemberId == nil && !$0.isManagedInUp && $0.isOpen(on: day)
                     && ($0.startsOn.map { $0 <= day } ?? true)
             }
             .sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
@@ -268,7 +274,7 @@ struct BudgetPresentation: Sendable {
     }
 
     /// The goals a Savings/Investments line may link, as the form offers them.
-    var goalOptions: [(id: String, name: String)] { rows.savingsGoals.map { ($0.id, $0.name) } }
+    var goalOptions: [(id: String, name: String)] { rows.fundableGoals }
 
     /// The rates for the currencies a line may be priced in.
     var exchangeRates: [ExchangeRate] { rows.exchangeRates }
@@ -283,7 +289,8 @@ struct BudgetPresentation: Sendable {
     }
 
     /// Where `line` sends its money. A line drawn from an allowance names it; a
-    /// savings or investments line names its goal; any other names its account.
+    /// savings or investments line names its goal, as does a Temporary line with a goal and no
+    /// account, unless the goal only repeats its name; any other names its account.
     func route(of line: BudgetLine) -> String? {
         if let member = line.allowanceMemberId, let name = allowanceNames[member] {
             return name
@@ -291,7 +298,22 @@ struct BudgetPresentation: Sendable {
         if line.lineGroup == .savings || line.lineGroup == .investments {
             return rows.savingsGoals.first { $0.id == line.goalId }.map { accountLabel($0.name) }
         }
+        if line.lineGroup == .temporary, line.destinationAccountId == nil, let goalID = line.goalId {
+            return rows.savingsGoals.first { $0.id == goalID && $0.name != line.name }
+                .map { accountLabel($0.name) }
+        }
         return rows.accounts.first { $0.id == line.destinationAccountId }?.name.map(accountLabel)
+    }
+
+    /// The part of `group`'s subtotal Up moves itself, which no spend counts toward.
+    func managedCents(in group: BudgetGroup) -> Int64 {
+        rows.budgetLines.enumerated().reduce(0) { total, entry in
+            let (index, line) = entry
+            guard line.lineGroup == group, line.isManagedInUp else { return total }
+            let cents = content.overview.lines[index].cents(in: period)
+            if let viewing { return total + line.prorated(cents, over: viewing) }
+            return total + (line.isActive(on: today) ? cents : 0)
+        }
     }
 
     /// The six groups. For today's plan: the engine's subtotals over every

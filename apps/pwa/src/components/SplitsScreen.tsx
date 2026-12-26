@@ -28,6 +28,7 @@ import { useIsWide } from '../hooks/useIsWide'
 import type { ConfirmedSplit } from '../hooks/usePaySplits'
 import { useSortPreference } from '../hooks/useSortPreference'
 import { accountLabel } from '../lib/accountName'
+import { isManagedInUp } from '../lib/managedInUp'
 import { formatCents, formatPer } from '../lib/money'
 import { sortBy, type SortPreference } from '../lib/sort'
 import { PERIOD_COPY } from '../lib/viewPeriod'
@@ -433,17 +434,20 @@ export function SplitsScreen({
   onClear,
 }: SplitsScreenProps) {
   const { amountsByAccount, linesByAccount, unassigned } = assignmentsByAccount(
-    lines.map((line) => ({
-      id: line.id,
-      name: line.name,
-      group: line.line_group,
-      amountCents: line.amount_cents,
-      frequency: line.frequency,
-      ...(line.interval_count != null && { interval: line.interval_count }),
-      goalId: line.goal_id,
-      destinationAccountId: line.destination_account_id,
-      allowanceMemberId: line.allowance_member_id,
-    })),
+    // Up moves a Maybuy's instalments itself, so no pay split covers them.
+    lines
+      .filter((line) => !isManagedInUp(line))
+      .map((line) => ({
+        id: line.id,
+        name: line.name,
+        group: line.line_group,
+        amountCents: line.amount_cents,
+        frequency: line.frequency,
+        ...(line.interval_count != null && { interval: line.interval_count }),
+        goalId: line.goal_id,
+        destinationAccountId: line.destination_account_id,
+        allowanceMemberId: line.allowance_member_id,
+      })),
     goals.map((goal) => ({ id: goal.id, linkedAccountId: goal.linked_account_id })),
     allowances,
   )

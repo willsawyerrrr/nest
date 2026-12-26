@@ -250,6 +250,22 @@ describe('listSavingsGoals', () => {
     budget_line: [line({ goal_id: 'g1' })],
   }
 
+  it('gives a Maybuy its plan, active even with no instalments running', async () => {
+    const maybuy = {
+      ...tables.savings_goal[1],
+      id: 'g6',
+      managed_by: 'up',
+      maybuy_status: 'paused',
+      instalment_cents: 50_00,
+      instalment_frequency: 'weekly',
+    }
+    const { ctx } = fakeContext({ tables: { ...tables, savings_goal: [maybuy] } })
+    expect((await listSavingsGoals(ctx)).goals[0]).toMatchObject({
+      status: 'active',
+      maybuy: { status: 'paused', instalment_cents: 50_00, instalment_frequency: 'weekly' },
+    })
+  })
+
   it('says which goals Up manages', async () => {
     const { ctx } = fakeContext({ tables })
     const { goals } = await listSavingsGoals(ctx)

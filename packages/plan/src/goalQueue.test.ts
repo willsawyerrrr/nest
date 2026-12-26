@@ -33,6 +33,24 @@ describe('projectGoalQueue', () => {
     expect(queued[0]!.remainingCents).toBe(5_000_00)
   })
 
+  it('frees instalments only after the last one', () => {
+    const queueBehind = (currentBalanceCents: number, instalmentsEndOn: string | null) =>
+      projectGoalQueue(
+        [
+          {
+            goal: { targetAmountCents: 1_000_00, currentBalanceCents, instalmentsEndOn },
+            fortnightlyContributionCents: 100_00,
+          },
+        ],
+        [{ goal: { targetAmountCents: 500_00, currentBalanceCents: 0 } }],
+        NOW,
+      ).queued[0]!.projectedStartDate
+
+    expect(queueBehind(800_00, afterFortnights(5))).toBe(afterFortnights(5))
+    // The balance is there already, but the instalments are still being taken.
+    expect(queueBehind(1_000_00, afterFortnights(5))).toBe(afterFortnights(5))
+  })
+
   it('steps the freed pool up as each active goal completes', () => {
     const activeGoals = [
       {

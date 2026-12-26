@@ -66,6 +66,8 @@ drift, offering a Confirm to record the new amount and clear the alert.
   The lines drawn from it carry no destination and contribute nothing themselves,
   so the allowance's line covers them and nothing is added on top; the account's
   breakdown lists the allowance, not its items.
+- **Maybuy instalments stay out.** Up moves them itself, so the budget line it keeps
+  for them (`budget_line.managed_by`) is neither routed nor counted as unassigned.
 - **Fixed-dollar splits.** Up splits are treated as fixed dollar amounts (not
   percentages), so recommendations are the summed amount per account for one
   pay.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { makeBudgetLine } from '../test/fixtures'
+import { makeBudgetLine, makeInstalmentLine } from '../test/fixtures'
 import {
   activeBudgetLines,
   defaultCandidates,
@@ -93,6 +93,7 @@ describe('budget line lifespans', () => {
         line_group: 'temporary',
         retired_on: '2026-06-02',
       }),
+      makeInstalmentLine(),
       makeBudgetLine({ id: 'ended', name: 'Ended', line_group: 'temporary', retired_on: TODAY }),
     ]
     expect(defaultCandidates(lines, 'x', TODAY)).toEqual([

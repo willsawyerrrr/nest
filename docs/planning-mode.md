@@ -29,7 +29,8 @@ Everything else keeps writing real data while planning mode is on:
   (not a sandboxed table), and it cannot reflow without the database's
   `reconcile_derived_lines` trigger. `BudgetSection` withholds the derived-line
   edit handler while planning mode is active, so only manual lines carry an edit
-  control.
+  control. A Maybuy's budget line (`managed_by`) is read-only in and out of
+  planning mode.
 - **Stopping and changing items from a date** — `retire_budget_line` and
   `change_budget_line_from` are dated, real changes to an item's lifespan, so
   both apps withhold Stop budgeting and Change from a date while planning mode
@@ -187,8 +188,9 @@ state where only some of a save landed. The function runs as the caller
 gates a direct write to `inflows`, `budget_line`, or `savings_goal` gates every
 statement inside it — nothing is elevated. So does the guard on a goal Up manages:
 a plan that changes one's name, target, date, balance or saver, held from before Up
-took the goal over, is refused whole (`savings_goal_managed`), and both apps say to
-reset that change.
+took the goal over, is refused whole (`savings_goal_managed`), as is one that changes
+a Maybuy's budget line (`budget_line_managed`) or funds a Maybuy
+(`savings_goal_funded_by_up`), and both apps say to reset that change.
 
 A sandbox-created row's client-generated id becomes the row's real id (an
 ordinary `insert`, not an upsert — a create can only ever land once, since the

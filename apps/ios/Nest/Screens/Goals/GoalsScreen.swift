@@ -349,12 +349,14 @@ struct GoalCard: View {
                     Text("Linked contribution \(MoneyFormat.perFortnight(goal.contributionCents))")
                         .font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
                 }
-                Button(action: onAddLine) {
-                    Label(GoalsPresentation.addLineLabel, systemImage: "plus")
-                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(NestColor.brand)
-                        .frame(minHeight: 28).contentShape(Rectangle())
+                if !goal.isMaybuy {
+                    Button(action: onAddLine) {
+                        Label(GoalsPresentation.addLineLabel, systemImage: "plus")
+                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(NestColor.brand)
+                            .frame(minHeight: 28).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
         }
         .accessibilityElement(children: .contain)
@@ -399,8 +401,10 @@ struct GoalListRow: View {
                 .frame(width: 112, alignment: .trailing)
                 HStack(spacing: 4) {
                     if let handle { handle }
-                    GoalActionIcon(
-                        systemImage: "plus", label: GoalsPresentation.addLineLabel, action: onAddLine)
+                    if !goal.isMaybuy {
+                        GoalActionIcon(
+                            systemImage: "plus", label: GoalsPresentation.addLineLabel, action: onAddLine)
+                    }
                     GoalEditDeleteActions(
                         isManagedInUp: goal.isManagedInUp, onEdit: onEdit, onDelete: onDelete)
                 }

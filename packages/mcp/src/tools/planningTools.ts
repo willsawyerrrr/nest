@@ -221,7 +221,7 @@ export function registerPlanningTools(server: McpServer, ctx: NestContext, respo
     'list_temporary_items',
     {
       description:
-        "List the household's temporary budget lines by the day they end. target_date is the last day each is in the plan, and contribution_cents its cost per fortnight, also given per week and month. list_budget_lines gives each one's own cadence, start, funding account, and spending.",
+        "List the household's temporary budget lines by the day they end. target_date is the last day each is in the plan, and contribution_cents its cost per fortnight, also given per week and month. list_budget_lines gives each one's own cadence, start, funding account, and spending. One managed_in_up is an Up Maybuy's instalments, read-only here.",
       annotations: { readOnlyHint: true },
     },
     () => respond(() => listTemporaryItems(ctx)),

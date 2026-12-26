@@ -309,6 +309,7 @@ export type Database = {
           interval_count: number | null
           is_gift_line: boolean
           line_group: Database['public']['Enums']['budget_group']
+          managed_by: Database['public']['Enums']['ledger_source'] | null
           management_url: string | null
           name: string
           retired_on: string | null
@@ -332,6 +333,7 @@ export type Database = {
           interval_count?: number | null
           is_gift_line?: boolean
           line_group: Database['public']['Enums']['budget_group']
+          managed_by?: Database['public']['Enums']['ledger_source'] | null
           management_url?: string | null
           name: string
           retired_on?: string | null
@@ -354,6 +356,7 @@ export type Database = {
           interval_count?: number | null
           is_gift_line?: boolean
           line_group?: Database['public']['Enums']['budget_group']
+          managed_by?: Database['public']['Enums']['ledger_source'] | null
           management_url?: string | null
           name?: string
           retired_on?: string | null
@@ -2013,8 +2016,11 @@ export type Database = {
           current_balance_cents: number
           household_id: string
           id: string
+          instalment_cents: number | null
+          instalment_frequency: Database['public']['Enums']['maybuy_instalment_frequency'] | null
           linked_account_id: string | null
           managed_by: Database['public']['Enums']['ledger_source'] | null
+          maybuy_status: Database['public']['Enums']['maybuy_status'] | null
           name: string
           owner_member_id: string | null
           planned_contribution_cents: number | null
@@ -2030,8 +2036,11 @@ export type Database = {
           current_balance_cents?: number
           household_id: string
           id?: string
+          instalment_cents?: number | null
+          instalment_frequency?: Database['public']['Enums']['maybuy_instalment_frequency'] | null
           linked_account_id?: string | null
           managed_by?: Database['public']['Enums']['ledger_source'] | null
+          maybuy_status?: Database['public']['Enums']['maybuy_status'] | null
           name: string
           owner_member_id?: string | null
           planned_contribution_cents?: number | null
@@ -2046,8 +2055,11 @@ export type Database = {
           current_balance_cents?: number
           household_id?: string
           id?: string
+          instalment_cents?: number | null
+          instalment_frequency?: Database['public']['Enums']['maybuy_instalment_frequency'] | null
           linked_account_id?: string | null
           managed_by?: Database['public']['Enums']['ledger_source'] | null
+          maybuy_status?: Database['public']['Enums']['maybuy_status'] | null
           name?: string
           owner_member_id?: string | null
           planned_contribution_cents?: number | null
@@ -3423,6 +3435,7 @@ export type Database = {
         Args: { p_external_ids: string[]; p_household_id: string }
         Returns: undefined
       }
+      end_managed_budget_line: { Args: { p_budget_line_id: string }; Returns: undefined }
       fail_up_token: { Args: { p_member_id: string }; Returns: undefined }
       flag_transaction_category: {
         Args: { p_transaction_id: string }
@@ -3521,6 +3534,17 @@ export type Database = {
         Returns: boolean
       }
       join_household: { Args: { p_code: string; p_member_name: string }; Returns: string }
+      last_instalment_on: {
+        Args: {
+          p_created_at: string
+          p_frequency: Database['public']['Enums']['maybuy_instalment_frequency']
+          p_next_at: string
+          p_remaining: number
+          p_timezone: string
+          p_today: string
+        }
+        Returns: string
+      }
       leave_household: { Args: Record<PropertyKey, never>; Returns: Json }
       payee_spend: {
         Args: { p_end?: string; p_start: string }
@@ -3616,6 +3640,7 @@ export type Database = {
       }
       register_apns_device: { Args: { p_environment: string; p_token: string }; Returns: undefined }
       reorder_spend_rules: { Args: { p_rule_ids: string[] }; Returns: undefined }
+      request_reads_maybuy_goals: { Args: Record<PropertyKey, never>; Returns: boolean }
       request_reads_temporary_lines: { Args: Record<PropertyKey, never>; Returns: boolean }
       resend_api_key: { Args: Record<PropertyKey, never>; Returns: string }
       resolve_up_covers: { Args: { p_account_id: string }; Returns: undefined }
@@ -3637,6 +3662,7 @@ export type Database = {
           interval_count: number | null
           is_gift_line: boolean
           line_group: Database['public']['Enums']['budget_group']
+          managed_by: Database['public']['Enums']['ledger_source'] | null
           management_url: string | null
           name: string
           retired_on: string | null
@@ -3781,6 +3807,7 @@ export type Database = {
       sync_up_goals: {
         Args: {
           p_household_id: string
+          p_missing_external_ids?: string[]
           p_owner_member_id: string
           p_targets: Json
           p_unread_external_ids: string[]
@@ -3881,6 +3908,8 @@ export type Database = {
         | 'every_n_months'
       inflow_type: 'salary' | 'wage' | 'other' | 'reimbursement' | 'hobby' | 'gift'
       ledger_source: 'up' | 'manual' | 'redbark'
+      maybuy_instalment_frequency: 'daily' | 'weekly' | 'fortnightly' | 'monthly'
+      maybuy_status: 'active' | 'paused' | 'saved'
       notification_trigger:
         | 'buffer_negative'
         | 'goal_eta_slipped'
@@ -4045,6 +4074,8 @@ export const Constants = {
       ],
       inflow_type: ['salary', 'wage', 'other', 'reimbursement', 'hobby', 'gift'],
       ledger_source: ['up', 'manual', 'redbark'],
+      maybuy_instalment_frequency: ['daily', 'weekly', 'fortnightly', 'monthly'],
+      maybuy_status: ['active', 'paused', 'saved'],
       notification_trigger: [
         'buffer_negative',
         'goal_eta_slipped',

@@ -191,6 +191,25 @@ const goalQueueCases: GoalQueueInput[] = [
     queued: [{ goal: { targetAmountCents: 1_000_00, currentBalanceCents: 0 } }],
     now: NOW,
   },
+  {
+    active: [
+      {
+        goal: {
+          targetAmountCents: 539_01,
+          currentBalanceCents: 134_76,
+          targetDate: '2027-01-12',
+          instalmentsEndOn: '2027-01-12',
+        },
+        fortnightlyContributionCents: 134_75,
+      },
+      {
+        goal: { targetAmountCents: 900_00, currentBalanceCents: 300_00, instalmentsEndOn: null },
+        fortnightlyContributionCents: 0,
+      },
+    ],
+    queued: [{ goal: { targetAmountCents: 1_000_00, currentBalanceCents: 0 } }],
+    now: NOW,
+  },
 ]
 
 const summaryInput = (parityCase: SummaryParityCase) => ({

@@ -6,6 +6,7 @@
 import {
   FORTNIGHT_MS,
   fortnightGrowthFactor,
+  instalmentFortnights,
   isoDate,
   MAX_FORTNIGHTS,
   requiredContributionCents,
@@ -54,7 +55,8 @@ function fortnightsToTargetWithGrowth(
 
 /**
  * Projects a goal at `now`. Remaining is `max(0, target − current)`; a met goal
- * completes at `now` in zero fortnights. Otherwise the fortnights to the target
+ * completes at `now` in zero fortnights, and one saved in instalments completes
+ * on the day of the last. Otherwise the fortnights to the target
  * and the completion date come from the fortnightly contribution — and, when the
  * goal models an interest rate, from fortnightly compounding on the running
  * balance. Without a rate a positive contribution gives `ceil(remaining /
@@ -76,12 +78,16 @@ export function projectGoal(
   const remainingCents = Math.max(0, goal.targetAmountCents - currentBalanceCents)
   const alreadyMet = remainingCents === 0
   const f = fortnightGrowthFactor(goal.annualInterestBps)
+  const instalmentsLeft = instalmentFortnights(goal, now)
 
   let fortnightsToTarget: number | null
   let projectedCompletionDate: string | null
   if (alreadyMet) {
     fortnightsToTarget = 0
     projectedCompletionDate = isoDate(now)
+  } else if (instalmentsLeft !== null) {
+    fortnightsToTarget = instalmentsLeft
+    projectedCompletionDate = goal.instalmentsEndOn!
   } else if (f > 1) {
     fortnightsToTarget = fortnightsToTargetWithGrowth(
       currentBalanceCents,

@@ -3,7 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { budgetSpendPeriods, calendarMonth, periodKey } from '../lib/spend'
 import { viewPeriod } from '../lib/viewPeriod'
-import { makeActualSpend, makeBudgetLine, makeMemberAllowance } from '../test/fixtures'
+import {
+  makeActualSpend,
+  makeBudgetLine,
+  makeInstalmentLine,
+  makeMemberAllowance,
+} from '../test/fixtures'
 import { act, render, screen } from '../test/render'
 import { SpendingScreen } from './SpendingScreen'
 
@@ -81,6 +86,25 @@ describe('SpendingScreen', () => {
       target: { kind: 'not_budgeted' },
       title: 'Not budgeted rules',
     })
+  })
+
+  it('lists a Maybuy’s instalments in the plan, with no spending or rules', () => {
+    const lines = [
+      makeInstalmentLine(),
+      makeBudgetLine({
+        id: 'l2',
+        line_group: 'temporary',
+        name: 'Course',
+        amount_cents: 100_00,
+        retired_on: '2027-04-01',
+      }),
+    ]
+    renderScreen({ lines, allLines: lines, onOpenRules: vi.fn() })
+    expect(screen.getByText('Maybuy instalments')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Rules for Maybuy instalments' })).toBeNull()
+    expect(screen.getByLabelText('Temporary fortnightly subtotal')).toHaveTextContent('$234.75')
+    expect(screen.getByText('This fortnight · $0.00 of $100.00')).toBeInTheDocument()
+    expect(screen.queryByText(/of \$134\.75/)).toBeNull()
   })
 
   it('offers no rules without a way to open them, as in planning mode', () => {

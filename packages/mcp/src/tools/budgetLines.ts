@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { retiredOnAfter, type Frequency } from '@nest/plan'
 import { householdToday, resolveMember, selectAll, type NestContext } from '../context.ts'
-import { fixedError, ToolError, writeError } from '../errors.ts'
+import { fixedError, LINE_MANAGED_IN_UP, ToolError, writeError } from '../errors.ts'
 import { requireAccount, requireAllowances } from './shared.ts'
 import { centsSchema, isoDateSchema } from './write.ts'
 
@@ -323,6 +323,7 @@ interface ExistingLine {
   management_url: string | null
   breakdown_id: string | null
   is_gift_line: boolean
+  managed_by?: string | null
   goal_id: string | null
   destination_account_id: string | null
   allowance_member_id: string | null
@@ -330,7 +331,7 @@ interface ExistingLine {
   retired_on: string | null
 }
 
-/** The manual line `id`, or the failure for a missing or derived one (`verb` names what was refused). */
+/** The manual line `id`, or the failure for a missing, derived, or Up-managed one (`verb` names what was refused). */
 async function manualLine(ctx: NestContext, id: string, verb: string): Promise<ExistingLine> {
   const { data, error } = await ctx.supabase
     .from('budget_line')
@@ -349,6 +350,9 @@ async function manualLine(ctx: NestContext, id: string, verb: string): Promise<E
       'derived_line',
       `This line is derived from a breakdown or gifts; ${verb} it there.`,
     )
+  }
+  if (line.managed_by === 'up') {
+    throw LINE_MANAGED_IN_UP
   }
   return line
 }

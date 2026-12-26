@@ -3,6 +3,7 @@ import type { BudgetLine } from '../hooks/useBudgetLines'
 import type { Enums } from './database.types'
 import { formatIsoDate } from './dates'
 import type { Frequency } from './domain'
+import { isManagedInUp } from './managedInUp'
 import { formatCents } from './money'
 import { PERIOD_COPY, rangeNoun, type SpendingRange } from './viewPeriod'
 
@@ -512,11 +513,12 @@ function itemSpendOf(
 
 /**
  * A budget line's spend over its window and the year to date; null for a line
- * not yet started or until its window's spend has loaded. Viewing an earlier
+ * not yet started, one managed in Up (its transfers are never spend), or until its
+ * window's spend has loaded. Viewing an earlier
  * span, the plan is the share of the window the line was in it.
  */
 export function lineSpend(context: BudgetSpendContext, line: BudgetLine): ItemSpend | null {
-  if (line.starts_on > context.today) return null
+  if (line.starts_on > context.today || isManagedInUp(line)) return null
   return itemSpendOf(context, line, line, (spend) =>
     spendOf(spend, { kind: 'budget_line', id: line.id }),
   )

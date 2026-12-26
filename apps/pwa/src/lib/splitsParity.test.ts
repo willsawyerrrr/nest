@@ -8,6 +8,7 @@ import {
 import { accountLabel } from './accountName'
 import { toAssignableAllowances } from './allowances'
 import type { Tables } from './database.types'
+import { isManagedInUp } from './managedInUp'
 import { superAccountIds } from './super'
 
 /**
@@ -66,6 +67,7 @@ const line = (overrides: Partial<Tables<'budget_line'>>): Tables<'budget_line'> 
   gift_recipient_member_id: null,
   goal_id: null,
   is_gift_line: false,
+  managed_by: null,
   management_url: null,
   foreign_currency: null,
   foreign_amount_cents: null,
@@ -81,6 +83,9 @@ const goal = (id: string, name: string, linked: string | null): Tables<'savings_
   annual_interest_bps: null,
   linked_account_id: linked,
   managed_by: null,
+  maybuy_status: null,
+  instalment_cents: null,
+  instalment_frequency: null,
   owner_member_id: null,
   planned_contribution_cents: null,
   queue_position: null,
@@ -140,6 +145,14 @@ const rows = {
       name: 'Car',
       amount_cents: 80_00,
       destination_account_id: 'a5',
+    }),
+    line({
+      id: 'b8',
+      name: 'Maybuy instalments',
+      line_group: 'temporary',
+      amount_cents: 134_75,
+      retired_on: '2027-01-13',
+      managed_by: 'up',
     }),
   ],
   savingsGoals: [goal('g1', 'Japan', 'a3'), goal('g2', 'Shares', 'a3')],
@@ -238,17 +251,19 @@ function figures(payAccountId: string | null) {
   const superIds = superAccountIds(rows.superProfiles)
   const accounts = rows.accounts.filter((entry) => !superIds.has(entry.id!))
   const { byAccount, amountsByAccount, linesByAccount, unassigned } = assignmentsByAccount(
-    rows.budgetLines.map((entry) => ({
-      id: entry.id,
-      name: entry.name,
-      group: entry.line_group,
-      amountCents: entry.amount_cents,
-      frequency: entry.frequency,
-      ...(entry.interval_count != null && { interval: entry.interval_count }),
-      goalId: entry.goal_id,
-      destinationAccountId: entry.destination_account_id,
-      allowanceMemberId: entry.allowance_member_id,
-    })),
+    rows.budgetLines
+      .filter((entry) => !isManagedInUp(entry))
+      .map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+        group: entry.line_group,
+        amountCents: entry.amount_cents,
+        frequency: entry.frequency,
+        ...(entry.interval_count != null && { interval: entry.interval_count }),
+        goalId: entry.goal_id,
+        destinationAccountId: entry.destination_account_id,
+        allowanceMemberId: entry.allowance_member_id,
+      })),
     rows.savingsGoals.map((entry) => ({ id: entry.id, linkedAccountId: entry.linked_account_id })),
     toAssignableAllowances(rows.memberAllowances, rows.members),
   )

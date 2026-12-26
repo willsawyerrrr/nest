@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   makeBudgetLine,
+  makeInstalmentLine,
   makeReviewTransaction,
   makeSpendRule,
   makeSpendTargets,
@@ -82,6 +83,7 @@ describe('spendChoices', () => {
       ...targets.lines,
       makeBudgetLine({ id: 'l3', name: 'Gym', line_group: 'wants' }),
       makeBudgetLine({ id: 'l4', name: 'Bills', line_group: 'needs' }),
+      makeInstalmentLine(),
     ]
     expect(spendChoices({ ...targets, lines }, '2026-10-20')).toEqual([
       {

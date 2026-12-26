@@ -35,11 +35,6 @@ export interface UseGoalsResult {
 /** The settings a member keeps on a goal Up manages. */
 export type GoalSettings = Pick<GoalInput, 'annual_interest_bps' | 'planned_contribution_cents'>
 
-/** Whether Up owns the goal's details, leaving Nest only its planning settings. */
-export function isManagedInUp(goal: Pick<Goal, 'managed_by'>): boolean {
-  return goal.managed_by === 'up'
-}
-
 /** Loads and mutates the household's savings goals. RLS scopes reads to the household. */
 export function useGoals(): UseGoalsResult {
   const { rows, baselineRows, loading, reload, create, update, remove } = useHouseholdCollection<

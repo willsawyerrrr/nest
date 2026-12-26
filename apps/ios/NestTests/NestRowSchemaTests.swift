@@ -124,6 +124,9 @@ import Testing
         #expect(values(BudgetGroup.self) == enumValues("budget_group"))
         #expect(values(AccountType.self) == enumValues("account_type"))
         #expect(values(LedgerSource.self) == enumValues("ledger_source"))
+        #expect(values(MaybuyStatus.self) == enumValues("maybuy_status"))
+        #expect(
+            values(MaybuyInstalmentFrequency.self) == enumValues("maybuy_instalment_frequency"))
         #expect(values(InflowType.self) == enumValues("inflow_type"))
         #expect(values(OneOffTaxTreatment.self) == enumValues("one_off_tax_treatment"))
         #expect(values(DeductionBasis.self) == enumValues("deduction_basis"))

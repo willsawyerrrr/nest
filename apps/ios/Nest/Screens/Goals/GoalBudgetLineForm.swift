@@ -37,7 +37,7 @@ struct GoalBudgetLineForm: View {
                 BudgetLineFormView(
                     form: BudgetLineFormState(
                         funding: goal, today: model.today, rates: content.rows.exchangeRates),
-                    goals: content.rows.savingsGoals.map { ($0.id, $0.name) }, accounts: [],
+                    goals: content.rows.fundableGoals, accounts: [],
                     groups: BudgetLineFormState.goalGroups,
                     onSubmit: { input in
                         try await model.createLine(input)

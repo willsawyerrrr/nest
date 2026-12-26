@@ -1088,14 +1088,56 @@ function recordGoals(goals: GoalSync[]): Partial<SyncDeps> {
   }
 }
 
-Deno.test('goalTargets keeps one target per account, and names the savers left unread', () => {
+Deno.test('goalTargets keeps one target per account, and names the savers left missing', () => {
   assertEquals(
     goalTargets(
       [saverAccount('a'), saverAccount('b'), saverAccount('c'), account({}, 'spending')],
       [saver('a'), saver('a'), saver('b', null), saver('elsewhere')],
     ),
-    { targets: [carTarget('a')], unreadExternalIds: ['c'] },
+    { targets: [carTarget('a')], unreadExternalIds: [], missingExternalIds: ['c'] },
   )
+})
+
+/** A Maybuy on `accountId` whose plan is in `status`. */
+function maybuy(accountId: string, status: string): UpSaver {
+  const base = saver(accountId)
+  return {
+    ...base,
+    attributes: {
+      ...base.attributes,
+      saverType: 'MAYBUY',
+      maybuyInfo: {
+        price: { currencyCode: 'AUD', value: '539.01', valueInBaseUnits: 539_01 },
+        installmentFrequency: 'WEEKLY',
+        installmentAmount: { currencyCode: 'AUD', value: '50.00', valueInBaseUnits: 50_00 },
+        status,
+        remainingInstallments: 3,
+        nextScheduledAt: '2026-12-15T10:39:52+11:00',
+      },
+    },
+  }
+}
+
+Deno.test('goalTargets carries a Maybuy, drops one that is over, and leaves an unreadable one', () => {
+  const accounts = ['a', 'b', 'c', 'd'].map((id) => saverAccount(id))
+  const { targets, ...rest } = goalTargets(accounts, [
+    maybuy('a', 'ACTIVE'),
+    maybuy('b', 'BOUGHT'),
+    maybuy('c', 'SNOOZED'),
+  ])
+  assertEquals(targets.map((target) => [target.external_id, target.maybuy?.status]), [
+    ['a', 'active'],
+  ])
+  assertEquals(rest, { unreadExternalIds: ['c'], missingExternalIds: ['d'] })
+})
+
+Deno.test('goalTargets calls no saver missing while one names no account', () => {
+  const stray = { ...maybuy('a', 'ACTIVE'), relationships: { account: { data: null } } }
+  assertEquals(goalTargets([saverAccount('a')], [stray]), {
+    targets: [],
+    unreadExternalIds: ['a'],
+    missingExternalIds: [],
+  })
 })
 
 Deno.test('runSync syncs individual goals before the reconcile, then joint ones once', async () => {
@@ -1129,18 +1171,21 @@ Deno.test('runSync syncs individual goals before the reconcile, then joint ones 
       ownerMemberId: 'm-1',
       targets: [carTarget('m-1-own')],
       unreadExternalIds: [],
+      missingExternalIds: [],
     },
     {
       householdId: 'h-1',
       ownerMemberId: 'm-2',
       targets: [carTarget('m-2-own')],
       unreadExternalIds: [],
+      missingExternalIds: [],
     },
     {
       householdId: 'h-1',
       ownerMemberId: null,
       targets: [carTarget('joint')],
       unreadExternalIds: [],
+      missingExternalIds: [],
     },
   ])
   assertEquals(order, [

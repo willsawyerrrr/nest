@@ -14,6 +14,7 @@ import { projectGoal, type GoalProjection } from './goal.ts'
 import {
   FORTNIGHT_MS,
   fortnightGrowthFactor,
+  instalmentFortnights,
   isoDate,
   MAX_FORTNIGHTS,
   requiredContributionCents,
@@ -54,11 +55,18 @@ export interface GoalQueueProjection {
 /**
  * The fortnight each active goal's contribution joins the freed pool, or null
  * when it never does — an unfunded goal, or one whose ETA runs past the
- * ~200-year walk, which is excluded rather than treated as blocking.
+ * ~200-year walk, which is excluded rather than treated as blocking. A goal
+ * saved in instalments holds its contribution until the last one, even if its
+ * balance gets there first.
  */
-function activeCompletionFortnights(projections: readonly GoalProjection[]): (number | null)[] {
-  return projections.map((projection) => {
-    const done = projection.fortnightsToTarget
+function activeCompletionFortnights(
+  active: readonly ActiveGoalFunding[],
+  now: Date,
+): (number | null)[] {
+  return active.map(({ goal, fortnightlyContributionCents }) => {
+    const done =
+      instalmentFortnights(goal, now) ??
+      projectGoal(goal, fortnightlyContributionCents, now).fortnightsToTarget
     return done === null || done > MAX_FORTNIGHTS ? null : done
   })
 }
@@ -166,10 +174,7 @@ export function* stepGoalQueue(
   withInterest: boolean,
 ): Generator<readonly QueuedState[]> {
   const states = seedQueuedStates(queued)
-  const activeProjections = active.map((a) =>
-    projectGoal(a.goal, a.fortnightlyContributionCents, now),
-  )
-  const completionFortnights = activeCompletionFortnights(activeProjections)
+  const completionFortnights = activeCompletionFortnights(active, now)
   // With no active goal ever completing, the pool stays empty and no queued goal
   // is ever drawn — the seeded states (a goal already met aside) are final.
   if (!completionFortnights.some((done) => done !== null)) {

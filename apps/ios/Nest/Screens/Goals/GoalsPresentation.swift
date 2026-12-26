@@ -57,6 +57,8 @@ struct GoalRow: Equatable, Identifiable, Sendable {
     /// Up manages, which goes with its saver.
     let saverDeleted: Bool
     let isManagedInUp: Bool
+    /// Whether the goal is an Up Maybuy, which no budget item can fund.
+    let isMaybuy: Bool
 
     var roundedPercent: Int { Int(percent.rounded()) }
 }
@@ -77,6 +79,10 @@ struct GoalsPresentation: Equatable, Sendable {
     static let addLineLabel = "Add budget item"
     static let managedNote =
         "Up sets this goal’s name, target, date and balance. Nest picks up changes when it next syncs."
+    static let maybuyManagedNote =
+        "Up sets this Maybuy’s name, price, instalments and balance. Nest picks up changes when it next syncs."
+    static let maybuySettingsNote =
+        "Only Nest uses this. The Maybuy’s own instalments fund it."
     static let settingsNote =
         "Only Nest uses these. Fund the goal with a Savings or Investments budget line; until then, drag it under Upcoming to set its place."
     static let emptyMessage =
@@ -131,7 +137,27 @@ struct GoalsPresentation: Equatable, Sendable {
             contributionCents: contributionCents,
             saverName: saver.map(\.name),
             saverDeleted: !goal.isManagedInUp && saver?.isDeletedAtSource ?? false,
-            isManagedInUp: goal.isManagedInUp)
+            isManagedInUp: goal.isManagedInUp, isMaybuy: goal.isMaybuy)
+    }
+
+    /// What Up set on a goal it manages, as its form lists it.
+    static func managedDetails(_ goal: SavingsGoal, row: GoalRow) -> [(label: String, value: String)] {
+        let date = goal.targetDate.map(BudgetPresentation.date) ?? "None"
+        let target = MoneyFormat.cents(row.targetCents)
+        let balance = ("Balance", MoneyFormat.cents(row.balanceCents))
+        guard let status = goal.maybuyStatus else {
+            return [("Name", row.name), ("Target", target), ("Target date", date), balance]
+        }
+        let progress =
+            switch status {
+            case .active: ("Last instalment", date)
+            case .paused: ("Status", "Paused")
+            case .saved: ("Status", "Saved")
+            }
+        return [
+            ("Name", row.name), ("Price", target), ("Instalment", goal.instalment ?? "None"),
+            progress, balance,
+        ]
     }
 
     /// The percent of a target a balance covers, 100 for a zero target.
@@ -203,13 +229,31 @@ struct GoalsPresentation: Equatable, Sendable {
     private static let reached = GoalStatus(label: "Reached", tone: .positive)
     private static let onTrack = GoalStatus(label: "On track", tone: .positive)
     private static let behind = GoalStatus(label: "Behind", tone: .warning)
+    private static let paused = GoalStatus(label: "Paused", tone: .neutral)
     private static let noETA = GoalStatus(label: "No ETA", tone: .neutral)
 
-    /// An active goal's status flag and ETA line.
+    /// A Maybuy's status flag and ETA line, from where Up says its instalments are up to.
+    private static func maybuyDisplay(
+        _ goal: SavingsGoal, _ status: MaybuyStatus, alreadyMet: Bool
+    ) -> (status: GoalStatus, eta: [GoalSegment]) {
+        let instalment = goal.instalment ?? ""
+        switch status {
+        case .saved: return (reached, [.plain("Saved. Buy it or keep the money in Up.")])
+        case .paused: return (paused, [.plain("\(instalment) · paused in Up")])
+        case .active:
+            let last = goal.targetDate.map { " · last on \(BudgetPresentation.date($0))" } ?? ""
+            return (alreadyMet ? reached : onTrack, [.plain(instalment + last)])
+        }
+    }
+
+    /// An active goal's status flag and ETA line; a Maybuy's comes from its instalments.
     static func activeDisplay(
         _ goal: SavingsGoal, balance: Int, contributionCents: Int, projection: GoalProjection,
         baseline: GoalProjection?
     ) -> (status: GoalStatus, eta: [GoalSegment]) {
+        if let status = goal.maybuyStatus {
+            return maybuyDisplay(goal, status, alreadyMet: projection.alreadyMet)
+        }
         if projection.alreadyMet {
             return withRate(goal, alreadyMet: true, reached, [.plain("Goal reached.")])
         }

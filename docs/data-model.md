@@ -782,7 +782,15 @@ Discretionary lines may be drawn from.
     Derived lines are the reconcile's and are neither guarded nor retirable, and
     deleting a household takes its lines regardless.
   - `goal_id` links to a savings goal; only `savings`/`investments` lines may
-    set it. Many lines may fund one goal.
+    set it, and a `temporary` line holds one only where Up set it. Many lines may
+    fund one goal, but none a Maybuy (`savings_goal_funded_by_up`).
+  - `managed_by` (nullable `ledger_source`, only ever `up`) marks the Temporary line of
+    a Maybuy's instalments, derived from its goal by the `keep_maybuy_line` trigger:
+    one live line while the Maybuy is active, ended (`end_managed_budget_line`) when it
+    is paused, saved or gone. `guard_managed` refuses (`budget_line_managed`) every
+    member write to one, through `temporary_item`, `commit_planning_changes` and the
+    retire and change functions included. It has no implicit spend rule and
+    `assert_spend_target` refuses it.
   - `breakdown_id` marks a **derived line** whose amount is rolled up from a
     breakdown's items rather than typed by hand — see [Breakdowns](#breakdowns).
     Null is an ordinary manual line. Composite FK `(breakdown_id, household_id)` →
@@ -914,6 +922,7 @@ Discretionary lines may be drawn from.
     (nullable), `annual_interest_bps` (nullable), `queue_position` (nullable
     integer), `planned_contribution_cents` (nullable, `>= 0`), `managed_by`
     (nullable `ledger_source`, only ever `up`), `owner_member_id` (nullable),
+    `maybuy_status`, `instalment_cents`, `instalment_frequency` (nullable),
     `created_at`, `updated_at`.
   - Funded by the budget lines that reference it via `goal_id`. A goal with no
     linked line is **queued**: `queue_position` orders the household's queued
@@ -941,6 +950,13 @@ Discretionary lines may be drawn from.
   - `owner_member_id` names the member whose individual saver the goal was made
     for (composite FK, `on delete cascade`). The RLS policy shows and lets them
     alone write it; null is a goal the whole household sees.
+  - `maybuy_status` (`active`, `paused`, `saved`), `instalment_cents` and
+    `instalment_frequency` (`daily`, `weekly`, `fortnightly`, `monthly`) are set together
+    on the goal of an Up Maybuy, whose `target_date` is its last instalment while
+    active. A restrictive select policy returns such a goal only to a request whose
+    `X-Client-Info` contains `maybuy-goals` (`request_reads_maybuy_goals`), which the
+    native apps, the PWA and the MCP server send: an earlier client would queue one and
+    fund it twice. It still sees the budget line, so its totals agree.
   - Deleting an account deletes its managed goal (`delete_managed_goal` on
     `accounts`). Once no connected member syncs a managed goal, its
     `managed_by` clears and its `owner_member_id` stays

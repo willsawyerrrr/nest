@@ -34,6 +34,7 @@ interface BudgetLineRecord {
   interval_count: number | null
   management_url: string | null
   is_gift_line: boolean
+  managed_by?: string | null
   breakdown_id: string | null
   goal_id: string | null
   destination_account_id: string | null
@@ -88,6 +89,7 @@ export async function listBudgetLines(
         ...shapeAmounts(amountsOf(row.amount_cents, row.frequency, interval)),
         management_url: row.management_url,
         derived: row.breakdown_id !== null || row.is_gift_line,
+        managed_in_up: row.managed_by === 'up',
         goal_id: row.goal_id,
         destination_account_id: row.destination_account_id,
         allowance_member_id: row.allowance_member_id,
@@ -123,13 +125,17 @@ interface GoalRecord {
   annual_interest_bps: number | null
   planned_contribution_cents: number | null
   managed_by: string | null
+  maybuy_status?: 'active' | 'paused' | 'saved' | null
+  instalment_cents?: number | null
+  instalment_frequency?: string | null
 }
 
 /**
  * The household's savings goals with progress. A goal's saved amount is its
  * linked saver's synced balance where that saver is visible to the member, else
  * the balance entered on the goal. A goal with a linked Savings/Investments
- * budget line active today is active; one with none is queued.
+ * budget line active today is active, as is a Maybuy, which its own instalments
+ * fund; any other is queued.
  */
 export async function listSavingsGoals(ctx: NestContext) {
   const [goals, accounts, lines, today] = await Promise.all([
@@ -162,11 +168,21 @@ export async function listSavingsGoals(ctx: NestContext) {
             ? Math.round((saved / goal.target_amount_cents) * 1000) / 10
             : null,
         target_date: goal.target_date,
-        status: fundedGoalIds.has(goal.id) ? ('active' as const) : ('queued' as const),
+        status:
+          fundedGoalIds.has(goal.id) || goal.maybuy_status
+            ? ('active' as const)
+            : ('queued' as const),
         queue_position: goal.queue_position,
         annual_interest_bps: goal.annual_interest_bps,
         planned_contribution_cents: goal.planned_contribution_cents,
         managed_in_up: goal.managed_by === 'up',
+        maybuy: goal.maybuy_status
+          ? {
+              status: goal.maybuy_status,
+              instalment_cents: goal.instalment_cents ?? null,
+              instalment_frequency: goal.instalment_frequency ?? null,
+            }
+          : null,
       }
     })
     .sort((a, b) => {

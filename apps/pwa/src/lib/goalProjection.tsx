@@ -21,6 +21,7 @@ import type { Goal } from '../hooks/useGoals'
 import type { Saver } from '../hooks/useSavers'
 import { formatIsoDate } from './dates'
 import { assumedInterestNote } from './goals'
+import { instalmentLabel, isMaybuy } from './managedInUp'
 import { formatPerFortnight } from './money'
 
 /** A goal's derived display: its effective balance, progress, status flag, and ETA. */
@@ -62,6 +63,7 @@ export function toSavingsGoal(goal: Goal, saver: Saver | undefined): SavingsGoal
     currentBalanceCents: effectiveBalanceCents(goal, saver),
     ...(goal.target_date != null && { targetDate: goal.target_date }),
     annualInterestBps: goal.annual_interest_bps,
+    ...(goal.maybuy_status === 'active' && { instalmentsEndOn: goal.target_date }),
   }
 }
 
@@ -89,14 +91,18 @@ export function nextQueueOrder(
   return arrayMove([...ids], from, to)
 }
 
-/** Splits the goals into those funded by a linked line (active) and the rest (queued), queued in order. */
+/**
+ * Splits the goals into those funded by a linked line (active) and the rest
+ * (queued), queued in order. A Maybuy is always active, even with no instalments running.
+ */
 export function partitionGoals(
   goals: Goal[],
   lines: BudgetLine[],
 ): { active: Goal[]; queued: Goal[] } {
-  const active = goals.filter((goal) => contributionForGoal(goal.id, lines) > 0)
+  const isActive = (goal: Goal) => isMaybuy(goal) || contributionForGoal(goal.id, lines) > 0
+  const active = goals.filter(isActive)
   const queued = goals
-    .filter((goal) => contributionForGoal(goal.id, lines) === 0)
+    .filter((goal) => !isActive(goal))
     .sort((a, b) => {
       const positionA = a.queue_position ?? Number.POSITIVE_INFINITY
       const positionB = b.queue_position ?? Number.POSITIVE_INFINITY
@@ -157,9 +163,29 @@ function withRateNote(display: GoalDisplay, goal: Goal, alreadyMet: boolean): Go
   }
 }
 
+/** A Maybuy's status flag and ETA line, from where Up says its instalments are up to. */
+function maybuyDisplay(goal: Goal, alreadyMet: boolean): Pick<GoalDisplay, 'status' | 'eta'> {
+  if (goal.maybuy_status === 'saved') {
+    return {
+      status: { label: 'Reached', color: 'positive' },
+      eta: 'Saved. Buy it or keep the money in Up.',
+    }
+  }
+  const instalment = instalmentLabel(goal)
+  if (goal.maybuy_status === 'paused') {
+    return { status: { label: 'Paused', color: 'gray' }, eta: `${instalment} · paused in Up` }
+  }
+  return {
+    status: { label: alreadyMet ? 'Reached' : 'On track', color: 'positive' },
+    eta: goal.target_date
+      ? `${instalment} · last on ${formatIsoDate(goal.target_date)}`
+      : instalment,
+  }
+}
+
 /**
  * Derives an active goal's progress, status flag, and ETA from its target and
- * contribution. `baseline`, when given, is the same projection from the real
+ * contribution, or a Maybuy's from its instalments. `baseline`, when given, is the same projection from the real
  * rows: the ETA line then shows what the sandbox edit moved.
  */
 export function goalDisplay(
@@ -171,6 +197,9 @@ export function goalDisplay(
   const currentBalanceCents = effectiveBalanceCents(goal, saver)
   const projection = goalProjection(goal, saver, contributionCents)
   const percent = goalPercent(goal.target_amount_cents, currentBalanceCents)
+  if (isMaybuy(goal)) {
+    return { currentBalanceCents, percent, ...maybuyDisplay(goal, projection.alreadyMet) }
+  }
 
   let status: { label: string; color: string }
   let eta: ReactNode

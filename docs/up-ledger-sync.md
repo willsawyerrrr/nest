@@ -124,6 +124,12 @@ transaction's category and tags and for webhooks:
   ones included. `saverType` (`SAVER`, `MAYBUY`, `SAVE_UP_1000`, `ESSENTIALS`,
   `HOME_DEPOSIT`), `saverInfo` (`name`, `goalAmount` and `goalDate`, both
   nullable), and an `account` relationship to the account holding the balance.
+  A `MAYBUY` also has `maybuyInfo`: `url`, `price`, `installments`,
+  `installmentFrequency` (`DAILY`, `WEEKLY`, `FORTNIGHTLY`, `MONTHLY`),
+  `installmentAmount`, `status` (`ACTIVE`, `PAUSED`, `SAVED`, `BOUGHT`,
+  `NOT_BOUGHT`, `DELETED`), `createdAt`, `savedAt`, `boughtAt`, `completedAt`,
+  `completedInstallments`, `remainingInstallments`, `remainingAmount` and
+  `nextScheduledAt`.
 - **Single:** `GET /transactions/{id}` — the gift rescan's re-read, and the
   webhook path's fetch; `404` once Up no longer has the transaction.
 - **Category write:** `PATCH /transactions/{id}/relationships/category` sets a
@@ -161,7 +167,8 @@ is a goal in Nest without anyone adding it. What Up and Nest each own on such a
 goal is in [`budget-and-savings.md`](budget-and-savings.md#goals-up-manages).
 
 - After a member's accounts land, their savers are read and mapped
-  (`mapSaverGoal`: a target above zero, an account to link, not a `MAYBUY`).
+  (`mapSaverGoal`: a target above zero, an account to link; a `MAYBUY` goes through
+  [`readMaybuy`](#maybuys)).
   Targets on their individual savers go to `sync_up_goals` for that member,
   before their account reconcile, so a closed saver's goal is gone before the
   reconcile looks for what still references its account.
@@ -173,6 +180,39 @@ goal is in [`budget-and-savings.md`](budget-and-savings.md#goals-up-manages).
 - A failed read, whatever its status, changes no goal, is logged, and costs
   nothing else in the run. It never marks the token rejected, since the same token
   has just listed the member's accounts.
+
+### Maybuys
+
+A Maybuy travels the same path as a saver with a target, with its instalments
+alongside. `readMaybuy` (`up-sync/map.ts`) takes the name from the saver, the target
+from `price`, and decides from `status`:
+
+| Up's status                       | Goal                                         | Budget line                     |
+| --------------------------------- | -------------------------------------------- | ------------------------------- |
+| `ACTIVE`, instalments remaining   | kept, dated to the last instalment           | live, ending on that day        |
+| `PAUSED`                          | kept, undated                                | ended; a new one starts on resume |
+| `SAVED`, or `ACTIVE` with none left | kept, complete                             | ended                           |
+| `BOUGHT`, `NOT_BOUGHT`, `DELETED` | deleted                                      | ended                           |
+
+- **The last instalment** is worked out in the database (`last_instalment_on`) in
+  the household's timezone, from `nextScheduledAt`, the frequency and
+  `remainingInstallments`. Monthly instalments keep their day, falling back to the
+  last day of a shorter month. An overdue next instalment counts from today.
+- **The budget line** is not sent by the sync: a trigger on `savings_goal`
+  (`keep_maybuy_line`) derives it, so a disconnect, a member leaving or a closed
+  account treats it as it treats the goal.
+- A Maybuy with a field missing or unexpected, or a status Nest does not know, is
+  skipped and logged by id and reason. Its goal and line stay as they are and the
+  run carries on.
+- A Maybuy absent from a savers read that succeeded is gone, even while its account
+  is still listed. If any saver in that read names no account, nothing is treated
+  as gone.
+- Up's documentation says a Maybuy automates a savings plan and marks its
+  instalments scheduled (`autoTransferEnabled`, `nextScheduledAt`), so Nest takes Up
+  to move the money itself and leaves it out of pay splits.
+
+The mapping follows Up's published specification and is tested on its example; no
+live Maybuy has been read.
 
 ## 1. Transaction sync (foundation)
 

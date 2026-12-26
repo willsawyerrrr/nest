@@ -1,13 +1,6 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import {
-  amountIn,
-  fortnightlyCents,
-  grantValueCents,
-  lastActiveDay,
-  localIsoDate,
-  projectGoal,
-} from '@nest/plan'
+import { amountIn, grantValueCents, lastActiveDay, localIsoDate, projectGoal } from '@nest/plan'
 import { useHouseholdTimeZone } from '../components/HouseholdProvider'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { PayCycleOffer } from '../components/PayCycleModal'
@@ -41,6 +34,8 @@ import { useViewPeriod } from '../hooks/useViewPeriod'
 import { isAllowanceOverdrawn, PLAN_OVERDRAWS_ALLOWANCE } from '../lib/allowances'
 import { LIFESPAN_COPY, refusal } from '../lib/budgetLineLifespan'
 import { equityGrantToPlan } from '../lib/equity'
+import { contributionForGoal, linkedSaver, toSavingsGoal } from '../lib/goalProjection'
+import { MANAGED_IN_UP_COPY } from '../lib/managedInUp'
 import { memberName } from '../lib/members'
 import { formatCents } from '../lib/money'
 import {
@@ -389,19 +384,9 @@ export function PlanningSection() {
   ]
 
   const etaFor = (goal: Goal, lines: BudgetLine[]): string | null => {
-    const contributionCents = lines
-      .filter((line) => line.goal_id === goal.id)
-      .reduce((total, line) => total + fortnightlyCents(line.amount_cents, line.frequency), 0)
-    const saver = savers.savers?.find((each) => each.id === goal.linked_account_id)
-    const currentBalanceCents = saver ? saver.balance_cents : goal.current_balance_cents
     return projectGoal(
-      {
-        targetAmountCents: goal.target_amount_cents,
-        currentBalanceCents,
-        ...(goal.target_date != null && { targetDate: goal.target_date }),
-        annualInterestBps: goal.annual_interest_bps,
-      },
-      contributionCents,
+      toSavingsGoal(goal, linkedSaver(goal, savers.savers ?? [])),
+      contributionForGoal(goal.id, lines),
       today,
     ).projectedCompletionDate
   }
@@ -430,8 +415,12 @@ export function PlanningSection() {
           : refusal(thrown) === 'budget_line_has_spend'
             ? LIFESPAN_COPY.planDeletesCountedItem
             : refusal(thrown) === 'savings_goal_managed'
-              ? 'This plan changes a goal that is managed in Up. Reset that change to save the rest.'
-              : 'Could not save your changes. Nothing was lost — try again.',
+              ? MANAGED_IN_UP_COPY.planGoal
+              : refusal(thrown) === 'budget_line_managed'
+                ? MANAGED_IN_UP_COPY.planItem
+                : refusal(thrown) === 'savings_goal_funded_by_up'
+                  ? MANAGED_IN_UP_COPY.planFunding
+                  : 'Could not save your changes. Nothing was lost — try again.',
       )
     } finally {
       setSaving(false)

@@ -2,7 +2,13 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextQueueOrder } from '../lib/goalProjection'
 import { planningStorageKey } from '../lib/planningMode'
-import { makeGoal as goal, makeBudgetLine as line, makeSaver as saver } from '../test/fixtures'
+import {
+  makeGoal as goal,
+  makeBudgetLine as line,
+  makeInstalmentLine,
+  makeMaybuy,
+  makeSaver as saver,
+} from '../test/fixtures'
 import { render, screen, setWideViewport, waitFor, within } from '../test/render'
 import { GoalList } from './GoalList'
 import { PlanningModeProvider } from './PlanningModeProvider'
@@ -790,6 +796,60 @@ describe('a goal Up manages', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Planning settings' }))
     expect(screen.getByRole('link', { name: 'Open Up' })).toHaveAttribute('href', 'up://')
     vi.restoreAllMocks()
+  })
+})
+
+describe('a Maybuy', () => {
+  const maybuy = makeMaybuy({ linked_account_id: 's1', planned_contribution_cents: 20_00 })
+  const list = (overrides: Parameters<typeof makeMaybuy>[0] = {}, onUpdate = vi.fn()) => (
+    <GoalList
+      goals={[{ ...maybuy, ...overrides }]}
+      lines={[makeInstalmentLine()]}
+      savers={[saver({ id: 's1', name: 'Nintendo Switch OLED', balance_cents: 134_76 })]}
+      onCreate={vi.fn()}
+      onUpdate={onUpdate}
+      onDelete={vi.fn()}
+      onCreateLine={vi.fn()}
+      today="2026-12-01"
+    />
+  )
+
+  it.each([false, true])('shows its instalments and takes no budget item (wide: %s)', (wide) => {
+    if (wide) setWideViewport()
+    render(list())
+    expect(screen.getByText('On track')).toBeInTheDocument()
+    expect(screen.getByText(/\$134\.75 a fortnight · last on 12 Jan 2027/)).toBeInTheDocument()
+    expect(screen.queryByText('Upcoming')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add budget item' })).not.toBeInTheDocument()
+  })
+
+  it('shows Up’s details read-only and saves only its interest rate', async () => {
+    const user = userEvent.setup()
+    const onUpdate = vi.fn().mockResolvedValue(undefined)
+    render(list({}, onUpdate))
+    await user.click(screen.getByRole('button', { name: 'Planning settings' }))
+
+    expect(screen.getByText('$539.01')).toBeInTheDocument()
+    expect(screen.getByText('$134.75 a fortnight')).toBeInTheDocument()
+    expect(screen.getByText('Last instalment')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Planned fortnightly contribution')).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Modelled interest rate (% p.a.)'), '4.5')
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(onUpdate).toHaveBeenCalledWith('maybuy', {
+      annual_interest_bps: 450,
+      planned_contribution_cents: 20_00,
+    })
+  })
+
+  it.each([
+    ['paused', 'Paused'],
+    ['saved', 'Saved'],
+  ] as const)('names a %s Maybuy’s status', async (maybuy_status, label) => {
+    render(list({ maybuy_status, target_date: null }))
+    await userEvent.click(screen.getByRole('button', { name: 'Planning settings' }))
+    expect(screen.getByText(label)).toBeInTheDocument()
+    expect(screen.queryByText('Last instalment')).not.toBeInTheDocument()
   })
 })
 

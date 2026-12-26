@@ -1,6 +1,7 @@
 import { isBudgetLineActive, isBudgetLineRetired, lastActiveDay, type PayPeriod } from '@nest/plan'
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import { formatIsoDate } from './dates'
+import { isManagedInUp } from './managedInUp'
 
 /** A `household_default_budget_line` row: the default item from `valid_from` until the next row. */
 export interface DefaultBudgetLineRow {
@@ -134,7 +135,7 @@ export function isDefaultBudgetLineFrom(
 
 /**
  * The lines that may take over from `id` as the default on `day`: open
- * and started that day, not drawn from an allowance, and not `id` itself, by name.
+ * and started that day, not drawn from an allowance, managed in Up or `id` itself, by name.
  */
 export function defaultCandidates(
   lines: readonly BudgetLine[],
@@ -146,6 +147,7 @@ export function defaultCandidates(
       (line) =>
         line.id !== id &&
         line.allowance_member_id == null &&
+        !isManagedInUp(line) &&
         isBudgetLineOpen(line, day) &&
         line.starts_on <= day,
     )

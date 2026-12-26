@@ -186,11 +186,44 @@ export function makeGoal(overrides: Partial<Goal> = {}): Goal {
     queue_position: null,
     planned_contribution_cents: null,
     managed_by: null,
+    maybuy_status: null,
+    instalment_cents: null,
+    instalment_frequency: null,
     owner_member_id: null,
     created_at: '',
     updated_at: '',
     ...overrides,
   }
+}
+
+/** Builds an active Up Maybuy: $539.01 at $134.75 a fortnight, the last on 12 Jan 2027. */
+export function makeMaybuy(overrides: Partial<Goal> = {}): Goal {
+  return makeGoal({
+    id: 'maybuy',
+    name: 'Nintendo Switch OLED',
+    target_amount_cents: 539_01,
+    target_date: '2027-01-12',
+    managed_by: 'up',
+    owner_member_id: 'm1',
+    maybuy_status: 'active',
+    instalment_cents: 134_75,
+    instalment_frequency: 'fortnightly',
+    ...overrides,
+  })
+}
+
+/** Builds the Temporary line Up keeps for `makeMaybuy`'s instalments. */
+export function makeInstalmentLine(overrides: Partial<BudgetLine> = {}): BudgetLine {
+  return makeBudgetLine({
+    id: 'instalments',
+    line_group: 'temporary',
+    name: 'Maybuy instalments',
+    amount_cents: 134_75,
+    goal_id: 'maybuy',
+    retired_on: '2027-01-13',
+    managed_by: 'up',
+    ...overrides,
+  })
 }
 
 /** Builds an accounts row for a synced Up saver. */
@@ -267,6 +300,7 @@ export function makeBudgetLine(overrides: Partial<BudgetLine> = {}): BudgetLine 
     breakdown_id: null,
     gift_recipient_member_id: null,
     is_gift_line: false,
+    managed_by: null,
     management_url: null,
     foreign_currency: null,
     foreign_amount_cents: null,

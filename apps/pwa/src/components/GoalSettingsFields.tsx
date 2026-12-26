@@ -6,6 +6,8 @@ interface GoalSettingsFieldsProps {
   onInterestRateChange: (value: number | string) => void
   plannedContribution: number | string
   onPlannedContributionChange: (value: number | string) => void
+  /** Whether the goal is saved in instalments, whose own dates the interest never moves. */
+  inInstalments?: boolean
 }
 
 /** The fields only Nest's projections read, on every goal's form. */
@@ -14,13 +16,18 @@ export function GoalSettingsFields({
   onInterestRateChange,
   plannedContribution,
   onPlannedContributionChange,
+  inInstalments = false,
 }: GoalSettingsFieldsProps) {
   return (
     <>
       <NumberInput
         label="Modelled interest rate (% p.a.)"
         size="sm"
-        description="Optional. Compounds fortnightly in the projected ETA and required contribution."
+        description={
+          inInstalments
+            ? 'Optional. Counts the interest this money earns in your tax estimate.'
+            : 'Optional. Compounds fortnightly in the projected ETA and required contribution.'
+        }
         suffix="%"
         decimalScale={2}
         min={0}
@@ -30,15 +37,17 @@ export function GoalSettingsFields({
         onChange={onInterestRateChange}
       />
 
-      <MoneyInput
-        label="Planned fortnightly contribution"
-        size="sm"
-        description="Optional. What this goal draws from freed-up saving once the goals above it finish. Blank draws the whole available amount."
-        min={0}
-        hideControls
-        value={plannedContribution}
-        onChange={onPlannedContributionChange}
-      />
+      {!inInstalments && (
+        <MoneyInput
+          label="Planned fortnightly contribution"
+          size="sm"
+          description="Optional. What this goal draws from freed-up saving once the goals above it finish. Blank draws the whole available amount."
+          min={0}
+          hideControls
+          value={plannedContribution}
+          onChange={onPlannedContributionChange}
+        />
+      )}
     </>
   )
 }

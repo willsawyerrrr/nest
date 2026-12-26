@@ -14,6 +14,7 @@ import { endsLabel, startsLabel } from '../lib/budgetLineLifespan'
 import type { LineRoute } from '../lib/budgetLineRoute'
 import { foreignPriceLabel } from '../lib/foreignPrice'
 import { formatFrequency } from '../lib/frequency'
+import { isManagedInUp } from '../lib/managedInUp'
 import type { ItemSpend } from '../lib/spend'
 import { AccountIcon } from './AccountIcon'
 import { ItemSpendLine } from './ActualSpend'
@@ -21,6 +22,7 @@ import { AppCard } from './AppCard'
 import { EditAction } from './EditAction'
 import { EditDeleteActions } from './EditDeleteActions'
 import { ListRow } from './ListRow'
+import { ManagedInUpBadge } from './ManagedInUpBadge'
 import { MoneyText } from './MoneyText'
 import { PeriodAmount } from './PeriodAmount'
 import { RulesAction } from './RulesAction'
@@ -33,7 +35,7 @@ export type DisplayedBudgetLine = Pick<
   BudgetLine,
   'name' | 'amount_cents' | 'frequency' | 'interval_count' | 'management_url'
 > &
-  Partial<Pick<BudgetLine, 'foreign_currency' | 'foreign_amount_cents'>>
+  Partial<Pick<BudgetLine, 'foreign_currency' | 'foreign_amount_cents' | 'managed_by'>>
 
 /** A foreign-priced line's price as charged, `USD 27.50`, beside its AUD amount. */
 function ForeignPrice({ line }: { line: DisplayedBudgetLine }) {
@@ -212,6 +214,7 @@ function BudgetLineRow({
         <ManagementLink line={line} />
         <StartsBadge startsOn={startsOn} />
         <EndsBadge retiredOn={retiredOn} />
+        {isManagedInUp(line) && <ManagedInUpBadge />}
         {route && <RouteBadge route={route} />}
         <ForeignPrice line={line} />
       </Group>
@@ -302,6 +305,7 @@ function BudgetLineCard({
             <ForeignPrice line={line} />
             <StartsBadge startsOn={startsOn} />
             <EndsBadge retiredOn={retiredOn} />
+            {isManagedInUp(line) && <ManagedInUpBadge />}
           </Group>
         </Stack>
         <Group gap="xxs" wrap="nowrap" style={{ flexShrink: 0 }}>
@@ -328,7 +332,7 @@ function BudgetLineCard({
 /**
  * A single budget line, rendered as a dense table-like row from the `sm`
  * breakpoint up and as a compact bordered card below it, with its actual spend
- * beneath when given. A line not yet started carries a "Starts <date>" badge, a
+ * beneath when given. One Up manages is marked so. A line not yet started carries a "Starts <date>" badge, a
  * Temporary line an "Ends <date>" one; a manual line spending has counted toward offers Stop budgeting in place of
  * delete.
  */

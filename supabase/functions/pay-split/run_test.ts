@@ -149,6 +149,23 @@ Deno.test('shapePaySplit routes no allowance in a household with one member', ()
   }])
 })
 
+Deno.test('shapePaySplit leaves out instalments Up moves itself', () => {
+  const instalment = line({
+    id: 'l2',
+    name: 'Maybuy instalments',
+    line_group: 'temporary',
+    managed_by: 'up',
+    destination_account_id: null,
+  })
+  const body = shapePaySplit(rows({ budgetLines: [line(), instalment] }))
+  assertEquals(body, shapePaySplit(rows()))
+  assertEquals(
+    shapePaySplit(rows({ budgetLines: [{ ...instalment, managed_by: null }] }))
+      .unassignedFortnightlyCents,
+    200_00,
+  )
+})
+
 Deno.test('shapePaySplit ignores an allowance whose member is unknown', () => {
   const body = shapePaySplit(rows({
     allowances: [{

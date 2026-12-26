@@ -77,6 +77,10 @@ export interface NetWorthGoalRow {
   target_amount_cents: number
   queue_position: number | null
   planned_contribution_cents: number | null
+  /** Set on an Up Maybuy; absent reads as null. */
+  maybuy_status?: string | null
+  /** On an active Maybuy, the day of its last instalment. */
+  target_date?: string | null
 }
 
 /** The `budget_line` columns a goal's funding reads. */
@@ -311,7 +315,8 @@ export function combinedHelpCentsByYear(
  * `balanceByAccountId`, falling back to the manual figure when the account is not
  * visible) or, for an unlinked goal, its manually entered balance — the same
  * balance the Goals tab shows. The fortnightly contribution is the sum of the
- * budget lines routed to the goal, matching the Goals tab's funding rate.
+ * budget lines routed to the goal, matching the Goals tab's funding rate. A
+ * Maybuy is funded by its instalments alone, up to the last one.
  */
 export function netWorthGoals(
   goals: readonly NetWorthGoalRow[],
@@ -335,6 +340,8 @@ export function netWorthGoals(
       fortnightlyContributionCents,
       queuePosition: goal.queue_position,
       plannedContributionCents: goal.planned_contribution_cents,
+      fundedByInstalments: goal.maybuy_status != null,
+      instalmentsEndOn: goal.maybuy_status === 'active' ? (goal.target_date ?? null) : null,
     }
   })
 }

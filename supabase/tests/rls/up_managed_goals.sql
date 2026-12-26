@@ -53,9 +53,9 @@ update public.budget_line set starts_on = '2019-01-01', retired_on = '2020-01-01
 -- ── Only the service role syncs goals ────────────────────────────────────────
 
 do $$ begin
-  assert not has_function_privilege('authenticated', 'public.sync_up_goals(uuid, uuid, jsonb, text[])', 'execute'),
+  assert not has_function_privilege('authenticated', 'public.sync_up_goals(uuid, uuid, jsonb, text[], text[])', 'execute'),
     'members cannot call sync_up_goals';
-  assert not has_function_privilege('anon', 'public.sync_up_goals(uuid, uuid, jsonb, text[])', 'execute'),
+  assert not has_function_privilege('anon', 'public.sync_up_goals(uuid, uuid, jsonb, text[], text[])', 'execute'),
     'anon cannot call sync_up_goals';
 end $$;
 

@@ -39,6 +39,7 @@ export interface BudgetLineRow {
   frequency: Frequency
   interval_count: number | null
   goal_id: string | null
+  managed_by?: string | null
   destination_account_id: string | null
   allowance_member_id: string | null
   /** The item's first local day; absent ⇒ always started. */
@@ -148,7 +149,8 @@ export function shapePaySplit(rows: PaySplitRows): PaySplitBody {
         today,
       )
     )
-  const lines: AssignableLine[] = active.map((line) => ({
+  // Up moves a Maybuy's instalments itself, so no split funds them.
+  const lines: AssignableLine[] = active.filter((line) => line.managed_by == null).map((line) => ({
     id: line.id,
     name: line.name,
     group: line.line_group,

@@ -22,6 +22,6 @@ export const supabase = createClient<Database>(url, anonKey, {
   auth: isNativeShell()
     ? { storageKey, persistSession: false, autoRefreshToken: false }
     : { storageKey },
-  // Tells the database this client reads the Temporary group on `budget_line`.
-  global: { headers: { 'X-Client-Info': 'nest-pwa temporary-lines' } },
+  // Tells the database this client reads the Temporary group on `budget_line` and Maybuy goals.
+  global: { headers: { 'X-Client-Info': 'nest-pwa temporary-lines maybuy-goals' } },
 })

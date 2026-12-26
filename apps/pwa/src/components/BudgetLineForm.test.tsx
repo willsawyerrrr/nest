@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ITEM_OVERDRAWS_ALLOWANCE, SOLE_MEMBER_ALLOWANCE } from '../lib/allowances'
 import { LIFESPAN_COPY } from '../lib/budgetLineLifespan'
 import type { ExchangeRate } from '../lib/foreignPrice'
+import { MANAGED_IN_UP_COPY } from '../lib/managedInUp'
 import { makeBudgetLine } from '../test/fixtures'
 import { render, screen, waitFor } from '../test/render'
 import { enter } from '../test/userInput'
@@ -721,6 +722,40 @@ describe('BudgetLineForm', () => {
 
       expect(screen.getByText('Pick a day after this item starts.')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Save from that day' })).toBeDisabled()
+    })
+
+    it.each([
+      ['budget_line_managed', MANAGED_IN_UP_COPY.item],
+      ['savings_goal_funded_by_up', MANAGED_IN_UP_COPY.funding],
+    ])('names the refusal %s', async (message, copy) => {
+      const user = userEvent.setup()
+      render(
+        <BudgetLineForm
+          today={TODAY}
+          initial={makeBudgetLine({ line_group: 'needs' })}
+          onSubmit={vi.fn().mockRejectedValue({ message })}
+        />,
+      )
+      await user.click(screen.getByRole('button', { name: /save changes/i }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(copy)
+    })
+
+    it('offers every goal but a Maybuy, which funds itself', async () => {
+      const user = userEvent.setup()
+      render(
+        <BudgetLineForm
+          today={TODAY}
+          defaultGroup="savings"
+          goals={[
+            { id: 'g1', name: 'Car' },
+            { id: 'g2', name: 'Switch', maybuy_status: 'paused' },
+          ]}
+          onSubmit={vi.fn()}
+        />,
+      )
+      await user.click(screen.getByRole('combobox', { name: 'Goal' }))
+      expect(await screen.findByRole('option', { name: 'Car' })).toBeInTheDocument()
+      expect(screen.queryByRole('option', { name: 'Switch' })).not.toBeInTheDocument()
     })
 
     it('changes a line from a picked day, naming each refusal', async () => {

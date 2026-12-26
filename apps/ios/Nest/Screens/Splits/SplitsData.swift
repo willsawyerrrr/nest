@@ -69,11 +69,11 @@ struct SplitsRows: Codable, Sendable, Equatable {
     /// The engine input: the lines active on the local day `today`, goals and
     /// allowances in the shape `assignmentsByAccount` reads. An allowance whose
     /// member is unknown is dropped, as is every allowance of a household with
-    /// one member.
+    /// one member, and every line managed in Up, which moves that money itself.
     func input(today: String) -> PaySplitRoutesInput {
         let names = Dictionary(members.map { ($0.id, $0.name) }, uniquingKeysWith: { $1 })
         return PaySplitRoutesInput(
-            lines: budgetLines.active(on: today).map(PaySplitRoutesInput.Line.init),
+            lines: budgetLines.active(on: today).filter { !$0.isManagedInUp }.map(PaySplitRoutesInput.Line.init),
             goals: savingsGoals.map(PaySplitRoutesInput.Goal.init),
             allowances: MemberAllowance.budgeted(memberAllowances, members: members).compactMap { allowance in
                 names[allowance.memberId].map {

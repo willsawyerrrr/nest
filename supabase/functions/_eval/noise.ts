@@ -94,17 +94,29 @@ const between = (next: Next, low: number, high: number): number => low + next() 
 const signed = (next: Next, low: number, high: number): number =>
   (next() < 0.5 ? -1 : 1) * between(next, low, high)
 
-/** Builders for the operations a profile can include, each reading only `next`. */
-const BUILD: Record<OpName, (next: Next, scale: number, companion: string) => NoiseOp> = {
-  twoUp: (_next, _scale, companion) => ({ op: 'twoUp', companion }),
-  crop: (next) => ({
-    op: 'crop',
-    left: round(between(next, 0.01, 0.06)),
-    top: round(between(next, 0.01, 0.06)),
-    right: round(between(next, 0.01, 0.06)),
-    bottom: round(between(next, 0.01, 0.06)),
+/** The most each edge can lose, as a fraction of the page: less than the renderer's margin. */
+export const MAX_CROP = 0.045
+/** The strongest blur, in pixels at 150 dpi, that leaves 10 pt text legible to a person. */
+export const MAX_BLUR = 1.6
+
+interface Plan {
+  rotation: number
+  companion: string
+  /** Size of the document on the page: a two-up halves its text and margins. */
+  scale: number
+}
+
+/** Builders for the operations a profile can include, each drawing only from `next`. */
+const BUILD: Record<OpName, (next: Next, plan: Plan) => NoiseOp> = {
+  twoUp: (_next, { companion }) => ({ op: 'twoUp', companion }),
+  crop: (next, { scale }) => {
+    const edge = () => round(between(next, 0.01, MAX_CROP) * scale)
+    return { op: 'crop', left: edge(), top: edge(), right: edge(), bottom: edge() }
+  },
+  rotate: (next, { rotation }) => ({
+    op: 'rotate',
+    degrees: round(signed(next, 1, 15 * rotation), 2),
   }),
-  rotate: (next, scale) => ({ op: 'rotate', degrees: round(signed(next, 1, 15 * scale), 2) }),
   perspective: (next) => ({
     op: 'perspective',
     corners: Array.from({ length: 4 }, (): [number, number] => [
@@ -123,7 +135,10 @@ const BUILD: Record<OpName, (next: Next, scale: number, companion: string) => No
     strength: round(between(next, 0.2, 0.5)),
     offset: round(between(next, 0.2, 0.8)),
   }),
-  blur: (next) => ({ op: 'blur', radius: round(between(next, 1.5, 4), 2) }),
+  blur: (next, { scale }) => ({
+    op: 'blur',
+    radius: round(between(next, 0.6, MAX_BLUR) * scale, 2),
+  }),
   moire: (next) => ({
     op: 'moire',
     period: round(between(next, 3, 6), 2),
@@ -177,8 +192,9 @@ export function planVariant(doc: CorpusDoc, profile: Profile, companion: string)
   const chosen = new Set<OpName>(always)
   // Draw for every optional operation so one outcome never shifts another's parameters.
   for (const name of maybe) if (next() < 0.6) chosen.add(name)
+  const plan = { rotation, companion, scale: chosen.has('twoUp') ? 0.5 : 1 }
   const ops = OP_ORDER.filter((name) => chosen.has(name)).map((name) =>
-    BUILD[name](rng(variantSeed(`${doc.id}:${name}`, profile)), rotation, companion)
+    BUILD[name](rng(variantSeed(`${doc.id}:${name}`, profile)), plan)
   )
   return { id: `${doc.id}.${profile}`, baseId: doc.id, profile, seed, textLayer, ops }
 }

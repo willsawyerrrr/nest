@@ -270,33 +270,43 @@ No Foundation Models results for the noisy variants are recorded here.
 ### Haiku 4.5 baseline
 
 `claude-haiku-4-5-pdf`, five runs per document over the clean corpus and its
-noisy variants: 525 runs, 27 December 2026, commit `52ecaf17`, $2.76. No run
-failed or was rate limited. "Correct" is the first run of each document.
+noisy variants: 525 runs, 27 December 2026, corpus SHA-256 `35427729a01d`, $2.97.
+No run failed or was rate limited. "Correct" is the first run of each document.
 
 | Extractor | Clean | Born-digital | Scan | Photo | Screen |
 | -- | -- | -- | -- | -- | -- |
-| payslip | 87/87 (100%) | 87/87 (100%) | 18/87 (21%) | 44/87 (51%) | 15/87 (17%) |
-| deduction | 17/17 (100%) | 17/17 (100%) | 5/17 (29%) | 7/17 (41%) | 4/17 (24%) |
-| trade | 47/47 (100%) | 47/47 (100%) | 2/47 (4%) | 3/47 (6%) | 2/47 (4%) |
+| payslip | 87/87 (100%) | 87/87 (100%) | 61/87 (70%) | 43/87 (49%) | 61/87 (70%) |
+| deduction | 17/17 (100%) | 17/17 (100%) | 8/17 (47%) | 15/17 (88%) | 14/17 (82%) |
+| trade | 47/47 (100%) | 47/47 (100%) | 2/47 (4%) | 6/47 (13%) | 40/47 (85%) |
+
+The trade figures rest on four trade documents, one of which holds 40 of the 47
+units.
+
+Accuracy of the scan, photo and screen variants by how the page sits, averaging
+each document's weighted accuracy over its five runs:
+
+| Page | Documents | Accuracy | Read perfectly |
+| -- | -- | -- | -- |
+| One document, tilted under 3 degrees | 7 | 100% | 6 |
+| One document, tilted 3 to 6 degrees | 14 | 67% | 7 |
+| One document, tilted 6 degrees or more | 12 | 50% | 4 |
+| Two documents on one page | 12 | 24% | 0 |
 
 - On clean documents Haiku reads everything, against 91% (payslip), 76%
   (deduction) and 89% (trade) for on-device `pdftext`. The on-device figures are
   one run per document, so this is not a paired comparison with intervals.
-- Haiku declined both non-documents under every extractor and profile.
-- The degraded figures measure the corpus as well as the model. Documents blurred
-  by 2 px or more were answered in text alone in 132 of 135 runs, and the sampled
-  pages at 2.9 px and above are illegible to a person, so those missed reads can
-  be right refusals. Do not choose a model on the degraded figures until blurred
-  variants are legible.
-- Legible photos still produce wrong figures. On the rotated, unblurred
-  `payslip-1.photo` Haiku read the amounts correctly but gave them to the wrong
-  rows (net pay as super, tax as net pay). On a two-up scan it can return the
-  companion document's trades.
-- Every wrong-confident field is on a degraded input: 14% of filled payslip
-  fields, 9% of deduction fields and 51% of trade fields over the whole corpus.
-- Average cost per 1,000 calls: $6.58 (payslip), $3.58 (deduction) and $5.46
+- Errors on single documents rise with tilt. The commonest is a figure taken from
+  a neighbouring row: net pay given as super on `payslip-1.photo`, the change
+  given as the total on `receipt-3.photo`. Others are misread digits and a day and
+  month swapped. The corpus prints labels and values far apart, which makes a row
+  slip easier than on a compact receipt.
+- These errors are confident. Wrong-confident fields are 19% (payslip), 16%
+  (deduction) and 49% (trade) of those filled, all on degraded inputs.
+- Haiku replied in text alone on 15 runs of legible documents, all of them
+  blurred. It declined both non-documents under every extractor and profile.
+- Average cost per 1,000 calls: $7.22 (payslip), $3.62 (deduction) and $5.97
   (trade).
-- Latency was measured with 17 documents in flight at once.
+- Latency was measured with 30 calls in flight at once.
 
 ## Native receipt path
 

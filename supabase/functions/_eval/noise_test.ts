@@ -1,9 +1,19 @@
 import { assert, assertEquals, assertNotEquals } from '@std/assert'
 import { buildCorpus } from './corpus.ts'
-import { buildManifest, loadDocs, NOISE_SEED, OP_ORDER, PROFILES, variantDocs } from './noise.ts'
+import {
+  buildManifest,
+  loadDocs,
+  MAX_BLUR,
+  MAX_CROP,
+  NOISE_SEED,
+  OP_ORDER,
+  PROFILES,
+  variantDocs,
+} from './noise.ts'
 
 const corpus = buildCorpus()
 const manifest = buildManifest(corpus)
+const round3 = (value: number) => Math.round(value * 1000) / 1000
 
 Deno.test('the manifest holds every document under every profile with unique ids', () => {
   assertEquals(manifest.seed, NOISE_SEED)
@@ -30,12 +40,16 @@ Deno.test('operations are in pipeline order and within the documented ranges', (
     const order = variant.ops.map((o) => OP_ORDER.indexOf(o.op))
     assertEquals(order, [...order].sort((a, b) => a - b), variant.id)
     assertEquals(new Set(order).size, order.length, variant.id)
+    const scale = variant.ops.some((op) => op.op === 'twoUp') ? 0.5 : 1
     for (const op of variant.ops) {
+      if (op.op === 'blur') assert(op.radius > 0 && op.radius <= MAX_BLUR * scale, variant.id)
       if (op.op === 'jpeg') assert(op.quality >= 30 && op.quality <= 60, variant.id)
       if (op.op === 'rotate') assert(Math.abs(op.degrees) <= 15 && op.degrees !== 0, variant.id)
       if (op.op === 'twoUp') assertNotEquals(op.companion, variant.baseId)
       if (op.op === 'crop') {
-        for (const edge of [op.left, op.top, op.right, op.bottom]) assert(edge > 0 && edge < 0.1)
+        for (const edge of [op.left, op.top, op.right, op.bottom]) {
+          assert(edge > 0 && edge <= round3(MAX_CROP * scale), variant.id)
+        }
       }
     }
   }

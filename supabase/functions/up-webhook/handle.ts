@@ -82,7 +82,8 @@ function result(status: number, body: string, insertedIds: string[] = []): Deliv
  * indistinguishable `401`. `PING` is a bare `200`. `TRANSACTION_CREATED` and
  * `TRANSACTION_SETTLED` re-read the transaction with the member's token, map it
  * as `up-sync` does, and upsert it through `sync_up_transactions`, so a joint
- * account's two deliveries (one per member's webhook) collapse to one row; a
+ * account's two deliveries (one per member's webhook) collapse to one row in a
+ * household its holders share, and land in each one's own household otherwise; a
  * transaction on an account not yet synced is skipped for the poll to land.
  * A newly inserted row prompts its owner, or a joint account's purchaser, to
  * review it. A cover (or its undo) on a spending account is never landed: it is

@@ -212,7 +212,7 @@ RLS.
   it no-ops where they are absent. Sync writes go through the
   `upsert_accounts` RPC (shared with `redbark-sync`, source a field on each
   row rather than hardcoded), which upserts each account's identity (dedupe on
-  `(source, external_id)`) and its balance (on `account_id`) in one transaction.
+  `(household_id, source, external_id)`) and its balance (on `account_id`) in one transaction.
   Up's three account types map to `account_type`: `TRANSACTIONAL → transaction`,
   `SAVER → savings`, `HOME_LOAN → home_loan`. A home loan's balance feeds net
   worth as a liability (the amount owed) and it is excluded from the routing
@@ -247,14 +247,14 @@ RLS.
   joint account is deleted or flagged only when it is absent from every read
   that should have seen it. A household with a member whose token was unreadable
   or unsynced is left until a run that covers all of it; a single-member
-  household reconciles against just that member's set, since nothing else can
-  see the joint account. A failure in it costs only that household's joint
+  household reconciles against just that member's set, the only one that keeps
+  its copy of the joint account. A failure in it costs only that household's joint
   reconcile.
 - **Transactions** — after the account pass, `up-sync` lands every transaction
   on each of the member's Up accounts through the `sync_up_transactions` RPC,
   each account resuming 24 hours behind its latest synced non-gift `posted_at`
   (an account with none backfills from the start of the prior financial year). A joint
-  account is read once per run. Then it rescans the member's `gifts-and-charity`
+  account is read once per household per run. Then it rescans the member's `gifts-and-charity`
   transactions over a 365-day trailing window: Up exposes no `updatedAt` and fires
   no event when someone recategorises a transaction in the app, which is how most
   gift spend gets categorised, so only a rescan sees a transaction moved into

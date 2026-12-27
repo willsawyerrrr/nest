@@ -228,7 +228,7 @@ export interface SyncDeps {
    * savers in scope.
    */
   syncGoals: (goals: GoalSync) => Promise<void>
-  /** Upserts account rows on conflict (source, external_id). */
+  /** Upserts account rows on conflict (household_id, source, external_id). */
   upsertAccounts: (rows: AccountRow[]) => Promise<void>
   /**
    * Reconciles a member's individually-owned Up accounts against the ids their
@@ -245,8 +245,8 @@ export interface SyncDeps {
    * connected member of that household synced with a readable token this run.
    */
   reconcileJointAccounts: (reconcile: JointAccountReconcile) => Promise<void>
-  /** Resolves the local ledger rows for the given Up account ids. */
-  listSyncedAccounts: (externalIds: string[]) => Promise<LedgerAccount[]>
+  /** Resolves one household's local ledger rows for the given Up account ids. */
+  listSyncedAccounts: (householdId: string, externalIds: string[]) => Promise<LedgerAccount[]>
   /**
    * Records a ledger pass over one account once its rows have landed: sets
    * `ledger_read_through` to `readThrough` when given and clears
@@ -265,7 +265,7 @@ export interface SyncDeps {
   listStoredGiftTransactionIds: (query: StoredGiftQuery) => Promise<string[]>
   /** Reads one Up transaction, or null when Up no longer has it. */
   getTransaction: (token: string, id: string) => Promise<UpTransaction | null>
-  /** Upserts one household's rows on (source, external_id), never touching `notes`. */
+  /** Upserts one household's rows on their Up ids, never touching `notes`. */
   syncTransactions: (householdId: string, rows: TransactionUpsert[]) => Promise<SyncedTransaction[]>
   /** Deletes a household's Up rows Up no longer has, keeping any a gift purchase links. */
   deleteTransactions: (householdId: string, externalIds: string[]) => Promise<void>
@@ -339,8 +339,8 @@ export function accountName(account: UpAccount, member: ConnectedMember, shared:
  * Builds the account upsert rows for one member. An Up account owned jointly is
  * shared across the household (`owner_member_id` null); an individual account is
  * attributed to the member. A joint account seen through both partners' tokens
- * carries the same Up id, so the (source, external_id) upsert collapses it to a
- * single row rather than duplicating it.
+ * carries the same Up id, so the upsert collapses it to a single row in a
+ * household they share; partners in separate households each get a row.
  */
 export function buildAccountRows(
   accounts: UpAccount[],
@@ -563,8 +563,9 @@ async function syncGiftWindow(
  * removed only when every connected member's savers were read this run.
  *
  * A joint account surfaces through both partners' tokens under the same Up id;
- * it is processed once, on its first sighting, so its shared ownership stays
- * stable rather than being rewritten by whichever member syncs last.
+ * it is processed once per household, on its first sighting there, so its shared
+ * ownership stays stable rather than being rewritten by whichever member syncs
+ * last. Partners in separate households each sync their household's own copy.
  *
  * Between the two, the account reconcile runs against the ids the member's token
  * just returned: it deletes that member's individually-owned Up accounts the
@@ -608,7 +609,6 @@ export async function runSync(
   const members = membersToSync(await deps.listConnectedMembers(), householdId)
   const now = new Date()
   const giftSince = giftWindowStart(now)
-  const seen = new Set<string>()
   const settledAccounts = new Set<string>()
   let accounts = 0
   let transactions = 0
@@ -621,14 +621,16 @@ export async function runSync(
   }
 
   // Per household in scope: how many connected members it has, how many of them
-  // synced with a readable token this run, and the union of the Up account ids
-  // their tokens returned — the inputs the joint reconcile is gated on — and the
-  // joint accounts and savers behind its joint goals.
+  // synced with a readable token this run, the Up account ids upserted for it,
+  // and the union of the Up account ids their tokens returned — the inputs the
+  // joint reconcile is gated on — and the joint accounts and savers behind its
+  // joint goals.
   const households = new Map<
     string,
     {
       connected: number
       synced: number
+      upserted: Set<string>
       presentExternalIds: Set<string>
       inserted: string[]
       saversRead: number
@@ -641,6 +643,7 @@ export async function runSync(
       {
         connected: 0,
         synced: 0,
+        upserted: new Set<string>(),
         presentExternalIds: new Set<string>(),
         inserted: [],
         saversRead: 0,
@@ -690,10 +693,11 @@ export async function runSync(
       }
     }
 
+    const household = households.get(member.householdId)!
     const rows = buildAccountRows(upAccounts, member)
-      .filter((row) => !seen.has(row.external_id))
+      .filter((row) => !household.upserted.has(row.external_id))
     if (rows.length > 0) {
-      for (const row of rows) seen.add(row.external_id)
+      for (const row of rows) household.upserted.add(row.external_id)
       await deps.upsertAccounts(rows)
       accounts += rows.length
     }
@@ -702,7 +706,6 @@ export async function runSync(
 
     // The token read succeeded: this member counts towards their household's
     // joint-reconcile guard, and their ids join its union.
-    const household = households.get(member.householdId)!
     household.synced += 1
     for (const externalId of externalIds) household.presentExternalIds.add(externalId)
 
@@ -736,7 +739,7 @@ export async function runSync(
 
     let synced: Map<string, LedgerAccount>
     try {
-      const rows = await deps.listSyncedAccounts(externalIds)
+      const rows = await deps.listSyncedAccounts(member.householdId, externalIds)
       synced = new Map(rows.map((account) => [account.external_id, account]))
     } catch (error) {
       log.error(`Resolving synced accounts failed for member ${member.memberId}:`, error)

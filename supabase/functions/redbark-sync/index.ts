@@ -97,7 +97,7 @@ Deno.serve(withTelemetry('redbark-sync', async (request) => {
     },
     listAccounts: (connectionId) => client.listAccounts(connectionId),
     getBalance: (accountId) => client.getBalance(accountId),
-    // The shared RPC also used by up-sync: identity on (source, external_id),
+    // The shared RPC also used by up-sync: identity on (household_id, source, external_id),
     // balance on account_id, in one transaction.
     upsertAccounts: async (rows: AccountRow[]) => {
       const { error } = await supabase.rpc('upsert_accounts', { rows })

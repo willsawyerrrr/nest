@@ -117,7 +117,7 @@ holdings surface through the CommSec connection needs a trial to verify.
 
 Bank **accounts and balances only** — no transactions, no brokerage/holdings.
 `accounts` and `account_balance` already carry a `source` column and dedupe on
-`(source, external_id)`, so a Redbark-sourced row lands in them exactly as an
+`(household_id, source, external_id)`, so a Redbark-sourced row lands in them exactly as an
 Up-sourced one does; the shape below follows the Up connect/sync/disconnect
 pattern in [`up-ledger-sync.md`](up-ledger-sync.md#what-already-exists)
 function for function, adjusted for two confirmed differences from the

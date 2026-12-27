@@ -1190,9 +1190,10 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   member can see — plus any member's spending account by name via
   `account_directory` — is available as a budget-line funding destination (a
   co-member's savers stay private). Each saver with a target keeps a goal of its
-  own (`GET /savers`, `sync_up_goals`; see Savings goals above). Deduped on (source,
-  external_id): a joint account shared between members collapses to one
-  shared row (`owner_member_id` null), while individual accounts are attributed
+  own (`GET /savers`, `sync_up_goals`; see Savings goals above). Deduped on (household_id,
+  source, external_id): a joint account shared between members collapses to one
+  shared row (`owner_member_id` null), and holders in separate households each get
+  their own copy, counted in full with its own notes, reviews and spend targets, while individual accounts are attributed
   to their owner; an individual spending account's name is stored prefixed with
   the owner's name in possessive form (e.g. "Alex's Spending") to disambiguate
   the household's two spending accounts. Transaction ingestion covers every Up

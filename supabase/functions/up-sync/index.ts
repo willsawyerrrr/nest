@@ -9,9 +9,10 @@
  *
  * Either way it pulls all of each member's Up accounts — savers and spending
  * alike — and upserts their balances into the household ledger, deduping on
- * (source, external_id) so a joint account shared across both partners collapses
- * to one row. Individual spending accounts are stored prefixed with the owner's
- * name to disambiguate them. The token is read server-side only, via the
+ * (household_id, source, external_id) so a joint account collapses to one row
+ * in a household both partners share, and each has their own copy in separate
+ * ones. Individual spending accounts are stored prefixed with the owner's name
+ * to disambiguate them. The token is read server-side only, via the
  * service-role-only Vault RPC.
  *
  * It keeps a savings goal in step with every saver that has a target
@@ -96,7 +97,7 @@ Deno.serve(withTelemetry('up-sync', async (request) => {
     },
     listAccounts: (token) => new UpClient(token).listAccounts(),
     // Balance lives in account_balance, split out of accounts. A single
-    // SECURITY DEFINER RPC upserts identity (on source,external_id) and balance
+    // SECURITY DEFINER RPC upserts identity (on household, source, external_id) and balance
     // (on account_id) atomically, so the two never diverge across a sync.
     upsertAccounts: async (rows: AccountRow[]) => {
       const { error } = await supabase.rpc('upsert_accounts', { rows })
@@ -144,13 +145,14 @@ Deno.serve(withTelemetry('up-sync', async (request) => {
     // The account rows the pass above upserted, read back for their local ids:
     // a transaction names its Up account, and the ledger row it becomes needs
     // the local account, household, and owning member.
-    listSyncedAccounts: async (externalIds: string[]) => {
+    listSyncedAccounts: async (householdId: string, externalIds: string[]) => {
       const { data, error } = await supabase
         .from('accounts')
         .select(
           'id, external_id, household_id, owner_member_id, ledger_resync_pending, ledger_read_through',
         )
         .eq('source', 'up')
+        .eq('household_id', householdId)
         .in('external_id', externalIds)
       if (error) throw new Error(`Failed to resolve synced accounts: ${error.message}`)
       return data ?? []
@@ -180,7 +182,7 @@ Deno.serve(withTelemetry('up-sync', async (request) => {
     },
     getTransaction: (token, id) => new UpClient(token).getTransaction(id),
     // A SECURITY DEFINER RPC: service_role holds no write grant on
-    // `transactions`. It upserts on (source, external_id), keeps a linked gift
+    // `transactions`. It upserts on (household_id, source, external_id), keeps a linked gift
     // purchase at its transaction's amount, and never writes `notes`.
     syncTransactions: async (householdId: string, rows: TransactionUpsert[]) => {
       const { data, error } = await supabase.rpc('sync_up_transactions', {

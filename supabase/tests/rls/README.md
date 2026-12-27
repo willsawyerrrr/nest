@@ -296,7 +296,8 @@ instance and can also be run locally.
   becoming an external one so the "Gifts for" line folds away; spend placed
   across the boundary is discarded; each household sees only its own rows
   afterwards; the only member (and a user with no household) is refused; a
-  sync never takes another household's account; the new household's name
+  sync never takes another household's account and gives the member who left
+  their own copy of a joint one; the new household's name
   fits `households_name_valid` (a long member name is cut, a blank one names
   it "Household"); every composite foreign key is deferrable; and both
   households, each left with one member, turn their allowances into plain

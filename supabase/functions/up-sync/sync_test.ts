@@ -137,11 +137,11 @@ function deps(overrides: Partial<SyncDeps> = {}): SyncDeps {
     reconcileAccounts: () => Promise.resolve(),
     reconcileJointAccounts: () => Promise.resolve(),
     // Every Up account resolves to a local row named after it.
-    listSyncedAccounts: (externalIds) =>
+    listSyncedAccounts: (householdId, externalIds) =>
       Promise.resolve(externalIds.map((externalId) => ({
         external_id: externalId,
         id: `local-${externalId}`,
-        household_id: 'h-1',
+        household_id: householdId,
         owner_member_id: 'm-1',
         ledger_resync_pending: false,
         ledger_read_through: null,
@@ -247,6 +247,47 @@ Deno.test('runSync dedups a joint account seen through both partners', async () 
   assertEquals(jointRows[0].owner_member_id, null)
   // joint (once) + each partner's individual account.
   assertEquals(result, { members: 2, accounts: 3, transactions: 0 })
+})
+
+Deno.test("runSync gives each partner's household its own copy of a joint account", async () => {
+  const joint = account({ ownershipType: 'JOINT', displayName: '2Up' }, 'joint-1')
+  const upserted: AccountRow[][] = []
+  const calls: SyncCall[] = []
+  const passes: string[] = []
+  const result = await runSync(deps({
+    listConnectedMembers: () => Promise.resolve([member, otherMember]),
+    listAccounts: () => Promise.resolve([joint]),
+    upsertAccounts: (rows) => {
+      upserted.push(rows)
+      return Promise.resolve()
+    },
+    listSyncedAccounts: (householdId, externalIds) =>
+      Promise.resolve(externalIds.map((externalId) => ({
+        external_id: externalId,
+        id: `${householdId}-${externalId}`,
+        household_id: householdId,
+        owner_member_id: null,
+        ledger_resync_pending: false,
+        ledger_read_through: null,
+      }))),
+    listAccountTransactions: () => Promise.resolve([transaction('tx-1', 'joint-1', 'groceries')]),
+    recordLedgerPass: (accountId) => {
+      passes.push(accountId)
+      return Promise.resolve()
+    },
+    ...recordSyncs(calls),
+  }))
+
+  assertEquals(
+    upserted.flat().map((row) => [row.household_id, row.external_id, row.owner_member_id]),
+    [['h-1', 'joint-1', null], ['h-2', 'joint-1', null]],
+  )
+  assertEquals(
+    calls.map((call) => [call.householdId, call.rows.map((row) => row.account_id)]),
+    [['h-1', ['h-1-joint-1']], ['h-2', ['h-2-joint-1']]],
+  )
+  assertEquals(passes, ['h-1-joint-1', 'h-2-joint-1'])
+  assertEquals(result, { members: 2, accounts: 2, transactions: 2 })
 })
 
 Deno.test('runSync scoped to a household syncs only that household', async () => {
@@ -418,11 +459,11 @@ Deno.test('runSync lands each account from its own high-water mark', async () =>
   const polled: { accountId: string; since: string }[] = []
   const result = await runSync(deps({
     listAccounts: () => Promise.resolve([account({}, 'acc-1'), account({}, 'acc-2')]),
-    listSyncedAccounts: (externalIds) =>
+    listSyncedAccounts: (householdId, externalIds) =>
       Promise.resolve(externalIds.map((externalId) => ({
         external_id: externalId,
         id: `local-${externalId}`,
-        household_id: 'h-1',
+        household_id: householdId,
         owner_member_id: 'm-1',
         ledger_resync_pending: false,
         ledger_read_through: externalId === 'acc-1' ? '2026-11-19T12:00:00Z' : null,
@@ -447,11 +488,11 @@ Deno.test('runSync re-reads an account pending a resync from the backfill start'
   const cleared: string[] = []
   await runSync(deps({
     listAccounts: () => Promise.resolve([account({}, 'acc-1'), account({}, 'acc-2')]),
-    listSyncedAccounts: (externalIds) =>
+    listSyncedAccounts: (householdId, externalIds) =>
       Promise.resolve(externalIds.map((externalId) => ({
         external_id: externalId,
         id: `local-${externalId}`,
-        household_id: 'h-1',
+        household_id: householdId,
         owner_member_id: 'm-1',
         ledger_resync_pending: externalId === 'acc-1',
         ledger_read_through: '2026-11-19T12:00:00Z',
@@ -476,11 +517,11 @@ Deno.test('runSync re-reads an account pending a resync from the backfill start'
 Deno.test('runSync keeps a resync pending when its rows fail to land', async () => {
   const cleared: string[] = []
   await runSync(deps({
-    listSyncedAccounts: (externalIds) =>
+    listSyncedAccounts: (householdId, externalIds) =>
       Promise.resolve(externalIds.map((externalId) => ({
         external_id: externalId,
         id: `local-${externalId}`,
-        household_id: 'h-1',
+        household_id: householdId,
         owner_member_id: 'm-1',
         ledger_resync_pending: true,
         ledger_read_through: null,
@@ -561,11 +602,11 @@ Deno.test("runSync records each account's covers once its rows have landed", asy
 Deno.test('runSync leaves an unchanged mark unwritten', async () => {
   const recorded: string[] = []
   await runSync(deps({
-    listSyncedAccounts: (externalIds) =>
+    listSyncedAccounts: (householdId, externalIds) =>
       Promise.resolve(externalIds.map((externalId) => ({
         external_id: externalId,
         id: `local-${externalId}`,
-        household_id: 'h-1',
+        household_id: householdId,
         owner_member_id: 'm-1',
         ledger_resync_pending: false,
         ledger_read_through: '2026-06-01T22:00:00+00:00',

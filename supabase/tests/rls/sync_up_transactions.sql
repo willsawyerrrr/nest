@@ -2,11 +2,11 @@
 -- write path to `transactions`.
 --
 -- Both are SECURITY DEFINER and granted to service_role alone. The upsert lands
--- rows on (source, external_id), reports which it inserted, never writes
+-- rows on (household_id, source, external_id), reports which it inserted, never writes
 -- `notes`, inserts Salary, Interest and Transfer rows already reviewed (and never touches
 -- review state on an update), stamps `external_category_since` only when the category changes,
--- holds a linked gift purchase to its transaction's amount, and leaves a
--- conflicting row in another household alone. The delete removes the named Up
+-- holds a linked gift purchase to its transaction's amount, and gives a household
+-- its own copy of a joint transaction another household holds, leaving theirs alone. The delete removes the named Up
 -- rows in the household except those a gift purchase links.
 --
 -- Any failed assertion aborts the script (psql ON_ERROR_STOP). Wrapped in a
@@ -93,7 +93,7 @@ select * from public.sync_up_transactions(
       'transaction_type', null, 'deep_link_url', 'up://transaction/tx-bob',
       'up_message', null, 'up_note', null, 'performing_customer_name', null,
       'posted_at', '2026-11-02T09:00:00+11:00', 'amount_cents', -2_00,
-      'description', 'Hijack', 'kind', 'expense', 'status', 'settled')
+      'description', 'Alice''s copy', 'kind', 'expense', 'status', 'settled')
   )
 );
 reset role;
@@ -102,8 +102,8 @@ do $$
 declare
   r record;
 begin
-  assert (select count(*) from first_sync) = 2,
-    'the two Alice rows land; the row conflicting with Bob''s household does not';
+  assert (select count(*) from first_sync) = 3,
+    'every row lands, the one Bob''s household also holds included';
   assert (select bool_and(inserted) from first_sync), 'a first sync reports its rows inserted';
 
   select * into r from public.transactions where external_id = 'tx-1';
@@ -119,9 +119,14 @@ begin
     from public.transactions where external_id = 'tx-transfer'),
     'a transfer lands as the transfer kind, already reviewed';
 
-  select * into r from public.transactions where external_id = 'tx-bob';
-  assert r.household_id = current_setting('test.hid2')::uuid and r.description = 'Bob''s row',
-    'a conflicting row in another household is left alone';
+  select * into strict r from public.transactions
+    where external_id = 'tx-bob' and household_id = current_setting('test.hid2')::uuid;
+  assert r.description = 'Bob''s row' and r.amount_cents = -1_00,
+    'another household''s copy is left alone';
+  select * into strict r from public.transactions
+    where external_id = 'tx-bob' and household_id = current_setting('test.hid')::uuid;
+  assert r.description = 'Alice''s copy' and r.amount_cents = -2_00,
+    'the household holds its own copy';
 end;
 $$;
 
@@ -302,8 +307,9 @@ begin
     'a row a gift purchase links is kept';
   assert not exists (select 1 from public.transactions where external_id = 'tx-transfer'),
     'an unlinked row Up no longer has is deleted';
-  assert exists (select 1 from public.transactions where external_id = 'tx-bob'),
-    'another household''s row is out of reach';
+  assert (select array_agg(household_id) from public.transactions where external_id = 'tx-bob')
+    = array[current_setting('test.hid2')::uuid],
+    'another household''s copy is out of reach';
 end;
 $$;
 

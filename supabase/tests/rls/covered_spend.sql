@@ -142,6 +142,16 @@ begin
       'amount_cents', 30_00, 'posted_at', '2026-10-02T01:05:00Z')));
   assert not exists (select 1 from covers where external_id = 'cs-c-carol'), 'a foreign account records nothing';
   assert (select covered_from_account_id from covered where external_id = 'cs-carol-p') is null, 'and covers nothing';
+
+  -- Each household records its own copy of a joint account's cover.
+  perform public.record_up_covers(current_setting('cs.chid')::uuid, current_setting('cs.carol')::uuid, jsonb_build_array(
+    jsonb_build_object('external_id', 'cs-c1', 'from_external_account_id', 'cs-alice-saver',
+      'amount_cents', 30_00, 'posted_at', '2026-10-02T01:05:00Z')));
+  assert (select count(*) from covers where external_id = 'cs-c1') = 2, 'both households hold the cover';
+  assert (select covered_from_account_id from covered where external_id = 'cs-carol-p') is null,
+    'a saver in another household covers nothing here';
+  perform public.delete_up_transactions(current_setting('cs.chid')::uuid, array['cs-c1']);
+  assert (select count(*) from covers where external_id = 'cs-c1') = 1, 'the other household keeps its copy';
 end $$;
 reset role;
 

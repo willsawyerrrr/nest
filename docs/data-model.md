@@ -1193,9 +1193,9 @@ null; Up's own taxonomy is mirrored in `up_category`.
     has read on the account, landed or not; the next pass resumes a day behind
     it, and null backfills),
     `created_at`, `updated_at`.
-  - `unique (source, external_id)` is the sync's dedupe key — global rather than
-    household-scoped, since an Up account id is globally unique and a joint
-    account seen by both partners must collapse to the one shared row.
+  - `unique (household_id, source, external_id)` is the sync's dedupe key: a joint
+    account seen by both partners collapses to one shared row in their household,
+    and partners in separate households each hold their own copy.
     `unique (id, household_id)` lets the balance, goal, split, and routing
     references composite-FK an account without leaving the household.
   - **Identity privacy.** SELECT spans both account surfaces' rules: a member
@@ -1269,7 +1269,7 @@ null; Up's own taxonomy is mirrored in `up_category`.
     `on delete set null`), `covered_from_account_id` (nullable,
     `(covered_from_account_id, household_id)` → `accounts`, `on delete set
     null`), `created_at`, `updated_at`.
-    `unique (source, external_id)` is the sync's dedupe key, and
+    `unique (household_id, source, external_id)` is the sync's dedupe key, and
     `unique (id, household_id)` lets a gift purchase or dismissal reference a
     transaction without leaving the household.
   - `external_category` is the category the *source* assigned (Up's child
@@ -1290,8 +1290,8 @@ null; Up's own taxonomy is mirrored in `up_category`.
     `reviewed_by_member_id` null). A member sets the note and confirms the
     transaction through `review_transaction` (see **RPCs**); `reviewed_at` null
     means the transaction awaits review when it is categorisable. A
-    joint-account transaction is one shared row, so its note and review are
-    shared with both partners, the last write winning.
+    joint-account transaction is one row shared by a household's members, so its
+    note and review are shared with both partners there, the last write winning.
   - `category_flagged_wrong_at` and `category_flagged_wrong_by_member_id` are
     the wrong-category flag, also the household's own and never set by the sync:
     a member flags the Up category wrong through `flag_transaction_category`
@@ -1324,7 +1324,7 @@ null; Up's own taxonomy is mirrored in `up_category`.
 - **up_cover** — Up's covers on a spending account, which are never landed as
   transactions (see
   [`up-ledger-sync.md`](up-ledger-sync.md#automatic-transfers)).
-  - `external_id` (Up's id, primary key), `household_id`, `account_id` (the
+  - `external_id` (Up's id) and `household_id` (together the primary key), `account_id` (the
     spending account, composite FK → `accounts`, `on delete cascade`),
     `from_external_account_id` (Up's id for the saver), `amount_cents` (as Up
     signs it on the spending account: positive for `Cover from …`, negative for
@@ -1756,22 +1756,21 @@ that live in Vault:
 - `clear_up_webhook(member_id)` — delete the webhook secret and its
   `up_webhook` row.
 - `upsert_accounts(rows jsonb)` — the `up-sync` / `redbark-sync` dual-write:
-  for each row, upserts the account identity into `accounts` (on `(source,
-  external_id)`) and its balance into `account_balance` (on `account_id`) in
+  for each row, upserts the account identity into `accounts` (on `(household_id,
+  source, external_id)`) and its balance into `account_balance` (on `account_id`) in
   one transaction, so identity and balance never diverge. Each row carries its
   own `source` (`'up'` or `'redbark'`) as data, so the one RPC serves both
-  syncs. An account another household already holds is left untouched (the
-  conflict update applies only within the row's own household), so a member who
-  has left a household never takes its joint Up account with them through their
-  own token.
+  syncs. Another household's copy of the same account is left untouched, so a
+  member who has left a household gets their own copy of its joint Up account
+  through their own token and never takes the one they left.
 - `sync_up_transactions(p_household_id, p_rows jsonb)` → `table(id, inserted)`
   — `up-sync`'s transaction upsert: lands each row in the household on
-  `(source, external_id)`, reporting whether it inserted it (`xmax = 0`). It
+  `(household_id, source, external_id)`, reporting whether it inserted it (`xmax = 0`). It
   never writes `notes`, the review columns, `category_id`, or `created_at`, restamps
   `external_category_since` only when the category changes, holds each linked
   `gift_purchase` to its transaction's amount (scaling a split's portions in
-  proportion), and leaves a conflicting row in
-  another household alone.
+  proportion), and leaves another household's copy of a joint transaction
+  alone.
 - `delete_up_transactions(p_household_id, p_external_ids text[])` — deletes the
   household's named Up rows, the ones the gift rescan found Up no longer has,
   keeping any a `gift_purchase` links, and the `up_cover` rows of those ids,

@@ -50,9 +50,10 @@ from Nest are built and deployed.
   a rescan of the gift category over a 365-day trailing window. Two callers: a
   member's manual refresh (JWT, scoped to their household) and the hourly
   `pg_cron` service-role invocation (all households), told apart by the JWT
-  `role` claim. Accounts dedupe on `(source, external_id)`, collapsing joint
-  accounts to one shared row (`owner_member_id` null), attributing individual
-  accounts to their owner, and prefixing individual spending-account names.
+  `role` claim. Accounts dedupe on `(household_id, source, external_id)`,
+  collapsing joint accounts to one shared row per household (`owner_member_id`
+  null; see [Joint accounts across households](#joint-accounts-across-households)),
+  attributing individual accounts to their owner, and prefixing individual spending-account names.
   Once per run, through the first member whose token lists their accounts, it
   refreshes `up_category` from `GET /categories` via `sync_up_categories`.
   Idempotent throughout.
@@ -86,7 +87,7 @@ from Nest are built and deployed.
   `review_transaction` and `flag_transaction_category`, their only write paths
   to the table. A change to `external_category`, by the sync or
   `up-categorise`, clears the flag (a `before update of external_category`
-  trigger). `unique (source, external_id)` and `unique (id, household_id)`;
+  trigger). `unique (household_id, source, external_id)` and `unique (id, household_id)`;
   RLS gates each row on the balance-visible account set and withholds a row
   claimed as a gift for the caller
   (`hidden_gift_transaction_ids_for_current_member()`: the spend behind
@@ -216,9 +217,21 @@ live Maybuy has been read.
 
 ## 1. Transaction sync (foundation)
 
-Ingestion into `public.transactions` is idempotent on `(source='up',
+Ingestion into `public.transactions` is idempotent on `(household_id, source='up',
 external_id)`, mirroring the account dedupe. Webhooks land a transaction within
 seconds; the hourly poll is the backstop for any delivery that never arrives.
+
+### Joint accounts across households
+
+A joint account's holders can belong to separate households. Each household keeps
+its own copy of the account, its balance, transactions, covers and saver goals,
+synced only through its own members' tokens, and counts the full balance and
+spending. Notes, reviews, category flags, gift links and spend targets belong to
+one copy and never reach the other household. A member who leaves a household
+leaves its copy behind; their next sync creates one in their new household,
+backfilled as any new account is. A recategorisation made from Nest is recorded on
+the caller's copy at once; the other household's follows on the same terms as one
+made in the Up app.
 
 ### Scheduled poll (built)
 
@@ -229,7 +242,7 @@ that member.
 **Ledger pass.** For each of the member's Up accounts, `listAccountTransactions`
 from that account's own `since`, mapped against the accounts just upserted and
 landed through `sync_up_transactions` in batches of 500. A joint account seen
-through both partners' tokens is read once per run, through the first.
+through both partners' tokens is read once per household per run, through the first.
 
 - `since` is the account's `ledger_read_through` minus 24 hours. The mark is the
   newest `createdAt` the pass has read on the account, automatic transfers
@@ -285,8 +298,8 @@ only on insert, to now for a `Salary`, `Interest` or `Transfer` transaction
 `external_category` changes, so the gift-candidate notification fires for a
 recategorisation into gifts; it holds a linked `gift_purchase` to its
 transaction's amount, scaling a split payment's portions in proportion with the
-leftover cents on the largest; and it leaves a conflicting row in another household
-alone.
+leftover cents on the largest; and it leaves another household's copy of a joint
+transaction alone.
 
 ### Recategorising from Nest (`up-categorise`)
 
@@ -451,8 +464,9 @@ body that is not a valid event is a `400`.
 
 A joint account is visible through both partners' tokens, so a joint
 transaction fires **two** deliveries, one per member's webhook. The
-`(source, external_id)` upsert collapses them to one row, attributed
-`member_id` null from the account, as the poll does.
+`(household_id, source, external_id)` upsert collapses them to one row in a
+household both share, attributed `member_id` null from the account, as the poll
+does; partners in separate households each get their own row.
 
 ### Review prompt on first sight
 
@@ -613,10 +627,10 @@ clearing the token.
 Risks for this section: **rate limits** on backfill (bounded window,
 `page[size]=100`, `429` retried after `Retry-After`); **webhook security** (HMAC per-member secret,
 constant-time compare; reject unsigned/mismatched);
-**idempotency** (the `(source, external_id)` upsert + overlap window make
+**idempotency** (the `(household_id, source, external_id)` upsert + overlap window make
 re-delivery and re-poll safe; `TRANSACTION_DELETED` must delete); **backfill
 volume** (first run is the outlier — bound it); **member routing** correctness for
-joint accounts (two deliveries, one row).
+joint accounts (two deliveries, one row per household).
 
 ## 2. Ledger UI (accounts + transactions)
 
@@ -867,9 +881,10 @@ credit is tagged as a member's salary in three ways, in order:
    account: the pays they entered no slip for. A payer whose credits matched both
    members' slips is nobody's.
 3. **Up's `Salary` type.** A credit Up types as salary, on the member's own
-   account, or on a joint one in a one-member household. In a household of two a
-   joint salary credit matching no payer is unattributed, and the screen names its
-   payer and asks for one of the payee's slips, which links every credit from it.
+   account. A joint salary credit matching no payer is unattributed, in a
+   one-member household too (the account's other holder may have a household of
+   their own), and the screen names its payer and asks for one of the payee's
+   slips, which links every credit from it.
 
 ### What is measured
 
@@ -895,11 +910,11 @@ The PWA hides all of it when the household has no credits (no Up connection).
   **is** the boundary — unsigned/mismatched is rejected.
 - **Backfill of history.** An account's first run only, from the start of the
   prior financial year. All-time would be a separate on-demand action.
-- **Idempotency.** `(source, external_id)` upsert + an overlap `since` window make
+- **Idempotency.** `(household_id, source, external_id)` upsert + an overlap `since` window make
   re-delivery and re-poll safe; `HELD`→`SETTLED` is an in-place update;
   `TRANSACTION_DELETED` must delete the row.
 - **Joint accounts.** A joint transaction fires two webhook deliveries and is seen
-  by both tokens on poll; the upsert collapses to one row; `member_id` is null
+  by both tokens on poll; the upsert collapses to one row per household; `member_id` is null
   (mirrors the account). This is the same dedupe the account sync already proves.
 - **`service_role` grants.** The poll and `up-categorise` write through
   SECURITY DEFINER RPCs and hold only `select` on `transactions`; a category

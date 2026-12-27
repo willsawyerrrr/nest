@@ -362,7 +362,7 @@ exception when check_violation then
   assert sqlerrm = 'not_a_member', 'refused as not_a_member';
 end $$;
 
--- ── A synced account is never taken from another household ───────────────────
+-- ── Each household keeps its own copy of a joint synced account ──────────────
 
 reset role;
 update public.accounts set source = 'up', external_id = 'up-joint'
@@ -371,11 +371,15 @@ select public.upsert_accounts(jsonb_build_array(jsonb_build_object(
   'household_id', current_setting('lv.nid'), 'owner_member_id', '', 'name', 'Joint',
   'type', 'transaction', 'source', 'up', 'external_id', 'up-joint', 'balance_cents', 1)));
 do $$ begin
-  assert (select household_id from public.accounts where external_id = 'up-joint') = current_setting('lv.hid')::uuid,
+  assert (select household_id from public.accounts where id = '47100000-0000-0000-0000-000000000003') = current_setting('lv.hid')::uuid,
     'the joint account stays with the household that holds it';
   assert (select balance_cents from public.account_balance
           where account_id = '47100000-0000-0000-0000-000000000003') = 100_00,
     'its balance is untouched';
+  assert (select b.balance_cents from public.accounts a
+          join public.account_balance b on b.account_id = a.id
+          where a.external_id = 'up-joint' and a.household_id = current_setting('lv.nid')::uuid) = 1,
+    'the member who left holds their own copy, with its own balance';
 end $$;
 
 -- ── The new household's name always fits `households_name_valid` ─────────────

@@ -20,8 +20,9 @@
  *    one of the member's matched credits — the pays the member entered no slip for.
  *    A payer both members' credits match is nobody's.
  * 3. **Up's own `Salary` type.** A credit Up types as salary, on the member's own
- *    account, or on a joint one in a one-member household. A joint salary credit
- *    in a household of two, matching no payer, is left unattributed.
+ *    account. A joint salary credit matching no payer is left unattributed, in a
+ *    one-member household too: the account's other holder may be in a household of
+ *    their own.
  */
 
 import { MS_PER_DAY } from './constants.ts'
@@ -345,8 +346,7 @@ export function corroborateNetPay(
       continue
     }
     if (credit.transactionType !== UP_SALARY_TYPE) continue
-    const owner = credit.memberId ?? (memberIds.length === 1 ? memberIds[0]! : null)
-    const list = owner === null ? undefined : assigned.get(owner)
+    const list = credit.memberId === null ? undefined : assigned.get(credit.memberId)
     if (list) {
       list.push({ credit, payslipId: null })
     } else {

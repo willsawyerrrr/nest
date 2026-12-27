@@ -156,7 +156,7 @@ describe('corroborateNetPay', () => {
     expect(result.byMember.get(SAM)!.credits).toHaveLength(1)
   })
 
-  it('attributes Up salary credits on an own account, and leaves joint ones unattributed in a household of two', () => {
+  it('attributes Up salary credits on an own account, and leaves joint ones unattributed', () => {
     const result = corroborateNetPay(
       FY,
       [ALEX, SAM],
@@ -172,15 +172,15 @@ describe('corroborateNetPay', () => {
     expect(result.byMember.get(ALEX)!.credits).toEqual([])
   })
 
-  it('attributes a joint Up salary credit to the only member of a one-member household', () => {
+  it('leaves a joint Up salary credit no payer ties to the member unattributed in a one-member household', () => {
     const result = corroborateNetPay(
       FY,
       [ALEX],
       [],
       [credit({ id: 'joint', transactionType: 'Salary' })],
     )
-    expect(result.byMember.get(ALEX)!.credits).toHaveLength(1)
-    expect(result.unattributed).toEqual([])
+    expect(result.byMember.get(ALEX)!.credits).toEqual([])
+    expect(result.unattributed.map((each) => each.id)).toEqual(['joint'])
   })
 
   it('reads the cadence from the credits where no slip states one', () => {
@@ -189,7 +189,7 @@ describe('corroborateNetPay', () => {
       [ALEX],
       [],
       ['2026-07-01', '2026-07-15', '2026-07-29', '2026-08-12'].map((postedOn, index) =>
-        credit({ id: `c${index}`, postedOn, transactionType: 'Salary' }),
+        credit({ id: `c${index}`, postedOn, memberId: ALEX, transactionType: 'Salary' }),
       ),
     )
     expect(result.byMember.get(ALEX)!.cadenceDays).toBe(14)
@@ -217,7 +217,7 @@ describe('corroborateNetPay', () => {
       [ALEX],
       [],
       ['2026-07-01', '2026-07-15', '2026-07-31'].map((postedOn, index) =>
-        credit({ id: `c${index}`, postedOn, transactionType: 'Salary' }),
+        credit({ id: `c${index}`, postedOn, memberId: ALEX, transactionType: 'Salary' }),
       ),
     )
     expect(result.byMember.get(ALEX)!.cadenceDays).toBe(15)

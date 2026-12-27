@@ -7,6 +7,7 @@ import {
   readExtractionFailure,
   type ExtractionOutcome,
 } from '../lib/payslipExtraction'
+import { straightenedPhoto } from '../lib/straightenedPhoto'
 import { supabase } from '../lib/supabase'
 import { signedUrlOptions, storageKeyName, storedContentType } from '../lib/uploadFile'
 import { useHouseholdCollection } from './useCollection'
@@ -187,7 +188,7 @@ export function usePayslips(financialYearArg?: number): UsePayslipsResult {
       const { data, error, response } = await supabase.functions.invoke<unknown>(
         'payslip-extract',
         {
-          body: { path, financialYear },
+          body: { path, financialYear, ...(await straightenedPhoto(PAYSLIPS_BUCKET, path)) },
         },
       )
       if (error) {

@@ -84,6 +84,15 @@ screen is open.
   lose the link to the transaction, inviting a second deduction for it, and the form
   takes nothing from the reading.
 
+## Photos are straightened
+
+Before a photo (JPEG, PNG, GIF, WebP) is read, a copy of it is turned upright, straightened
+and reduced to 2400 px on its long edge, and sent with the request as `straightened`; the
+stored file is never changed. In the PWA a worker does it (`lib/straightenedPhoto.ts`,
+`lib/straighten.worker.ts`). When that fails or takes over 20 seconds, the stored file is
+read. PDFs, scanned ones included, are read as stored. See
+[`on-device-extraction.md`](on-device-extraction.md#straightening-photos-first).
+
 ## The queue
 
 `createUploadQueue` (`lib/uploadQueue.ts`) holds every file in a batch and drives it,

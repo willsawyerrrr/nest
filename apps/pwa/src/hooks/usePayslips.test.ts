@@ -14,6 +14,9 @@ const { builder, bucket, invoke, rpc } = await vi.hoisted(async () => {
   }
 })
 
+const straightenedPhoto = vi.hoisted(() => vi.fn())
+vi.mock('../lib/straightenedPhoto', () => ({ straightenedPhoto }))
+
 vi.mock('../lib/supabase', () => ({
   supabase: {
     from: vi.fn(() => builder),
@@ -95,6 +98,7 @@ async function renderPayslips(financialYear?: number) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  straightenedPhoto.mockResolvedValue({})
   builder.result = { data: [payslip], error: null }
   bucket.upload.mockResolvedValue({ data: {}, error: null })
   bucket.remove.mockResolvedValue({ data: {}, error: null })
@@ -348,6 +352,17 @@ describe('usePayslips attachment extraction', () => {
     expect(invoke).toHaveBeenCalledWith('payslip-extract', {
       body: { path: 'h1/ps1/slip.pdf', financialYear: 2027 },
     })
+  })
+
+  it('sends a straightened copy of a photo', async () => {
+    straightenedPhoto.mockResolvedValue({ straightened: 'anBlZw==' })
+    invoke.mockResolvedValue({ data: null, error: null, response: undefined })
+    const result = await renderPayslips(2027)
+
+    await result.current.attachments.read('h1/ps1/slip.jpg')
+
+    expect(straightenedPhoto).toHaveBeenCalledWith('payslips', 'h1/ps1/slip.jpg')
+    expect(invoke.mock.calls[0]![1].body.straightened).toBe('anBlZw==')
   })
 
   it('leaves a negative amount unfilled, for the member to type off the slip', async () => {

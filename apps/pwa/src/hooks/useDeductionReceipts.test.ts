@@ -16,6 +16,9 @@ const { builder, bucket, invoke } = await vi.hoisted(async () => {
   }
 })
 
+const straightenedPhoto = vi.hoisted(() => vi.fn())
+vi.mock('../lib/straightenedPhoto', () => ({ straightenedPhoto }))
+
 vi.mock('../lib/supabase', () => ({
   supabase: {
     from: vi.fn(() => builder),
@@ -34,6 +37,7 @@ const receipt: DeductionReceiptRow = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  straightenedPhoto.mockResolvedValue({})
   builder.result = { data: [receipt], error: null }
   bucket.upload.mockResolvedValue({ data: {}, error: null })
   bucket.remove.mockResolvedValue({ data: {}, error: null })
@@ -201,6 +205,18 @@ describe('useDeductionReceipts', () => {
       status: 'read',
       extraction: { model: 'claude-haiku-4-5-20251001', fields: { description: 'Officeworks' } },
     })
+  })
+
+  it('sends a straightened copy of a photo', async () => {
+    straightenedPhoto.mockResolvedValue({ straightened: 'anBlZw==' })
+    invoke.mockResolvedValue({ data: null, error: null, response: undefined })
+    const { result } = renderHook(() => useDeductionReceipts(2027), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.receipts).not.toBeNull())
+
+    await result.current.extract('h1/d2/r.jpg', 'work_expense')
+
+    expect(straightenedPhoto).toHaveBeenCalledWith('receipts', 'h1/d2/r.jpg')
+    expect(invoke.mock.calls[0]![1].body.straightened).toBe('anBlZw==')
   })
 
   it('sends the member whose groups the read may suggest', async () => {

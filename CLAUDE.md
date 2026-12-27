@@ -815,8 +815,8 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   uses the server. Payslips and trade documents are read only on the server
   (`payslip-extract`, `trade-extract`), as are all PWA and MCP reads; on-device
   reads never send the document's text to Anthropic. The native apps straighten a
-  photo before either read (`PhotoStraightener`), sending the server the copy as
-  `straightened`; the stored file stays the original. See
+  photo before either read (`PhotoStraightener`), and the PWA before a server read
+  (`straightenedPhoto`), sending the server the copy as `straightened`; the stored file stays the original. See
   [`docs/native-screens.md`](docs/native-screens.md#uploads).
 - Uploads: anywhere the app takes a file (deduction receipts, payslips, trade
   documents) it accepts ANY type, up to 25 MiB (checked in the PWA and by the

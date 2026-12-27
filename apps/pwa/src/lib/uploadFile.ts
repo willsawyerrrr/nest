@@ -55,6 +55,11 @@ export function canExtract(name: string): boolean {
   return extensionOf(name) in READABLE_MEDIA_TYPES
 }
 
+/** Whether the file named `name` is an image the extraction model can read. */
+export function isPhoto(name: string): boolean {
+  return READABLE_MEDIA_TYPES[extensionOf(name)]?.startsWith('image/') ?? false
+}
+
 /**
  * The stored object's name without its generated `<uuid>-` prefix: what a
  * downloaded copy is called.

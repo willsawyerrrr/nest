@@ -308,6 +308,35 @@ each document's weighted accuracy over its five runs:
   (trade).
 - Latency was measured with 30 calls in flight at once.
 
+### Straightening photos first
+
+Haiku 4.5 on the same scan, photo and screen variants after straightening each
+from its pixels alone: Vision finds the page and Core Image flattens its
+perspective, else the page is turned by the median angle of its recognised text
+(up to 30 degrees). A correction is kept only when at least 90% of the recognised
+text survives. Accuracy averages each document's weighted accuracy over five runs;
+the interval is the paired bootstrap over source documents.
+
+| Page | Documents | As taken | Straightened | Difference (95% CI) |
+| -- | -- | -- | -- | -- |
+| One document, all | 33 | 68% | 92% | +24 (+13 to +37) |
+| of those, photo | 15 | 60% | 97% | +37 (+16 to +59) |
+| of those, screen | 15 | 69% | 85% | +16 (+5 to +28) |
+| of those, scan | 3 | 99% | 99% | - |
+| Two documents on one page | 12 | 24% | 30% | +5 (-2 to +15) |
+
+- Wrong-confident fields on single documents fall from 494 of 1,333 to 89 of
+  1,470.
+- Four of the 33 single documents read slightly worse, by at most 9 points.
+- Eight of the nine single documents still not read perfectly are blurred by more
+  than 1.1 px. The ninth, `payslip-3.photo`, has one wrong field.
+- Two-up scans are left as they are: their small text gives the recogniser no
+  usable angle, and the fault is two documents on a page, not tilt.
+- 47 of the 315 calls failed to connect and were run again; no completed answer was
+  replaced.
+- The photos are synthetic. Creased, curled or handheld pages are untested, and so
+  is the forced tool choice that production uses.
+
 ## Native receipt path
 
 The native apps' receipt extractor follows these findings: the PDF text layer or

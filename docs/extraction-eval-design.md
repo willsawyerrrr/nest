@@ -135,6 +135,11 @@ and the report slices accuracy by profile and for two-up pages. A two-up
 variant's prompt is the production prompt, so reading the companion instead of
 the page's first document is an error.
 
+Every variant stays legible to a person, so an unread field is the engine's miss.
+Blur is at most 1.6 px at 150 dpi and a crop takes at most 4.5% of each edge,
+less than the page margin; both halve on a two-up page, whose text and margins
+are half size. Rotation and perspective enlarge the canvas to hold the whole page.
+
 | Profile        | Operations                                                          | PDF text layer |
 | -------------- | ------------------------------------------------------------------- | -------------- |
 | `born-digital` | JPEG, and sometimes blur, on the PNG only                           | Yes            |

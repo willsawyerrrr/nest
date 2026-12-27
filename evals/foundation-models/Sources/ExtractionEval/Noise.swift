@@ -237,7 +237,8 @@ enum Noise {
     return try finish(moved.composited(over: desk), extent: extent)
   }
 
-  /// Moves the corners (top-left, top-right, bottom-right, bottom-left) by fractions of the size.
+  /// Moves the corners (top-left, top-right, bottom-right, bottom-left) by fractions of the size,
+  /// on a canvas enlarged to hold them, so nothing is clipped.
   static func perspective(_ image: CGImage, corners: [[Double]], background: CIColor) throws -> CGImage {
     let (w, h) = (Double(image.width), Double(image.height))
     // Core Image's origin is bottom-left, so a downward move (positive dy) subtracts.
@@ -248,11 +249,18 @@ enum Noise {
       throw EvalError("CIPerspectiveTransform unavailable")
     }
     filter.setValue(CIImage(cgImage: image), forKey: kCIInputImageKey)
-    filter.setValue(CIVector(cgPoint: point(0, h, corners[0])), forKey: "inputTopLeft")
-    filter.setValue(CIVector(cgPoint: point(w, h, corners[1])), forKey: "inputTopRight")
-    filter.setValue(CIVector(cgPoint: point(w, 0, corners[2])), forKey: "inputBottomRight")
-    filter.setValue(CIVector(cgPoint: point(0, 0, corners[3])), forKey: "inputBottomLeft")
-    let extent = CGRect(x: 0, y: 0, width: w, height: h)
+    let quad = [
+      point(0, h, corners[0]), point(w, h, corners[1]),
+      point(w, 0, corners[2]), point(0, 0, corners[3]),
+    ]
+    for (key, corner) in zip(
+      ["inputTopLeft", "inputTopRight", "inputBottomRight", "inputBottomLeft"], quad)
+    {
+      filter.setValue(CIVector(cgPoint: corner), forKey: key)
+    }
+    let extent = quad.reduce(CGRect(x: 0, y: 0, width: w, height: h)) {
+      $0.union(CGRect(origin: $1, size: .zero))
+    }.integral
     let desk = CIImage(color: background).cropped(to: extent)
     return try finish(filter.outputImage!.composited(over: desk), extent: extent)
   }

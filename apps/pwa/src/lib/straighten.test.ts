@@ -34,9 +34,28 @@ function onDesk(photo: Pixels, margin: number): Pixels {
   return { width, height, data }
 }
 
+/** The middle of `photo`, `margin` in from every side. */
+function middle(photo: Pixels, margin: number): Pixels {
+  const [width, height] = [photo.width - 2 * margin, photo.height - 2 * margin]
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (let y = 0; y < height; y++) {
+    const start = ((y + margin) * photo.width + margin) * 4
+    data.set(photo.data.subarray(start, start + width * 4), y * width * 4)
+  }
+  return { width, height, data }
+}
+
 describe('measureTilt', () => {
   it.each([-20, -5, 0, 7.5, 18])('finds text turned %d degrees anticlockwise', (degrees) => {
     expect(measureTilt(turn(page(), degrees))?.degrees).toBeCloseTo(-degrees, 0)
+  })
+
+  it('finds a tilt between half degrees', () => {
+    expect(Math.abs(measureTilt(turn(page(), 7.3))!.degrees + 7.3)).toBeLessThan(0.2)
+  })
+
+  it('finds none when the text is turned as far as is looked for', () => {
+    expect(measureTilt(turn(page(), 30))).toBeNull()
   })
 
   it('finds none on a page without text', () => {
@@ -64,12 +83,35 @@ describe('findPage and flatten', () => {
     expect(Math.abs(measureTilt(flat)!.degrees)).toBeLessThan(0.3)
   })
 
+  it('ignores a smaller light area beside the page', () => {
+    const photo = onDesk(page(), 60)
+    const quad = findPage(photo)
+    for (let y = 1080; y < 1100; y++) {
+      photo.data.fill(255, (y * 920 + 880) * 4, (y * 920 + 900) * 4)
+    }
+    expect(findPage(photo)).toEqual(quad)
+  })
+
   it('finds none where the page fills the photo', () => {
     expect(findPage(page())).toBeNull()
   })
 
   it('finds none where the page is a small part of the photo', () => {
     expect(findPage(onDesk(page(), 500))).toBeNull()
+  })
+
+  it('finds none in a photo with nothing light in it', () => {
+    const dark = page(800, 1000, 0)
+    dark.data.fill(0)
+    expect(findPage(dark)).toBeNull()
+  })
+
+  it('finds none where the light area is only an outline', () => {
+    const outline = onDesk(page(800, 1000, 0), 60)
+    for (let y = 160; y < 960; y++) {
+      outline.data.fill(45, (y * 920 + 160) * 4, (y * 920 + 760) * 4)
+    }
+    expect(findPage(outline)).toBeNull()
   })
 
   it('squares a page seen at an angle', () => {
@@ -105,6 +147,15 @@ describe('straighten', () => {
   it('levels a tilted page', () => {
     const level = straighten(turn(page(), 9))
     expect(Math.abs(measureTilt(level!)!.degrees)).toBeLessThan(0.3)
+  })
+
+  it('keeps the surroundings when the text does not run along the page', () => {
+    const slanted = turn(page(), 9)
+    const photo = onDesk(slanted, 60)
+    const level = straighten(photo)!
+    expect(level.width).toBeGreaterThan(photo.width)
+    // Measured clear of the surface's own edges, which the turn slants.
+    expect(Math.abs(measureTilt(middle(level, 300))!.degrees)).toBeLessThan(0.5)
   })
 
   it('cuts a tilted page out of its surroundings', () => {

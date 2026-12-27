@@ -12,6 +12,9 @@
  * model read — money as integer cents, converted in TypeScript, never by the
  * model — for the manual entry form to pre-fill.
  *
+ * It may carry `straightened`: a base64 JPEG the client made by straightening the
+ * photo at `path`, sent to the model in place of the stored file.
+ *
  * It writes no payslip figure anywhere: the member confirms and saves. The
  * Anthropic API key is read server-side only, via the service-role-only Vault
  * RPC, and is never returned to the client.
@@ -22,6 +25,7 @@ import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import { resolveCaller } from '../_shared/caller.ts'
 import { anthropicExtractor } from './model.ts'
 import { type DownloadedObject, PAYSLIPS_BUCKET, runExtract } from './extract.ts'
+import { straightenedPhoto } from '../_shared/straightened.ts'
 import { withTelemetry } from '../_shared/telemetry.ts'
 
 Deno.serve(withTelemetry('payslip-extract', async (request) => {
@@ -30,7 +34,11 @@ Deno.serve(withTelemetry('payslip-extract', async (request) => {
   const methodError = requirePost(request)
   if (methodError) return methodError
 
-  let body: { path?: unknown; financialYear?: unknown }
+  let body: {
+    path?: unknown
+    financialYear?: unknown
+    straightened?: unknown
+  }
   try {
     body = await request.json()
   } catch {
@@ -64,6 +72,8 @@ Deno.serve(withTelemetry('payslip-extract', async (request) => {
       return typeof key === 'string' && key.trim() ? key.trim() : null
     },
     downloadObject: async (path): Promise<DownloadedObject | null> => {
+      const straightened = straightenedPhoto(body.straightened)
+      if (straightened) return straightened
       const { data, error } = await admin!.storage.from(PAYSLIPS_BUCKET).download(path)
       if (error || !data) return null
       return { bytes: new Uint8Array(await data.arrayBuffer()), contentType: data.type || null }

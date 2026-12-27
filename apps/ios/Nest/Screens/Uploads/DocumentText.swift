@@ -1,6 +1,5 @@
 import CoreGraphics
 import Foundation
-import ImageIO
 import PDFKit
 import Vision
 
@@ -13,7 +12,7 @@ enum DocumentTextError: Error, Equatable, Sendable {
 }
 
 /// The text of a stored PDF or image: a PDF's own text layer, else Vision OCR of its
-/// rendered pages; an image is always recognised.
+/// rendered pages; an image is always straightened and recognised.
 enum DocumentText {
     struct Reading: Equatable, Sendable {
         var text: String
@@ -37,13 +36,10 @@ enum DocumentText {
 
     private static func readNow(_ data: Data) throws -> Reading {
         if data.starts(with: Data("%PDF".utf8)) { return try readPDF(data) }
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-        else { throw DocumentTextError.unreadable }
-        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
-        let orientation = (properties?[kCGImagePropertyOrientation] as? UInt32)
-            .flatMap(CGImagePropertyOrientation.init(rawValue:)) ?? .up
-        return try recognise([(image, orientation)])
+        guard let image = StraightenedPhoto.image(data) else {
+            throw DocumentTextError.unreadable
+        }
+        return try recognise([image])
     }
 
     private static func readPDF(_ data: Data) throws -> Reading {
@@ -55,8 +51,7 @@ enum DocumentText {
         if layer.trimmingCharacters(in: .whitespacesAndNewlines).count >= minimumTextLayer {
             return Reading(text: layer, confidence: 1)
         }
-        let images = try pages.map { (try render($0), CGImagePropertyOrientation.up) }
-        return try recognise(images)
+        return try recognise(pages.map(render))
     }
 
     private static func render(_ page: PDFPage) throws -> CGImage {
@@ -78,14 +73,14 @@ enum DocumentText {
         return image
     }
 
-    private static func recognise(_ images: [(CGImage, CGImagePropertyOrientation)]) throws -> Reading {
+    private static func recognise(_ images: [CGImage]) throws -> Reading {
         var lines: [String] = []
         var confidences: [Float] = []
-        for (image, orientation) in images {
+        for image in images {
             let request = VNRecognizeTextRequest()
             request.recognitionLevel = .accurate
             request.usesLanguageCorrection = false
-            try VNImageRequestHandler(cgImage: image, orientation: orientation).perform([request])
+            try VNImageRequestHandler(cgImage: image).perform([request])
             for candidate in (request.results ?? []).compactMap({ $0.topCandidates(1).first }) {
                 lines.append(candidate.string)
                 confidences.append(candidate.confidence)

@@ -127,10 +127,12 @@ struct PayslipsService: PayslipsServicing {
     static let bucket = "payslips"
     var data: NestData = .live
     var onDevice = OnDeviceExtraction<PayslipExtraction>()
+    var straightener = PhotoStraightener()
 
     private struct ExtractBody: Encodable, Sendable {
         let path: String
         let financialYear: Int
+        let straightened: Data?
     }
 
     private struct SaveParams: Encodable, Sendable {
@@ -183,9 +185,14 @@ struct PayslipsService: PayslipsServicing {
             try await api.download(bucket: Self.bucket, path: path)
         }
         if let local { return PayslipExtractionReader.outcome(local) }
+        let straightened = await straightener.copy(path: path) {
+            try await api.download(bucket: Self.bucket, path: path)
+        }
         do {
             let response = try await data.api.invokeRaw(
-                "payslip-extract", body: ExtractBody(path: path, financialYear: financialYear))
+                "payslip-extract",
+                body: ExtractBody(
+                    path: path, financialYear: financialYear, straightened: straightened))
             if (200..<300).contains(response.status) {
                 return PayslipExtractionReader.readExtraction(response.data).map(
                     ExtractionOutcome.read)

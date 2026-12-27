@@ -9,6 +9,7 @@ struct DeductionsService: Sendable {
 
     var data: NestData
     var onDevice = OnDeviceExtraction<DeductionExtraction>(extractors: [DeductionReceiptExtractor()])
+    var straightener = PhotoStraightener()
 
     private static let deductionTables: Set<String> = ["deduction_receipt", "deduction_group"]
 
@@ -178,6 +179,7 @@ struct DeductionsService: Sendable {
         let category: DeductionCategory
         let financialYear: Int
         let memberId: String?
+        let straightened: Data?
     }
 
     /// Reads a stored receipt on this device or through `deduction-extract`, primed for the
@@ -197,13 +199,16 @@ struct DeductionsService: Sendable {
             try await api.download(bucket: Self.bucket, path: path)
         }
         if let local { return DeductionExtractor.outcome(local) }
+        let straightened = await straightener.copy(path: path) {
+            try await api.download(bucket: Self.bucket, path: path)
+        }
         let response: (status: Int, data: Data)
         do {
             response = try await data.api.invokeRaw(
                 "deduction-extract",
                 body: ExtractBody(
                     path: path, category: category, financialYear: financialYear,
-                    memberId: matches ? memberID : nil))
+                    memberId: matches ? memberID : nil, straightened: straightened))
         } catch {
             return DeductionExtractor.readFailure(nil)
         }

@@ -17,6 +17,9 @@
  * never by the model — for the add-deduction form to pre-fill, with the matched
  * group's id as `group_id` when the receipt clearly belongs to one.
  *
+ * It may carry `straightened`: a base64 JPEG the client made by straightening the
+ * photo at `path`, sent to the model in place of the stored file.
+ *
  * It writes no deduction anywhere: the member confirms and saves. The
  * Anthropic API key is read server-side only, via the service-role-only Vault
  * RPC, and is never returned to the client.
@@ -28,6 +31,7 @@ import { resolveCaller } from '../_shared/caller.ts'
 import { anthropicExtractor } from './model.ts'
 import { type DownloadedObject, RECEIPTS_BUCKET, runExtract } from './extract.ts'
 import { loadCandidateGroups } from './groups.ts'
+import { straightenedPhoto } from '../_shared/straightened.ts'
 import { withTelemetry } from '../_shared/telemetry.ts'
 
 Deno.serve(withTelemetry('deduction-extract', async (request) => {
@@ -36,7 +40,13 @@ Deno.serve(withTelemetry('deduction-extract', async (request) => {
   const methodError = requirePost(request)
   if (methodError) return methodError
 
-  let body: { path?: unknown; category?: unknown; financialYear?: unknown; memberId?: unknown }
+  let body: {
+    path?: unknown
+    category?: unknown
+    financialYear?: unknown
+    memberId?: unknown
+    straightened?: unknown
+  }
   try {
     body = await request.json()
   } catch {
@@ -70,6 +80,8 @@ Deno.serve(withTelemetry('deduction-extract', async (request) => {
       return typeof key === 'string' && key.trim() ? key.trim() : null
     },
     downloadObject: async (path): Promise<DownloadedObject | null> => {
+      const straightened = straightenedPhoto(body.straightened)
+      if (straightened) return straightened
       const { data, error } = await admin!.storage.from(RECEIPTS_BUCKET).download(path)
       if (error || !data) return null
       return { bytes: new Uint8Array(await data.arrayBuffer()), contentType: data.type || null }

@@ -33,10 +33,12 @@ protocol TradeDocumentsServicing: Sendable {
 struct TradeDocumentsService: TradeDocumentsServicing {
     static let bucket = "receipts"
     var data: NestData = .live
+    var straightener = PhotoStraightener()
 
     private struct ExtractBody: Encodable, Sendable {
         let path: String
         let financialYear: Int
+        let straightened: Data?
     }
 
     /// A `p_trades` element: the input plus the id minted for its draft.
@@ -82,10 +84,16 @@ struct TradeDocumentsService: TradeDocumentsServicing {
     }
 
     func extract(path: String, financialYear: Int) async -> TradeExtractionOutcome {
+        let api = data.api
+        let straightened = await straightener.copy(path: path) {
+            try await api.download(bucket: Self.bucket, path: path)
+        }
         let response: (status: Int, data: Data)
         do {
             response = try await data.api.invokeRaw(
-                "trade-extract", body: ExtractBody(path: path, financialYear: financialYear))
+                "trade-extract",
+                body: ExtractBody(
+                    path: path, financialYear: financialYear, straightened: straightened))
         } catch {
             return TradeExtractionReader.readFailure(nil)
         }

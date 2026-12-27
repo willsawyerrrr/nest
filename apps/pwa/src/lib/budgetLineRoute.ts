@@ -1,6 +1,16 @@
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import { accountLabel } from './accountName'
+import type { Tables } from './database.types'
 import type { BudgetGroup } from './domain'
+
+/** A goal as budget items link to it. */
+export interface LinkableGoal {
+  id: string
+  name: string
+  linkedAccountId?: string | null
+  /** Set on an Up Maybuy, which no other item may fund. */
+  maybuy_status?: Tables<'savings_goal'>['maybuy_status']
+}
 
 /** Whether lines in a group route via a savings goal rather than a funding account. */
 function groupLinksGoal(group: BudgetGroup): boolean {
@@ -27,14 +37,16 @@ export function fundingRoute(accountName: string): LineRoute {
 
 /**
  * The route a line displays: a Savings/Investments line names its linked goal,
- * iconed by the goal's linked saver; every other line names its funding account.
+ * iconed by the goal's linked saver, as does a Temporary line with a goal and no
+ * account, unless the goal only repeats its name; every other line names its
+ * funding account.
  * A line drawn from a member's allowance names that allowance instead — it is
  * funded with the allowance, so it has no route of its own. Undefined when the
  * line is unrouted or the target is not in the supplied data.
  */
 export function resolveRoute(
   line: BudgetLine,
-  goals: { id: string; name: string; linkedAccountId?: string | null }[],
+  goals: readonly LinkableGoal[],
   accountNames: Map<string, string>,
   allowanceNames: Map<string, string> = new Map(),
 ): LineRoute | undefined {
@@ -49,9 +61,12 @@ export function resolveRoute(
       drawn: true,
     }
   }
-  if (groupLinksGoal(line.line_group)) {
+  const linksGoal =
+    groupLinksGoal(line.line_group) ||
+    (line.line_group === 'temporary' && line.goal_id !== null && !line.destination_account_id)
+  if (linksGoal) {
     const goal = line.goal_id ? goals.find((g) => g.id === line.goal_id) : undefined
-    if (!goal) {
+    if (!goal || (line.line_group === 'temporary' && goal.name === line.name)) {
       return undefined
     }
     const label = accountLabel(goal.name)

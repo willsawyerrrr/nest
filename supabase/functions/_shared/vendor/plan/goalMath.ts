@@ -41,6 +41,20 @@ export function fortnightGrowthFactor(annualInterestBps: number | null | undefin
 }
 
 /**
+ * The fortnight a goal's instalments have all been taken by, at least the next
+ * one; null for a goal not saved in instalments.
+ */
+export function instalmentFortnights(
+  goal: Pick<SavingsGoal, 'instalmentsEndOn'>,
+  now: Date,
+): number | null {
+  if (goal.instalmentsEndOn == null) {
+    return null
+  }
+  return Math.max(1, Math.ceil((Date.parse(goal.instalmentsEndOn) - now.getTime()) / FORTNIGHT_MS))
+}
+
+/**
  * The fortnightly contribution needed to take `startBalanceCents` to the goal's
  * target in `fortnightsLeft` whole fortnights. A met goal needs nothing; a
  * window already closed (`fortnightsLeft <= 0`) needs the full remaining amount

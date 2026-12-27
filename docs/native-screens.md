@@ -312,6 +312,10 @@ Both screens edit as the PWA does, inline in place of the row
   The row reads "Ends <date>", and an ended item is hidden from Budget. The end
   can be edited, and an item that has not ended can still be stopped or
   changed from a date before it does (`BudgetLine.isOpen`).
+- **Maybuy instalments** (`BudgetLine.isManagedInUp`) are a Temporary item with no
+  controls, whose subtitle ends "Managed in Up" and names its goal to a member who can
+  see it. Spending lists it without actuals or rules, and holds the group's spending to
+  its plan without it.
 
 Budget-line writes go to the database, or into the planning sandbox while it is on
 (a create included); allowances and breakdowns are never
@@ -467,6 +471,11 @@ which alone are written (`GoalSettings`). `UpApp` holds the `up://` link, which 
 the app rather than one saver (Up documents no link to a saver), and falls back to
 Up's App Store page when nothing opens it; the Mac shows "Make changes in the Up app
 on your phone." instead.
+
+An Up Maybuy (`SavingsGoal.isMaybuy`) is always listed with the active goals, its ETA
+line naming the instalment and the last one's day, or that it is paused or saved. Its
+form shows the price, instalment and last instalment, and keeps the modelled rate
+alone; it has no "Add budget item". The other goal pickers leave it out.
 
 Writes use the PWA's calls: `POST`, `PATCH` and `DELETE` on `savings_goal`, the form
 sending every column it edits (`null` included) so clearing a field clears it. The form
@@ -656,7 +665,7 @@ fresh) whenever the sandbox moves.
   real vs proposed vs change), the pending changes (an Edited / New / Removed pill,
   `was → now`, and a Reset per row), a what-if list (an inflow's stated amount, a
   manual budget line's amount, a goal's target; a line derived from a breakdown or
-  gifts, and a goal Up manages, are read-only), and Save, Discard and Exit. `PlanningBanner` tops Summary,
+  gifts, and a goal or budget line Up manages, are read-only), and Save, Discard and Exit. `PlanningBanner` tops Summary,
   Budget and Spending while the sandbox is on and links to Planning.
 - **Save** calls `commit_planning_changes` with the same nine arguments as the web
   app (`CommitPlanningParams`), invalidating the three tables' cached rows. A

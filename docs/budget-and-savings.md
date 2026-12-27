@@ -492,7 +492,7 @@ funding math).
 
 An Up saver with a target is a goal already: `up-sync` keeps one goal per such
 saver, created without asking and marked `managed_by = 'up'`, whether or not the
-saver has reached its target. Maybuys are left out. See
+saver has reached its target. It keeps one for each [Maybuy](#maybuys) too. See
 [`up-ledger-sync.md`](up-ledger-sync.md#savers-with-targets) for the sync.
 
 - **Up owns** the name, target, target date, balance and saver link. Nest shows
@@ -512,9 +512,45 @@ saver has reached its target. Maybuys are left out. See
   private to its owner; reconnecting returns it to Up.
 - It never notifies as running late until a budget line funds it.
 
+#### Maybuys
+
+A Maybuy is an Up saver that puts money aside for one purchase in scheduled
+instalments. Each becomes a goal Up manages plus one budget item for its
+instalments, neither of which can be changed in Nest.
+
+- **Goal.** The name is the Maybuy's, the target its price, the date its last
+  instalment. It shows the instalment as Up takes it ("$50.00 a week · last on 14 Jan
+  2027"), always sits with the active goals and projects to its last instalment. Its
+  one planning setting is the modelled rate, which feeds the tax estimate. It never
+  notifies as running late.
+- **Budget item.** A Temporary item at the instalment's own amount and frequency
+  (daily instalments as a weekly amount), ending on the last instalment, labelled
+  "Managed in Up". It counts in the buffer, Summary, cash flow and the Temporary
+  subtotal like any Temporary item.
+- **Counted once.** The item is the goal's only funding: no other item can fund a
+  Maybuy (`savings_goal_funded_by_up`). It is left out of pay splits, since Up moves
+  the money. Instalments are transfers rather than spend, so no transaction, rule or
+  default can count toward the item, it has no rule of its own, and Spending holds a
+  group's spending to its plan without the item.
+- **Finishing.** From its last instalment the contribution joins the
+  [Upcoming](#queued-goals--the-upcoming-list) pool, as with any completed goal, even
+  if the balance reaches the price sooner. Once Up reports it saved, the item has
+  ended, the goal stays as reached and the money shows in the buffer. A paused or
+  saved Maybuy frees nothing and draws nothing.
+- **Pausing** ends the item and leaves the goal undated; resuming starts a new item.
+- **Ending.** Bought, declined or deleted, the goal goes and the item ends, keeping
+  the days it applied.
+- **Privacy.** The goal on an individual Maybuy is its owner's alone. Its item stays
+  in the shared plan, so household totals agree for everyone, under the name "Maybuy
+  instalments"; the owner also sees which goal it funds. A joint Maybuy's item carries
+  its name.
+- **Handing back.** Disconnecting Up leaves both as ordinary, editable rows;
+  reconnecting returns them to Up. A member leaving takes the goal, and its item ends
+  in the household they left.
+
 #### Queued goals — the "Upcoming" list
 
-A goal with no linked Savings/Investments line is **queued**: it is saved
+A goal with no linked Savings/Investments line, other than a Maybuy, is **queued**: it is saved
 towards only once the goals ahead of it are met. Queued goals form one ordered
 list (`queue_position`, rewritten `0..n` by drag-reorder; a client-managed sort
 key, not unique-enforced, blank sorting last) rendered under the funded goals in
@@ -555,9 +591,10 @@ contributions.
   a funding account and so a place in the pay splits, spend rules, transaction choices,
   and actual spend against the plan.
 - The app does **not** calculate contributions, funding, or the end from a target
-  amount. An **external source of truth** (e.g. an Up Saver or Maybuy) owns the
+  amount. An **external source of truth** (e.g. an Up Saver) owns the
   actual balance saved toward the item, and there is no
   auto-expire-when-funded calculation.
+- A [Maybuy](#maybuys)'s instalments are a Temporary item Up keeps, end date included.
 
 ## Wishlist
 
@@ -741,7 +778,7 @@ income tables.
     [Foreign prices](#foreign-prices)), `starts_on` (its first day), `retired_on` (nullable; the first day it no
     longer applies — see [Item lifespan](#item-lifespan)).
   - A line in the Temporary group always has a `retired_on`, the day after its last
-    active day.
+    active day. `managed_by` (nullable) is `up` on a Maybuy's instalments.
 - **MemberAllowance** — a member's permanent discretionary allowance, one per
   member and never deleted.
   - `id`, `household_id`, `member_id` (unique), `amount_cents` (>= 0), `frequency`,
@@ -763,7 +800,9 @@ income tables.
     (nullable modelled rate), `queue_position` (nullable; orders the queued
     goals, blank sorting last), `planned_contribution_cents` (nullable; caps a
     queued goal's draw from freed capacity), `managed_by` (nullable; `up` for a
-    goal Up manages), `owner_member_id` (nullable; the only member who sees it).
+    goal Up manages), `owner_member_id` (nullable; the only member who sees it),
+    `maybuy_status`, `instalment_cents` and `instalment_frequency` (nullable; set on
+    a Maybuy).
   - Many budget lines link to one goal. A goal with none is **queued** and shown
     under "Upcoming", projected from the capacity freed as active goals finish.
 - **WishlistItem** — an aspirational purchase kept apart from the budget.
@@ -834,8 +873,4 @@ reload-safe; keyboard shortcuts jump between them.
   types `SAVER`, `TRANSACTIONAL`, and `HOME_LOAN`, including balances and
   transactions. Savings goals already link to a synced saver for their balance; a
   Temporary item linking to an Up Saver to reconcile real progress is still to
-  come. Maybuy is not exposed by the Up API
-  (no documented resource or account type); Maybuy transactions can leak into the
-  transactions feed (`up-banking/api#148`) but there is no clean Maybuy
-  target/progress resource, so Maybuy-backed temporary items are tracked manually
-  (or via the underlying Saver, where one applies).
+  come, bar a [Maybuy](#maybuys)'s.

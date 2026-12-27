@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { makeBudgetLine } from '../test/fixtures'
+import { makeBudgetLine, makeInstalmentLine } from '../test/fixtures'
 import { resolveRoute } from './budgetLineRoute'
 
 describe('resolveRoute', () => {
@@ -14,6 +14,29 @@ describe('resolveRoute', () => {
       label: 'Ada’s allowance',
       title: 'Drawn from Ada’s allowance',
       drawn: true,
+    })
+  })
+
+  it('names the goal a Temporary line saves for, for a member who can see it', () => {
+    const goals = [{ id: 'maybuy', name: '🎮 Switch', linkedAccountId: 's1' }]
+    expect(resolveRoute(makeInstalmentLine(), goals, new Map([['s1', 'Saver']]))).toEqual({
+      iconName: 'Saver',
+      label: 'Switch',
+      title: 'Goal: Switch',
+    })
+    expect(resolveRoute(makeInstalmentLine(), [], new Map())).toBeUndefined()
+  })
+
+  it('names no goal that only repeats a Temporary line’s name', () => {
+    const goals = [{ id: 'maybuy', name: 'Switch' }]
+    expect(resolveRoute(makeInstalmentLine({ name: 'Switch' }), goals, new Map())).toBeUndefined()
+  })
+
+  it('names a Temporary line’s own funding account over its goal', () => {
+    const line = makeInstalmentLine({ managed_by: null, destination_account_id: 'a1' })
+    const goals = [{ id: 'maybuy', name: 'Switch' }]
+    expect(resolveRoute(line, goals, new Map([['a1', 'Spending']]))).toMatchObject({
+      title: 'Funded from Spending',
     })
   })
 

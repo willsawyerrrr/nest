@@ -2,7 +2,7 @@ import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LIFESPAN_COPY } from '../lib/budgetLineLifespan'
-import { makeBudgetLine as line } from '../test/fixtures'
+import { makeBudgetLine as line, makeInstalmentLine } from '../test/fixtures'
 import { render, screen, setWideViewport, waitFor, within } from '../test/render'
 import { enter } from '../test/userInput'
 import { BudgetLineList } from './BudgetLineList'
@@ -70,6 +70,28 @@ describe('BudgetLineList', () => {
     expect(within(power).getByText('$50.00')).toBeInTheDocument()
     expect(within(power).getByText('Weekly')).toBeInTheDocument()
     expect(within(power).getByText('$100.00')).toBeInTheDocument()
+  })
+
+  it.each([false, true])('lists a Maybuy’s instalments read-only (wide: %s)', (wide) => {
+    if (wide) setWideViewport()
+    render(
+      <BudgetLineList
+        today={TODAY}
+        lines={[makeInstalmentLine()]}
+        goals={[{ id: 'maybuy', name: 'Switch', maybuy_status: 'active' }]}
+        onCreate={vi.fn()}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+        onRetire={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('Maybuy instalments')).toBeInTheDocument()
+    expect(screen.getByText('Managed in Up')).toBeInTheDocument()
+    expect(screen.getByText('Ends 12 Jan 2027')).toBeInTheDocument()
+    expect(screen.getByTitle('Goal: Switch')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /stop budgeting/i })).not.toBeInTheDocument()
   })
 
   it('shows an empty hint for a group with no lines', () => {

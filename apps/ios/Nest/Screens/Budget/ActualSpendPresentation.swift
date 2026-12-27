@@ -128,12 +128,13 @@ struct BudgetSpendPresentation {
     }
 
     /// The line `id`'s spend over its window and the year to date; nil for a
-    /// line not yet started or until its window's spend has loaded. Viewing an
+    /// line not yet started, one managed in Up (its transfers are never spend),
+    /// or until its window's spend has loaded. Viewing an
     /// earlier span, the plan is the share of the window the line was in it.
     func line(id: String) -> ActualSpendPresentation.ItemSpend? {
         guard let index = rows.budgetLines.firstIndex(where: { $0.id == id }) else { return nil }
         let line = rows.budgetLines[index]
-        guard !line.isUpcoming(on: presentation.today) else { return nil }
+        guard !line.isUpcoming(on: presentation.today), !line.isManagedInUp else { return nil }
         return item(
             SpendWindow(
                 line.frequency, interval: line.intervalCount, payCycle: spend.periods.cadence),
@@ -155,7 +156,8 @@ struct BudgetSpendPresentation {
     }
 
     /// A group's spend over the span shown: its lines' (a drawn line's counting in its
-    /// allowance) and, for Discretionary, every allowance's.
+    /// allowance) and, for Discretionary, every allowance's, against its plan bar what Up
+    /// transfers itself.
     func group(_ section: BudgetGroupSection) -> ActualSpendPresentation.GroupSpend? {
         guard let shown = spend.spend(spend.periods.range.window) else { return nil }
         var total = rows.budgetLines
@@ -165,7 +167,9 @@ struct BudgetSpendPresentation {
             total = rows.allowances.reduce(total) { $0 + allowanceSpend($1.memberId, in: shown) }
         }
         return ActualSpendPresentation.groupSpend(
-            plannedCents: spend.periods.ofTurn(section.subtotalCents), spent: total,
+            plannedCents: spend.periods.ofTurn(
+                section.subtotalCents - presentation.managedCents(in: section.group)),
+            spent: total,
             partOfPlan: spend.periods.isCut)
     }
 

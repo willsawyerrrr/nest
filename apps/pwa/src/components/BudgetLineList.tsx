@@ -13,10 +13,11 @@ import {
   upcomingStart,
   type BudgetLineRetirement,
 } from '../lib/budgetLineLifespan'
-import { resolveRoute } from '../lib/budgetLineRoute'
+import { resolveRoute, type LinkableGoal } from '../lib/budgetLineRoute'
 import { visibleBudgetLines } from '../lib/budgetLineSort'
 import type { BudgetGroup } from '../lib/domain'
 import type { ExchangeRate } from '../lib/foreignPrice'
+import { isManagedInUp } from '../lib/managedInUp'
 import { AddButton } from './AddButton'
 import { BudgetLineFilters, useBudgetLineFilters } from './BudgetLineFilters'
 import { BudgetLineForm } from './BudgetLineForm'
@@ -35,7 +36,7 @@ interface BudgetLineListProps {
   countedSpendIds?: ReadonlySet<string> | undefined
   /** Whether the line `id` is the household default on `day` or later. */
   isDefaultFrom?: ((id: string, day: string) => boolean) | undefined
-  goals: { id: string; name: string; linkedAccountId?: string | null }[]
+  goals: LinkableGoal[]
   /** The household's accounts, offered as the funding destination on non-savings/investments lines. */
   accounts?: { id: string; name: string }[]
   /** The rates a manual line may be priced in another currency at. */
@@ -82,8 +83,8 @@ type AddContext = { kind: 'item' } | { kind: 'group'; group: BudgetGroup }
  * its funding account to the line — but its amount stays roll-up-owned, so it
  * carries an edit pencil and a chevron to its source (its breakdown, or the Gifts
  * tab) rather than a delete control. A manual line spending has counted toward
- * offers Stop budgeting instead of delete (neither in planning mode), and a line
- * not yet started is listed with its start day but left out of the subtotals.
+ * offers Stop budgeting instead of delete (neither in planning mode), one Up
+ * manages takes no change at all, and a line not yet started is listed with its start day but left out of the subtotals.
  */
 export function BudgetLineList({
   lines,
@@ -201,6 +202,17 @@ export function BudgetLineList({
           source={source}
           startsOn={upcomingStart(line, today)}
           onEdit={onUpdateDerivedLine ? () => startEditing(line.id) : undefined}
+        />
+      )
+    }
+    if (isManagedInUp(line)) {
+      return (
+        <BudgetLineItem
+          key={line.id}
+          line={line}
+          route={resolveRoute(line, goals, accountNames)}
+          startsOn={upcomingStart(line, today)}
+          retiredOn={line.retired_on ?? undefined}
         />
       )
     }

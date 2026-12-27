@@ -51,8 +51,13 @@ describe('temporary items', () => {
         weekly_cents: 20_00,
         fortnightly_cents: 40_00,
         monthly_cents: 86_67,
+        managed_in_up: false,
       },
-      expect.objectContaining({ name: 'Rego', target_date: '2027-01-01' }),
+      expect.objectContaining({
+        name: 'Rego',
+        target_date: '2027-01-01',
+        managed_in_up: false,
+      }),
     ])
   })
 
@@ -85,6 +90,17 @@ describe('temporary items', () => {
     )
     expect(error.code).toBe('save_failed')
     expect(error.message).not.toContain('upstream')
+  })
+
+  it("refuses to change or delete a Maybuy's instalments", async () => {
+    const { ctx, state } = fakeContext({
+      tables: { budget_line: [{ ...line, managed_by: 'up' }] },
+    })
+    const refused = { code: 'managed_in_up' }
+    expect(await failure(updateTemporaryItem(ctx, { id: ID, name: 'X' }))).toMatchObject(refused)
+    expect(await failure(deleteTemporaryItem(ctx, { id: ID }))).toMatchObject(refused)
+    expect(state.updates).toEqual([])
+    expect((await listTemporaryItems(ctx)).items[0]!.managed_in_up).toBe(true)
   })
 
   it('updates only the fields given', async () => {

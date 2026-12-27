@@ -67,7 +67,8 @@ updates an event in place rather than duplicating it:
 - **Savings-goal target dates and Temporary budget lines' last active days** — one
   event each. A goal on a
   member's individual saver appears only in a one-member household: a larger one
-  shares the feed, and a co-member never sees that saver.
+  shares the feed, and a co-member never sees that saver. A Maybuy's budget line
+  appears either way, named "Maybuy instalments".
 - **Financial-year boundary** — 30 June (year ends) and 1 July (new FY — review
   tax settings), for every year the window spans.
 

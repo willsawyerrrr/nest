@@ -259,6 +259,12 @@ export interface SavingsGoal {
    * contribution math.
    */
   readonly annualInterestBps?: number | null
+  /**
+   * ISO date of the last instalment of a goal saved in a fixed number of them
+   * (an Up Maybuy), while they run. It is then met on that day whatever the
+   * rounded fortnightly contribution would give, and only then frees it.
+   */
+  readonly instalmentsEndOn?: string | null
 }
 
 export {

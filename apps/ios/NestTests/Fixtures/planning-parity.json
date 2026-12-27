@@ -202,6 +202,7 @@
           "gift_recipient_member_id": null,
           "goal_id": null,
           "is_gift_line": false,
+          "managed_by": null,
           "management_url": null,
           "foreign_currency": null,
           "foreign_amount_cents": null
@@ -224,6 +225,7 @@
           "gift_recipient_member_id": null,
           "goal_id": null,
           "is_gift_line": false,
+          "managed_by": null,
           "management_url": null,
           "foreign_currency": null,
           "foreign_amount_cents": null
@@ -246,6 +248,7 @@
           "gift_recipient_member_id": null,
           "goal_id": null,
           "is_gift_line": false,
+          "managed_by": null,
           "management_url": null,
           "foreign_currency": null,
           "foreign_amount_cents": null
@@ -268,6 +271,7 @@
           "gift_recipient_member_id": null,
           "goal_id": null,
           "is_gift_line": false,
+          "managed_by": null,
           "management_url": null,
           "foreign_currency": null,
           "foreign_amount_cents": null
@@ -290,6 +294,7 @@
           "gift_recipient_member_id": null,
           "goal_id": "g1",
           "is_gift_line": false,
+          "managed_by": null,
           "management_url": null,
           "foreign_currency": null,
           "foreign_amount_cents": null
@@ -312,6 +317,7 @@
           "gift_recipient_member_id": null,
           "goal_id": null,
           "is_gift_line": false,
+          "managed_by": null,
           "management_url": null,
           "foreign_currency": null,
           "foreign_amount_cents": null
@@ -334,6 +340,7 @@
           "gift_recipient_member_id": null,
           "goal_id": null,
           "is_gift_line": false,
+          "managed_by": null,
           "management_url": null,
           "foreign_currency": null,
           "foreign_amount_cents": null
@@ -365,6 +372,9 @@
           "annual_interest_bps": 480,
           "linked_account_id": "a1",
           "managed_by": null,
+          "maybuy_status": null,
+          "instalment_cents": null,
+          "instalment_frequency": null,
           "owner_member_id": null,
           "planned_contribution_cents": null,
           "queue_position": null,
@@ -429,6 +439,7 @@
               "gift_recipient_member_id": null,
               "goal_id": null,
               "is_gift_line": false,
+              "managed_by": null,
               "management_url": null
             }
           ],

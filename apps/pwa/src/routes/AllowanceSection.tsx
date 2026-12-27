@@ -63,6 +63,7 @@ export function AllowanceSection() {
           id: g.id,
           name: g.name,
           linkedAccountId: g.linked_account_id,
+          maybuy_status: g.maybuy_status,
         }))}
         accounts={(accounts.accounts ?? [])
           .filter((account) => !superIds.has(account.id))

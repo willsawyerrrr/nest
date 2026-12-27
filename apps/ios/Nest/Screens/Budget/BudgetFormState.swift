@@ -441,12 +441,14 @@ struct BudgetLineFormState: Codable, Equatable, Sendable {
         case AllowanceCopy.soleMemberRefusal: AllowanceCopy.soleMember
         case "budget_line_retire_before_start": BudgetLifespanCopy.changeBeforeStart
         case "budget_line_retired": BudgetLifespanCopy.alreadyRetired
+        case "budget_line_managed": BudgetLifespanCopy.managedInUp
+        case "savings_goal_funded_by_up": BudgetLifespanCopy.goalFundedByUp
         default: "Could not save this budget item. Please try again."
         }
     }
 }
 
-/// The lifespan copy: start dates, stopping, and changing from a date.
+/// The lifespan copy: start dates, stopping, changing from a date, and what Up manages.
 enum BudgetLifespanCopy {
     static let startsDescription =
         "The first day it counts toward the plan and its spending. Backdate it to count earlier spending, or pick a later day to plan ahead."
@@ -458,6 +460,9 @@ enum BudgetLifespanCopy {
     static let startAfterStop = "Pick a day before this item stops."
     static let endsDescription = "The last day it counts toward the plan and its spending."
     static let endBeforeStart = "Pick a day on or after this item starts."
+    static let managedInUp = "Up manages this item. Change it in the Up app."
+    static let goalFundedByUp =
+        "Up already funds this Maybuy with its own instalments. Pick another goal."
     static let alreadyRetired = "This item has already stopped."
     static let stopDescription =
         "It leaves the plan from that day and its rules stop there. Spending already counted toward it stays."
@@ -546,6 +551,7 @@ struct BudgetLineRetireFormState: Equatable, Sendable {
         switch (error as? NestError)?.refusal {
         case "budget_line_retire_before_start": BudgetLifespanCopy.changeBeforeStart
         case "budget_line_retired": BudgetLifespanCopy.alreadyRetired
+        case "budget_line_managed": BudgetLifespanCopy.managedInUp
         case "budget_line_default_replacement_required", "default_budget_line_invalid":
             "Pick an item that is live that day to take over as the default."
         default: "Could not stop budgeting for this item. Please try again."

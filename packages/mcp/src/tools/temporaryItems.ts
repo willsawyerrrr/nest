@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { amountsOf, lastActiveDay, retiredOnAfter, type Frequency } from '@nest/plan'
 import { selectAll, type NestContext } from '../context.ts'
-import { ToolError, writeError } from '../errors.ts'
+import { LINE_MANAGED_IN_UP, ToolError, writeError } from '../errors.ts'
 import { deleteBudgetLine } from './budgetLines.ts'
 import { shapeAmounts } from './shared.ts'
 import { centsSchema, isoDateSchema } from './write.ts'
@@ -29,13 +29,18 @@ interface TemporaryLine {
   frequency: Frequency
   interval_count: number | null
   retired_on: string
+  managed_by?: string | null
 }
 
 /** The household's Temporary budget lines, ended ones included, by last active day. */
 export async function listTemporaryItems(ctx: NestContext) {
   const rows = await selectAll<TemporaryLine>(ctx, 'budget_line', { line_group: 'temporary' })
   const items = rows
-    .map((row) => ({ ...temporaryItem(row), ...perPeriod(row) }))
+    .map((row) => ({
+      ...temporaryItem(row),
+      ...perPeriod(row),
+      managed_in_up: row.managed_by === 'up',
+    }))
     .sort((a, b) => a.target_date.localeCompare(b.target_date) || a.name.localeCompare(b.name))
   return { items }
 }
@@ -95,6 +100,7 @@ export async function updateTemporaryItem(
   input: z.infer<typeof updateTemporaryItemInput>,
 ) {
   const line = await temporaryLine(ctx, input.id)
+  if (line.managed_by === 'up') throw LINE_MANAGED_IN_UP
   const patch = {
     ...(input.name !== undefined && { name: input.name }),
     ...(input.contribution_cents !== undefined && {

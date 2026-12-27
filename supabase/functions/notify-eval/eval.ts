@@ -93,6 +93,8 @@ export interface SavingsGoalRow {
   owner_member_id: string | null
   /** The source that made the goal; null for one the household made. */
   managed_by: string | null
+  /** Set on an Up Maybuy. */
+  maybuy_status?: string | null
 }
 
 /** The `budget_line` columns the goal and ending-soon triggers read, on top of what the buffer needs. */
@@ -237,14 +239,14 @@ function bufferFiring(
 /**
  * A dated goal whose projected completion is past its target (or unreachable). A
  * goal made from an Up saver never slips until a budget line funds it: nobody has
- * planned it yet.
+ * planned it yet. A Maybuy never slips: Up moves its last instalment.
  */
 function goalSlipped(
   goal: SavingsGoalRow,
   bundle: HouseholdBundle,
   now: Date,
 ): boolean {
-  if (goal.target_date == null) return false
+  if (goal.target_date == null || goal.maybuy_status != null) return false
   const contributionCents = bundle.budgetLines
     .filter((line) => line.goal_id === goal.id)
     .reduce(

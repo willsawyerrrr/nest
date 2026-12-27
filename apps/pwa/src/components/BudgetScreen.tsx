@@ -3,6 +3,7 @@ import type { BudgetLine, BudgetLineInput } from '../hooks/useBudgetLines'
 import type { MemberAllowance, MemberAllowanceInput } from '../hooks/useMemberAllowances'
 import { allowanceChoices, allowanceName, toPlanAllowance } from '../lib/allowances'
 import { activeBudgetLines, type BudgetLineRetirement } from '../lib/budgetLineLifespan'
+import type { LinkableGoal } from '../lib/budgetLineRoute'
 import type { BudgetGroup } from '../lib/domain'
 import type { ExchangeRate } from '../lib/foreignPrice'
 import type { PromoteDraft } from '../lib/promoteDraft'
@@ -22,7 +23,7 @@ interface BudgetScreenProps {
   countedSpendIds?: ReadonlySet<string> | undefined
   /** Whether the line `id` is the household default on `day` or later. */
   isDefaultFrom?: ((id: string, day: string) => boolean) | undefined
-  goals: { id: string; name: string; linkedAccountId?: string | null }[]
+  goals: LinkableGoal[]
   accounts: { id: string; name: string }[]
   /** The rates a manual line may be priced in another currency at. */
   exchangeRates?: readonly ExchangeRate[] | undefined

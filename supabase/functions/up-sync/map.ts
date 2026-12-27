@@ -73,12 +73,113 @@ export interface GoalTarget {
   external_id: string
   name: string
   target_amount_cents: number
+  /** Null for a Maybuy, whose date the RPC works out from its instalments. */
   target_date: string | null
+  /** Set for a Maybuy only. */
+  maybuy?: MaybuyPlan
+}
+
+/** The instalments of a Maybuy, shaped for the `sync_up_goals` RPC. */
+export interface MaybuyPlan {
+  status: 'active' | 'paused' | 'saved'
+  instalment_cents: number
+  instalment_frequency: 'daily' | 'weekly' | 'fortnightly' | 'monthly'
+  /** The instalments to come and when the next is due; null unless active. */
+  instalments_remaining: number | null
+  next_instalment_at: string | null
+  /** When the plan began, whose day monthly instalments keep to; null when unknown. */
+  created_at: string | null
+}
+
+/** What a Maybuy says about its goal: its target, that it is over, or neither. */
+export type MaybuyReading =
+  | { kind: 'goal'; target: GoalTarget }
+  | { kind: 'over' }
+  | { kind: 'unreadable'; reason: string }
+
+const MAYBUY_FREQUENCY: Readonly<Record<string, MaybuyPlan['instalment_frequency']>> = {
+  DAILY: 'daily',
+  WEEKLY: 'weekly',
+  FORTNIGHTLY: 'fortnightly',
+  MONTHLY: 'monthly',
+}
+
+/** Bought, declined once saved, or cancelled. */
+const MAYBUY_OVER: ReadonlySet<string> = new Set(['BOUGHT', 'NOT_BOUGHT', 'DELETED'])
+
+/** The most instalments a readable plan has left, far beyond any real one. */
+const MAX_INSTALMENTS = 10_000
+
+const isPositiveInteger = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && (value as number) > 0
+
+/** `value` as an ISO instant, or null when it is not one. */
+function instant(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const at = new Date(value)
+  return Number.isNaN(at.getTime()) ? null : at.toISOString()
+}
+
+/**
+ * Reads a Maybuy on `accountId`. One that is active with nothing left to save
+ * counts as saved. Anything Up does not document makes it unreadable, so its
+ * goal is left as it is.
+ */
+export function readMaybuy(saver: UpSaver, accountId: string): MaybuyReading {
+  const info = saver.attributes.maybuyInfo
+  const unreadable = (reason: string): MaybuyReading => ({ kind: 'unreadable', reason })
+  if (!info) return unreadable('no maybuyInfo')
+  if (MAYBUY_OVER.has(info.status ?? '')) return { kind: 'over' }
+
+  const name = saver.attributes.saverInfo?.name
+  const price = info.price?.valueInBaseUnits
+  const amount = info.installmentAmount?.valueInBaseUnits
+  const frequency = Object.hasOwn(MAYBUY_FREQUENCY, info.installmentFrequency ?? '')
+    ? MAYBUY_FREQUENCY[info.installmentFrequency!]
+    : undefined
+  if (!name) return unreadable('no name')
+  if (!isPositiveInteger(price)) return unreadable('no price')
+  if (!isPositiveInteger(amount)) return unreadable('no installmentAmount')
+  if (!frequency) return unreadable('unknown installmentFrequency')
+
+  const goal = (
+    plan: Pick<MaybuyPlan, 'status'> & Partial<MaybuyPlan>,
+  ): MaybuyReading => ({
+    kind: 'goal',
+    target: {
+      external_id: accountId,
+      name,
+      target_amount_cents: price,
+      target_date: null,
+      maybuy: {
+        instalment_cents: amount,
+        instalment_frequency: frequency,
+        instalments_remaining: null,
+        next_instalment_at: null,
+        created_at: instant(info.createdAt),
+        ...plan,
+      },
+    },
+  })
+
+  if (info.status === 'SAVED') return goal({ status: 'saved' })
+  if (info.status === 'PAUSED') return goal({ status: 'paused' })
+  if (info.status !== 'ACTIVE') return unreadable('unknown status')
+
+  const remaining = info.remainingInstallments
+  if (remaining === 0) return goal({ status: 'saved' })
+  if (!isPositiveInteger(remaining) || remaining > MAX_INSTALMENTS) {
+    return unreadable('no remainingInstallments')
+  }
+  const next = instant(info.nextScheduledAt)
+  if (!next) return unreadable('no nextScheduledAt')
+  return goal({ status: 'active', instalments_remaining: remaining, next_instalment_at: next })
 }
 
 /**
  * Maps an Up saver to the savings goal it stands for, or null when it stands for
- * none: it has no target, or no account to link, or it is a Maybuy.
+ * none: it has no target, or no account to link. A Maybuy goes through
+ * {@link readMaybuy}.
  */
 export function mapSaverGoal(saver: UpSaver): GoalTarget | null {
   const { saverType, saverInfo } = saver.attributes

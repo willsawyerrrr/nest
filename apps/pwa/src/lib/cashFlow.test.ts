@@ -212,6 +212,7 @@ describe('cashFlowLines', () => {
     breakdown_id: null,
     gift_recipient_member_id: null,
     is_gift_line: false,
+    managed_by: null,
     management_url: null,
     foreign_currency: null,
     foreign_amount_cents: null,

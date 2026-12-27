@@ -9,6 +9,29 @@
           "household_id": "h1",
           "created_at": "2026-01-01T00:00:00Z",
           "updated_at": "2026-01-01T00:00:00Z",
+          "id": "b4",
+          "starts_on": "2026-01-01",
+          "retired_on": "2027-01-13",
+          "name": "Maybuy instalments",
+          "line_group": "temporary",
+          "amount_cents": 13475,
+          "frequency": "fortnightly",
+          "interval_count": null,
+          "allowance_member_id": null,
+          "breakdown_id": null,
+          "destination_account_id": null,
+          "gift_recipient_member_id": null,
+          "goal_id": "g7",
+          "is_gift_line": false,
+          "managed_by": "up",
+          "management_url": null,
+          "foreign_currency": null,
+          "foreign_amount_cents": null
+        },
+        {
+          "household_id": "h1",
+          "created_at": "2026-01-01T00:00:00Z",
+          "updated_at": "2026-01-01T00:00:00Z",
           "id": "b1",
           "starts_on": "2026-01-01",
           "retired_on": null,
@@ -23,6 +46,7 @@
           "gift_recipient_member_id": null,
           "goal_id": "g1",
           "is_gift_line": false,
+          "managed_by": null,
           "management_url": null,
           "foreign_currency": null,
           "foreign_amount_cents": null
@@ -45,6 +69,7 @@
           "gift_recipient_member_id": null,
           "goal_id": "g2",
           "is_gift_line": false,
+          "managed_by": null,
           "management_url": null,
           "foreign_currency": null,
           "foreign_amount_cents": null
@@ -67,6 +92,7 @@
           "gift_recipient_member_id": null,
           "goal_id": null,
           "is_gift_line": false,
+          "managed_by": null,
           "management_url": null,
           "foreign_currency": null,
           "foreign_amount_cents": null
@@ -116,6 +142,9 @@
           "annual_interest_bps": null,
           "linked_account_id": null,
           "managed_by": null,
+          "maybuy_status": null,
+          "instalment_cents": null,
+          "instalment_frequency": null,
           "owner_member_id": null,
           "planned_contribution_cents": null,
           "queue_position": null,
@@ -132,6 +161,9 @@
           "annual_interest_bps": 450,
           "linked_account_id": null,
           "managed_by": null,
+          "maybuy_status": null,
+          "instalment_cents": null,
+          "instalment_frequency": null,
           "owner_member_id": null,
           "planned_contribution_cents": null,
           "queue_position": null,
@@ -148,6 +180,9 @@
           "annual_interest_bps": null,
           "linked_account_id": "s1",
           "managed_by": null,
+          "maybuy_status": null,
+          "instalment_cents": null,
+          "instalment_frequency": null,
           "owner_member_id": null,
           "planned_contribution_cents": null,
           "queue_position": 0,
@@ -164,6 +199,9 @@
           "annual_interest_bps": null,
           "linked_account_id": null,
           "managed_by": null,
+          "maybuy_status": null,
+          "instalment_cents": null,
+          "instalment_frequency": null,
           "owner_member_id": null,
           "planned_contribution_cents": 15000,
           "queue_position": 1,
@@ -180,6 +218,9 @@
           "annual_interest_bps": null,
           "linked_account_id": null,
           "managed_by": null,
+          "maybuy_status": null,
+          "instalment_cents": null,
+          "instalment_frequency": null,
           "owner_member_id": null,
           "planned_contribution_cents": null,
           "queue_position": 2,
@@ -196,7 +237,67 @@
           "annual_interest_bps": 300,
           "linked_account_id": "s2",
           "managed_by": null,
+          "maybuy_status": null,
+          "instalment_cents": null,
+          "instalment_frequency": null,
           "owner_member_id": null,
+          "planned_contribution_cents": null,
+          "queue_position": null,
+          "target_date": null
+        },
+        {
+          "household_id": "h1",
+          "created_at": "2026-01-01T00:00:00Z",
+          "updated_at": "2026-01-01T00:00:00Z",
+          "id": "g7",
+          "name": "Nintendo Switch OLED",
+          "target_amount_cents": 53901,
+          "current_balance_cents": 13476,
+          "annual_interest_bps": null,
+          "linked_account_id": null,
+          "managed_by": "up",
+          "maybuy_status": "active",
+          "instalment_cents": 13475,
+          "instalment_frequency": "fortnightly",
+          "owner_member_id": "m1",
+          "planned_contribution_cents": null,
+          "queue_position": null,
+          "target_date": "2027-01-12"
+        },
+        {
+          "household_id": "h1",
+          "created_at": "2026-01-01T00:00:00Z",
+          "updated_at": "2026-01-01T00:00:00Z",
+          "id": "g8",
+          "name": "Headphones",
+          "target_amount_cents": 40000,
+          "current_balance_cents": 15000,
+          "annual_interest_bps": null,
+          "linked_account_id": null,
+          "managed_by": "up",
+          "maybuy_status": "paused",
+          "instalment_cents": 5000,
+          "instalment_frequency": "weekly",
+          "owner_member_id": "m1",
+          "planned_contribution_cents": null,
+          "queue_position": null,
+          "target_date": null
+        },
+        {
+          "household_id": "h1",
+          "created_at": "2026-01-01T00:00:00Z",
+          "updated_at": "2026-01-01T00:00:00Z",
+          "id": "g9",
+          "name": "Kettle",
+          "target_amount_cents": 9000,
+          "current_balance_cents": 9000,
+          "annual_interest_bps": null,
+          "linked_account_id": null,
+          "managed_by": "up",
+          "maybuy_status": "saved",
+          "instalment_cents": 300,
+          "instalment_frequency": "daily",
+          "owner_member_id": "m1",
           "planned_contribution_cents": null,
           "queue_position": null,
           "target_date": null
@@ -226,6 +327,39 @@
             "color": "positive"
           },
           "eta": "By 30 Jun 2029 needs $677.43 / fn · 4.50% p.a. assumed"
+        },
+        {
+          "id": "g7",
+          "contributionCents": 13475,
+          "percent": 25,
+          "balanceCents": 13476,
+          "status": {
+            "label": "On track",
+            "color": "positive"
+          },
+          "eta": "$134.75 a fortnight · last on 12 Jan 2027"
+        },
+        {
+          "id": "g8",
+          "contributionCents": 0,
+          "percent": 38,
+          "balanceCents": 15000,
+          "status": {
+            "label": "Paused",
+            "color": "gray"
+          },
+          "eta": "$50.00 a week · paused in Up"
+        },
+        {
+          "id": "g9",
+          "contributionCents": 0,
+          "percent": 100,
+          "balanceCents": 9000,
+          "status": {
+            "label": "Reached",
+            "color": "positive"
+          },
+          "eta": "Saved. Buy it or keep the money in Up."
         }
       ],
       "queued": [
@@ -238,7 +372,7 @@
             "label": "Upcoming",
             "color": "info"
           },
-          "eta": "Starts 13 Jun 2028 · 52 fortnights — 28 Nov 2028"
+          "eta": "Starts 12 Jan 2027 · 30 fortnights — 25 Jan 2028"
         },
         {
           "id": "g4",
@@ -249,7 +383,7 @@
             "label": "Behind",
             "color": "warning"
           },
-          "eta": "Starts 28 Nov 2028 · By 31 Jan 2032 needs $234.94 / fn"
+          "eta": "Starts 25 Jan 2028 · By 31 Jan 2032 needs $185.72 / fn"
         },
         {
           "id": "g5",
@@ -271,7 +405,7 @@
             "label": "Upcoming",
             "color": "info"
           },
-          "eta": "Starts 12 Dec 2028 · 55 fortnights — 9 Jan 2029 · 3.00% p.a. assumed"
+          "eta": "Starts 13 Jun 2028 · 50 fortnights — 31 Oct 2028 · 3.00% p.a. assumed"
         }
       ]
     }

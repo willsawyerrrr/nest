@@ -5,9 +5,10 @@ import {
   mapCover,
   mapSaverGoal,
   mapTransaction,
+  readMaybuy,
   type SyncedAccount,
 } from './map.ts'
-import type { UpAccount, UpSaver, UpTransaction } from '../_shared/up.ts'
+import type { UpAccount, UpMaybuyInfo, UpSaver, UpTransaction } from '../_shared/up.ts'
 
 function account(overrides: Partial<UpAccount['attributes']> = {}): UpAccount {
   return {
@@ -363,4 +364,116 @@ Deno.test('mapSaverGoal skips a saver with no target or account, and a Maybuy', 
   )
   assertEquals(mapSaverGoal(saver({}, 'SAVER', null)), null)
   assertEquals(mapSaverGoal(saver({}, 'MAYBUY')), null)
+})
+
+const aud = (cents: number) => ({
+  currencyCode: 'AUD',
+  value: (cents / 100).toFixed(2),
+  valueInBaseUnits: cents,
+})
+
+/** The example Maybuy in Up's API specification, with `info` changed. */
+function maybuy(info: Partial<UpMaybuyInfo> | null = {}): UpSaver {
+  return {
+    id: '76614907-841a-479a-b975-91902986f5a3',
+    attributes: {
+      saverType: 'MAYBUY',
+      saverInfo: { name: 'Nintendo Switch OLED', goalAmount: aud(539_01), goalDate: null },
+      maybuyInfo: info && {
+        price: aud(539_01),
+        installmentFrequency: 'FORTNIGHTLY',
+        installmentAmount: aud(134_75),
+        status: 'ACTIVE',
+        createdAt: '2026-12-01T10:39:52+11:00',
+        remainingInstallments: 3,
+        nextScheduledAt: '2026-12-15T10:39:52+11:00',
+        ...info,
+      },
+    },
+    relationships: { account: { data: { id: 'acc-1' } } },
+  }
+}
+
+const read = (info?: Partial<UpMaybuyInfo> | null) => readMaybuy(maybuy(info), 'acc-1')
+
+Deno.test('readMaybuy carries the price and the instalments still to come', () => {
+  assertEquals(read(), {
+    kind: 'goal',
+    target: {
+      external_id: 'acc-1',
+      name: 'Nintendo Switch OLED',
+      target_amount_cents: 539_01,
+      target_date: null,
+      maybuy: {
+        status: 'active',
+        instalment_cents: 134_75,
+        instalment_frequency: 'fortnightly',
+        instalments_remaining: 3,
+        next_instalment_at: '2026-12-14T23:39:52.000Z',
+        created_at: '2026-11-30T23:39:52.000Z',
+      },
+    },
+  })
+})
+
+Deno.test('readMaybuy takes no more instalments once a Maybuy is saved or paused', () => {
+  const plan = (info: Partial<UpMaybuyInfo>) => {
+    const reading = read(info)
+    return reading.kind === 'goal' ? reading.target.maybuy : reading
+  }
+  const stopped = {
+    instalment_cents: 134_75,
+    instalment_frequency: 'fortnightly' as const,
+    instalments_remaining: null,
+    next_instalment_at: null,
+    created_at: '2026-11-30T23:39:52.000Z',
+  }
+  assertEquals(plan({ status: 'SAVED', nextScheduledAt: null }), { ...stopped, status: 'saved' })
+  assertEquals(plan({ status: 'PAUSED' }), { ...stopped, status: 'paused' })
+  assertEquals(plan({ remainingInstallments: 0, nextScheduledAt: null }), {
+    ...stopped,
+    status: 'saved',
+  }, 'active with nothing left')
+})
+
+Deno.test('readMaybuy ends one bought, declined or cancelled, whatever else it says', () => {
+  for (const status of ['BOUGHT', 'NOT_BOUGHT', 'DELETED']) {
+    assertEquals(read({ status, price: null, installmentAmount: null }), { kind: 'over' })
+  }
+})
+
+Deno.test('readMaybuy leaves alone what it cannot read', () => {
+  const unnamed = maybuy()
+  assertEquals(
+    readMaybuy({
+      ...unnamed,
+      attributes: {
+        ...unnamed.attributes,
+        saverInfo: { name: '', goalAmount: null, goalDate: null },
+      },
+    }, 'acc-1'),
+    { kind: 'unreadable', reason: 'no name' },
+  )
+  const cases: [Partial<UpMaybuyInfo> | null, string][] = [
+    [null, 'no maybuyInfo'],
+    [{ price: null }, 'no price'],
+    [{ price: aud(0) }, 'no price'],
+    [{ installmentAmount: aud(1.5) }, 'no installmentAmount'],
+    [{ installmentFrequency: 'YEARLY' }, 'unknown installmentFrequency'],
+    [{ installmentFrequency: 'toString' }, 'unknown installmentFrequency'],
+    [{ installmentFrequency: undefined }, 'unknown installmentFrequency'],
+    [{ status: 'SNOOZED' }, 'unknown status'],
+    [{ status: null }, 'unknown status'],
+    [{ remainingInstallments: -1 }, 'no remainingInstallments'],
+    [{ remainingInstallments: undefined }, 'no remainingInstallments'],
+    [{ remainingInstallments: 1e9 }, 'no remainingInstallments'],
+    [{ nextScheduledAt: null }, 'no nextScheduledAt'],
+    [{ nextScheduledAt: 'soon' }, 'no nextScheduledAt'],
+  ]
+  for (const [info, reason] of cases) assertEquals(read(info), { kind: 'unreadable', reason })
+})
+
+Deno.test('readMaybuy does without a start day', () => {
+  const reading = read({ createdAt: undefined })
+  assertEquals(reading.kind === 'goal' && reading.target.maybuy?.created_at, null)
 })

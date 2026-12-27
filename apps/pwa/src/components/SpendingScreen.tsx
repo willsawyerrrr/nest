@@ -9,6 +9,7 @@ import { allowanceName, toPlanAllowance, toPlanBudgetLine } from '../lib/allowan
 import { BUDGET_GROUPS } from '../lib/budgetGroups'
 import { lifespanNote } from '../lib/budgetLineLifespan'
 import { visibleBudgetLines } from '../lib/budgetLineSort'
+import { isManagedInUp } from '../lib/managedInUp'
 import {
   allowanceSpend,
   groupSpendOf,
@@ -80,11 +81,20 @@ export function SpendingScreen({
   }
   const viewing = context && !context.isCurrent ? context.periods.shown : null
   const listed = viewing ? allLines.filter((line) => overlaps(line, viewing)) : lines
-  const overview = budgetOverview(
-    lines.map(toPlanBudgetLine),
-    allowances.map(toPlanAllowance),
-    today,
-  )
+  const planOf = (rows: BudgetLine[]) => {
+    const { groupAmounts } = budgetOverview(
+      rows.map(toPlanBudgetLine),
+      allowances.map(toPlanAllowance),
+      today,
+    )
+    return (group: BudgetLine['line_group']) =>
+      viewing
+        ? viewedSubtotal(group, viewing, planPeriod, rows, allowances)
+        : amountIn(groupAmounts[group], planPeriod)
+  }
+  const plannedIn = planOf(listed)
+  // Transfers Up makes are never spend, so spending is held to the rest of the plan.
+  const spendablePlannedIn = planOf(listed.filter((line) => !isManagedInUp(line)))
   const rules = (target: SpendRulesTarget['target'], name: string) =>
     onOpenRules && (() => onOpenRules({ target, title: `Rules for ${name}` }))
   const allowanceRows = members.flatMap((member) => {
@@ -126,21 +136,18 @@ export function SpendingScreen({
         )
         const visibleLines = visibleBudgetLines(groupLines, search, filters.key, filters.direction)
         if (searching && visibleLines.length === 0) return null
-        const subtotal = viewing
-          ? viewedSubtotal(group, viewing, planPeriod, listed, allowances)
-          : amountIn(overview.groupAmounts[group], planPeriod)
         return (
           <GroupSection
             key={group}
             title={label}
-            subtotalCents={subtotal}
+            subtotalCents={plannedIn(group)}
             period={planPeriod}
             spend={
               context &&
               groupSpendOf(
                 context,
                 group,
-                subtotal,
+                spendablePlannedIn(group),
                 allLines,
                 allowances.map((allowance) => allowance.member_id),
               )
@@ -160,9 +167,9 @@ export function SpendingScreen({
                 title={line.name}
                 note={lifespanNote(line, today, viewing)}
                 spend={context && lineSpend(context, line)}
-                // A stopped version keeps its spend but takes no new rules.
+                // A stopped version keeps its spend but takes no new rules; one Up manages takes neither.
                 onRules={
-                  line.retired_on === null || today < line.retired_on
+                  !isManagedInUp(line) && (line.retired_on === null || today < line.retired_on)
                     ? rules({ kind: 'budget_line', id: line.id }, line.name)
                     : undefined
                 }

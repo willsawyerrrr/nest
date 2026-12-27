@@ -55,6 +55,13 @@ export interface NetWorthGoal {
   readonly queuePosition?: number | null
   /** Cap on the queued goal's fortnightly draw from freed capacity; null draws the whole pool. */
   readonly plannedContributionCents?: Money | null
+  /**
+   * Whether instalments of its own are the goal's only funding (an Up Maybuy). It
+   * is then active even while none are being taken, never drawing on the pool.
+   */
+  readonly fundedByInstalments?: boolean
+  /** ISO date of the last instalment, while they run; see `SavingsGoal.instalmentsEndOn`. */
+  readonly instalmentsEndOn?: string | null
 }
 
 /**
@@ -139,7 +146,7 @@ function splitGoals(goals: readonly NetWorthGoal[]): {
   const active: NetWorthGoal[] = []
   const queuedGoals: NetWorthGoal[] = []
   for (const goal of goals) {
-    if (goal.fortnightlyContributionCents > 0) {
+    if (goal.fortnightlyContributionCents > 0 || goal.fundedByInstalments) {
       active.push(goal)
     } else {
       queuedGoals.push(goal)
@@ -152,6 +159,7 @@ function splitGoals(goals: readonly NetWorthGoal[]): {
   const fundingGoal = (goal: NetWorthGoal) => ({
     targetAmountCents: goal.targetAmountCents,
     currentBalanceCents: goal.currentBalanceCents,
+    instalmentsEndOn: goal.instalmentsEndOn ?? null,
   })
   return {
     active,

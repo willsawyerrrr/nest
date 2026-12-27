@@ -167,4 +167,35 @@ describe('projectGoal', () => {
       expect(projection.requiredFortnightlyContributionCents).toBe(0)
     })
   })
+
+  describe('with instalments', () => {
+    it('completes on the day of the last instalment', () => {
+      const goal = {
+        targetAmountCents: 539_01,
+        currentBalanceCents: 134_76,
+        instalmentsEndOn: '2026-08-20',
+      }
+      expect(projectGoal(goal, 134_75, NOW)).toMatchObject({
+        fortnightsToTarget: 3,
+        projectedCompletionDate: '2026-08-20',
+      })
+      expect(projectGoal({ ...goal, instalmentsEndOn: '2026-07-19' }, 134_75, NOW)).toMatchObject({
+        fortnightsToTarget: 1,
+        projectedCompletionDate: '2026-07-19',
+      })
+    })
+
+    it('is met once the balance covers the target, and unprojected once they stop', () => {
+      const saved = {
+        targetAmountCents: 539_01,
+        currentBalanceCents: 539_01,
+        instalmentsEndOn: '2026-08-20',
+      }
+      expect(projectGoal(saved, 134_75, NOW).alreadyMet).toBe(true)
+      expect(
+        projectGoal({ ...saved, currentBalanceCents: 0, instalmentsEndOn: null }, 0, NOW)
+          .projectedCompletionDate,
+      ).toBeNull()
+    })
+  })
 })

@@ -80,6 +80,11 @@ struct BudgetRows: Codable, Sendable, Equatable {
         }
     }
 
+    /// The goals a line may fund: every one but a Maybuy, which its own instalments fund.
+    var fundableGoals: [(id: String, name: String)] {
+        savingsGoals.filter { !$0.isMaybuy }.map { ($0.id, $0.name) }
+    }
+
     /// The engine input at `now`: the lines and allowances in the shape
     /// `budgetOverview` reads, totalled over the lines active on the household's local day.
     func input(now: Date) -> BudgetOverviewInput {

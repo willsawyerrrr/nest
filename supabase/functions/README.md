@@ -649,7 +649,7 @@ that decides when to notify.
     day, re-notified after 14 days.
   - **goal_eta_slipped** — a dated savings goal's `projectGoal()` completion is
     past its `target_date` (or unreachable); one Up manages only once a budget line
-    funds it. A goal on a member's individual saver reaches that member alone.
+    funds it, and never a Maybuy. A goal on a member's individual saver reaches that member alone.
     Dedupe key: `<goal_id>:<target_date>`.
   - **temporary_item_expiring** — a Temporary `budget_line` active today has
     its last active day (the day before `retired_on`) within 14 days of the

@@ -86,8 +86,8 @@ export function fixedError(code: keyof typeof FIXED_MESSAGES): ToolError {
   return new ToolError(code, FIXED_MESSAGES[code])
 }
 
-/** The refusals the budget-line lifespan guards raise, by the token the database raises them with. */
-const LIFESPAN_REFUSALS: Record<string, ToolError> = {
+/** The refusals the budget-line guards raise, by the token the database raises them with. */
+const LINE_REFUSALS: Record<string, ToolError> = {
   budget_line_has_spend: new ToolError(
     'has_counted_spend',
     'Spending has counted toward this budget line, so it cannot be deleted; retire it with retire_budget_line instead.',
@@ -113,6 +113,14 @@ const LIFESPAN_REFUSALS: Record<string, ToolError> = {
     'invalid_details',
     'A budget line must start before it retires.',
   ),
+  budget_line_managed: new ToolError(
+    'managed_in_up',
+    "Up manages this budget line, a Maybuy's instalments: it changes and ends with the Maybuy in the Up app.",
+  ),
+  savings_goal_funded_by_up: new ToolError(
+    'managed_in_up',
+    'This goal is an Up Maybuy, funded by its own instalments, so no other budget line can fund it.',
+  ),
 }
 
 /** The refusals the spend rule and allocation RPCs raise, by the token the database raises them with. */
@@ -127,7 +135,7 @@ const SPEND_REFUSALS: Record<string, ToolError> = {
   ),
   spend_target_invalid: new ToolError(
     'invalid_target',
-    "Spending counts toward a household budget line (not one drawn from a co-member's allowance), the member's own allowance, or not_budgeted.",
+    "Spending counts toward a household budget line (not one managed_in_up, nor one drawn from a co-member's allowance), the member's own allowance, or not_budgeted.",
   ),
   spend_target_inactive: new ToolError(
     'inactive_target',
@@ -157,6 +165,9 @@ const SPEND_REFUSALS: Record<string, ToolError> = {
   ),
 }
 
+/** The refusal of a change to a budget line Up manages. */
+export const LINE_MANAGED_IN_UP = LINE_REFUSALS.budget_line_managed!
+
 /**
  * The failure for a rejected spend rule or allocation call: the RPCs' refusals
  * by name, then what `writeError` recognises.
@@ -170,7 +181,7 @@ export function spendError(error: unknown): ToolError {
 }
 
 /**
- * The failure for a rejected write: the allowance guards' and the lifespan
+ * The failure for a rejected write: the allowance guards' and the budget-line
  * guards' refusals by name (raised as the message, or a check constraint named
  * in it), a change to what Up manages on a goal, a currency with no exchange rate
  * (its foreign key refusing), anything else a plain save failure.
@@ -179,10 +190,10 @@ export function writeError(error: unknown): ToolError {
   const message =
     typeof error === 'object' && error !== null && 'message' in error ? error.message : undefined
   if (typeof message === 'string') {
-    const token = Object.keys(LIFESPAN_REFUSALS).find(
+    const token = Object.keys(LINE_REFUSALS).find(
       (key) => message === key || message.includes(`"${key}"`),
     )
-    if (token) return LIFESPAN_REFUSALS[token]!
+    if (token) return LINE_REFUSALS[token]!
   }
   if (message === 'allowance_overdrawn' || message === 'allowance_sole_member') {
     return fixedError(message)

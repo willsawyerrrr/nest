@@ -56,7 +56,9 @@ import Testing
         #expect(request.url?.path == "/rest/v1/savings_goal")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok")
         #expect(request.value(forHTTPHeaderField: "apikey") == "anon")
-        #expect(request.value(forHTTPHeaderField: "X-Client-Info") == "nest-apple temporary-lines")
+        #expect(
+            request.value(forHTTPHeaderField: "X-Client-Info")
+                == "nest-apple temporary-lines maybuy-goals")
         let q = query(request)
         #expect(q["select"] == "*")
         #expect(q["household_id"] == "eq.h1")

@@ -147,6 +147,8 @@ struct BudgetContentView: View {
                     editing = nil
                 },
                 onCancel: { editing = nil })
+        } else if row.isManagedInUp {
+            BudgetLineRowView(row: row)
         } else if row.source != nil {
             // A derived line's edit writes its breakdown, which the sandbox does
             // not cover, so it is read-only in planning mode.
@@ -277,7 +279,7 @@ struct BudgetGroupCard<Header: View, Lines: View>: View {
 /// start day, the amount and its figure in the period shown, then its controls — its
 /// spend rules (when offered), edit and delete (or stop budgeting, once spending has counted
 /// toward it) for a manual line, edit (when offered) and a chevron to its source
-/// for a derived one — and beneath it its actual spend, when given.
+/// for a derived one, none for one managed in Up — and beneath it its actual spend, when given.
 struct BudgetLineRowView: View {
     let row: BudgetLineRow
     var spend: ActualSpendPresentation.ItemSpend?

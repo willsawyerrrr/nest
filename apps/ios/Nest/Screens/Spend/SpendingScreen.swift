@@ -78,7 +78,7 @@ struct SpendingContentView: View {
                         SpendingRow(
                             title: row.name, note: row.lifespanNote,
                             spend: spendPresentation?.line(id: row.id),
-                            onRules: row.isLive
+                            onRules: row.isLive && !row.isManagedInUp
                                 ? rulesAction(.budgetLine(row.id), title: row.name) : nil)
                     }
                 }

@@ -95,6 +95,8 @@ describe('netWorthGoals', () => {
         targetAmountCents: 20_000_00,
         currentBalanceCents: 0,
         fortnightlyContributionCents: 100_00,
+        fundedByInstalments: false,
+        instalmentsEndOn: null,
       },
     ])
   })
@@ -106,6 +108,8 @@ describe('netWorthGoals', () => {
         targetAmountCents: 10_000_00,
         currentBalanceCents: 7_500_00,
         fortnightlyContributionCents: 0,
+        fundedByInstalments: false,
+        instalmentsEndOn: null,
       },
     ])
   })

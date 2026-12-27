@@ -139,6 +139,17 @@ describe('updateBudgetLine', () => {
     })
   })
 
+  it('refuses a line Up manages', async () => {
+    const { ctx, state } = fakeContext({
+      tables: { budget_line: [{ ...line, managed_by: 'up' }] },
+    })
+    const refused = { code: 'managed_in_up' }
+    expect(await failure(updateBudgetLine(ctx, { id: ID, name: 'X' }))).toMatchObject(refused)
+    expect(await failure(retireBudgetLine(ctx, { id: ID }))).toMatchObject(refused)
+    expect(await failure(deleteBudgetLine(ctx, { id: ID }))).toMatchObject(refused)
+    expect(state.updates).toEqual([])
+  })
+
   it('refuses a derived line', async () => {
     const { ctx, state } = fakeContext({
       tables: { budget_line: [{ ...line, breakdown_id: 'b-1' }] },

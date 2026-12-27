@@ -20,6 +20,22 @@ struct GoalSaver: Equatable, Identifiable, Sendable {
 extension SavingsGoal {
     /// Whether Up owns the goal's details, leaving Nest only its planning settings.
     var isManagedInUp: Bool { managedBy == .up }
+
+    /// Whether the goal is an Up Maybuy, funded by its own instalments and never queued.
+    var isMaybuy: Bool { maybuyStatus != nil }
+
+    /// A Maybuy's instalment as Up takes it, `$50.00 a week`; `nil` for any other goal.
+    var instalment: String? {
+        guard let instalmentCents, let instalmentFrequency else { return nil }
+        let cadence =
+            switch instalmentFrequency {
+            case .daily: "a day"
+            case .weekly: "a week"
+            case .fortnightly: "a fortnight"
+            case .monthly: "a month"
+            }
+        return "\(MoneyFormat.cents(instalmentCents)) \(cadence)"
+    }
 }
 
 /// Every row the Goals screen reads.
@@ -85,10 +101,12 @@ struct GoalsRows: Codable, Sendable, Equatable {
     }
 
     /// Goals funded by a linked line (active, in row order) and the rest (queued,
-    /// by queue position then name).
+    /// by queue position then name). A Maybuy is always active, even with no
+    /// instalments running.
     func partition(contributions: [String: Int]) -> (active: [SavingsGoal], queued: [SavingsGoal]) {
-        let active = savingsGoals.filter { (contributions[$0.id] ?? 0) > 0 }
-        let queued = savingsGoals.filter { (contributions[$0.id] ?? 0) == 0 }.sorted {
+        let isActive = { (goal: SavingsGoal) in goal.isMaybuy || (contributions[goal.id] ?? 0) > 0 }
+        let active = savingsGoals.filter(isActive)
+        let queued = savingsGoals.filter { !isActive($0) }.sorted {
             let a = $0.queuePosition ?? Int.max
             let b = $1.queuePosition ?? Int.max
             return a != b ? a < b : $0.name.localizedCompare($1.name) == .orderedAscending
@@ -122,7 +140,8 @@ struct GoalsRows: Codable, Sendable, Equatable {
     private func shape(_ goal: SavingsGoal) -> GoalQueueInput.Goal {
         .init(
             targetAmountCents: goal.targetAmountCents, currentBalanceCents: balanceCents(of: goal),
-            targetDate: goal.targetDate, annualInterestBps: goal.annualInterestBps)
+            targetDate: goal.targetDate, annualInterestBps: goal.annualInterestBps,
+            instalmentsEndOn: goal.maybuyStatus == .active ? goal.targetDate : nil)
     }
 }
 
@@ -142,6 +161,8 @@ struct GoalQueueInput: Encodable, Sendable {
         let currentBalanceCents: Int
         let targetDate: String?
         let annualInterestBps: Int?
+        /// The day a Maybuy's last instalment lands.
+        let instalmentsEndOn: String?
     }
 
     struct Active: Encodable, Sendable {

@@ -192,6 +192,12 @@ describe('a goal Up manages', () => {
   })
 
   it("names the database guard's refusal", () => {
-    expect(writeError({ message: 'savings_goal_managed' }).code).toBe('managed_in_up')
+    for (const message of [
+      'savings_goal_managed',
+      'savings_goal_funded_by_up',
+      'budget_line_managed',
+    ]) {
+      expect(writeError({ message }).code).toBe('managed_in_up')
+    }
   })
 })

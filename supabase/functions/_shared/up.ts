@@ -47,6 +47,25 @@ interface UpRelationship {
   readonly data: { readonly id: string } | null
 }
 
+/**
+ * A Maybuy's savings plan (subset). Every field is optional: Up documents them
+ * all, but no Maybuy has been seen, so a reader checks each one it uses.
+ */
+export interface UpMaybuyInfo {
+  /** What the item costs. */
+  readonly price?: UpMoney | null
+  /** `DAILY`, `WEEKLY`, `FORTNIGHTLY` or `MONTHLY`. */
+  readonly installmentFrequency?: string | null
+  readonly installmentAmount?: UpMoney | null
+  /** `ACTIVE`, `PAUSED`, `SAVED`, `BOUGHT`, `NOT_BOUGHT` or `DELETED`. */
+  readonly status?: string | null
+  readonly createdAt?: string | null
+  /** How many instalments are still to come. */
+  readonly remainingInstallments?: number | null
+  /** When the next instalment is taken. */
+  readonly nextScheduledAt?: string | null
+}
+
 /** An Up Saver resource (subset of attributes and relationships). */
 export interface UpSaver {
   readonly id: string
@@ -59,6 +78,8 @@ export interface UpSaver {
       /** The day the owner aims to reach it by, `YYYY-MM-DD`; null when unset. */
       readonly goalDate: string | null
     }
+    /** The savings plan of a `MAYBUY` saver; null on any other. */
+    readonly maybuyInfo?: UpMaybuyInfo | null
   }
   readonly relationships: {
     /** The account holding the saver's balance. */

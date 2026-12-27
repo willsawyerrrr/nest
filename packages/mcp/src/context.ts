@@ -18,9 +18,9 @@ export interface NestContext {
 
 /**
  * Sent with every request: `temporary-lines` has `budget_line` reads include the
- * Temporary group.
+ * Temporary group, and `maybuy-goals` has `savings_goal` reads include Maybuys.
  */
-export const CLIENT_HEADERS = { 'X-Client-Info': 'nest-mcp temporary-lines' }
+export const CLIENT_HEADERS = { 'X-Client-Info': 'nest-mcp temporary-lines maybuy-goals' }
 
 export interface MemberRef {
   id: string

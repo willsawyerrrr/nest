@@ -335,6 +335,15 @@ instance and can also be run locally.
   default stop; `change_budget_line_from` and `commit_planning_changes` carry the
   end; `temporary_item` reads and writes the lines under household isolation; and
   `budget_line` returns Temporary lines only to a request that reads them.
+- `up_maybuys.sql` — the assertions for Up Maybuys: `sync_up_goals` gives each a
+  goal and one managed Temporary line, whose last day follows the plan in the
+  household's timezone through month ends; the line changes in place, stops when
+  the Maybuy is paused, saved, gone or deleted with its past kept, is handed back
+  and taken again with the goal, and begins afresh in a leaver's new household; an
+  unread Maybuy changes nothing; every client write to either row is refused,
+  planning mode and `temporary_item` included, as is any rule, choice, default or
+  second funding line; a co-member sees the line unnamed and never the goal; and
+  a request that does not read Maybuys sees no Maybuy goal.
 
 ## What runs
 
@@ -350,7 +359,7 @@ instance and can also be run locally.
 `inflow_joint_split.sql` → `trade.sql` → `trade_unit_price.sql` →
 `equity_exercise_sale.sql` → `leave_household.sql` → `household_name.sql` →
 `household_pay_cycle.sql` → `pay_split_cadence.sql` →
-`sole_member_allowance.sql` → `temporary_budget_lines.sql`.
+`sole_member_allowance.sql` → `temporary_budget_lines.sql` → `up_maybuys.sql`.
 Because the real migrations and policies are applied, the assertions test the
 actual security boundary and trigger behaviour, not a reimplementation.
 

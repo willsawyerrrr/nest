@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PlanningGoalEta, PlanningOverride } from '../components/PlanningScreen'
 import { PLAN_OVERDRAWS_ALLOWANCE } from '../lib/allowances'
 import { LIFESPAN_COPY } from '../lib/budgetLineLifespan'
+import { MANAGED_IN_UP_COPY } from '../lib/managedInUp'
 import { viewPeriod } from '../lib/viewPeriod'
 import {
   makeBudgetLine,
@@ -503,6 +504,23 @@ describe('PlanningSection', () => {
     await waitFor(() =>
       expect(hooks.screenProps?.saveError).toBe(LIFESPAN_COPY.planDeletesCountedItem),
     )
+  })
+
+  it.each([
+    ['savings_goal_managed', MANAGED_IN_UP_COPY.planGoal],
+    ['budget_line_managed', MANAGED_IN_UP_COPY.planItem],
+    ['savings_goal_funded_by_up', MANAGED_IN_UP_COPY.planFunding],
+  ])('names the refusal %s', async (message, copy) => {
+    mockLoaded()
+    hooks.planning.save.mockRejectedValue({ message })
+    renderSection()
+
+    await act(async () => {
+      const onSave = hooks.screenProps?.onSave as () => Promise<void>
+      await onSave()
+    })
+
+    await waitFor(() => expect(hooks.screenProps?.saveError).toBe(copy))
   })
 
   it('formats non-money fields, folds a re-edited new row, and reads the accrual inputs', () => {

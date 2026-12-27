@@ -6,6 +6,7 @@ import type { Saver } from '../hooks/useSavers'
 import { formatIsoDate } from '../lib/dates'
 import { effectiveBalanceCents } from '../lib/goalProjection'
 import { interestBpsToPercent, interestPercentToBps } from '../lib/goals'
+import { instalmentLabel, isMaybuy } from '../lib/managedInUp'
 import { centsToDollars, dollarsToCents, formatCents } from '../lib/money'
 import { canHaveUpApp, UP_APP_URL } from '../lib/upApp'
 import { FormShell } from './FormShell'
@@ -52,12 +53,25 @@ export function ManagedGoalForm({ goal, saver, onSubmit, onCancel }: ManagedGoal
       planned_contribution_cents: dollarsToCents(plannedContribution),
     }),
   })
-  const details = [
-    ['Name', goal.name],
-    ['Target', formatCents(goal.target_amount_cents)],
-    ['Target date', goal.target_date ? formatIsoDate(goal.target_date) : 'None'],
-    ['Balance', formatCents(effectiveBalanceCents(goal, saver))],
-  ] as const
+  const maybuy = isMaybuy(goal)
+  const balance = formatCents(effectiveBalanceCents(goal, saver))
+  const date = goal.target_date ? formatIsoDate(goal.target_date) : 'None'
+  const details = maybuy
+    ? [
+        ['Name', goal.name],
+        ['Price', formatCents(goal.target_amount_cents)],
+        ['Instalment', instalmentLabel(goal)],
+        goal.maybuy_status === 'active'
+          ? ['Last instalment', date]
+          : ['Status', goal.maybuy_status === 'paused' ? 'Paused' : 'Saved'],
+        ['Balance', balance],
+      ]
+    : [
+        ['Name', goal.name],
+        ['Target', formatCents(goal.target_amount_cents)],
+        ['Target date', date],
+        ['Balance', balance],
+      ]
 
   return (
     <FormShell
@@ -69,7 +83,11 @@ export function ManagedGoalForm({ goal, saver, onSubmit, onCancel }: ManagedGoal
     >
       <Heading
         title="Managed in Up"
-        note="Up sets this goal’s name, target, date and balance. Nest picks up changes when it next syncs."
+        note={
+          maybuy
+            ? 'Up sets this Maybuy’s name, price, instalments and balance. Nest picks up changes when it next syncs.'
+            : 'Up sets this goal’s name, target, date and balance. Nest picks up changes when it next syncs.'
+        }
       />
       {details.map(([label, value]) => (
         <Group key={label} justify="space-between" wrap="nowrap">
@@ -91,13 +109,18 @@ export function ManagedGoalForm({ goal, saver, onSubmit, onCancel }: ManagedGoal
       <Divider />
       <Heading
         title="Nest planning settings"
-        note="Only Nest uses these. Fund the goal with a Savings or Investments budget line; until then, drag it under Upcoming to set its place."
+        note={
+          maybuy
+            ? 'Only Nest uses this. The Maybuy’s own instalments fund it.'
+            : 'Only Nest uses these. Fund the goal with a Savings or Investments budget line; until then, drag it under Upcoming to set its place.'
+        }
       />
       <GoalSettingsFields
         interestRate={interestRate}
         onInterestRateChange={setInterestRate}
         plannedContribution={plannedContribution}
         onPlannedContributionChange={setPlannedContribution}
+        inInstalments={maybuy}
       />
     </FormShell>
   )

@@ -89,7 +89,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   `add_spend_rule` / `update_spend_rule` / `delete_spend_rule` / `reorder_spend_rules` (from now or a backdated day), `set_transaction_spend_target` / `clear_transaction_spend_target` (a budget item, the member's own allowance, or Not budgeted; a co-member's allowance rules and choices stay private to them), `set_default_budget_line`,
   breakdown and breakdown-item CRUD (generic only), `update_member_allowance`
   (an overdraw surfaces as `allowance_overdrawn`), savings-goal CRUD and queue
-  reorder (a goal Up manages takes only its interest rate, planned contribution and queue place; `managed_in_up` otherwise), temporary-item CRUD (fortnightly Temporary budget lines), `add_wishlist_item` / `update_wishlist_item` /
+  reorder (a goal Up manages takes only its interest rate, planned contribution and queue place; `managed_in_up` otherwise, as for a Maybuy's budget line), temporary-item CRUD (fortnightly Temporary budget lines), `add_wishlist_item` / `update_wishlist_item` /
   `delete_wishlist_item`, `confirm_pay_split` / `clear_pay_split` (read back with
   `list_breakdowns`, `list_member_allowances`, `list_temporary_items`,
   `list_pay_splits`), deduction tools (`list_deductions`, `add_deduction` on the amount, distance, and hours bases with snapshotted rates, `update_deduction`, `delete_deduction`, receipt attach and remove, and deduction-group CRUD with the donations group read-only), the trade tools `add_trade`, `update_trade`, `delete_trade` (prices in integer microdollars) and `create_trades_from_document` (upload to `receipts`, `trade-extract`, `create_trades_with_document`), and `create_deduction_from_document` (upload to
@@ -930,7 +930,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   after), which stays editable; no other group's end is. Clients that predate the
   group read these lines through the `temporary_item` view, as `budget_line`
   returns them only to a request whose `X-Client-Info` contains
-  `temporary-lines`. "Change from a date" (`change_budget_line_from`) retires it
+  `temporary-lines` (as `savings_goal` returns Maybuys only to `maybuy-goals`). "Change from a date" (`change_budget_line_from`) retires it
   and starts a replacement carrying its rules, with every field set anew
   (funding account, goal, allowance and link included). See
   [`docs/budget-and-savings.md`](docs/budget-and-savings.md#item-lifespan).
@@ -1151,7 +1151,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   budget lines by hand and a goal moves between the two sections on its own as
   its linked lines change.
   **Up manages the goals of its savers**: `up-sync` keeps one goal per Up saver
-  with a target, bar Maybuys (`savings_goal.managed_by = 'up'`), its name,
+  with a target and per Maybuy (`savings_goal.managed_by = 'up'`), its name,
   target, date, balance and saver link following Up. In Nest they are read-only,
   shown as "Managed in Up" with an Open Up link, and the goal cannot be deleted;
   a database guard (`savings_goal_managed`) holds every client write to that,
@@ -1161,8 +1161,13 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   those settings. It goes when the saver loses its target or closes, and is
   handed back as an ordinary goal when the member disconnects Up. A goal on an
   individual saver carries its owner (`owner_member_id`) and only they see it,
-  as only they see the saver. See
-  [`docs/up-ledger-sync.md`](docs/up-ledger-sync.md#savers-with-targets).
+  as only they see the saver. A **Maybuy**'s goal is always active, dated to its last
+  instalment, and funded only by the Temporary line a trigger keeps for its instalments
+  (`budget_line.managed_by`, `keep_maybuy_line`): read-only everywhere
+  (`budget_line_managed`), out of pay splits and spend targets, and named "Maybuy
+  instalments" when the Maybuy is one member's. See
+  [`docs/up-ledger-sync.md`](docs/up-ledger-sync.md#savers-with-targets) and
+  [`docs/budget-and-savings.md`](docs/budget-and-savings.md#maybuys).
 - Wishlist: the household keeps a list of aspirational purchases on its own
   Wishlist tab (`/wishlist`, the `wishlist_item` table) — a name, a positive
   `amount_cents` rough cost, an optional `member_id` tag naming whose wish it is,

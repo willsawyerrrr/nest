@@ -1,6 +1,12 @@
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { makeSaver as account, makeGoal as goal, makeBudgetLine as line } from '../test/fixtures'
+import {
+  makeSaver as account,
+  makeGoal as goal,
+  makeBudgetLine as line,
+  makeInstalmentLine,
+  makeMaybuy,
+} from '../test/fixtures'
 import { render, screen, setWideViewport, within } from '../test/render'
 import { SplitsScreen } from './SplitsScreen'
 
@@ -35,6 +41,17 @@ describe('SplitsScreen', () => {
     expect(screen.getByText('Recommended pay splits')).toBeInTheDocument()
     expect(screen.getByText('Emergency')).toBeInTheDocument()
     expect(screen.getByText('$500.00')).toBeInTheDocument()
+  })
+
+  it('leaves out a Maybuy’s instalments, which Up moves itself', () => {
+    renderScreen({
+      accounts: [account({ id: 's1', name: 'Switch', source: 'up', type: 'savings' })],
+      goals: [makeMaybuy({ linked_account_id: 's1' })],
+      lines: [makeInstalmentLine()],
+    })
+
+    expect(screen.queryByText('Switch')).not.toBeInTheDocument()
+    expect(screen.queryByText(/134\.75/)).not.toBeInTheDocument()
   })
 
   it('badges a routed saver that the sync flagged as deleted at its source', () => {

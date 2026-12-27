@@ -48,12 +48,15 @@ private struct GoalMoneyField: View {
 /// The fields only Nest's projections read, on every goal's form.
 private struct GoalSettingsFields: View {
     @Binding var draft: GoalDraft
+    /// Whether the goal is saved in instalments, whose own dates the interest never moves.
+    var inInstalments = false
 
     var body: some View {
         GoalField(
             label: "Modelled interest rate (% p.a.)",
-            description:
-                "Optional. Compounds fortnightly in the projected ETA and required contribution."
+            description: inInstalments
+                ? "Optional. Counts the interest this money earns in your tax estimate."
+                : "Optional. Compounds fortnightly in the projected ETA and required contribution."
         ) {
             HStack(spacing: 2) {
                 TextField("", text: $draft.interestRate).textFieldStyle(.plain)
@@ -63,11 +66,13 @@ private struct GoalSettingsFields: View {
                 Text("%").foregroundStyle(NestColor.dimmedText)
             }
         }
-        GoalField(
-            label: "Planned fortnightly contribution",
-            description:
-                "Optional. What this goal draws from freed-up saving once the goals above it finish. Blank draws the whole available amount."
-        ) { GoalMoneyField(text: $draft.plannedContribution) }
+        if !inInstalments {
+            GoalField(
+                label: "Planned fortnightly contribution",
+                description:
+                    "Optional. What this goal draws from freed-up saving once the goals above it finish. Blank draws the whole available amount."
+            ) { GoalMoneyField(text: $draft.plannedContribution) }
+        }
     }
 }
 
@@ -97,15 +102,20 @@ struct ManagedGoalForm: View {
     var body: some View {
         NestCard(padding: NestSpacing.sm) {
             VStack(alignment: .leading, spacing: NestSpacing.xs) {
-                heading(GoalsPresentation.managedLabel, note: GoalsPresentation.managedNote)
-                detail("Name", row.name)
-                detail("Target", MoneyFormat.cents(row.targetCents))
-                detail("Target date", goal.targetDate.map(BudgetPresentation.date) ?? "None")
-                detail("Balance", MoneyFormat.cents(row.balanceCents))
+                heading(
+                    GoalsPresentation.managedLabel,
+                    note: goal.isMaybuy
+                        ? GoalsPresentation.maybuyManagedNote : GoalsPresentation.managedNote)
+                ForEach(GoalsPresentation.managedDetails(goal, row: row), id: \.label) {
+                    detail($0.label, $0.value)
+                }
                 OpenUpLink()
                 Divider().padding(.vertical, NestSpacing.xs)
-                heading("Nest planning settings", note: GoalsPresentation.settingsNote)
-                GoalSettingsFields(draft: $draft)
+                heading(
+                    "Nest planning settings",
+                    note: goal.isMaybuy
+                        ? GoalsPresentation.maybuySettingsNote : GoalsPresentation.settingsNote)
+                GoalSettingsFields(draft: $draft, inInstalments: goal.isMaybuy)
                 if let error {
                     Text(error).font(.system(size: 14)).foregroundStyle(NestColor.negative)
                         .accessibilityAddTraits(.isStaticText)

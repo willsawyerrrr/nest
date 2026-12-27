@@ -13,7 +13,7 @@ import {
   upcomingStart,
   type BudgetLineRetirement,
 } from '../lib/budgetLineLifespan'
-import { resolveRoute } from '../lib/budgetLineRoute'
+import { resolveRoute, type LinkableGoal } from '../lib/budgetLineRoute'
 import type { ExchangeRate } from '../lib/foreignPrice'
 import { formatFrequency } from '../lib/frequency'
 import { formatPer } from '../lib/money'
@@ -43,7 +43,7 @@ interface AllowanceScreenProps {
   today: string
   /** The lines spending has counted toward, which stop rather than delete. */
   countedSpendIds?: ReadonlySet<string> | undefined
-  goals: { id: string; name: string; linkedAccountId?: string | null }[]
+  goals: LinkableGoal[]
   accounts: { id: string; name: string }[]
   /** The rates a manual line may be priced in another currency at. */
   exchangeRates?: readonly ExchangeRate[] | undefined

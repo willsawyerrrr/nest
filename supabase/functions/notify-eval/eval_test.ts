@@ -323,6 +323,31 @@ Deno.test('goal_eta_slipped reads a linked saver balance over the entered one', 
   assertEquals(met, [])
 })
 
+Deno.test('goal_eta_slipped never fires for a Maybuy', () => {
+  const goal = {
+    id: 'g-1',
+    name: 'Nintendo Switch OLED',
+    target_amount_cents: 539_01,
+    current_balance_cents: 0,
+    target_date: '2027-01-12',
+    annual_interest_bps: null,
+    linked_account_id: 'acct-1',
+    owner_member_id: 'm-1',
+    managed_by: 'up',
+    maybuy_status: 'active',
+  }
+  const budgetLines = [{
+    id: 'line-1',
+    name: 'Maybuy instalments',
+    line_group: 'temporary',
+    amount_cents: 1_00,
+    frequency: 'fortnightly',
+    interval_count: null,
+    goal_id: 'g-1',
+  }]
+  assertEquals(evaluateHousehold(bundle({ savingsGoals: [goal], budgetLines }), NOW), [])
+})
+
 Deno.test('goal_eta_slipped for an owned Up goal waits for funding and reaches only its owner', () => {
   const goal = {
     id: 'g-1',

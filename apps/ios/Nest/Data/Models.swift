@@ -60,6 +60,21 @@ enum LedgerSource: String, Codable, CaseIterable, Sendable {
     case redbark
 }
 
+/// Postgres enum `maybuy_status`.
+enum MaybuyStatus: String, Codable, CaseIterable, Sendable {
+    case active
+    case paused
+    case saved
+}
+
+/// Postgres enum `maybuy_instalment_frequency`.
+enum MaybuyInstalmentFrequency: String, Codable, CaseIterable, Sendable {
+    case daily
+    case weekly
+    case fortnightly
+    case monthly
+}
+
 /// Postgres enum `inflow_type`.
 enum InflowType: String, Codable, CaseIterable, Sendable {
     case salary
@@ -260,6 +275,8 @@ struct BudgetLine: NestRow {
     let intervalCount: Int?
     let isGiftLine: Bool
     let lineGroup: BudgetGroup
+    /// The source keeping the line, which no member can change; `nil` for the household's own.
+    var managedBy: LedgerSource?
     let managementUrl: String?
     let name: String
     /// The first local day the line no longer applies (exclusive); `nil` while live.
@@ -284,6 +301,7 @@ struct BudgetLine: NestRow {
         case intervalCount = "interval_count"
         case isGiftLine = "is_gift_line"
         case lineGroup = "line_group"
+        case managedBy = "managed_by"
         case managementUrl = "management_url"
         case name
         case retiredOn = "retired_on"
@@ -293,6 +311,9 @@ struct BudgetLine: NestRow {
 }
 
 extension BudgetLine {
+    /// Whether Up keeps the line, as it does a Maybuy's instalments.
+    var isManagedInUp: Bool { managedBy == .up }
+
     /// Whether the line is in the plan on the local day `today` (ISO date):
     /// started, and not yet retired.
     func isActive(on today: String) -> Bool {
@@ -389,8 +410,13 @@ struct SavingsGoal: NestRow {
     let currentBalanceCents: Int
     let householdId: String
     let id: String
+    /// What each of a Maybuy's instalments moves.
+    var instalmentCents: Int?
+    var instalmentFrequency: MaybuyInstalmentFrequency?
     let linkedAccountId: String?
     let managedBy: LedgerSource?
+    /// How far through its instalments an Up Maybuy is; `nil` for any other goal.
+    var maybuyStatus: MaybuyStatus?
     let name: String
     let ownerMemberId: String?
     let plannedContributionCents: Int?
@@ -405,8 +431,11 @@ struct SavingsGoal: NestRow {
         case currentBalanceCents = "current_balance_cents"
         case householdId = "household_id"
         case id
+        case instalmentCents = "instalment_cents"
+        case instalmentFrequency = "instalment_frequency"
         case linkedAccountId = "linked_account_id"
         case managedBy = "managed_by"
+        case maybuyStatus = "maybuy_status"
         case name
         case ownerMemberId = "owner_member_id"
         case plannedContributionCents = "planned_contribution_cents"

@@ -85,6 +85,7 @@ const state: PlanningState = {
           gift_recipient_member_id: null,
           goal_id: null,
           is_gift_line: false,
+          managed_by: null,
           management_url: null,
         },
       ],

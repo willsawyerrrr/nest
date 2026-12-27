@@ -262,6 +262,34 @@ describe('the net worth helpers', () => {
     })
     expect(netWorthGoals([goal], lines, new Map())[0]?.currentBalanceCents).toBe(5)
   })
+
+  it('funds a Maybuy by its instalments alone, to the last one', () => {
+    const maybuy = {
+      id: 'm',
+      linked_account_id: null,
+      current_balance_cents: 0,
+      target_amount_cents: 200_00,
+      queue_position: null,
+      planned_contribution_cents: null,
+      target_date: '2027-01-12',
+    }
+    const [active, paused, saved] = netWorthGoals(
+      ['active', 'paused', 'saved'].map((maybuy_status) => ({ ...maybuy, maybuy_status })),
+      [],
+      new Map(),
+    )
+    expect(active).toMatchObject({ fundedByInstalments: true, instalmentsEndOn: '2027-01-12' })
+    expect(paused).toMatchObject({ fundedByInstalments: true, instalmentsEndOn: null })
+    expect(saved).toMatchObject({ fundedByInstalments: true, instalmentsEndOn: null })
+    const { target_date: _, ...undated } = maybuy
+    expect(
+      netWorthGoals([{ ...undated, maybuy_status: 'active' }], [], new Map())[0],
+    ).toMatchObject({ fundedByInstalments: true, instalmentsEndOn: null })
+    expect(netWorthGoals([{ ...maybuy, maybuy_status: null }], [], new Map())[0]).toMatchObject({
+      fundedByInstalments: false,
+      instalmentsEndOn: null,
+    })
+  })
 })
 
 describe('the equity helpers', () => {

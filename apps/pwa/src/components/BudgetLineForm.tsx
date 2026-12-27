@@ -13,6 +13,7 @@ import {
 } from '../lib/allowances'
 import { BUDGET_GROUPS } from '../lib/budgetGroups'
 import { isBudgetLineOpen, LIFESPAN_COPY, refusal } from '../lib/budgetLineLifespan'
+import type { LinkableGoal } from '../lib/budgetLineRoute'
 import type { BudgetGroup, Frequency } from '../lib/domain'
 import {
   AUD,
@@ -22,6 +23,7 @@ import {
   type ExchangeRate,
 } from '../lib/foreignPrice'
 import { FREQUENCY_OPTIONS } from '../lib/frequency'
+import { isMaybuy, MANAGED_IN_UP_COPY } from '../lib/managedInUp'
 import { isManagementUrlValid, normaliseManagementUrl } from '../lib/managementUrl'
 import { centsToDollars, dollarsToCents } from '../lib/money'
 import { EnumSelect } from './EnumSelect'
@@ -38,8 +40,8 @@ interface BudgetLineFormProps {
   defaultGroup?: BudgetGroup
   /** The allowance a new item is drawn from by default; ignored when editing. */
   defaultAllowanceMemberId?: string
-  /** The household's goals, offered as a link target on savings/investments lines. */
-  goals?: { id: string; name: string }[]
+  /** The household's goals, offered as a link target on savings/investments lines, bar Maybuys. */
+  goals?: LinkableGoal[]
   /** The household's accounts, offered as the funding destination on non-savings/investments lines. */
   accounts?: { id: string; name: string }[]
   /** The members who have a spending allowance, offered as a source on Discretionary lines. */
@@ -67,6 +69,10 @@ function saveFailureMessage(thrown: unknown): string {
       return LIFESPAN_COPY.changeBeforeStart
     case 'budget_line_retired':
       return LIFESPAN_COPY.alreadyRetired
+    case 'budget_line_managed':
+      return MANAGED_IN_UP_COPY.item
+    case 'savings_goal_funded_by_up':
+      return MANAGED_IN_UP_COPY.funding
     case ALLOWANCE_SOLE_MEMBER:
       return SOLE_MEMBER_ALLOWANCE
     default:
@@ -325,7 +331,9 @@ export function BudgetLineForm({
             size="sm"
             description="Optional. Links this line's contribution to a savings goal."
             placeholder="No goal"
-            data={goals.map((goal) => ({ value: goal.id, label: goal.name }))}
+            data={goals
+              .filter((goal) => !isMaybuy(goal))
+              .map((goal) => ({ value: goal.id, label: goal.name }))}
             value={goalId}
             onChange={setGoalId}
             clearable

@@ -119,12 +119,15 @@ Deno.serve(withTelemetry('up-sync', async (request) => {
     listSavers: (token) => new UpClient(token).listSavers(),
     // A SECURITY DEFINER RPC: service_role holds no write grant on
     // `savings_goal`.
-    syncGoals: async ({ householdId, ownerMemberId, targets, unreadExternalIds }) => {
+    syncGoals: async (
+      { householdId, ownerMemberId, targets, unreadExternalIds, missingExternalIds },
+    ) => {
       const { error } = await supabase.rpc('sync_up_goals', {
         p_household_id: householdId,
         p_owner_member_id: ownerMemberId,
         p_targets: targets,
         p_unread_external_ids: unreadExternalIds,
+        p_missing_external_ids: missingExternalIds,
       })
       if (error) throw new Error(`Failed to sync goals: ${error.message}`)
     },

@@ -5,6 +5,7 @@ import type { Member } from '../hooks/useMembers'
 import { ALLOWANCE_SOLE_MEMBER, allowanceName, SOLE_MEMBER_ALLOWANCE } from './allowances'
 import { BUDGET_GROUPS } from './budgetGroups'
 import type { Tables } from './database.types'
+import { isManagedInUp } from './managedInUp'
 import {
   spendTarget,
   targetKey,
@@ -55,12 +56,12 @@ function isLive(line: BudgetLine, day: string): boolean {
 
 /**
  * The targets a transaction posted on local day `day` may be sent to: each
- * group's items live that day, the member's own allowance, and Not budgeted.
+ * group's items live that day (bar those managed in Up), the member's own allowance, and Not budgeted.
  */
 export function spendChoices(targets: SpendTargets, day: string): SpendChoiceSection[] {
   const groups = BUDGET_GROUPS.flatMap(({ value, label }) => {
     const live = targets.lines
-      .filter((line) => line.line_group === value && isLive(line, day))
+      .filter((line) => line.line_group === value && !isManagedInUp(line) && isLive(line, day))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
     return live.length === 0
       ? []

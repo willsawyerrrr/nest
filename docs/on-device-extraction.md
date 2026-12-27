@@ -186,9 +186,8 @@ documentation, and `ExtractionEval facts` run on macOS 27.2.1 (Xcode 27.2).
   managed entitlement, which is the likely cause but is untested.
 - iPhone behaviour: every figure below is from a Mac. Latency and the on-device
   model's accuracy on iPhone hardware are unmeasured.
-- Claude arms on this corpus: not run, as no Anthropic key was available.
-  `haiku.ts` runs the production prompts and tools on every Claude arm (see
-  Claude arms below). The comparison is open until it runs.
+- Claude arms other than Haiku 4.5 on PDF input: not run. `haiku.ts` runs the
+  production prompts and tools on every Claude arm (see Claude arms below).
 
 ## Claude arms
 
@@ -265,8 +264,39 @@ What they show:
   on-device path needs to convert dates in code.
 
 The results above are for the clean digital renders. Photographed or scanned
-documents will be harder for every path, so these figures are an upper bound;
-the noisy variants exist to measure that but have not been run.
+documents will be harder for every path, so these figures are an upper bound.
+Foundation Models has not been run on the noisy variants.
+
+### Haiku 4.5 baseline
+
+`claude-haiku-4-5-pdf`, five runs per document over the clean corpus and its
+noisy variants: 525 runs, 27 December 2026, commit `52ecaf17`, $2.76. No run
+failed or was rate limited. "Correct" is the first run of each document.
+
+| Extractor | Clean | Born-digital | Scan | Photo | Screen |
+| -- | -- | -- | -- | -- | -- |
+| payslip | 87/87 (100%) | 87/87 (100%) | 18/87 (21%) | 44/87 (51%) | 15/87 (17%) |
+| deduction | 17/17 (100%) | 17/17 (100%) | 5/17 (29%) | 7/17 (41%) | 4/17 (24%) |
+| trade | 47/47 (100%) | 47/47 (100%) | 2/47 (4%) | 3/47 (6%) | 2/47 (4%) |
+
+- On clean documents Haiku reads everything, against 91% (payslip), 76%
+  (deduction) and 89% (trade) for on-device `pdftext`. The on-device figures are
+  one run per document, so this is not a paired comparison with intervals.
+- Haiku declined both non-documents under every extractor and profile.
+- The degraded figures measure the corpus as well as the model. Documents blurred
+  by 2 px or more were answered in text alone in 132 of 135 runs, and the sampled
+  pages at 2.9 px and above are illegible to a person, so those missed reads can
+  be right refusals. Do not choose a model on the degraded figures until blurred
+  variants are legible.
+- Legible photos still produce wrong figures. On the rotated, unblurred
+  `payslip-1.photo` Haiku read the amounts correctly but gave them to the wrong
+  rows (net pay as super, tax as net pay). On a two-up scan it can return the
+  companion document's trades.
+- Every wrong-confident field is on a degraded input: 14% of filled payslip
+  fields, 9% of deduction fields and 51% of trade fields over the whole corpus.
+- Average cost per 1,000 calls: $6.58 (payslip), $3.58 (deduction) and $5.46
+  (trade).
+- Latency was measured with 17 documents in flight at once.
 
 ## Native receipt path
 

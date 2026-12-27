@@ -13,6 +13,9 @@ const { builder, bucket, invoke, rpc } = await vi.hoisted(async () => {
   }
 })
 
+const straightenedPhoto = vi.hoisted(() => vi.fn())
+vi.mock('../lib/straightenedPhoto', () => ({ straightenedPhoto }))
+
 vi.mock('../lib/supabase', () => ({
   supabase: {
     from: vi.fn(() => builder),
@@ -35,6 +38,7 @@ const input = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  straightenedPhoto.mockResolvedValue({})
   builder.result = { data: [document], error: null }
   bucket.upload.mockResolvedValue({ data: {}, error: null })
   bucket.remove.mockResolvedValue({ data: {}, error: null })
@@ -126,6 +130,17 @@ describe('useTradeDocuments', () => {
       status: 'read',
       trades: [{ values: { ticker: 'VAS' }, check: [] }],
     })
+  })
+
+  it('sends a straightened copy of a photo', async () => {
+    straightenedPhoto.mockResolvedValue({ straightened: 'anBlZw==' })
+    invoke.mockResolvedValue({ data: null, error: null })
+    const result = await setup()
+
+    await result.current.extract('h1/d1/x.jpg')
+
+    expect(straightenedPhoto).toHaveBeenCalledWith('receipts', 'h1/d1/x.jpg')
+    expect(invoke.mock.calls[0]![1].body.straightened).toBe('anBlZw==')
   })
 
   it('defaults to the current financial year', async () => {

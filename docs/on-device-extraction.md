@@ -338,7 +338,13 @@ the interval is the paired bootstrap over source documents.
   is the forced tool choice that production uses.
 
 The native apps straighten photos this way before a read; see
-[`native-screens.md`](native-screens.md#uploads).
+[`native-screens.md`](native-screens.md#uploads). The PWA has no Vision, so it works from
+pixels (`apps/pwa/src/lib/straighten.ts`): a light page on a darker surface is flattened,
+kept only when its text then runs within 3 degrees of level, and the photo is turned by
+the angle at which its ink falls most sharply into rows. On the 34 photo and screen
+variants, single documents and non-documents alike, Vision then reads every one within
+0.6 degrees of level, with at least 90% of its characters on all but one
+(`receipt-5.screen`, 82%). Haiku has not been run on them.
 
 ## Native receipt path
 

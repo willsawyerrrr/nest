@@ -7,6 +7,7 @@ import {
   readExtractionFailure,
   type ExtractionOutcome,
 } from '../lib/deductionExtraction'
+import { straightenedPhoto } from '../lib/straightenedPhoto'
 import { supabase } from '../lib/supabase'
 import { signedUrlOptions, storageKeyName, storedContentType } from '../lib/uploadFile'
 import { useHouseholdCollection } from './useCollection'
@@ -169,7 +170,15 @@ export function useDeductionReceipts(financialYearArg?: number): UseDeductionRec
     ): Promise<ExtractionOutcome> => {
       const { data, error, response } = await supabase.functions.invoke<unknown>(
         'deduction-extract',
-        { body: { path, category, financialYear, ...(memberId !== undefined && { memberId }) } },
+        {
+          body: {
+            path,
+            category,
+            financialYear,
+            ...(memberId !== undefined && { memberId }),
+            ...(await straightenedPhoto(RECEIPTS_BUCKET, path)),
+          },
+        },
       )
       if (error) {
         // A non-2xx carries the function's own specific message as JSON; a

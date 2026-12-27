@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { useHouseholdId } from '../components/HouseholdProvider'
 import type { Tables } from '../lib/database.types'
+import { straightenedPhoto } from '../lib/straightenedPhoto'
 import { supabase } from '../lib/supabase'
 import {
   EXTRACTION_FAILED_MESSAGE,
@@ -102,7 +103,7 @@ export function useTradeDocuments(financialYearArg?: number): UseTradeDocumentsR
   const extract = useCallback(
     async (path: string): Promise<ExtractionOutcome> => {
       const { data, error, response } = await supabase.functions.invoke<unknown>('trade-extract', {
-        body: { path, financialYear },
+        body: { path, financialYear, ...(await straightenedPhoto(DOCUMENTS_BUCKET, path)) },
       })
       if (error) {
         // A non-2xx carries the function's own code and message as JSON; a

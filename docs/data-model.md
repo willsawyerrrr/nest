@@ -1615,7 +1615,19 @@ not-yet-member can act past RLS in the narrow ways allowed:
     together; `notification_preference`, `notification_log`,
     `push_subscription`, `apns_device`, and `redbark_connection`. The Up token,
     webhook, and `up_webhook` row are keyed by member and follow it. A
-    household pay account that is theirs becomes the new household's.
+    household pay account that is theirs or joint becomes the new household's.
+  - **Copies:** each other joint (ownerless) account, under new ids, with its
+    `account_balance`, `transactions` (keeping notes, the review and flag dates,
+    and covers), `up_cover`, `gift_transaction_dismissal`s,
+    `transaction_allocation` sets aimed at the member's allowance or items, and
+    linked `savings_goal`s (`managed_by` kept only while the member has Up
+    connected). A copy drops the household's `category_id` and names no
+    co-member. A transaction claimed as a gift hidden from the member
+    (`hidden_gift_transaction_ids_for_current_member`) is left out, so leaving
+    never reveals one. The member's own references (a deduction's transaction, a
+    super profile's or allowance's account, a transaction's
+    `covered_from_account_id`, the pay account) point at the copies. `up-sync`
+    adopts a copy by its `(household_id, source, external_id)`.
   - **Splits:** in a two-member household each joint inflow becomes an
     ordinary inflow per partner at the share `member_split_percent` assesses
     them (the primary's share rounded half up, as `splitByPercent`): the
@@ -1632,7 +1644,7 @@ not-yet-member can act past RLS in the narrow ways allowed:
     household's budgets and purchases for them (dropped when nothing names it),
     so their "Gifts for" line folds into the external line; a moved
     transaction's link from a `gift_purchase`, `deduction`, or `up_cover` is
-    cleared, as are its `gift_transaction_dismissal`s; attribution to the
+    cleared, while its `gift_transaction_dismissal` moves with it; attribution to the
     member (`transactions.member_id`, `reviewed_by_member_id`,
     `category_flagged_wrong_by_member_id`, `transaction_allocation.member_id`,
     `super_contribution.contributor_member_id`, `wishlist_item.member_id`,
@@ -1642,11 +1654,11 @@ not-yet-member can act past RLS in the narrow ways allowed:
     `member_allowance.destination_account_id`, `super_profile.linked_account_id`,
     `transactions.covered_from_account_id`) is dropped. A moved row's own
     references into the household it left (a transaction's `category_id`, a
-    payslip line's kept inflow, a deduction's joint transaction) are cleared
+    payslip line's kept inflow) are cleared
     the same way.
   - **Discarded:** spend placed across the boundary — a moved transaction
     toward a shared item or a co-member's allowance, or a shared transaction
-    toward the member's allowance or items — with the rest of its
+    toward the member's allowance or items (kept on their copy) — with the rest of its
     transaction's allocation set (`discard_transaction_allocation_set`).
   The new household's own member gift recipient is created, both
   households' derived lines are reconciled, and each household left with one

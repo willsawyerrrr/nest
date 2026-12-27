@@ -228,8 +228,8 @@ its own copy of the account, its balance, transactions, covers and saver goals,
 synced only through its own members' tokens, and counts the full balance and
 spending. Notes, reviews, category flags, gift links and spend targets belong to
 one copy and never reach the other household. A member who leaves a household
-leaves its copy behind; their next sync creates one in their new household,
-backfilled as any new account is. A recategorisation made from Nest is recorded on
+takes a copy of each joint account into their new one, with its transactions,
+reviews, notes and covers (`leave_household`); their next sync carries it on. A recategorisation made from Nest is recorded on
 the caller's copy at once; the other household's follows on the same terms as one
 made in the Up app.
 

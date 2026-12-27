@@ -291,13 +291,16 @@ instance and can also be run locally.
   tax, super, HELP, payslips with lines, deductions with receipts, equity,
   trades with their document, allowance with its item, rule and placed spend,
   device and notification settings, with stored-file keys moved to the new
-  prefix; a joint inflow splits by its shares; the shared plan stays, no
+  prefix; each joint account stays and is copied with its balance,
+  transactions (notes, reviews, covers, dismissals, spend toward their
+  allowance) and saver goal, less a transaction claimed as a gift for them,
+  and their deduction and allowance follow the copy; a joint inflow splits by its shares; the shared plan stays, no
   longer naming them or routed to their accounts, their gift recipient
   becoming an external one so the "Gifts for" line folds away; spend placed
   across the boundary is discarded; each household sees only its own rows
   afterwards; the only member (and a user with no household) is refused; a
-  sync never takes another household's account and gives the member who left
-  their own copy of a joint one; the new household's name
+  sync never takes another household's account and adopts the leaver's
+  copy of a joint one; the new household's name
   fits `households_name_valid` (a long member name is cut, a blank one names
   it "Household"); every composite foreign key is deferrable; and both
   households, each left with one member, turn their allowances into plain

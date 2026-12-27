@@ -303,15 +303,20 @@ do $$ begin
     from public.budget_line where id = '48300000-0000-0000-0000-000000000003'),
     'the shared line that funded one stays, unlinked';
   assert (select household_id = current_setting('ug.hid')::uuid and managed_by = 'up'
-    from public.savings_goal where name = 'House'),
+    from public.savings_goal where name = 'House' and household_id = current_setting('ug.hid')::uuid),
     'the joint goal stays with the household';
+  assert (select g.managed_by = 'up' and a.household_id = g.household_id
+    from public.savings_goal g join public.accounts a on a.id = g.linked_account_id
+    where g.name = 'House' and g.household_id = current_setting('ug.bob_hid')::uuid),
+    'the leaver takes a copy of it on their copy of its saver, still managed by Up';
 end $$;
 
 -- ── Deleting a member and a household ────────────────────────────────────────
 
 update public.members set up_connected_at = null where id = :'alice';
 do $$ begin
-  assert (select managed_by is null from public.savings_goal where name = 'House'),
+  assert (select managed_by is null from public.savings_goal
+    where name = 'House' and household_id = current_setting('ug.hid')::uuid),
     'a joint goal is handed back once nobody syncs it';
 end $$;
 delete from public.households where id = current_setting('ug.bob_hid')::uuid;

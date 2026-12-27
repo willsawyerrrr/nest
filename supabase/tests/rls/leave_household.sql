@@ -1,6 +1,6 @@
 -- Assertions for `leave_household`: a member leaves and takes their own data
--- into a new household of their own, the shared plan stays with the household
--- they left, each household is isolated from the other afterwards, both
+-- into a new household of their own with a copy of each joint account, the
+-- shared plan stays with the household they left, each household is isolated from the other afterwards, both
 -- households, each left with one member, budget with plain items instead of
 -- allowances, and the household's only member cannot leave it.
 --
@@ -50,7 +50,10 @@ insert into public.accounts (id, household_id, owner_member_id, name, type) valu
   ('47100000-0000-0000-0000-000000000002', :'hid', :'bob', 'Bob''s Saver', 'savings'),
   ('47100000-0000-0000-0000-000000000003', :'hid', null, 'Joint', 'transaction'),
   ('47100000-0000-0000-0000-000000000004', :'hid', :'alice', 'Alice''s Spending', 'transaction'),
-  ('47100000-0000-0000-0000-000000000005', :'hid', null, 'Bob''s Super', 'other');
+  ('47100000-0000-0000-0000-000000000005', :'hid', null, 'Bob''s Super', 'other'),
+  ('47100000-0000-0000-0000-000000000006', :'hid', null, 'Joint Saver', 'savings');
+update public.accounts set source = 'up', external_id = 'up-joint', exclude_from_net_worth = true
+  where id = '47100000-0000-0000-0000-000000000003';
 insert into public.account_balance (account_id, household_id, balance_cents)
   select id, household_id, 100_00 from public.accounts where household_id = :'hid';
 update public.households set pay_account_id = '47100000-0000-0000-0000-000000000001' where id = :'hid';
@@ -62,7 +65,14 @@ insert into public.transactions (id, household_id, account_id, kind, amount_cent
   ('47300000-0000-0000-0000-000000000001', :'hid', '47100000-0000-0000-0000-000000000001', 'expense', -40_00, now(), :'bob', '47200000-0000-0000-0000-000000000001', '47100000-0000-0000-0000-000000000003'),
   ('47300000-0000-0000-0000-000000000002', :'hid', '47100000-0000-0000-0000-000000000003', 'expense', -25_00, now(), :'bob', null, '47100000-0000-0000-0000-000000000002'),
   ('47300000-0000-0000-0000-000000000003', :'hid', '47100000-0000-0000-0000-000000000003', 'expense', -10_00, now(), :'alice', null, null),
-  ('47300000-0000-0000-0000-000000000004', :'hid', '47100000-0000-0000-0000-000000000001', 'expense', -15_00, now(), :'bob', null, null);
+  ('47300000-0000-0000-0000-000000000004', :'hid', '47100000-0000-0000-0000-000000000001', 'expense', -15_00, now(), :'bob', null, null),
+  ('47300000-0000-0000-0000-000000000005', :'hid', '47100000-0000-0000-0000-000000000003', 'expense', -30_00, now(), :'alice', null, null);
+update public.transactions set notes = 'Split with Alice', reviewed_by_member_id = :'alice', reviewed_at = now()
+  where id = '47300000-0000-0000-0000-000000000002';
+insert into public.up_cover (external_id, household_id, account_id, from_external_account_id, amount_cents, posted_at, transaction_id) values
+  ('up-cover', :'hid', '47100000-0000-0000-0000-000000000003', 'up-saver', 25_00, now(), '47300000-0000-0000-0000-000000000002');
+insert into public.gift_transaction_dismissal (household_id, transaction_id) values
+  (:'hid', '47300000-0000-0000-0000-000000000003');
 update public.transactions set reviewed_by_member_id = :'alice', reviewed_at = now()
   where id = '47300000-0000-0000-0000-000000000001';
 
@@ -114,7 +124,8 @@ insert into public.budget_line (id, household_id, line_group, name, amount_cents
   ('47a00000-0000-0000-0000-000000000001', :'hid', 'discretionary', 'Bob games', 100_00, 'fortnightly', :'bob', null),
   ('47a00000-0000-0000-0000-000000000002', :'hid', 'needs', 'Groceries', 300_00, 'fortnightly', null, '47100000-0000-0000-0000-000000000001');
 insert into public.savings_goal (household_id, name, target_amount_cents, linked_account_id) values
-  (:'hid', 'Holiday', 5_000_00, '47100000-0000-0000-0000-000000000002');
+  (:'hid', 'Holiday', 5_000_00, '47100000-0000-0000-0000-000000000002'),
+  (:'hid', 'House', 50_000_00, '47100000-0000-0000-0000-000000000006');
 insert into public.pay_split (household_id, account_id, confirmed_fortnightly_cents) values
   (:'hid', '47100000-0000-0000-0000-000000000002', 100_00),
   (:'hid', '47100000-0000-0000-0000-000000000004', 100_00);
@@ -144,6 +155,7 @@ insert into public.gift_budget (id, household_id, recipient_id, occasion_id, bud
   from public.gift_recipient r where r.member_id = :'alice';
 insert into public.gift_purchase (household_id, gift_budget_id, amount_cents, purchased_on, transaction_id) values
   (:'hid', '47c10000-0000-0000-0000-000000000001', 50_00, '2026-08-01', null),
+  (:'hid', '47c10000-0000-0000-0000-000000000001', 30_00, '2026-08-01', '47300000-0000-0000-0000-000000000005'),
   (:'hid', '47c10000-0000-0000-0000-000000000002', 15_00, '2026-08-01', '47300000-0000-0000-0000-000000000004');
 
 insert into public.wishlist_item (household_id, name, amount_cents, member_id) values
@@ -186,26 +198,52 @@ begin
   assert (select count(*) from public.members where household_id = v_old) = 1, 'Alice remains alone';
   assert (select count(*) from public.members where household_id = v_new) = 1, 'Bob is alone';
 
-  -- Own accounts and their ledger move; the joint account stays.
-  assert (select count(*) from public.accounts where household_id = v_new) = 3,
-    'Bob''s spending, saver, and the super account only he links move';
+  -- Own accounts and their ledger move; the joint accounts stay and are copied.
+  assert (select count(*) from public.accounts where household_id = v_new) = 5,
+    'Bob''s spending, saver, and the super account only he links move, with a copy of each joint account';
   assert (select household_id from public.accounts where id = '47100000-0000-0000-0000-000000000003') = v_old,
     'the joint account stays';
-  assert (select count(*) from public.account_balance where household_id = v_new) = 3, 'their balances move';
+  assert (select count(*) from public.account_balance where household_id = v_new) = 5, 'their balances come too';
   assert (select household_id from public.transactions where id = '47300000-0000-0000-0000-000000000001') = v_new,
     'a transaction on Bob''s account moves';
-  assert (select category_id is null and reviewed_by_member_id is null and covered_from_account_id is null
+  assert (select category_id is null and reviewed_by_member_id is null and covered_from_account_id = (select id from public.accounts where household_id = v_new and external_id = 'up-joint')
           and member_id = v_bob
           from public.transactions where id = '47300000-0000-0000-0000-000000000001'),
-    'a moved transaction drops the household''s category, Alice''s review, and a cover from the joint account';
+    'a moved transaction drops the household''s category and Alice''s review, and is covered from his copy of the joint account';
   assert (select household_id = v_old and member_id is null and covered_from_account_id is null
           from public.transactions where id = '47300000-0000-0000-0000-000000000002'),
     'a joint transaction stays, no longer attributed to Bob or covered from his saver';
+  assert (select a.owner_member_id is null and a.source = 'up' and a.exclude_from_net_worth and b.balance_cents = 100_00
+          from public.accounts a join public.account_balance b on b.account_id = a.id
+          where a.household_id = v_new and a.external_id = 'up-joint'),
+    'the copy keeps the joint account''s source, settings, and balance';
+  assert (select count(*) from public.transactions where account_id = '47100000-0000-0000-0000-000000000003') = 3,
+    'the household keeps every joint transaction';
+  assert (select array_agg(t.amount_cents order by t.amount_cents) from public.transactions t
+          where t.account_id = (select id from public.accounts where household_id = v_new and external_id = 'up-joint')) = array[-25_00, -10_00]::bigint[],
+    'the joint transactions are copied, without the one claimed as a gift for Bob';
+  assert (select t.household_id = v_new and t.notes = 'Split with Alice' and t.reviewed_at is not null
+            and t.reviewed_by_member_id is null and t.member_id = v_bob
+            and t.covered_from_account_id = '47100000-0000-0000-0000-000000000002'
+          from public.transactions t where t.household_id = v_new and t.amount_cents = -25_00),
+    'a copied transaction keeps its note, review, and cover, naming no co-member';
+  assert (select count(*) from public.up_cover) = 2
+         and (select t.amount_cents = -25_00 and c.account_id = t.account_id
+              from public.up_cover c join public.transactions t on t.id = c.transaction_id and t.household_id = v_new
+              where c.household_id = v_new), 'its cover is copied';
+  assert (select count(*) from public.gift_transaction_dismissal where household_id = v_old) = 1
+         and (select t.amount_cents = -10_00 from public.gift_transaction_dismissal d
+              join public.transactions t on t.id = d.transaction_id where d.household_id = v_new),
+    'a gift dismissal is copied';
+  assert (select a.household_id = v_new and a.name = 'Joint Saver' from public.savings_goal g
+          join public.accounts a on a.id = g.linked_account_id where g.household_id = v_new and g.name = 'House')
+         and (select linked_account_id from public.savings_goal where household_id = v_old and name = 'House')
+           = '47100000-0000-0000-0000-000000000006', 'a joint saver''s goal is copied';
   assert (select pay_account_id from public.households where id = v_new) = '47100000-0000-0000-0000-000000000001',
     'Bob''s pay account comes with him';
   assert (select pay_account_id from public.households where id = v_old) is null, 'and leaves the household';
   assert (select count(*) from public.pay_split where household_id = v_old) = 1, 'the split to Bob''s saver is dropped';
-  assert (select linked_account_id from public.savings_goal where household_id = v_old) is null,
+  assert (select linked_account_id from public.savings_goal where household_id = v_old and name = 'Holiday') is null,
     'the shared goal stays, unlinked from Bob''s saver';
   assert (select destination_account_id from public.budget_line where id = '47a00000-0000-0000-0000-000000000002') is null,
     'the shared item stays, no longer routed to Bob''s account';
@@ -244,9 +282,10 @@ begin
     'a line drawing on the inflow Alice keeps is unmapped';
   assert (select source_inflow_id from public.payslip_line where label = 'Ordinary') = '47400000-0000-0000-0000-000000000001',
     'a line drawing on Bob''s salary keeps it';
-  assert (select household_id = v_new and transaction_id is null
-          from public.deduction where id = '47700000-0000-0000-0000-000000000001'),
-    'Bob''s deduction moves, unlinked from the joint transaction';
+  assert (select d.household_id = v_new and t.household_id = v_new and t.amount_cents = -25_00
+          from public.deduction d join public.transactions t on t.id = d.transaction_id
+          where d.id = '47700000-0000-0000-0000-000000000001'),
+    'Bob''s deduction moves, linked to his copy of the joint transaction';
   assert (select transaction_id from public.deduction where id = '47700000-0000-0000-0000-000000000002') is null,
     'Alice''s deduction is unlinked from Bob''s transaction';
   assert (select storage_path from public.deduction_receipt) = v_new || '/47700000-0000-0000-0000-000000000001/r.pdf',
@@ -259,10 +298,12 @@ begin
 
   -- Allowance, its item, rule, and placed spend move, and become plain items:
   -- the $500 allowance less the $100 item drawn from it leaves a $400 item.
-  assert (select household_id = v_new and destination_account_id is null and amount_cents = 0
+  assert (select household_id = v_new and amount_cents = 0
+            and destination_account_id = (select id from public.accounts where household_id = v_new and external_id = 'up-joint')
           from public.member_allowance where member_id = v_bob),
-    'Bob''s allowance moves, unrouted from the joint account, and drops to zero';
-  assert (select household_id = v_new and allowance_member_id is null and destination_account_id is null
+    'Bob''s allowance moves, routed to his copy of the joint account, and drops to zero';
+  assert (select household_id = v_new and allowance_member_id is null
+            and destination_account_id = (select id from public.accounts where household_id = v_new and external_id = 'up-joint')
           from public.budget_line where id = '47a00000-0000-0000-0000-000000000001'),
     'Bob''s allowance item moves and becomes an ordinary item';
   assert (select b.household_id = v_new and b.line_group = 'discretionary' and b.name = 'Bob’s allowance'
@@ -281,6 +322,15 @@ begin
           from public.transaction_allocation al, public.member_allowance a
           where al.transaction_id = '47300000-0000-0000-0000-000000000001' and a.member_id = v_bob),
     'spend on his card toward his allowance moves, toward the item';
+  assert (select al.member_id = v_bob and al.target_kind = 'budget_line'
+            and al.budget_line_id = a.remainder_budget_line_id
+          from public.transaction_allocation al
+          join public.transactions t on t.id = al.transaction_id and t.amount_cents = -25_00
+          join public.member_allowance a on a.member_id = v_bob
+          where al.household_id = v_new),
+    'joint spend toward his allowance is copied, toward the item';
+  assert (select count(*) from public.transaction_allocation where household_id = v_new) = 2,
+    'joint spend toward a shared item is not placed in the new household';
   assert (select destination_account_id is null and amount_cents = 0
           from public.member_allowance where member_id = v_alice),
     'Alice''s allowance is unrouted from Bob''s account and drops to zero';
@@ -330,7 +380,7 @@ do $$ begin
          and (select id from public.households) = current_setting('lv.nid')::uuid, 'Bob sees only his household';
   assert (select count(*) from public.members) = 1, 'Bob sees only himself';
   assert (select count(*) from public.inflows) = 2, 'Bob sees his own inflows';
-  assert (select count(*) from public.transactions) = 2, 'Bob sees his own transactions';
+  assert (select count(*) from public.transactions) = 4, 'Bob sees his own transactions and his copies of the joint ones';
   assert (select count(*) from public.budget_line) = 2, 'Bob sees his two items, plain now';
   assert (select count(*) from public.gift_budget) = 0, 'Bob sees none of the household''s gift plans';
 end $$;
@@ -339,7 +389,7 @@ select set_config('request.jwt.claims', '{"sub":"47000000-0000-0000-0000-0000000
 do $$ begin
   assert (select count(*) from public.members) = 1, 'Alice sees only herself';
   assert (select count(*) from public.payslip) = 0, 'Alice sees none of Bob''s payslips';
-  assert (select count(*) from public.accounts) = 2, 'Alice sees her account and the joint one';
+  assert (select count(*) from public.accounts) = 3, 'Alice sees her account and the joint ones';
   assert (select count(*) from public.inflows) = 3, 'Alice sees the household''s inflows';
   assert (select count(*) from public.gift_budget) = 2, 'the household keeps both gift budgets';
 end $$;
@@ -365,8 +415,6 @@ end $$;
 -- ── Each household keeps its own copy of a joint synced account ──────────────
 
 reset role;
-update public.accounts set source = 'up', external_id = 'up-joint'
-  where id = '47100000-0000-0000-0000-000000000003';
 select public.upsert_accounts(jsonb_build_array(jsonb_build_object(
   'household_id', current_setting('lv.nid'), 'owner_member_id', '', 'name', 'Joint',
   'type', 'transaction', 'source', 'up', 'external_id', 'up-joint', 'balance_cents', 1)));
@@ -379,7 +427,7 @@ do $$ begin
   assert (select b.balance_cents from public.accounts a
           join public.account_balance b on b.account_id = a.id
           where a.external_id = 'up-joint' and a.household_id = current_setting('lv.nid')::uuid) = 1,
-    'the member who left holds their own copy, with its own balance';
+    'the member who left has their own copy synced, not a second one';
 end $$;
 
 -- ── The new household's name always fits `households_name_valid` ─────────────

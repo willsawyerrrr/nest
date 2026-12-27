@@ -132,9 +132,15 @@ enum UploadRules {
         return .ready(PreparedFile(name: file.name, data: data, readable: canExtract(file.name)))
     }
 
+    /// The photo as a JPEG at full size, its pixels turned upright so it reads the same
+    /// where the recorded orientation is ignored.
     private static func heicToJpeg(_ data: Data) -> Data? {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+        ]
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+            let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
         else { return nil }
         let output = NSMutableData()
         guard

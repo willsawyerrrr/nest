@@ -935,7 +935,7 @@ the id the form minted, so a retry rewrites the same slip.
 
 - `UploadRules` — the PWA's `uploadFile.ts`: the 25 MiB limit and its message, content
   type and extractability decided by extension, safe storage key names, and HEIC/HEIF
-  converted to JPEG where it decodes.
+  converted to an upright JPEG where it decodes.
 - `OnDeviceExtraction` — routes a stored payslip or receipt (only receipts have
   an extractor) through a registered `OnDeviceExtractor` when the system
   language model is ready (an eligible device, Apple Intelligence on, model

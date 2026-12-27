@@ -226,10 +226,10 @@ off in its settings.
     same Management-API path `migration list --linked` uses, so
     `SUPABASE_ACCESS_TOKEN` is the only credential.
   - **A job missing from `cron.job`, or present but not active, fails the run,**
-    naming the job, the migration file that schedules it, and that re-running the
-    migration will not fix it — the fix is creating the Vault secret(s) the
-    migration's guard names and registering the job directly with the exact
-    `cron.schedule` call copied out of that file.
+    naming the job, the migration file that holds its current definition, and that
+    a deploy will not fix it — the fix is creating the Vault secret(s) the
+    migration's guard names and replaying its schedule block in the dashboard's
+    SQL editor.
 - **Mac app** installs with `brew install --cask willsawyerrrr/tap/nest`. A merge
   to `main` touching `apps/ios/**` runs `.github/workflows/release.yml`, which
   calls the platform repo's reusable `release.yml`: it tags the next version
@@ -540,10 +540,14 @@ registered at once.
 
 ## up-sync hourly cron (prod only)
 
-Migration `20260719040000_up_sync_schedule.sql` schedules `up-sync-hourly`
+Migration `20261229000000_cron_request_timeout.sql` schedules `up-sync-hourly`
 (`0 * * * *`) via `pg_cron` + `pg_net`, reading the invocation URL and key from
 Vault at run time. It is guarded on both extensions, so it is a clean no-op in CI
-and local Postgres and only schedules on Supabase. To bring it up in prod:
+and local Postgres and only schedules on Supabase. The same migration defines
+every job that calls an edge function, each waiting up to 150 seconds
+(`timeout_milliseconds`; `pg_net` gives up after 5 by default), the longest an
+edge function may take to respond, so `net._http_response` holds what each run
+answered. To bring it up in prod:
 
 1. The function auto-deploys via CD.
 2. Set the two Vault secrets (the migration reads them at run time; rotating the
@@ -557,8 +561,8 @@ and local Postgres and only schedules on Supabase. To bring it up in prod:
 3. Replay the migration's SQL in the dashboard's SQL editor once the secrets
    exist so the job schedules — the deploy already recorded that version in the
    migration history, so it will not be applied a second time on its own. It
-   unschedules any prior `up-sync-hourly` first, so it is safe to re-run; absent
-   the secrets it leaves the job unscheduled. Verify with:
+   updates a job already registered under its name, so it is safe to re-run; a
+   job whose secrets are absent is left as it is. Verify with:
 
    ```sql
    select * from cron.job where jobname = 'up-sync-hourly';
@@ -566,7 +570,7 @@ and local Postgres and only schedules on Supabase. To bring it up in prod:
 
 ## redbark-sync hourly cron (prod only)
 
-Migration `20260919040000_redbark_sync_schedule.sql` schedules
+Migration `20261229000000_cron_request_timeout.sql` schedules
 `redbark-sync-hourly` (`0 * * * *`) on the same `pg_cron` + `pg_net` pattern and
 the same skip-if-absent guard as the up-sync cron. Bring it up the same way:
 
@@ -580,9 +584,7 @@ the same skip-if-absent guard as the up-sync cron. Bring it up the same way:
    ```
 
 3. Replay the migration's SQL in the dashboard's SQL editor once the secrets
-   exist so the job schedules (it unschedules any prior `redbark-sync-hourly`
-   first, so it is safe to re-run; absent the secrets it leaves the job
-   unscheduled). Verify with:
+   exist so the job schedules (it is safe to re-run). Verify with:
 
    ```sql
    select * from cron.job where jobname = 'redbark-sync-hourly';
@@ -594,15 +596,14 @@ uses to call Redbark once invoked.
 
 ## exchange-rate-sync cron (prod only)
 
-Migration `20261215010000_budget_line_foreign_price.sql` schedules
+Migration `20261229000000_cron_request_timeout.sql` schedules
 `exchange-rate-sync` (`25 */6 * * *`, every six hours, catching each working
 day's ECB rates within hours of publication) on the same `pg_cron` + `pg_net`
 pattern and skip-if-absent guard as the up-sync cron. It needs no secrets of its
 own: it POSTs with `up_sync_cron_key` to the URL derived from `up_sync_cron_url`
 (its `/up-sync` suffix swapped for `/exchange-rate-sync`), so it schedules once
 the up-sync secrets exist. Where they were created after the migration applied,
-replay its schedule block in the dashboard's SQL editor (it unschedules any
-prior `exchange-rate-sync` first). Verify with:
+replay it in the dashboard's SQL editor. Verify with:
 
 ```sql
 select * from cron.job where jobname = 'exchange-rate-sync';
@@ -614,7 +615,7 @@ figures in place until the next run.
 
 ## notify-eval daily cron (prod only)
 
-Migration `20260905000000_notification_triggers.sql` schedules
+Migration `20261229000000_cron_request_timeout.sql` schedules
 `notify-eval-daily` (`0 21 * * *` UTC ≈ 07:00 AEST) on the same `pg_cron` +
 `pg_net` pattern and the same skip-if-absent guard as the up-sync cron. Bring it
 up the same way:
@@ -628,7 +629,7 @@ up the same way:
    ```
 
 3. Replay the migration's SQL in the dashboard once the secrets exist so the job
-   schedules (it unschedules any prior `notify-eval-daily` first). Verify with:
+   schedules (it is safe to re-run). Verify with:
 
    ```sql
    select * from cron.job where jobname = 'notify-eval-daily';

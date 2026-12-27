@@ -76,14 +76,14 @@ function parseArgs(argv) {
   return { dbUrl }
 }
 
-/** Job name -> the migration file that schedules it. */
+/** Job name -> the latest migration file that names it, which holds its current definition. */
 function readExpectedJobs() {
   const expected = new Map()
   for (const file of listMigrationFiles()) {
     const contents = readFileSync(join(MIGRATIONS_DIR, file), 'utf8')
-    for (const match of contents.matchAll(SCHEDULE_CALL)) {
-      const [, jobname] = match
-      if (!expected.has(jobname)) expected.set(jobname, file)
+    for (const [, jobname] of contents.matchAll(SCHEDULE_CALL)) expected.set(jobname, file)
+    for (const jobname of expected.keys()) {
+      if (contents.includes(`'${jobname}'`)) expected.set(jobname, file)
     }
   }
   return expected
@@ -153,13 +153,9 @@ if (missing.length > 0 || inactive.length > 0) {
       ...(inactive.length > 0 ? [asList(inactive, 'registered but inactive'), ''] : []),
       'A job can be missing because the migration that schedules it guards on Vault',
       'secrets (its own `do $$ ... end $$` block checks `vault.decrypted_secrets`)',
-      'that were never created in this project — re-running the migration will not',
-      'fix this, since a version already applied is never re-applied. Create the',
-      'secrets the migration names, then register the job directly:',
-      '',
-      '  select cron.schedule(<jobname>, <schedule>, <command>);',
-      '',
-      '(copy the exact call out of the migration file named above).',
+      'that were never created in this project — a deploy will not fix this, since a',
+      'version already applied is never re-applied. Create the secrets the migration',
+      "names, then replay its schedule block in the dashboard's SQL editor.",
     ].join('\n'),
   )
 }

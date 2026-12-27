@@ -4,6 +4,7 @@ import Foundation
 import ImageIO
 import Testing
 import UniformTypeIdentifiers
+import Vision
 
 @testable import Nest
 
@@ -13,8 +14,17 @@ import UniformTypeIdentifiers
         "Notebook ruled A5 pack 12.50", "Total including GST 101.50", "Paid by card 6 July 2026",
     ]
 
+    /// Whether Vision can recognise text here; a virtual machine may lack its models.
+    private static let recognisesText: Bool = {
+        guard let image = try? page(tilted: 0) else { return false }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        try? VNImageRequestHandler(cgImage: image).perform([request])
+        return request.results?.isEmpty == false
+    }()
+
     /// A white page of text, turned anticlockwise by `degrees`.
-    private func page(tilted degrees: Double, text: [String] = lines) throws -> CGImage {
+    private static func page(tilted degrees: Double, text: [String] = lines) throws -> CGImage {
         let (width, height) = (1000, 1000)
         let context = try #require(
             CGContext(
@@ -53,24 +63,24 @@ import UniformTypeIdentifiers
         return CGSize(width: image.width, height: image.height)
     }
 
-    @Test(arguments: [-12.0, 8.0]) func aTiltedPhotoIsLevelled(degrees: Double) async throws {
+    @Test(.enabled(if: recognisesText), arguments: [-12.0, 8.0]) func aTiltedPhotoIsLevelled(degrees: Double) async throws {
         let straightened = try #require(
-            await StraightenedPhoto.jpeg(png(page(tilted: degrees))))
+            await StraightenedPhoto.jpeg(png(Self.page(tilted: degrees))))
         #expect(await StraightenedPhoto.jpeg(straightened) == nil)
         let text = try await DocumentText.read(straightened).text
         #expect(text.contains("Total including GST 101.50"))
     }
 
     @Test func aStraightPhotoIsLeftAlone() async throws {
-        #expect(await StraightenedPhoto.jpeg(try png(page(tilted: 0))) == nil)
+        #expect(await StraightenedPhoto.jpeg(try png(Self.page(tilted: 0))) == nil)
     }
 
     @Test func aPhotoTurnedBeyondThirtyDegreesIsLeftAlone() async throws {
-        #expect(await StraightenedPhoto.jpeg(try png(page(tilted: 45))) == nil)
+        #expect(await StraightenedPhoto.jpeg(try png(Self.page(tilted: 45))) == nil)
     }
 
     @Test func aPhotoWithoutTextIsLeftAlone() async throws {
-        #expect(await StraightenedPhoto.jpeg(try png(page(tilted: 8, text: []))) == nil)
+        #expect(await StraightenedPhoto.jpeg(try png(Self.page(tilted: 8, text: []))) == nil)
     }
 
     @Test func aFileThatIsNotAnImageIsLeftAlone() async {
@@ -78,7 +88,7 @@ import UniformTypeIdentifiers
     }
 
     @Test func aPhotoRecordedSidewaysIsTurnedUpright() async throws {
-        let wide = try #require(page(tilted: 0, text: []).cropping(
+        let wide = try #require(Self.page(tilted: 0, text: []).cropping(
             to: CGRect(x: 0, y: 0, width: 800, height: 400)))
         let upright = try #require(await StraightenedPhoto.jpeg(try png(wide, orientation: 6)))
         #expect(try size(upright) == CGSize(width: 400, height: 800))

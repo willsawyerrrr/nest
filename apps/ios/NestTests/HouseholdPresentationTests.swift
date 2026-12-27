@@ -64,7 +64,7 @@ import Testing
     @Test func leavingNamesWhatMovesAndWhatStays() {
         let message = HouseholdPresentation.leaveMessage("Home")
         #expect(message.hasPrefix(HouseholdPresentation.leaveMoves))
-        #expect(message.contains("joint accounts and household settings stay with Home."))
+        #expect(message.contains("wishlist and household settings stay with Home. Joint accounts stay too, and you take a copy"))
         #expect(message.hasSuffix(HouseholdPresentation.leaveSplits))
     }
 }

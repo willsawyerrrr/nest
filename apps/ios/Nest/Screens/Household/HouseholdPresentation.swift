@@ -44,7 +44,7 @@ enum HouseholdPresentation {
 
     /// The confirmation's account of what moves and what stays.
     static func leaveMessage(_ household: String) -> String {
-        "\(leaveMoves) The budget, breakdowns, goals, gifts, wishlist, joint accounts and household settings stay with \(household). \(leaveSplits)"
+        "\(leaveMoves) The budget, breakdowns, goals, gifts, wishlist and household settings stay with \(household). Joint accounts stay too, and you take a copy of each with its transactions. \(leaveSplits)"
     }
 
     static func signedInAs(_ email: String) -> String { "Signed in as \(email)" }

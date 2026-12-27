@@ -34,7 +34,7 @@ function expiryLabel(expiresAt: string): string {
 
 /** The confirmation's account of what moves with a leaving member and what stays. */
 function leaveMessage(householdName: string): string {
-  return `Your income, payslips, tax and super, HELP debt, deductions, equity, investments, your own accounts and their transactions, your Up and bank connections, and your allowance’s items move with you into a new household of your own, where they become plain budget items. The budget, breakdowns, goals, gifts, wishlist, joint accounts and household settings stay with ${householdName}. Joint income is split by each person’s share.`
+  return `Your income, payslips, tax and super, HELP debt, deductions, equity, investments, your own accounts and their transactions, your Up and bank connections, and your allowance’s items move with you into a new household of your own, where they become plain budget items. The budget, breakdowns, goals, gifts, wishlist and household settings stay with ${householdName}. Joint accounts stay too, and you take a copy of each with its transactions. Joint income is split by each person’s share.`
 }
 
 /**

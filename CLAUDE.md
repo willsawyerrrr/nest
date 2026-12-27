@@ -176,12 +176,15 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   notification settings, and Up/Redbark connections — with stored files moved to
   the new household's Storage prefix. The shared plan stays: budget lines,
   breakdowns, every other goal, gifts, wishlist, categories, joint accounts, pay splits, the
-  calendar feed, share grant, and invite code. In a two-member household each
+  calendar feed, share grant, and invite code. The member takes a copy of each joint
+  account with its balance, transactions (notes, reviews, covers, gift dismissals, and
+  spend placed toward their allowance) and saver goal, less any transaction claimed as
+  a gift for them; their deductions, allowance and pay routing follow the copy. In a two-member household each
   joint inflow splits into two ordinary inflows by the shares it is assessed in;
   the member's own gift recipient becomes an external recipient of the same name
   so the household keeps its gift plans for them; shared rows stop naming them;
   and spend placed across the boundary (their card toward a shared item, or a
-  shared card toward their allowance) is discarded. Each household left with one
+  shared card toward their allowance, which their copy keeps) is discarded. Each household left with one
   member turns its allowance into plain items (see Budgeting). The household's
   only member cannot leave (`household_sole_member`). See
   [`docs/data-model.md`](docs/data-model.md#rpcs).

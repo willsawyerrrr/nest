@@ -1148,8 +1148,8 @@ leave and sees no card. The button asks for confirmation in an alert naming what
 (their income, payslips, tax and super, HELP debt, deductions, equity, investments, own
 accounts and transactions, Up and bank connections, and their allowance's items, which
 become plain budget items) and what stays with
-the household (the budget, breakdowns, goals, gifts, wishlist, joint accounts and
-household settings), and that joint income is split by each person's share. Leave calls
+the household (the budget, breakdowns, goals, gifts, wishlist and
+household settings), that joint accounts stay and are copied with their transactions, and that joint income is split by each person's share. Leave calls
 the `leave-household` edge function, empties the row cache, and bumps
 `AuthModel.householdGeneration`, which `ContentView` keys the `NavigationShell` on, so
 every screen reloads into the new household. A failed leave shows a fixed alert. The PWA's

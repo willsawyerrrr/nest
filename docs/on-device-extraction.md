@@ -265,7 +265,7 @@ What they show:
 
 The results above are for the clean digital renders. Photographed or scanned
 documents will be harder for every path, so these figures are an upper bound.
-Foundation Models has not been run on the noisy variants.
+No Foundation Models results for the noisy variants are recorded here.
 
 ### Haiku 4.5 baseline
 

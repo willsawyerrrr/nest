@@ -1,5 +1,8 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 import Testing
+import UniformTypeIdentifiers
 
 @testable import Nest
 
@@ -51,5 +54,32 @@ import Testing
         #expect(
             UploadRules.prepare(UploadRules.PickedFile(name: "notes.txt", url: url))
                 == .ready(UploadRules.PreparedFile(name: "notes.txt", data: Data("pdf".utf8), readable: false)))
+    }
+
+    @Test func aSidewaysHeicPhotoIsStoredUprightAtFullSize() throws {
+        let context = try #require(
+            CGContext(
+                data: nil, width: 4000, height: 3000, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).heic")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let destination = try #require(
+            CGImageDestinationCreateWithURL(url as CFURL, UTType.heic.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(
+            destination, try #require(context.makeImage()),
+            [kCGImagePropertyOrientation: 6] as CFDictionary)
+        #expect(CGImageDestinationFinalize(destination))
+
+        guard case .ready(let file) = UploadRules.prepare(.init(name: "IMG_1.HEIC", url: url)) else {
+            Issue.record("not ready")
+            return
+        }
+        #expect(file.name == "IMG_1.jpg" && file.readable)
+        let source = try #require(CGImageSourceCreateWithData(file.data as CFData, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(image.width == 3000 && image.height == 4000)
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        #expect(properties?[kCGImagePropertyOrientation] as? Int ?? 1 == 1)
     }
 }

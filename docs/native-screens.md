@@ -936,6 +936,15 @@ the id the form minted, so a retry rewrites the same slip.
 - `UploadRules` — the PWA's `uploadFile.ts`: the 25 MiB limit and its message, content
   type and extractability decided by extension, safe storage key names, and HEIC/HEIF
   converted to an upright JPEG where it decodes.
+- `PhotoStraightener` — the copy of a stored photo (JPEG, PNG, GIF, WebP) sent with every
+  server read as `straightened`: opened upright by its recorded orientation, at most
+  2400 px on its long edge, its page flattened (`VNDetectDocumentSegmentationRequest`,
+  `CIPerspectiveCorrection`) and then turned level by the median angle of its recognised
+  text, from 0.2 to 30 degrees. Each step is dropped when under 90% of the recognised
+  characters survive it. A photo that needs nothing, holds no text or cannot be fetched is
+  read as stored, and the stored file is never changed. PDFs, scanned ones included, are
+  not straightened. See
+  [`on-device-extraction.md`](on-device-extraction.md#straightening-photos-first).
 - `OnDeviceExtraction` — routes a stored payslip or receipt (only receipts have
   an extractor) through a registered `OnDeviceExtractor` when the system
   language model is ready (an eligible device, Apple Intelligence on, model
@@ -952,7 +961,7 @@ the id the form minted, so a retry rewrites the same slip.
   on-device route and always use `trade-extract`.
 - `DeductionReceiptExtractor` — the registered receipt extractor. The text comes from the
   PDF's text layer (`DocumentText`; PDFKit), or Vision `VNRecognizeTextRequest` over an
-  image or a scanned PDF's rendered pages (at most 3 pages); image input to the model is
+  image, straightened first, or a scanned PDF's rendered pages (at most 3 pages); image input to the model is
   not used. The system model (`@Generable` `GeneratedReceipt`, every field nullable,
   greedy sampling) reports the description, date and amount as printed, and the app
   converts them as `fields.ts` does (`PrintedText`, `ReceiptReading`; a date printed

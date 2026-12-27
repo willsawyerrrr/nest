@@ -48,6 +48,11 @@ enum UploadRules {
         readableMediaTypes[fileExtension(name)] != nil
     }
 
+    /// Whether the file named `name` is an image the extraction model can read.
+    static func isPhoto(_ name: String) -> Bool {
+        readableMediaTypes[fileExtension(name)]?.hasPrefix("image/") ?? false
+    }
+
     /// A file name safe as the last segment of a Storage key: letters, digits,
     /// dots, dashes and underscores only, at most `maxKeyNameLength` characters
     /// with the extension kept.

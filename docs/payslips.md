@@ -748,6 +748,10 @@ is never sent: the client skips the call, and the function answers `415` with
 `code: 'unsupported_type'` if it is asked, which the form shows as a note that the
 file cannot be read automatically, leaving the figures to be typed.
 
+The request may carry `straightened`, a base64 JPEG the client made by straightening
+the photo at `path`. It is read in place of the stored file and never stored; one that is
+over 5 MiB or not a JPEG is ignored.
+
 ### Response
 
 ```json

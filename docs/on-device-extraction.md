@@ -337,6 +337,9 @@ the interval is the paired bootstrap over source documents.
 - The photos are synthetic. Creased, curled or handheld pages are untested, and so
   is the forced tool choice that production uses.
 
+The native apps straighten photos this way before a read; see
+[`native-screens.md`](native-screens.md#uploads).
+
 ## Native receipt path
 
 The native apps' receipt extractor follows these findings: the PDF text layer or

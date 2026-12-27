@@ -193,6 +193,31 @@ import Testing
         }
     }
 
+    @Test func everyServerReadCarriesTheStraightenedPhoto() async throws {
+        let straightener = PhotoStraightener(straighten: { _ in Data([0xFF, 0xD8]) })
+        let calls = Calls()
+        let deductions = DeductionsService(
+            data: data(calls), onDevice: OnDeviceExtraction(isModelReady: { false }),
+            straightener: straightener)
+        let payslips = PayslipsService(data: data(calls), straightener: straightener)
+        let trades = TradeDocumentsService(data: data(calls), straightener: straightener)
+        func sent() throws -> String? {
+            let body = try #require(calls.lastBody)
+            return try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])[
+                "straightened"] as? String
+        }
+        for (path, expected) in [("h/r/a.jpg", "/9g="), ("h/r/a.pdf", nil)] as [(String, String?)] {
+            _ = await deductions.extract(path: path, category: .workExpense, financialYear: 2026)
+            #expect(try sent() == expected)
+            _ = await payslips.read(path: path, financialYear: 2026)
+            #expect(try sent() == expected)
+            _ = await trades.extract(path: path, financialYear: 2026)
+            #expect(try sent() == expected)
+        }
+        #expect(calls.invoked.count == 6)
+        #expect(calls.downloaded == 3)
+    }
+
     @Test func anOnDeviceReadIsGivenTheGroupsExceptForADonation() async {
         struct Echo: OnDeviceExtractor {
             func extract(_ request: OnDeviceRequest) async throws -> DeductionExtraction {

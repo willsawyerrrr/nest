@@ -83,7 +83,9 @@ Clients talk to the database in the way that fits each job:
   `SystemLanguageModel.availability` is `.available` (an eligible device, Apple
   Intelligence on, model downloaded). It reads deduction receipts only; the
   document's text is not sent to Anthropic. Any doubt or failure falls back to the server
-  path. See [`native-screens.md`](native-screens.md#uploads) and
+  path. A native app sends the server path a straightened copy of a photo in the request
+  (`straightened`, a base64 JPEG up to 5 MiB, `_shared/straightened.ts`), which the
+  function reads in place of the stored file and never stores. See [`native-screens.md`](native-screens.md#uploads) and
   [`on-device-extraction.md`](on-device-extraction.md).
 - **SQL views / RPC** — derived reporting (spend-vs-budget, savings progress) and
   household management (`create_household`, `join_household`, `leave_household`,

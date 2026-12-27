@@ -12,6 +12,7 @@ import {
   type MessageRequest,
   parseArgs,
   projectCost,
+  REPLY_LIMIT,
   runEngine,
   runOnce,
   textFile,
@@ -253,4 +254,12 @@ Deno.test('a variant without a text layer is skipped on the text path, and reads
   assertEquals(textFile(digital), 'a')
   assertEquals(textFile(doc('a', 'deduction')), 'a')
   assertEquals(projectCost([scan], engineSpecs(['haiku-4-5'], [], ['text']), 1).runs, 0)
+})
+
+Deno.test('a text-only reply keeps its text, truncated, and its stop reason', async () => {
+  const text = { type: 'text', text: 'x'.repeat(REPLY_LIMIT + 1) } as Anthropic.ContentBlock
+  const client = stub(message([text], { stop_reason: 'end_turn' })).client
+  const run = await runOnce(client, ARMS['haiku-4-5'], null, 'deduction', 2025, pdf)
+  assertEquals([run.error, run.stopReason], ['no_tool_call', 'end_turn'])
+  assertEquals(run.reply, 'x'.repeat(REPLY_LIMIT))
 })

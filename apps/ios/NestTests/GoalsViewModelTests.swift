@@ -122,6 +122,16 @@ import Testing
             now: { Date(timeIntervalSince1970: 1_796_083_200) }, planning: planning ?? self.planning())
     }
 
+    @Test func aHouseholdWithNoGoalsIsToldHowTheyWork() async throws {
+        let server = Server()
+        server.bodies["savings_goal"] = "[]"
+        server.bodies["members"] = "[\(Self.member)]"
+        let model = model(makeData(server, directory: directory()))
+        await model.load()
+        let content = try #require(model.state.value)
+        #expect(GoalsPresentation(content: content).emptyMessage == GoalsPresentation.noGoalsMessage)
+    }
+
     @Test func loadsEveryTableThenListsTheQueuedGoal() async {
         let server = Server()
         server.bodies["savings_goal"] = "[\(Self.goalRow)]"
@@ -134,7 +144,9 @@ import Testing
         }
         #expect(!isRefreshing && error == nil)
         #expect(content.householdID == "h")
-        #expect(GoalsPresentation(content: content).queued.map(\.name) == ["Car"])
+        let presentation = GoalsPresentation(content: content)
+        #expect(presentation.queued.map(\.name) == ["Car"])
+        #expect(presentation.emptyMessage == GoalsPresentation.noFundedGoalsMessage)
         #expect(
             Set(server.requests) == [
                 "GET savings_goal", "GET budget_line", "GET accounts_with_balance", "GET members",

@@ -382,6 +382,22 @@ describe('GoalList', () => {
     expect(onReorderQueue).not.toHaveBeenCalled()
   })
 
+  it('explains where a new goal waits when there are no goals', () => {
+    render(
+      <GoalList
+        onCreateLine={vi.fn()}
+        today="2026-06-01"
+        goals={[]}
+        lines={[]}
+        savers={[]}
+        onCreate={vi.fn()}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    )
+    expect(screen.getByText(/^No goals yet/)).toBeInTheDocument()
+  })
+
   describe('reached goals', () => {
     const reachedGoals = [
       goal({ id: 'g1', name: 'Boat', target_amount_cents: 1_000_00, queue_position: 0 }),
@@ -438,6 +454,12 @@ describe('GoalList', () => {
       renderGoals(reachedGoals, { onReorderQueue })
       dnd.onDragEnd?.({ active: { id: 'g3' }, over: { id: 'g1' } })
       expect(onReorderQueue).toHaveBeenCalledWith(['g3', 'g2', 'g1'])
+    })
+
+    it('are not reported as no goals when none is funded', () => {
+      renderGoals(reachedGoals)
+      expect(screen.getByText('No goal has a budget line funding it.')).toBeInTheDocument()
+      expect(screen.queryByText(/^No goals yet/)).not.toBeInTheDocument()
     })
 
     it('leave no Upcoming section when every queued goal is reached', () => {

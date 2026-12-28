@@ -85,8 +85,9 @@ struct GoalsPresentation: Equatable, Sendable {
         "Only Nest uses this. The Maybuy’s own instalments fund it."
     static let settingsNote =
         "Only Nest uses these. Fund the goal with a Savings or Investments budget line; until then, drag it under Upcoming to set its place."
-    static let emptyMessage =
+    static let noGoalsMessage =
         "No goals yet. A new goal waits under Upcoming until a Savings or Investments budget line funds it."
+    static let noFundedGoalsMessage = "No goal has a budget line funding it."
     static let upcomingNote =
         "Saved towards once the goals above finish. Drag to reorder. A new goal waits here until a Savings or Investments budget line funds it."
 
@@ -100,6 +101,8 @@ struct GoalsPresentation: Equatable, Sendable {
     let reached: [GoalRow]
     /// Every queued goal's id in queue order, reached ones included.
     let queueOrder: [String]
+    /// What the funded list says when it is empty.
+    let emptyMessage: String
 
     init(content: GoalsContent) {
         let rows = content.rows
@@ -121,6 +124,7 @@ struct GoalsPresentation: Equatable, Sendable {
                 contributionCents: contribution, baselineContributionCents: realContribution)
         }
         queueOrder = queued.map(\.id)
+        emptyMessage = rows.savingsGoals.isEmpty ? Self.noGoalsMessage : Self.noFundedGoalsMessage
         let queuedRow = { (goal: SavingsGoal) -> GoalRow? in
             guard let projection = figures.queued[goal.id] else { return nil }
             return Self.row(

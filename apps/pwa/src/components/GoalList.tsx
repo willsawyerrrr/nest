@@ -261,7 +261,11 @@ export function GoalList({
       <EditableList<Goal, GoalInput>
         items={active}
         addLabel="Add goal"
-        emptyMessage="No goals yet. A new goal waits under Upcoming until a Savings or Investments budget line funds it."
+        emptyMessage={
+          goals.length === 0
+            ? 'No goals yet. A new goal waits under Upcoming until a Savings or Investments budget line funds it.'
+            : 'No goal has a budget line funding it.'
+        }
         deleteTarget={(goal) => ({ title: 'Delete goal?', itemLabel: goal.name })}
         onCreate={onCreate}
         onUpdate={onUpdate}

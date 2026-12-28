@@ -107,7 +107,7 @@ struct GoalsContentView: View {
     private var activeList: some View {
         VStack(alignment: .leading, spacing: NestSpacing.md) {
             if presentation.active.isEmpty && editing != .adding {
-                Text(GoalsPresentation.emptyMessage)
+                Text(presentation.emptyMessage)
                     .font(.system(size: 14)).foregroundStyle(NestColor.dimmedText)
             }
             ForEach(presentation.active) { goal in

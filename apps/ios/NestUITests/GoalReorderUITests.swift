@@ -13,15 +13,28 @@ final class GoalReorderUITests: XCTestCase {
         return app
     }
 
+    /// The goals on screen from top to bottom, read from one snapshot of the app: a lookup
+    /// per goal can outlast `expectOrder` on a slow simulator.
     private func order(_ app: XCUIApplication) -> [Int] {
-        (1...6).sorted { app.staticTexts["Goal \($0)"].frame.minY < app.staticTexts["Goal \($1)"].frame.minY }
+        guard let root = try? app.snapshot() else { return [] }
+        var tops: [Int: CGFloat] = [:]
+        var pending: [any XCUIElementSnapshot] = [root]
+        while let element = pending.popLast() {
+            if element.elementType == .staticText, element.label.hasPrefix("Goal "),
+                let goal = Int(element.label.dropFirst("Goal ".count))
+            {
+                tops[goal] = element.frame.minY
+            }
+            pending += element.children
+        }
+        return tops.sorted { $0.value < $1.value }.map(\.key)
     }
 
     private func expectOrder(_ expected: [Int], _ app: XCUIApplication) {
         let reached = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in MainActor.assumeIsolated { self.order(app) == expected } },
             object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [reached], timeout: 10), .completed, "\(order(app))")
+        XCTAssertEqual(XCTWaiter.wait(for: [reached], timeout: 30), .completed, "\(order(app))")
     }
 
     private func handle(_ goal: Int, _ app: XCUIApplication) -> XCUICoordinate {

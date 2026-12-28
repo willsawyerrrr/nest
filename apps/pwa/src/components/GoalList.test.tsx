@@ -446,6 +446,19 @@ describe('GoalList', () => {
       expect(screen.getByRole('button', { name: 'Reached (1)' })).toBeInTheDocument()
     })
 
+    it('are deleted after confirming', async () => {
+      const user = userEvent.setup()
+      const onDelete = vi.fn()
+      renderGoals(reachedGoals, { onDelete })
+      await user.click(screen.getByRole('button', { name: 'Reached (1)' }))
+      await waitFor(() => expect(screen.getByText('Bond')).toBeVisible())
+      await user.click(within(card('Bond')).getByRole('button', { name: 'Delete' }))
+      const dialog = within(screen.getByRole('dialog'))
+      expect(dialog.getByText(/Bond/)).toBeInTheDocument()
+      await user.click(dialog.getByRole('button', { name: /^delete$/i }))
+      expect(onDelete).toHaveBeenCalledWith('g2')
+    })
+
     it('stay with the funded goals while a budget line funds them', () => {
       renderGoals([reachedGoals[1]!], { lines: [line({ goal_id: 'g2', amount_cents: 50_00 })] })
       expect(screen.getByText('Bond')).toBeVisible()

@@ -1,6 +1,6 @@
 [
   {
-    "name": "active and queued goals",
+    "name": "active, queued and reached goals",
     "now": "2026-12-01T12:00:00Z",
     "rows": {
       "members": [],
@@ -386,17 +386,6 @@
           "eta": "Starts 25 Jan 2028 · By 31 Jan 2032 needs $185.72 / fn"
         },
         {
-          "id": "g5",
-          "contributionCents": 0,
-          "percent": 100,
-          "balanceCents": 200000,
-          "status": {
-            "label": "Reached",
-            "color": "positive"
-          },
-          "eta": "Goal reached."
-        },
-        {
           "id": "g6",
           "contributionCents": 0,
           "percent": 1,
@@ -406,6 +395,19 @@
             "color": "info"
           },
           "eta": "Starts 13 Jun 2028 · 50 fortnights — 31 Oct 2028 · 3.00% p.a. assumed"
+        }
+      ],
+      "reached": [
+        {
+          "id": "g5",
+          "contributionCents": 0,
+          "percent": 100,
+          "balanceCents": 200000,
+          "status": {
+            "label": "Reached",
+            "color": "positive"
+          },
+          "eta": "Goal reached."
         }
       ]
     }

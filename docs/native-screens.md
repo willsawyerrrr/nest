@@ -447,8 +447,9 @@ A budget-line write drops the cached spend reads and reloads them.
 
 `Route.goals` is native (`GoalsScreen`), laid out as the PWA's Goals page: the
 Refresh button (an `up-sync` edge-function call, also on pull-to-refresh), the
-funded goals, the full-width lime "Add goal" button, and an Upcoming section for
-queued goals. A goal is a bordered card below 768pt (name, status badge, `$balance of
+funded goals, the full-width lime "Add goal" button, an Upcoming section for
+queued goals, and a collapsed Reached section, headed with its count, for queued
+goals at their target. A goal is a bordered card below 768pt (name, status badge, `$balance of
 $target`, percent, progress bar, ETA line, synced-saver note, linked contribution)
 and a dense table row from 768pt (name and badge, percent, progress, target,
 fortnightly funding, controls, ETA caption), as `GoalList` renders by width.
@@ -459,8 +460,8 @@ links to) and `members`. `GoalsEngine` reads each goal's funding from the engine
 `budgetOverview` (a line's fortnightly figure without its interval, as the PWA's
 `contributionForGoal` reads it) and projects the whole list with `projectGoalQueue`;
 `GoalsPresentation` partitions funded from queued goals (queued by position then
-name) and builds each status flag and ETA line, mirroring `goalDisplay` and
-`queuedGoalDisplay`. Under planning mode the sandboxed rows are projected and the
+name), splits the queued ones by `alreadyMet` into Upcoming and Reached, and builds
+each status flag and ETA line, mirroring `goalDisplay` and `queuedGoalDisplay`. Under planning mode the sandboxed rows are projected and the
 real rows are projected again as the baseline, so a funding or ETA the sandbox moved
 reads `real → proposed (±change)`.
 
@@ -482,7 +483,8 @@ sending every column it edits (`null` included) so clearing a field clears it. T
 (`GoalForm`/`GoalDraft`) has the PWA's fields, validation (name and target required)
 and copy; delete asks for confirmation. A queued goal's grip drags it, without a long
 press, onto the outlined row, and the menu beside the grip (and VoiceOver actions)
-moves it up or down a place. The drag is a `DragGesture` on the grip alone, so a swipe
+moves it up or down a place; reached goals keep their slots
+(`GoalsPresentation.reordered`). The drag is a `DragGesture` on the grip alone, so a swipe
 elsewhere scrolls. Either writes `queue_position` alone on the goals that moved (as
 `reorderQueue` does, and the MCP `reorder_savings_goal_queue`). The order shows at once
 and holds until its save and reload land; a failed save restores the stored order and

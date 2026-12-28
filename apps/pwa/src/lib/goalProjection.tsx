@@ -1,7 +1,7 @@
 /**
  * Presentation helpers for the Goals screen: splitting the household's goals
- * into the funded ("active") list and the queued "Upcoming" list, projecting
- * each, and turning a projection into the progress, status flag, and ETA line a
+ * into the funded ("active") list and the queued goals, themselves split into
+ * "Upcoming" and "Reached", projecting each, and turning a projection into the progress, status flag, and ETA line a
  * goal row shows.
  */
 
@@ -92,6 +92,19 @@ export function nextQueueOrder(
 }
 
 /**
+ * The whole queue's id order once the goals in `orderedIds` take that order among
+ * themselves, every other queued goal (a reached one) keeping its slot.
+ */
+export function mergeQueueOrder(
+  queuedIds: readonly string[],
+  orderedIds: readonly string[],
+): string[] {
+  const moving = new Set(orderedIds)
+  const next = orderedIds.values()
+  return queuedIds.map((id) => (moving.has(id) ? next.next().value! : id))
+}
+
+/**
  * Splits the goals into those funded by a linked line (active) and the rest
  * (queued), queued in order. A Maybuy is always active, even with no instalments running.
  */
@@ -131,6 +144,18 @@ export function queuedProjectionsById(
     now,
   )
   return new Map(queued.map((goal, index) => [goal.id, projection.queued[index]!]))
+}
+
+/** Splits the queued goals into those still to save for and those already at their target, each in queue order. */
+export function splitReached(
+  queued: Goal[],
+  projections: ReadonlyMap<string, QueuedGoalProjection>,
+): { upcoming: Goal[]; reached: Goal[] } {
+  const isReached = (goal: Goal) => projections.get(goal.id)!.alreadyMet
+  return {
+    upcoming: queued.filter((goal) => !isReached(goal)),
+    reached: queued.filter(isReached),
+  }
 }
 
 /** A goal's raw projection from its effective balance and fortnightly contribution. */

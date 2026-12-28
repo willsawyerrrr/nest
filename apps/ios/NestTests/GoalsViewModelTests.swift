@@ -111,9 +111,10 @@ import Testing
                             remainingCents: 0, alreadyMet: true, fortnightsToTarget: nil,
                             projectedCompletionDate: nil, requiredFortnightlyContributionCents: nil)
                     },
-                    queued: input.queued.map { _ in
+                    queued: input.queued.map {
                         QueuedGoalProjection(
-                            remainingCents: 400000, alreadyMet: false, fortnightsToTarget: nil,
+                            remainingCents: 400000,
+                            alreadyMet: $0.goal.currentBalanceCents >= $0.goal.targetAmountCents, fortnightsToTarget: nil,
                             projectedCompletionDate: nil, requiredFortnightlyContributionCents: nil,
                             projectedStartDate: nil)
                     })
@@ -237,6 +238,41 @@ import Testing
         await first.value
         #expect(queued(model) == order)
         #expect(server.queue.sorted { $0.position ?? .max < $1.position ?? .max }.map(\.id) == order)
+    }
+
+    @Test func reachedGoalsLeaveUpcomingAndKeepTheirSlotsThroughAReorder() async throws {
+        let server = Server()
+        let row = { (id: String, position: Int, balance: Int) in
+            Self.goalRow.replacingOccurrences(of: "\"g1\"", with: "\"\(id)\"")
+                .replacingOccurrences(of: "\"queue_position\":null", with: "\"queue_position\":\(position)")
+                .replacingOccurrences(
+                    of: #""current_balance_cents":\d+"#, with: "\"current_balance_cents\":\(balance)",
+                    options: .regularExpression)
+        }
+        server.bodies["savings_goal"] =
+            "[\(row("g1", 0, 0)),\(row("g2", 1, 99_999_999)),\(row("g3", 2, 0)),\(row("g4", 3, 0))]"
+        server.bodies["members"] = "[\(Self.member)]"
+        let store = planning()
+        let model = model(makeData(server, directory: directory()), planning: store)
+        await model.load()
+        store.enter()
+        await model.load()
+
+        let presentation = GoalsPresentation(content: try #require(model.state.value))
+        #expect(presentation.active.isEmpty)
+        #expect(presentation.queued.map(\.id) == ["g1", "g3", "g4"])
+        #expect(presentation.reached.map(\.id) == ["g2"])
+        #expect(presentation.reached.first?.status.label == "Reached")
+        #expect(presentation.reordered(dragging: "g1", over: "g1") == nil)
+        #expect(presentation.reordered(dragging: "g1", over: "g2") == nil)
+
+        let order = try #require(presentation.reordered(dragging: "g4", over: "g1"))
+        #expect(order == ["g4", "g2", "g1", "g3"])
+        await model.reorder(order)
+        await model.load()
+        let moved = GoalsPresentation(content: try #require(model.state.value))
+        #expect(moved.queued.map(\.id) == ["g4", "g1", "g3"])
+        #expect(moved.queueOrder == order)
     }
 
     @Test func aFailedReorderSaysSoAndRestoresTheOrder() async {

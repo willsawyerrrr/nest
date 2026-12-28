@@ -382,6 +382,77 @@ describe('GoalList', () => {
     expect(onReorderQueue).not.toHaveBeenCalled()
   })
 
+  describe('reached goals', () => {
+    const reachedGoals = [
+      goal({ id: 'g1', name: 'Boat', target_amount_cents: 1_000_00, queue_position: 0 }),
+      goal({
+        id: 'g2',
+        name: 'Bond',
+        target_amount_cents: 1_000_00,
+        current_balance_cents: 1_000_00,
+        queue_position: 1,
+      }),
+      goal({ id: 'g3', name: 'Car', target_amount_cents: 1_000_00, queue_position: 2 }),
+    ]
+    const renderGoals = (
+      goals: Parameters<typeof GoalList>[0]['goals'],
+      props: Partial<Parameters<typeof GoalList>[0]> = {},
+    ) =>
+      render(
+        <GoalList
+          onCreateLine={vi.fn()}
+          today="2026-06-01"
+          goals={goals}
+          lines={[]}
+          savers={[]}
+          onCreate={vi.fn()}
+          onUpdate={vi.fn()}
+          onDelete={vi.fn()}
+          {...props}
+        />,
+      )
+
+    it('sit in a collapsed section outside the drag order', async () => {
+      const user = userEvent.setup()
+      renderGoals(reachedGoals)
+
+      const toggle = screen.getByRole('button', { name: 'Reached (1)' })
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.getByText('Bond')).not.toBeVisible()
+
+      await user.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      await waitFor(() => expect(screen.getByText('Bond')).toBeVisible())
+      const bond = within(card('Bond'))
+      expect(bond.getByText('Goal reached.')).toBeInTheDocument()
+      expect(bond.getByRole('button', { name: 'Edit' })).toBeInTheDocument()
+      expect(bond.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Reorder Bond' })).not.toBeInTheDocument()
+
+      await user.click(bond.getByRole('button', { name: 'Add budget item' }))
+      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Bond')
+    })
+
+    it('keep their slot when the upcoming goals are reordered', () => {
+      const onReorderQueue = vi.fn()
+      renderGoals(reachedGoals, { onReorderQueue })
+      dnd.onDragEnd?.({ active: { id: 'g3' }, over: { id: 'g1' } })
+      expect(onReorderQueue).toHaveBeenCalledWith(['g3', 'g2', 'g1'])
+    })
+
+    it('leave no Upcoming section when every queued goal is reached', () => {
+      renderGoals([reachedGoals[1]!])
+      expect(screen.queryByRole('heading', { name: 'Upcoming' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Reached (1)' })).toBeInTheDocument()
+    })
+
+    it('stay with the funded goals while a budget line funds them', () => {
+      renderGoals([reachedGoals[1]!], { lines: [line({ goal_id: 'g2', amount_cents: 50_00 })] })
+      expect(screen.getByText('Bond')).toBeVisible()
+      expect(screen.queryByRole('button', { name: /^Reached/ })).not.toBeInTheDocument()
+    })
+  })
+
   it('deletes an active goal after confirming', async () => {
     const user = userEvent.setup()
     const onDelete = vi.fn()

@@ -55,6 +55,40 @@ final class GoalReorderUITests: XCTestCase {
         expectOrder([2, 1, 3, 4, 5, 6], app)
     }
 
+    func testReachedGoalsSitCollapsedBelowTheQueue() {
+        let app = launch("-goals-fixture-reached")
+        let toggle = app.buttons["Reached (1)"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        XCTAssertEqual(toggle.value as? String, "Collapsed")
+        XCTAssertFalse(app.staticTexts["Goal 2"].exists)
+        attach(app, "Reached collapsed")
+
+        app.buttons["Move Goal 1"].tap()
+        app.buttons["Move down"].tap()
+        let moved = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in
+                MainActor.assumeIsolated {
+                    app.staticTexts["Goal 3"].frame.minY < app.staticTexts["Goal 1"].frame.minY
+                }
+            }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 10), .completed)
+
+        app.swipeUp()
+        toggle.tap()
+        XCTAssertTrue(app.staticTexts["Goal 2"].waitForExistence(timeout: 10))
+        XCTAssertEqual(toggle.value as? String, "Expanded")
+        XCTAssertFalse(app.buttons["Move Goal 2"].exists)
+        app.swipeUp()
+        attach(app, "Reached expanded")
+    }
+
+    private func attach(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     func testAFailedReorderShowsAnErrorAndRestoresTheOrder() {
         let app = launch("-goals-fixture-fails")
         handle(1, app).press(forDuration: 0, thenDragTo: handle(3, app))

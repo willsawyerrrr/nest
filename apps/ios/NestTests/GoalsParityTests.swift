@@ -26,6 +26,7 @@ import Testing
     struct Expected: Decodable, Sendable {
         var active: [Shown]
         var queued: [Shown]
+        var reached: [Shown]
     }
 
     struct Fixture: Decodable, Sendable {
@@ -93,6 +94,11 @@ import Testing
             }
             #expect(presentation.queued.map(\.id) == fixture.expected.queued.map(\.id))
             for (row, goal) in zip(presentation.queued, fixture.expected.queued) {
+                #expect(Self.shown(row) == Self.expected(goal), "\(fixture.name): \(goal.id)")
+            }
+            #expect(!fixture.expected.reached.isEmpty)
+            #expect(presentation.reached.map(\.id) == fixture.expected.reached.map(\.id))
+            for (row, goal) in zip(presentation.reached, fixture.expected.reached) {
                 #expect(Self.shown(row) == Self.expected(goal), "\(fixture.name): \(goal.id)")
             }
         }

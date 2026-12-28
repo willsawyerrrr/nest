@@ -211,7 +211,7 @@ export function registerPlanningTools(server: McpServer, ctx: NestContext, respo
     'reorder_savings_goal_queue',
     {
       description:
-        'Order the queued savings goals: goal_ids lists them first to last, and each takes its position in that order.',
+        'Order the queued savings goals: goal_ids lists them first to last, and each takes its position in that order. Include the reached ones where they sit, so a goal that drops below its target returns to its place.',
       inputSchema: reorderSavingsGoalQueueInput.shape,
     },
     (input) => respond(() => reorderSavingsGoalQueue(ctx, input)),

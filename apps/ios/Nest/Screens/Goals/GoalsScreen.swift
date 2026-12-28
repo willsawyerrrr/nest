@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The native Goals route: savings goals with progress and projection, the
-/// drag-reorderable Upcoming queue, and add, edit and delete. A `draft` (a wishlist
+/// drag-reorderable Upcoming queue, the collapsed Reached section, and add, edit and delete. A `draft` (a wishlist
 /// item promoted to a goal) opens a prefilled add form above the list.
 struct GoalsScreen: View {
     @State private var model: GoalsViewModel
@@ -37,6 +37,7 @@ struct GoalsContentView: View {
 
     @State private var editing = GoalEditing.none
     @State private var deleting: GoalRow?
+    @State private var showsReached = false
     @State private var width: CGFloat = 0
     @State private var queueFrames: [String: CGRect] = [:]
     @GestureState private var drag: QueueDrag?
@@ -56,6 +57,7 @@ struct GoalsContentView: View {
                 if let draft { promoted(draft) }
                 activeList
                 if !presentation.queued.isEmpty { upcoming }
+                if !presentation.reached.isEmpty { reached }
             }
             .padding(NestSpacing.md)
             .background(
@@ -132,6 +134,35 @@ struct GoalsContentView: View {
             }
         }
         .coordinateSpace(.named(Self.queueSpace))
+    }
+
+    private var reached: some View {
+        VStack(alignment: .leading, spacing: NestSpacing.xs) {
+            Button {
+                showsReached.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: showsReached ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 14, weight: .semibold))
+                        .frame(width: 18)
+                    Text("Reached (\(presentation.reached.count))")
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                }
+                .foregroundStyle(NestColor.text)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityValue(showsReached ? "Expanded" : "Collapsed")
+            if showsReached {
+                Text(GoalsPresentation.reachedNote)
+                    .font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
+                ForEach(presentation.reached) { goal in
+                    item(goal, reorderable: false)
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -288,8 +319,7 @@ struct GoalsContentView: View {
     }
 
     private func move(_ goal: GoalRow, over target: String) {
-        let ids = presentation.queued.map(\.id)
-        guard let order = GoalsPresentation.nextQueueOrder(ids, dragged: goal.id, over: target) else { return }
+        guard let order = presentation.reordered(dragging: goal.id, over: target) else { return }
         Task { await model.reorder(order) }
     }
 }

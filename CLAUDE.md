@@ -1142,7 +1142,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   Confirm to re-record it.
   Savings goals are ordered into one list. A goal with a linked
   Savings/Investments budget line is **active** and funds now; a goal with none is
-  **queued** — it renders in an "Upcoming" section, drag-ordered by
+  **queued** — below its target it renders in an "Upcoming" section, drag-ordered by
   `savings_goal.queue_position` (a client-managed sort key, blank last, rewritten
   `0..n` on reorder, not unique-enforced), and the app projects when it will start
   and finish from a **growing freed pool**: as each active goal completes its
@@ -1154,7 +1154,11 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   Queued goals derive no budget line and no pay split — nothing is auto-created
   or retargeted when an active goal completes; the household reallocates its
   budget lines by hand and a goal moves between the two sections on its own as
-  its linked lines change.
+  its linked lines change. A queued goal at or over its target sits in a
+  **Reached** section below Upcoming, collapsed and out of the drag order,
+  derived from its balance: below target again, it returns to its place in the
+  queue, which a reorder keeps. A reached goal a line still funds, and a Maybuy,
+  stay with the active goals. MCP reports these goals as `reached`.
   **Up manages the goals of its savers**: `up-sync` keeps one goal per Up saver
   with a target and per Maybuy (`savings_goal.managed_by = 'up'`), its name,
   target, date, balance and saver link following Up. In Nest they are read-only,

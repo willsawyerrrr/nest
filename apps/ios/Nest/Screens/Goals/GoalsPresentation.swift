@@ -90,8 +90,16 @@ struct GoalsPresentation: Equatable, Sendable {
     static let upcomingNote =
         "Saved towards once the goals above finish. Drag to reorder. A new goal waits here until a Savings or Investments budget line funds it."
 
+    static let reachedNote =
+        "At their target with no budget line funding them. One whose balance drops below its target returns to its place under Upcoming."
+
     let active: [GoalRow]
+    /// The queued goals still to save for, listed under Upcoming.
     let queued: [GoalRow]
+    /// The queued goals already at their target.
+    let reached: [GoalRow]
+    /// Every queued goal's id in queue order, reached ones included.
+    let queueOrder: [String]
 
     init(content: GoalsContent) {
         let rows = content.rows
@@ -112,7 +120,8 @@ struct GoalsPresentation: Equatable, Sendable {
                     projection: projection, baseline: real),
                 contributionCents: contribution, baselineContributionCents: realContribution)
         }
-        self.queued = queued.compactMap { goal in
+        queueOrder = queued.map(\.id)
+        let queuedRow = { (goal: SavingsGoal) -> GoalRow? in
             guard let projection = figures.queued[goal.id] else { return nil }
             return Self.row(
                 goal, saver: rows.saver(for: goal), balance: rows.balanceCents(of: goal),
@@ -121,6 +130,9 @@ struct GoalsPresentation: Equatable, Sendable {
                     baseline: baseline?.figures.queued[goal.id]),
                 contributionCents: 0, baselineContributionCents: nil)
         }
+        let isReached = { (goal: SavingsGoal) in figures.queued[goal.id]?.alreadyMet ?? false }
+        self.queued = queued.filter { !isReached($0) }.compactMap(queuedRow)
+        reached = queued.filter(isReached).compactMap(queuedRow)
     }
 
     private static func row(
@@ -331,6 +343,15 @@ struct GoalsPresentation: Equatable, Sendable {
         var reordered = ids
         reordered.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
         return reordered
+    }
+
+    /// The whole queue's order after dropping the upcoming goal `dragged` onto `over`, or
+    /// `nil` for a no-op. Reached goals keep their slots.
+    func reordered(dragging dragged: String, over: String) -> [String]? {
+        guard let order = Self.nextQueueOrder(queued.map(\.id), dragged: dragged, over: over) else { return nil }
+        let moving = Set(order)
+        var next = order.makeIterator()
+        return queueOrder.map { moving.contains($0) ? next.next() ?? $0 : $0 }
     }
 
     /// The queued goal whose row is at `y`, or the nearest to it.

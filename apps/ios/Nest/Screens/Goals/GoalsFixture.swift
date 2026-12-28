@@ -3,10 +3,12 @@
 
     /// The Goals screen over an in-memory household of six Up-managed goals with no queue
     /// position, shown when the app launches with `-goals-fixture`, for UI tests.
-    /// `-goals-fixture-fails` refuses every write.
+    /// `-goals-fixture-fails` refuses every write; `-goals-fixture-reached` puts Goal 2 at
+    /// its target.
     enum GoalsFixture {
         private static let arguments = ProcessInfo.processInfo.arguments
         static let isRequested = arguments.contains("-goals-fixture")
+        private static let reached = arguments.contains("-goals-fixture-reached")
 
         private actor Server {
             var positions: [String: Int] = [:]
@@ -19,7 +21,7 @@
                     return [
                         "id": id, "household_id": "goals-fixture", "created_at": stamp, "updated_at": stamp,
                         "name": "Goal \(number)", "target_amount_cents": 5_000_00,
-                        "current_balance_cents": 1_000_00, "managed_by": "up",
+                        "current_balance_cents": reached && number == 2 ? 5_000_00 : 1_000_00, "managed_by": "up",
                         "queue_position": positions[id] as Any? ?? NSNull(),
                     ]
                 }

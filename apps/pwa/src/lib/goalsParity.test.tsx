@@ -10,6 +10,7 @@ import {
   partitionGoals,
   queuedGoalDisplay,
   queuedProjectionsById,
+  splitReached,
 } from './goalProjection'
 
 /**
@@ -226,6 +227,7 @@ function figures() {
     rows.savers,
     new Date(NOW),
   )
+  const { upcoming, reached } = splitReached(queued, projections)
   const shown = (g: Goal, display: ReturnType<typeof goalDisplay>) => ({
     id: g.id,
     contributionCents: contributionForGoal(g.id, rows.budgetLines),
@@ -234,6 +236,8 @@ function figures() {
     status: display.status,
     eta: shortMonths(textOf(display.eta)),
   })
+  const shownQueued = (g: Goal) =>
+    shown(g, queuedGoalDisplay(g, linkedSaver(g, rows.savers), projections.get(g.id)!))
   return {
     active: active.map((g) =>
       shown(
@@ -241,9 +245,8 @@ function figures() {
         goalDisplay(g, linkedSaver(g, rows.savers), contributionForGoal(g.id, rows.budgetLines)),
       ),
     ),
-    queued: queued.map((g) =>
-      shown(g, queuedGoalDisplay(g, linkedSaver(g, rows.savers), projections.get(g.id)!)),
-    ),
+    queued: upcoming.map(shownQueued),
+    reached: reached.map(shownQueued),
   }
 }
 
@@ -256,7 +259,7 @@ describe('the native Goals parity fixture', () => {
 
   it('matches what the PWA Goals screen computes from the same rows', async () => {
     const text = `${JSON.stringify(
-      [{ name: 'active and queued goals', now: NOW, rows, expected: figures() }],
+      [{ name: 'active, queued and reached goals', now: NOW, rows, expected: figures() }],
       null,
       2,
     )}\n`

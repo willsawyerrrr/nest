@@ -135,7 +135,7 @@ interface GoalRecord {
  * linked saver's synced balance where that saver is visible to the member, else
  * the balance entered on the goal. A goal with a linked Savings/Investments
  * budget line active today is active, as is a Maybuy, which its own instalments
- * fund; any other is queued.
+ * fund; any other is reached when its balance covers its target, else queued.
  */
 export async function listSavingsGoals(ctx: NestContext) {
   const [goals, accounts, lines, today] = await Promise.all([
@@ -171,7 +171,9 @@ export async function listSavingsGoals(ctx: NestContext) {
         status:
           fundedGoalIds.has(goal.id) || goal.maybuy_status
             ? ('active' as const)
-            : ('queued' as const),
+            : saved >= goal.target_amount_cents
+              ? ('reached' as const)
+              : ('queued' as const),
         queue_position: goal.queue_position,
         annual_interest_bps: goal.annual_interest_bps,
         planned_contribution_cents: goal.planned_contribution_cents,

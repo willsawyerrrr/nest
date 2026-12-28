@@ -346,7 +346,7 @@ export function createServer(ctx: NestContext, transport: 'stdio' | 'http' = 'st
     'list_savings_goals',
     {
       description:
-        'List savings goals with saved and target cents, progress percent, target date, whether each is active or queued, and whether it is managed_in_up (made from an Up saver with a target or a Maybuy, whose name, target, date and balance change only in the Up app). A Maybuy has maybuy: its status (active, paused, or saved: fully saved, not yet bought) and its instalment_cents each instalment_frequency (daily, weekly, fortnightly, or monthly); its target_date is its last instalment, its own instalments are its only funding, and it is always active, never queued.',
+        'List savings goals with saved and target cents, progress percent, target date, whether each is active (funded by a budget line), queued, or reached (at its target with no budget line funding it), and whether it is managed_in_up (made from an Up saver with a target or a Maybuy, whose name, target, date and balance change only in the Up app). A Maybuy has maybuy: its status (active, paused, or saved: fully saved, not yet bought) and its instalment_cents each instalment_frequency (daily, weekly, fortnightly, or monthly); its target_date is its last instalment, its own instalments are its only funding, and it is always active, never queued or reached.',
       annotations: { readOnlyHint: true },
     },
     () => respond(() => listSavingsGoals(ctx)),

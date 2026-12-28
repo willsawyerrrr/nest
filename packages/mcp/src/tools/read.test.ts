@@ -293,7 +293,11 @@ describe('listSavingsGoals', () => {
       progress_percent: 25,
       status: 'queued',
     })
-    expect(byName.Aaa).toMatchObject({ remaining_cents: 0, progress_percent: 150 })
+    expect(byName.Aaa).toMatchObject({
+      remaining_cents: 0,
+      progress_percent: 150,
+      status: 'reached',
+    })
     expect(byName.Bond?.progress_percent).toBeNull()
     expect(result.total_saved_cents).toBe(4_000_00 + 5_000_00 + 1_500_00)
     expect(result.total_target_cents).toBe(10_000_00 + 20_000_00 + 1_000_00 + 1_000_00)

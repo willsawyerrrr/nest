@@ -558,6 +558,15 @@ an **Upcoming** section. Linking a budget line to a queued goal activates it and
 it moves up to the funded list; removing its last line drops it back into the
 queue.
 
+A queued goal at or over its target sits in a **Reached** section below Upcoming,
+collapsed until opened, with its count in the heading. It keeps its settings,
+delete and **Add budget item**, but takes no part in the drag order. Being reached
+is read from the balance and never stored: spending from the saver or raising the
+target returns the goal to its place in Upcoming, and reordering Upcoming leaves
+every reached goal in its slot of `queue_position`. A reached goal a budget line
+still funds stays in the funded list, since its contribution needs redirecting, and
+so does a Maybuy.
+
 The app projects each queued goal's start and completion from a **growing freed
 pool** (`@nest/plan`'s `projectGoalQueue`):
 

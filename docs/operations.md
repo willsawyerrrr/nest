@@ -251,6 +251,11 @@ off in its settings.
   which cloud signing requires) and `SUPABASE_URL` / `SUPABASE_ANON_KEY` from
   the [1Password Environments](#1password-environments). Run it
   manually with `gh workflow run "Deploy iOS"`.
+  - Once the build has finished processing, the `tag` job moves the `testflight`
+    git tag to its commit (`main` runs only, and only forwards, so re-running an
+    older run leaves it). The `changelog` function reads the tag to know which
+    changes a TestFlight update holds; to correct it by hand, run
+    `gh api -X PATCH repos/willsawyerrrr/nest/git/refs/tags/testflight -f sha=<commit> -F force=true`.
   - The build embeds the share extension (`dev.willsawyerrrr.nest.share-extension`,
     App Group `group.dev.willsawyerrrr.nest`); the export's automatic signing
     registers both with the same API key. The notification content extension's
@@ -739,7 +744,8 @@ capable model is the right one here.
 
 The `changelog` function reads the private repo's changelog through a
 fine-grained GitHub PAT scoped to the `nest` repo with **Contents: Read** and
-**Pull requests: Read**. Set it in both places:
+**Pull requests: Read**. That covers commits, tags and pull requests, not Actions
+runs. Set it in both places:
 
 - **Prod:** `supabase secrets set GITHUB_CHANGELOG_TOKEN=<pat> --project-ref dgfeittjtxjtgbretdkj`.
 - **Local dev:** add `GITHUB_CHANGELOG_TOKEN=<pat>` to `supabase/functions/.env`.

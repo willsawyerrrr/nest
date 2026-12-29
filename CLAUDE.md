@@ -1312,7 +1312,11 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   list at that commit: that commit and older are implemented (so a stale/cached
   PWA never shows entries newer than the build it is running), and the commits
   newer than it are returned as an "Update available" list with a Reload-to-update
-  button that force-updates the PWA to the latest deployed version. A lime dot
+  button that force-updates the PWA to the latest deployed version.
+  The native apps send their build's commit (`GitCommitSHA` in the
+  Info.plist) and distribution channel; "Update available" then lists only what the
+  newest published build adds (the `testflight` git tag, or the Homebrew cask's
+  version), with a TestFlight link or the `brew upgrade` command. A lime dot
   (labelled "Update available") sits on the nav's "What's new" icon while the
   `available` list holds a `feat` change; fixes, other types, implemented and
   in-progress entries raise none, and the dot clears once the app reloads into the

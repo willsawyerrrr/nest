@@ -5,7 +5,8 @@ import Testing
 
 private enum Fixture {
     static let json = """
-        {"configured":true,"available":[],"implemented":[\
+        {"configured":true,"available":[\
+        {"type":"feat","scope":null,"description":"Newer","date":"2026-11-11T00:00:00Z","sha":"d"}],"implemented":[\
         {"type":"feat","scope":"ios","description":"Goals are now native","date":"2026-11-10T03:00:00Z","sha":"b"},\
         {"type":"fix","scope":null,"description":"Fix a bug","date":"2026-02-28T23:30:00Z","sha":"a"},\
         {"type":"perf","scope":null,"description":"Faster","date":"2026-01-02T00:00:00Z","sha":"c"}],\
@@ -30,55 +31,42 @@ private enum Fixture {
     }
 }
 
-@Suite struct AppVersionTests {
-    @Test func comparesNumericallyNotLexically() {
-        #expect(AppVersion("0.9.0")! < AppVersion("0.13.0")!)
-        #expect(AppVersion("1.0")! == AppVersion("1.0.0")!)
-        #expect(AppVersion("1.2.4")! > AppVersion("1.2.3")!)
-    }
+@Suite struct RunningBuildTests {
+    private let sha = "0e227dc6b9c5cc4bc63f4ca687f938e612d181c4"
 
-    @Test func ignoresSuffixesAndRejectsNonVersions() {
-        #expect(AppVersion("1.2.3-beta") == AppVersion("1.2.3"))
-        #expect(AppVersion("beta") == nil)
-        #expect(AppVersion("") == nil)
-    }
-
-    @Test func offersOnlyANewerVersion() {
-        let latest = LatestRelease(version: "0.13.0", url: nil)
-        #expect(UpdateOffer.make(current: "0.12.0", latest: latest, channel: .homebrew)?.version == "0.13.0")
-        #expect(UpdateOffer.make(current: "0.13.0", latest: latest, channel: .homebrew) == nil)
-        #expect(UpdateOffer.make(current: "1.0.0", latest: latest, channel: .homebrew) == nil)
-        #expect(UpdateOffer.make(current: "0.1.0", latest: nil, channel: .homebrew) == nil)
-        #expect(UpdateOffer.make(current: "x", latest: latest, channel: .homebrew) == nil)
-    }
-
-    @Test func parsesAnAppStoreLookup() throws {
-        let body = #"{"resultCount":1,"results":[{"version":"2.1","trackViewUrl":"https://apps.apple.com/app/id1"}]}"#
-        let release = try UpdateChannel.parseAppStore(Data(body.utf8))
-        #expect(release == LatestRelease(version: "2.1", url: URL(string: "https://apps.apple.com/app/id1")))
-        #expect(try UpdateChannel.parseAppStore(Data(#"{"results":[]}"#.utf8)) == nil)
-    }
-
-    @Test func parsesACaskVersion() {
-        let cask = "cask \"nest\" do\n  version \"0.13.0\"\n  sha256 \"x\"\nend\n"
-        #expect(UpdateChannel.parseCask(cask) == LatestRelease(version: "0.13.0", url: nil))
-        #expect(UpdateChannel.parseCask("nothing") == nil)
-    }
-
-    @Test func looksUpTheChannelThroughTheInjectedFetch() async throws {
-        let cask = try await UpdateChannel.homebrew.latest { _ in Data("version \"3.0.0\"".utf8) }
-        #expect(cask?.version == "3.0.0")
-        let store = try await UpdateChannel.appStore.latest(bundleID: "dev.example") { url in
-            #expect(url.absoluteString == "https://itunes.apple.com/lookup?bundleId=dev.example")
-            return Data(#"{"results":[{"version":"4.0"}]}"#.utf8)
+    @Test func readsOnlyAFullCommitSHA() {
+        #expect(RunningBuild.commitSHA(sha) == sha)
+        for value in [nil, "", "${GITHUB_SHA}", "0e227dc", sha + "0", "main"] {
+            #expect(RunningBuild.commitSHA(value) == nil)
         }
-        #expect(store == LatestRelease(version: "4.0", url: nil))
+    }
+
+    @Test func encodesTheFunctionsRequestBody() throws {
+        func body(_ build: RunningBuild) throws -> [String: String] {
+            try JSONDecoder().decode([String: String].self, from: JSONEncoder().encode(build))
+        }
+        #expect(
+            try body(RunningBuild(sha: sha, channel: .testflight)) == ["sha": sha, "channel": "testflight"])
+        #expect(try body(RunningBuild(sha: nil, channel: .homebrew)) == ["channel": "homebrew"])
+    }
+
+    @Test func theInfoPlistCarriesTheCommitKey() {
+        #expect(Bundle.main.object(forInfoDictionaryKey: "GitCommitSHA") is String)
     }
 }
 
 @Suite struct WhatsNewPresentationTests {
-    private func presentation(update: UpdateOffer? = nil) -> WhatsNewPresentation {
-        WhatsNewPresentation(content: WhatsNewContent(changelog: Fixture.changelog, update: update))
+    private func presentation(_ channel: UpdateChannel = .testflight, available: Int = 1)
+        -> WhatsNewPresentation
+    {
+        let entries = (0..<available).map {
+            ImplementedEntry(type: "fix", scope: nil, description: "New", date: "2026-11-11", sha: "n\($0)")
+        }
+        return WhatsNewPresentation(
+            changelog: Changelog(
+                configured: true, available: entries, implemented: Fixture.changelog.implemented,
+                inProgress: Fixture.changelog.inProgress),
+            channel: channel)
     }
 
     @Test func rowsCarryEmojiAndDatesInOrder() {
@@ -95,58 +83,44 @@ private enum Fixture {
     }
 
     @Test func updateCopyFollowsTheChannel() {
-        let store = presentation(
-            update: UpdateOffer(version: "2.0", url: URL(string: "https://apps.apple.com/a"), channel: .appStore))
-        #expect(store.updateMessage == "Version 2.0 is available on the App Store.")
-        #expect(store.updateLink == URL(string: "https://apps.apple.com/a"))
-        #expect(store.upgradeCommand == nil)
+        let testflight = presentation(.testflight)
+        #expect(
+            testflight.updateMessage
+                == "A newer version of the app is ready. Update in TestFlight to get this change.")
+        #expect(testflight.updateLink == URL(string: "https://testflight.apple.com/v1/app/6818940570"))
+        #expect(testflight.upgradeCommand == nil)
+        #expect(testflight.available.map(\.id) == ["n0"])
 
-        let brew = presentation(update: UpdateOffer(version: "2.0", url: nil, channel: .homebrew))
+        let brew = presentation(.homebrew, available: 2)
+        #expect(
+            brew.updateMessage
+                == "A newer version of the app is ready. Run this in Terminal to get these 2 changes.")
         #expect(brew.upgradeCommand == "brew upgrade --cask willsawyerrrr/tap/nest")
         #expect(brew.updateLink == nil)
-        #expect(presentation().updateMessage == nil)
+    }
+
+    @Test func nothingAvailableOffersNoUpdate() {
+        #expect(presentation(available: 0).updateMessage == nil)
     }
 
     @Test func unknownTypesGetNoEmoji() {
         let entry = ImplementedEntry(type: "docs", scope: nil, description: "d", date: "2026-01-01", sha: "z")
         let changelog = Changelog(configured: true, implemented: [entry], inProgress: [])
-        let rows = WhatsNewPresentation(content: WhatsNewContent(changelog: changelog, update: nil)).implemented
+        let rows = WhatsNewPresentation(changelog: changelog).implemented
         #expect(rows[0].emoji == nil)
     }
 }
 
 @MainActor
 @Suite struct WhatsNewViewModelTests {
-    private struct Boom: Error {}
-
-    private func version(latest: String?, fails: Bool = false) -> VersionSource {
-        VersionSource(
-            current: "0.1.0", channel: .homebrew,
-            latest: {
-                if fails { throw Boom() }
-                return latest.map { LatestRelease(version: $0, url: nil) }
-            })
-    }
-
-    @Test func loadsChangelogAndOffersANewerVersion() async {
-        let model = WhatsNewViewModel(
-            changelog: ChangelogSource { Fixture.changelog }, version: version(latest: "0.2.0"))
+    @Test func loadsTheChangelog() async {
+        let model = WhatsNewViewModel(changelog: ChangelogSource { Fixture.changelog })
         await model.load()
-        #expect(model.state.value?.changelog == Fixture.changelog)
-        #expect(model.state.value?.update?.version == "0.2.0")
-    }
-
-    @Test func aFailedVersionCheckOnlyHidesTheOffer() async {
-        let model = WhatsNewViewModel(
-            changelog: ChangelogSource { Fixture.changelog }, version: version(latest: nil, fails: true))
-        await model.load()
-        #expect(model.state.value?.changelog == Fixture.changelog)
-        #expect(model.state.value?.update == nil)
+        #expect(model.state.value == Fixture.changelog)
     }
 
     @Test func aFailedChangelogFails() async {
-        let model = WhatsNewViewModel(
-            changelog: ChangelogSource { throw NestError(.server) }, version: version(latest: nil))
+        let model = WhatsNewViewModel(changelog: ChangelogSource { throw NestError(.server) })
         await model.load()
         guard case .failed(let error) = model.state else {
             Issue.record("not failed")
@@ -161,14 +135,14 @@ private enum Fixture {
             changelog: ChangelogSource {
                 if calls.next() > 1 { throw NestError(.offline) }
                 return Fixture.changelog
-            }, version: version(latest: nil))
+            })
         await model.load()
         await model.load()
-        guard case .loaded(let content, _, let refreshError) = model.state else {
+        guard case .loaded(let shown, _, let refreshError) = model.state else {
             Issue.record("not loaded")
             return
         }
-        #expect(content.changelog == Fixture.changelog)
+        #expect(shown == Fixture.changelog)
         #expect(refreshError == NestError(.offline))
     }
 }

@@ -22,33 +22,34 @@ struct WhatsNewPresentation: Equatable, Sendable {
     static let inProgressEmpty = "Nothing in the works right now."
     static let implementedTitle = "Implemented"
     static let implementedEmpty = "Nothing here yet."
-    static let homebrewInstruction = "Run this in Terminal to upgrade."
+    static let openTestFlight = "Open TestFlight"
 
-    let content: WhatsNewContent
+    let changelog: Changelog
+    var channel = UpdateChannel.current
 
-    var configured: Bool { content.changelog.configured }
-    var inProgress: [ChangelogRow] { content.changelog.inProgress.map(Self.row) }
-    var implemented: [ChangelogRow] { content.changelog.implemented.map(Self.row) }
+    var configured: Bool { changelog.configured }
+    var available: [ChangelogRow] { changelog.available.map(Self.row) }
+    var inProgress: [ChangelogRow] { changelog.inProgress.map(Self.row) }
+    var implemented: [ChangelogRow] { changelog.implemented.map(Self.row) }
 
-    /// The update alert's message: the new version and where to get it.
+    /// The update alert's message, `nil` when there is no update.
     var updateMessage: String? {
-        guard let update = content.update else { return nil }
-        switch update.channel {
-        case .appStore: return "Version \(update.version) is available on the App Store."
-        case .homebrew: return "Version \(update.version) is available. \(Self.homebrewInstruction)"
+        let count = changelog.available.count
+        guard count > 0 else { return nil }
+        let changes = count == 1 ? "this change" : "these \(count) changes"
+        switch channel {
+        case .testflight:
+            return "A newer version of the app is ready. Update in TestFlight to get \(changes)."
+        case .homebrew:
+            return "A newer version of the app is ready. Run this in Terminal to get \(changes)."
         }
     }
 
-    /// The App Store page, for the update alert's button.
-    var updateLink: URL? {
-        guard let update = content.update, update.channel == .appStore else { return nil }
-        return update.url
-    }
+    /// Nest's TestFlight page, for the update alert's button.
+    var updateLink: URL? { channel == .testflight ? UpdateChannel.testFlightURL : nil }
 
     /// The upgrade command, when the update comes from Homebrew.
-    var upgradeCommand: String? {
-        content.update?.channel == .homebrew ? UpdateChannel.upgradeCommand : nil
-    }
+    var upgradeCommand: String? { channel == .homebrew ? UpdateChannel.upgradeCommand : nil }
 
     private static let types: [String: (emoji: String, label: String)] = [
         "feat": ("🚀", "Feature"), "fix": ("🛠️", "Fix"), "perf": ("⚡", "Improvement"),

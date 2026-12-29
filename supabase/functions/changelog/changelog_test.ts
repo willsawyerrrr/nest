@@ -2,6 +2,7 @@ import { assertEquals } from '@std/assert'
 import {
   type ChangelogResult,
   parseChangelogSubject,
+  parseChannel,
   runChangelog,
   splitCommitsAtSha,
 } from './changelog.ts'
@@ -283,4 +284,127 @@ Deno.test('runChangelog surfaces a GitHub failure as a 502 error', async () => {
   } finally {
     globalThis.fetch = originalFetch
   }
+})
+
+/** A 40-character SHA of one repeated hex digit. */
+const sha = (digit: string) => digit.repeat(40)
+
+/** `main` newest-first, one user-facing commit per digit. */
+const history = ['6', '5', '4', '3', '2', '1'].map((digit) => ({
+  sha: sha(digit),
+  commit: { message: `feat: Change ${digit}`, committer: { date: '2026-07-01T00:00:00Z' } },
+}))
+
+/**
+ * A GitHub stub serving `history` from each ref in `refs` (its newest commit's
+ * digit), `404` for any other ref, and `cask` as the tap's cask (`500` if absent).
+ */
+function channelFetch(refs: Record<string, string>, cask?: string): typeof fetch {
+  return ((input: string | URL | Request) => {
+    const url = new URL(input.toString())
+    if (url.hostname === 'raw.githubusercontent.com') {
+      return Promise.resolve(new Response(cask ?? '', { status: cask ? 200 : 500 }))
+    }
+    if (url.pathname.endsWith('/pulls')) {
+      return Promise.resolve(githubResponse(samplePulls))
+    }
+    const digit = refs[url.searchParams.get('sha') ?? '']
+    if (!digit) {
+      return Promise.resolve(new Response('{}', { status: 404 }))
+    }
+    const from = history.findIndex((commit) => commit.sha === sha(digit))
+    return Promise.resolve(githubResponse(history.slice(from)))
+  }) as typeof fetch
+}
+
+/** The digits of the SHAs in each list. */
+function digits({ body }: Awaited<ReturnType<typeof runChangelog>>) {
+  const { available, implemented } = body as ChangelogResult
+  return {
+    available: available.map((entry) => entry.sha[0]).join(''),
+    implemented: implemented.map((entry) => entry.sha[0]).join(''),
+  }
+}
+
+Deno.test('parseChannel accepts only the known channels', () => {
+  assertEquals(parseChannel('testflight'), 'testflight')
+  assertEquals(parseChannel('homebrew'), 'homebrew')
+  for (const value of ['main', 'tags/testflight', '', null, undefined, 1, ['testflight']]) {
+    assertEquals(parseChannel(value), undefined)
+  }
+})
+
+Deno.test('runChangelog bounds a channel by its published build', async () => {
+  // 6 is merged but its build is unpublished: neither offered nor implemented.
+  const fetchImpl = channelFetch({ main: '6', 'tags/testflight': '5', [sha('3')]: '3' })
+  assertEquals(digits(await runChangelog('t', sha('3'), 'testflight', fetchImpl)), {
+    available: '54',
+    implemented: '321',
+  })
+})
+
+Deno.test('runChangelog resolves the homebrew channel through the cask version', async () => {
+  const refs = { main: '6', 'tags/v0.9.1': '4', 'tags/testflight': '5', [sha('3')]: '3' }
+  const fetchImpl = channelFetch(refs, 'cask "nest" do\n  version "0.9.1"\nend\n')
+  assertEquals(digits(await runChangelog('t', sha('3'), 'homebrew', fetchImpl)), {
+    available: '4',
+    implemented: '321',
+  })
+})
+
+Deno.test('runChangelog offers nothing to a build at or ahead of the published one', async () => {
+  const fetchImpl = channelFetch({
+    main: '6',
+    'tags/testflight': '4',
+    [sha('4')]: '4',
+    [sha('5')]: '5',
+  })
+  assertEquals(digits(await runChangelog('t', sha('4'), 'testflight', fetchImpl)), {
+    available: '',
+    implemented: '4321',
+  })
+  assertEquals(digits(await runChangelog('t', sha('5'), 'testflight', fetchImpl)), {
+    available: '',
+    implemented: '54321',
+  })
+})
+
+Deno.test('runChangelog offers nothing when the published build is unknown', async () => {
+  const fetchImpl = channelFetch({ main: '6', [sha('3')]: '3' })
+  for (const channel of ['testflight', 'homebrew'] as const) {
+    assertEquals(digits(await runChangelog('t', sha('3'), channel, fetchImpl)), {
+      available: '',
+      implemented: '321',
+    })
+  }
+})
+
+Deno.test('runChangelog shows the published history for an unknown channel build', async () => {
+  const fetchImpl = channelFetch({ main: '6', 'tags/testflight': '5' })
+  for (const build of [undefined, 'not-a-sha', 'main', sha('f')]) {
+    assertEquals(digits(await runChangelog('t', build, 'testflight', fetchImpl)), {
+      available: '',
+      implemented: '54321',
+    })
+  }
+  assertEquals(
+    digits(await runChangelog('t', undefined, 'testflight', channelFetch({ main: '6' }))),
+    { available: '', implemented: '654321' },
+  )
+})
+
+Deno.test('runChangelog fails a channel request only when the build history fails', async () => {
+  const failing = (() => Promise.resolve(githubResponse({}, false))) as typeof fetch
+  assertEquals((await runChangelog('t', sha('3'), 'testflight', failing)).status, 502)
+
+  const good = channelFetch({ [sha('3')]: '3' })
+  const caskDown =
+    ((input: string | URL | Request) =>
+      input.toString().includes('homebrew-tap')
+        ? Promise.reject(new TypeError('network'))
+        : good(input)) as typeof fetch
+  assertEquals(digits(await runChangelog('t', sha('3'), 'homebrew', caskDown)), {
+    available: '',
+    implemented: '321',
+  })
 })

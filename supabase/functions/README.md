@@ -587,7 +587,15 @@ the function proxies the API.
   commit (prefix-matched, fail-open): that commit and older are `implemented` (so
   a stale/cached PWA never shows entries newer than its build), the commits newer
   than it are `available` (the deployed changes the running build is missing, so
-  the tab can offer a reload to the latest version); open PRs are unaffected. The
+  the tab can offer a reload to the latest version); open PRs are unaffected.
+  A native app also sends its `channel` (`testflight` or `homebrew`; anything else
+  is ignored), since its builds are published some time after a merge, or not at
+  all. `available` then stops at the channel's newest published build: the
+  `testflight` git tag, or the `v<version>` tag of the `version` in the tap's
+  `Casks/nest.rb`. The published and running builds' histories are each read from
+  their own ref, so an unpublished commit is in neither list. An unknown published
+  build offers nothing; an unknown or missing `sha` offers nothing and lists the
+  published history as `implemented`. The
   parsing, split, and filtering are the pure `parseChangelogSubject` /
   `splitCommitsAtSha` / `runChangelog` in `changelog/changelog.ts` (HTTP
   injected), unit-tested against a stubbed `fetch`. A GitHub failure surfaces as a

@@ -10,6 +10,8 @@
 # `NOTARY_KEY_ID`, and `NOTARY_ISSUER_ID`: an App Store Connect API key, which
 # fetches the Developer ID provisioning profiles the app and its share extension
 # are signed with and notarises the zip before the ticket is stapled to the app.
+# `GITHUB_SHA`, which GitHub Actions sets, is stamped into `Info.plist` as the
+# commit the app was built from.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../../.." && pwd)"

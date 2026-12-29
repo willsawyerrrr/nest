@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The native What's new route: the changelog and, when a newer version of the
-/// app exists, an update alert.
+/// The native What's new route: the changelog and, when a newer build is
+/// published, an update alert.
 struct WhatsNewScreen: View {
     @State private var model: WhatsNewViewModel
 
@@ -19,8 +19,8 @@ struct WhatsNewScreen: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed:
                 WhatsNewPage { GoalAlert(text: WhatsNewPresentation.loadError) }
-            case .loaded(let content, _, _):
-                WhatsNewPage { WhatsNewBody(presentation: WhatsNewPresentation(content: content)) }
+            case .loaded(let changelog, _, _):
+                WhatsNewPage { WhatsNewBody(presentation: WhatsNewPresentation(changelog: changelog)) }
             }
         }
         .background(NestColor.background)
@@ -83,7 +83,7 @@ private struct WhatsNewBody: View {
     }
 }
 
-/// The light-tinted info alert offering the newer version.
+/// The light-tinted info alert listing the newer build's changes and how to get it.
 private struct UpdateAlert: View {
     let presentation: WhatsNewPresentation
     let message: String
@@ -92,7 +92,8 @@ private struct UpdateAlert: View {
         VStack(alignment: .leading, spacing: NestSpacing.sm) {
             Text(WhatsNewPresentation.updateTitle)
                 .font(.system(size: 14, weight: .bold)).foregroundStyle(NestColor.info)
-            Text(message).font(.system(size: 14)).foregroundStyle(NestColor.info)
+            Text(message).font(.system(size: 14)).foregroundStyle(NestColor.text)
+            VStack(spacing: 0) { ForEach(presentation.available) { ChangelogEntryRow(row: $0) } }
             if let command = presentation.upgradeCommand {
                 Text(command)
                     .font(.system(size: 13, design: .monospaced))
@@ -100,9 +101,11 @@ private struct UpdateAlert: View {
                     .textSelection(.enabled)
             }
             if let link = presentation.updateLink {
-                Link("Open the App Store", destination: link)
-                    .buttonStyle(NestPrimaryButtonStyle())
-                    .fixedSize()
+                Link(destination: link) {
+                    Text(WhatsNewPresentation.openTestFlight).padding(.horizontal, NestSpacing.md)
+                }
+                .buttonStyle(NestPrimaryButtonStyle())
+                .fixedSize()
             }
         }
         .padding(NestSpacing.sm)

@@ -8,7 +8,7 @@
  */
 
 import { handlePreflight, json, requirePost } from '../_shared/http.ts'
-import { runChangelog } from './changelog.ts'
+import { parseChannel, runChangelog } from './changelog.ts'
 import { withTelemetry } from '../_shared/telemetry.ts'
 
 Deno.serve(withTelemetry('changelog', async (request) => {
@@ -18,10 +18,18 @@ Deno.serve(withTelemetry('changelog', async (request) => {
   if (methodError) return methodError
 
   // The client sends its build's commit SHA so entries newer than the running
-  // build are cut; the body is read defensively so a missing/malformed one is fine.
-  const body = (await request.json().catch(() => ({}))) as { sha?: unknown }
+  // build are cut, and a native app its distribution channel; the body is read
+  // defensively so a missing/malformed one is fine.
+  const body = ((await request.json().catch(() => null)) ?? {}) as {
+    sha?: unknown
+    channel?: unknown
+  }
   const buildSha = typeof body.sha === 'string' ? body.sha : undefined
 
-  const result = await runChangelog(Deno.env.get('GITHUB_CHANGELOG_TOKEN'), buildSha)
+  const result = await runChangelog(
+    Deno.env.get('GITHUB_CHANGELOG_TOKEN'),
+    buildSha,
+    parseChannel(body.channel),
+  )
   return json(result.body, result.status)
 }))

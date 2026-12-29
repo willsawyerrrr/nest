@@ -34,7 +34,9 @@ Once signed in, `ContentView` shows `NavigationShell` (`Nest/Navigation/`),
 the PWA's `TabBar` natively: on iPhone (compact width) a top bar (brand mark,
 "What's new", burger) whose burger opens a left drawer over a dimmed scrim; on
 iPad and `NestMac` a persistent 240pt sidebar (wordmark lockup, nav,
-"What's new" in the footer). Both render `NavMenu` (`NavMenu.swift`) over
+"What's new" in the footer). The "What's new" button carries a lime dot while a
+newer build with a new feature is published (see
+[`native-screens.md`](native-screens.md#whats-new)). Both render `NavMenu` (`NavMenu.swift`) over
 `NavEntry.entries(planningActive:)`: Summary stands alone, Plan, Review, Grow, Tax
 and Settings are collapsible groups with uppercase headers and chevrons, the active
 item takes a brand wash with a leading bar, and a folded group holding the

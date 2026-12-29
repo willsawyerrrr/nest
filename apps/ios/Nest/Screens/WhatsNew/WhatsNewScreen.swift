@@ -5,7 +5,7 @@ import SwiftUI
 struct WhatsNewScreen: View {
     @State private var model: WhatsNewViewModel
 
-    init(model: WhatsNewViewModel = WhatsNewViewModel()) {
+    init(model: WhatsNewViewModel = .shared) {
         _model = State(initialValue: model)
     }
 
@@ -25,7 +25,7 @@ struct WhatsNewScreen: View {
         }
         .background(NestColor.background)
         .refreshable { await model.load() }
-        .task { await model.load() }
+        .task { await model.retry() }
     }
 }
 

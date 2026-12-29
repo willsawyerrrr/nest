@@ -1320,7 +1320,8 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   (labelled "Update available") sits on the nav's "What's new" icon while the
   `available` list holds a `feat` change; fixes, other types, implemented and
   in-progress entries raise none, and the dot clears once the app reloads into the
-  update. The screen it opens leads with the Reload-to-update prompt. A failed or empty changelog raises none; the query is cached for ten
+  update. The native shell's What's new button carries the same dot by the same rule,
+  checked once signed in and on each return to the foreground. The screen it opens leads with the Reload-to-update prompt. A failed or empty changelog raises none; the query is cached for ten
   minutes.
   Entries are compact list rows (type emoji, description clamped to two lines,
   date; in progress rows have none). Status comes from the section heading, not

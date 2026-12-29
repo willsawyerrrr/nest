@@ -23,6 +23,20 @@ private enum Fixture {
         #expect(Fixture.changelog.implemented[0].scope == "ios")
     }
 
+    @Test func onlyAnAvailableFeatureCountsAsNew() {
+        func changelog(_ types: [String]) -> Changelog {
+            let entries = types.map {
+                ImplementedEntry(type: $0, scope: nil, description: $0, date: "2026-01-01", sha: $0)
+            }
+            return Changelog(
+                configured: true, available: entries, implemented: Fixture.changelog.implemented,
+                inProgress: Fixture.changelog.inProgress)
+        }
+        #expect(changelog(["fix", "feat"]).hasNewFeature)
+        #expect(!changelog(["fix", "perf"]).hasNewFeature)
+        #expect(!changelog([]).hasNewFeature)
+    }
+
     @Test func missingAvailableDecodesEmpty() throws {
         let body = #"{"configured":false,"implemented":[],"inProgress":[]}"#
         let changelog = try JSONDecoder().decode(Changelog.self, from: Data(body.utf8))
@@ -144,11 +158,51 @@ private enum Fixture {
         }
         #expect(shown == Fixture.changelog)
         #expect(refreshError == NestError(.offline))
+        #expect(model.hasNewFeature)
     }
+
+    @Test func aFailedCheckShowsNoDotAndIsRetried() async {
+        let calls = Counter()
+        let model = WhatsNewViewModel(
+            changelog: ChangelogSource {
+                if calls.next() == 1 { throw NestError(.offline) }
+                return Fixture.changelog
+            })
+        #expect(!model.hasNewFeature)
+        await model.check()
+        #expect(!model.hasNewFeature)
+        await model.check()
+        #expect(model.hasNewFeature)
+    }
+
+    @Test func aCheckReloadsOnlyAfterTenMinutes() async {
+        let calls = Counter()
+        let clock = Clock()
+        let model = WhatsNewViewModel(
+            changelog: ChangelogSource {
+                _ = calls.next()
+                return Fixture.changelog
+            }, now: { clock.now })
+        await model.check()
+        clock.advance(599)
+        await model.check()
+        #expect(calls.value == 1)
+        clock.advance(1)
+        await model.check()
+        #expect(calls.value == 2)
+    }
+}
+
+private final class Clock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var date = Date(timeIntervalSince1970: 0)
+    var now: Date { lock.withLock { date } }
+    func advance(_ seconds: TimeInterval) { lock.withLock { date += seconds } }
 }
 
 private final class Counter: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
+    var value: Int { lock.withLock { count } }
     func next() -> Int { lock.withLock { count += 1; return count } }
 }

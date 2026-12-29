@@ -1120,6 +1120,12 @@ it: an Open TestFlight button (Nest's page, `UpdateChannel.testFlightURL`) on iO
 PWA's inline error alert, not `ErrorView`. The changelog source is injected, so tests
 stub it.
 
+The shell's What's new button carries the PWA's 8pt lime dot, read to VoiceOver as
+"Update available", while `available` holds a `feat` change. The screen and the button
+share `WhatsNewViewModel.shared`. `NestApp` checks once signed in and whenever the app
+becomes active, reusing a changelog loaded in the last ten minutes as the PWA's query
+does; a failed check raises no dot and no error, and a dot already shown stays.
+
 ## Household
 
 `Route.household` is native (`HouseholdScreen`), laid out as the PWA's `HouseholdScreen`:

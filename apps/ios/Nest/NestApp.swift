@@ -65,13 +65,15 @@ struct NestApp: App {
     /// The App Shortcut phrases and the Spotlight index name the household's
     /// budget lines and routed accounts, so they refresh once a session exists
     /// and whenever the app becomes active, and the index empties on sign-out.
-    /// The pay cycle, which another member may have changed, refreshes with them.
+    /// The pay cycle, which another member may have changed, refreshes with them, as
+    /// does the check behind the What's new button's dot.
     private func refreshSystemSurfaces(for state: AuthModel.SessionState) {
         switch state {
         case .signedIn:
             NestShortcuts.updateAppShortcutParameters()
             Task { await PushRegistrar.shared.sync() }
             Task { await PayCycleStore.shared.load() }
+            Task { await WhatsNewViewModel.shared.check() }
             Task { await SpotlightIndexer.shared.refresh() }
         case .signedOut:
             Task { await SpotlightIndexer.shared.clear() }

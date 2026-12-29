@@ -100,7 +100,8 @@ webhooks, with a scheduled poll as a backstop.
   the raw body with that member's Vault secret (an unknown member, a missing
   secret, or a bad signature are one bare `401`), answers `PING` with `200`,
   re-reads a created or settled transaction with the member's token and upserts
-  it through `sync_up_transactions`, and deletes a deleted one through
+  it through `sync_up_transactions`, refreshes the account's balance and warns of
+  a low one when the row is new, and deletes a deleted one through
   `delete_up_transactions`. A failure a redelivery could fix is a `500`, so Up
   retries (see [`../../docs/up-ledger-sync.md`](../../docs/up-ledger-sync.md)).
 - **`up-sync`** — manual/scheduled poll that reads each member's token, fetches
@@ -120,7 +121,8 @@ webhooks, with a scheduled poll as a backstop.
   `up-sync/sync.ts` (household-scoped vs all), unit-tested against fakes. Once
   per run it also refreshes `up_category` from Up's `GET /categories` through
   the `sync_up_categories` RPC, and it registers a webhook, best effort, for a
-  connected member without one.
+  connected member without one, and warns of any spending account left below a
+  member's threshold (`warnOfLowBalances`).
 - **`up-categorise`** — JWT-verified. Takes `{ transaction_id, category_id }`
   (a Nest transaction id; an Up child category id, or null to clear it), reads
   the transaction through the caller's own RLS-scoped client, refuses a non-Up

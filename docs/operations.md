@@ -332,9 +332,9 @@ the breakdown tables or the gift tables beyond `gift_purchase` (`select`, for th
 unassigned-purchase trigger, `20261020000000_unassigned_gift_purchase_notification.sql`),
 and `20260917000000` revokes the short-lived grants
 that `20260915000000` had added while it re-derived those amounts. It also holds
-`select` on `notification_preference` and `select`/`insert` on `notification_log`; every
+`select` on `notification_preference` and `select`/`insert`/`delete` on `notification_log`; every
 write to a preference is a member's own. `up-sync` and `up-webhook` send the
-transaction-review prompt through the same delivery loop under those grants and
+transaction-review prompt and the low-balance warning through the same delivery loop under those grants and
 the push tables', plus `up_customer_handles` (an invoker-rights function granted
 to `service_role` alone, reading `transactions` and `accounts` under their
 existing `select`).

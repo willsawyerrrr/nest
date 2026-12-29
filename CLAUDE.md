@@ -1339,7 +1339,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   `register_apns_device`, which reassigns a token to the caller when the install
   changes hands, and deletes it on sign-out. Those tables, and
   `notification_preference` (a member's on/off choice per trigger, absent ⇒ on
-  except for the opt-in `transaction_review`),
+  except for the opt-in `transaction_review`, and their low-balance threshold),
   are the exceptions to the shared-household rule — an endpoint or token is a
   bearer capability to make someone's phone buzz, so RLS scopes all four commands
   to the owning member (`current_member_ids()`), a co-member can neither read nor
@@ -1416,6 +1416,14 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   by default) and whose one toggle also shows the Summary's "N to review" card,
   in the PWA and native app alike (the member's visible Up transactions
   awaiting review) linking to the review screen.
+  **`account_balance_low`** (`_shared/lowBalance.ts`) warns when an Up spending
+  account's balance is below the member's own threshold
+  (`notification_preference.threshold_cents`, absent ⇒ $100, set beneath its
+  toggle): `up-webhook` refreshes the account's balance from Up and checks it for
+  each newly inserted transaction, and `up-sync` checks every spending account
+  after its poll as the backstop. An individual account notifies its owner, a
+  joint one every member. It fires once per fall: the dedupe key is the account
+  id, and the log row is deleted once the balance is back at the threshold.
   Deposit-landed and bill-due triggers need ingestion and are out of scope;
   per-member, per-timezone scheduling is a follow-up.
 - EOFY sharing: a household gives a tax agent read-only access to its EOFY

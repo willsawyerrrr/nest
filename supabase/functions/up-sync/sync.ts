@@ -295,6 +295,11 @@ export interface SyncDeps {
    * Best effort: it logs rather than throws.
    */
   promptReview: (householdId: string, insertedIds: string[]) => Promise<void>
+  /**
+   * Warns of one household's low spending-account balances. Best effort: it logs
+   * rather than throws.
+   */
+  warnOfLowBalances: (householdId: string) => Promise<void>
 }
 
 export interface SyncResult {
@@ -597,7 +602,8 @@ async function syncGiftWindow(
  * next run.
  *
  * Once a household's members are synced, the rows the run newly inserted for
- * it are handed to `promptReview`, which notifies their owner or purchaser.
+ * it are handed to `promptReview`, which notifies their owner or purchaser,
+ * and its spending accounts' balances are checked by `warnOfLowBalances`.
  *
  * `householdId` scopes the run to one household's connected members (a caller's
  * manual refresh); null syncs every connected member (the cron path).
@@ -810,6 +816,7 @@ export async function runSync(
 
   for (const [householdId, household] of households) {
     await deps.promptReview(householdId, household.inserted)
+    await deps.warnOfLowBalances(householdId)
   }
 
   return { members: members.length, accounts, transactions }

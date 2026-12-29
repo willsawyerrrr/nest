@@ -449,6 +449,17 @@ channel:
   expanding it shows the transaction's current category (see
   [`ios.md`](ios.md#notification-content-extension)). The notification never
   changes a category; ignoring it leaves the transaction unreviewed.
+- **account_balance_low** is sent at ingestion too (`_shared/lowBalance.ts`):
+  `up-webhook` re-reads the account from Up for each newly inserted transaction,
+  stores its balance and checks it; `up-sync` checks every open Up spending
+  account after its poll, the backstop for a missed or failed delivery and for
+  balance changes no landed transaction carries (settlement, covers, round-ups).
+  An individual account notifies its owner and a joint account every member, each
+  against their own `notification_preference.threshold_cents` (null ⇒ $100.00).
+  Dedupe: the account id, however long ago it was sent; a check that finds the
+  balance at or above the threshold deletes the row, so each fall notifies once.
+  The payload is `<account> is running low` / `$85.20 left, below your $100.00
+  alert.`, opening `/accounts`.
 - VAPID setup and rotation, and the iOS install/version requirements, are in
   [`operations.md`](operations.md#web-push-vapid-keypair-setup); the APNs auth key
   setup is in [`operations.md`](operations.md#apns-auth-key-setup).
@@ -518,10 +529,10 @@ established (see *Security*), applied to a feed rather than a page:
   tables where household membership grants nothing: per-command policies gate select/insert/update/delete on
   `current_member_ids()`, and an upsert on a co-member's endpoint is refused
   rather than silently reassigning their device. `notification_preference` — a
-  member's on/off choice per trigger — draws the same boundary. `service_role`
+  member's on/off choice per trigger, and their low-balance threshold — draws the same boundary. `service_role`
   holds `select` on all three plus `delete` on `push_subscription` and
   `apns_device` (to prune dead endpoints and tokens). `notification_log`, the evaluator's dedupe ledger, is
-  `service_role`-only (`select`/`insert`) with no `authenticated` grant at all —
+  `service_role`-only (`select`/`insert`/`delete`) with no `authenticated` grant at all —
   a member sees that a notification arrived, never the ledger of which devices
   got what.
 - **Storage is gated by the same membership check.** Every bucket is private and

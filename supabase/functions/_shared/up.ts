@@ -240,6 +240,12 @@ export class UpClient {
     return accounts
   }
 
+  /** Reads one account, with its balance net of any held transactions. */
+  async getAccount(id: string): Promise<UpAccount> {
+    const { data } = await this.get<{ data: UpAccount }>(`/accounts/${encodeURIComponent(id)}`)
+    return data
+  }
+
   /** Lists the token owner's active savers of every type, walking every page. */
   async listSavers(): Promise<UpSaver[]> {
     const savers: UpSaver[] = []

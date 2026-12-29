@@ -112,7 +112,8 @@ instance and can also be run locally.
   on/off choices are theirs alone, the same boundary `push_subscription` draws:
   a member reads and changes only their own rows, cannot attribute one to a
   co-member, a co-member's update/delete of their row matches nothing, the
-  `(member, trigger)` pair is unique, a separate household sees none, and
+  `(member, trigger)` pair is unique, only `account_balance_low` takes a (positive)
+  threshold and a toggle keeps it, a separate household sees none, and
   `service_role` (the evaluator) holds `select` and nothing else.
 - `apns_device.sql` — the assertions that a native install's APNs token is its
   member's alone, the same boundary `push_subscription` draws: a member reads and
@@ -123,7 +124,7 @@ instance and can also be run locally.
   only, and `apns_keys()` is not executable by a member.
 - `notification_log.sql` — the assertions that the evaluator's dedupe ledger is
   its own: `authenticated` has no grant and no policy (a direct select is
-  refused), RLS is enabled, `service_role` holds `select`/`insert` only, and the
+  refused), RLS is enabled, `service_role` holds `select`/`insert`/`delete` only, and the
   `(member, trigger, dedupe_key)` unique key rejects a repeat send while a fresh
   key is a distinct notification.
 - `calendar_feed.sql` — the assertions that a household's calendar-feed token

@@ -453,7 +453,7 @@ so a guessed one buys nothing without the secret.
   member's Vault token, `mapTransaction` against the member's household's
   account (a transaction on an account not yet synced is skipped for the poll to
   land), and `sync_up_transactions`. The ids the upsert newly inserted prompt
-  their review (below).
+  their review and a low-balance check (below).
 - `TRANSACTION_DELETED` → `delete_up_transactions`, which keeps a row a gift
   purchase links.
 
@@ -500,6 +500,25 @@ to send.
   offers **Looks right** (marks it reviewed) and **Wrong category** (flags the
   category wrong, leaving it unreviewed to fix in the app); the notification
   never changes a category.
+
+### Low-balance warning
+
+`warnOfLowBalances` (`_shared/notifyClient.ts`, deciding in `_shared/lowBalance.ts`)
+sends `account_balance_low` when an open Up spending account's balance is below a
+member's threshold. Best effort, as the review prompt is.
+
+- **When.** The webhook, for a newly inserted transaction, reads the account from
+  Up (`GET /accounts/{id}`, net of held transactions), stores the balance, and
+  checks that account. The poll checks every spending account once per household
+  after its members sync, covering a failed delivery and balance changes that land
+  no transaction (a settlement at another amount, a cover, a round-up). Savers,
+  home loans and accounts deleted in Up are never checked.
+- **Who.** An individual account's owner; every member for a joint account, each
+  against their own threshold (`notification_preference.threshold_cents`, $100.00
+  when unset). The push names the account and balance, never the transaction, so a
+  gift is not given away.
+- **Once per fall.** The dedupe key is the account id. A check that finds the
+  balance at or above the threshold deletes the log row, so the next fall notifies.
 
 ### Field mapping (Up transaction → `public.transactions`)
 

@@ -9,11 +9,11 @@
  */
 
 import { createClient } from '@supabase/supabase-js'
-import { promptReviewOfInserted } from '../_shared/notifyClient.ts'
+import { promptReviewOfInserted, warnOfLowBalances } from '../_shared/notifyClient.ts'
 import { UpClient } from '../_shared/up.ts'
 import { requirePost } from '../_shared/http.ts'
 import { handleDelivery } from './handle.ts'
-import { withTelemetry } from '../_shared/telemetry.ts'
+import { log, withTelemetry } from '../_shared/telemetry.ts'
 
 const SIGNATURE_HEADER = 'X-Up-Authenticity-Signature'
 
@@ -94,6 +94,22 @@ Deno.serve(withTelemetry('up-webhook', async (request) => {
     },
     promptReview: (householdId, insertedIds) =>
       promptReviewOfInserted(supabase, householdId, insertedIds),
+    checkBalance: async (householdId, account, token) => {
+      try {
+        const { attributes: { balance } } = await new UpClient(token).getAccount(
+          account.external_id,
+        )
+        const { error } = await supabase
+          .from('account_balance')
+          .update({ balance_cents: balance.valueInBaseUnits })
+          .eq('account_id', account.id)
+        if (error) throw new Error(`Failed to update account_balance: ${error.message}`)
+      } catch (error) {
+        log.error(`Refreshing the balance of account ${account.id} failed:`, error)
+        return
+      }
+      await warnOfLowBalances(supabase, householdId, account.id)
+    },
   })
 
   return new Response(body, { status })

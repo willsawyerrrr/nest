@@ -1,7 +1,7 @@
 /**
  * The service-role I/O behind `notify.ts`'s delivery loop and the
- * transaction-review prompt, shared by `notify-eval`, `up-sync` and
- * `up-webhook`. Every read is scoped to one household.
+ * transaction-review and low-balance prompts, shared by `notify-eval`,
+ * `up-sync` and `up-webhook`. Every read is scoped to one household.
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -13,6 +13,7 @@ import type {
   PreferenceRow,
   SubscriptionRow,
 } from './notify.ts'
+import { type MemberThreshold, notifyLowBalances, type SpendingAccount } from './lowBalance.ts'
 import {
   notifyInsertedTransactions,
   type ReviewContext,
@@ -196,5 +197,105 @@ export async function promptReviewOfInserted(
     )
   } catch (error) {
     log.error(`Prompting review of new transactions in household ${householdId} failed:`, error)
+  }
+}
+
+/** A household's open Up spending accounts with a balance, or just `accountId` when given. */
+async function readSpendingAccounts(
+  admin: SupabaseClient,
+  householdId: string,
+  accountId?: string,
+): Promise<SpendingAccount[]> {
+  let accountsQuery = admin
+    .from('accounts')
+    .select('id, name, owner_member_id')
+    .eq('household_id', householdId)
+    .eq('source', 'up')
+    .eq('type', 'transaction')
+    .is('deleted_from_source_at', null)
+  if (accountId) accountsQuery = accountsQuery.eq('id', accountId)
+  const [accounts, balances] = await Promise.all([
+    accountsQuery,
+    admin.from('account_balance').select('account_id, balance_cents')
+      .eq('household_id', householdId),
+  ])
+  if (accounts.error) throw new Error(`Failed to read accounts: ${accounts.error.message}`)
+  if (balances.error) throw new Error(`Failed to read account_balance: ${balances.error.message}`)
+  const balanceByAccount = new Map(
+    (balances.data ?? []).map((row) => [row.account_id as string, row.balance_cents as number]),
+  )
+  return (accounts.data ?? []).flatMap((account) => {
+    const balance_cents = balanceByAccount.get(account.id)
+    return balance_cents === undefined ? [] : [{ ...account, balance_cents }]
+  })
+}
+
+/** Every member of a household with their low-balance threshold. */
+async function readThresholds(
+  admin: SupabaseClient,
+  householdId: string,
+): Promise<MemberThreshold[]> {
+  const [members, preferences] = await Promise.all([
+    admin.from('members').select('id').eq('household_id', householdId),
+    admin.from('notification_preference').select('member_id, threshold_cents')
+      .eq('household_id', householdId).eq('trigger', 'account_balance_low'),
+  ])
+  if (members.error) throw new Error(`Failed to read members: ${members.error.message}`)
+  if (preferences.error) {
+    throw new Error(`Failed to read notification_preference: ${preferences.error.message}`)
+  }
+  const thresholds = new Map(
+    (preferences.data ?? []).map((row) => [row.member_id, row.threshold_cents]),
+  )
+  return (members.data ?? []).map(({ id }) => ({
+    member_id: id,
+    threshold_cents: thresholds.get(id) ?? null,
+  }))
+}
+
+/**
+ * Warns of a household's low spending-account balances, or just `accountId`'s,
+ * as stored. Best effort: a failure is logged, never thrown, and the next poll
+ * checks again. The dedupe reads the trigger's log however old, since a balance
+ * can stay low for longer than {@link LOG_LOOKBACK_DAYS}.
+ */
+export async function warnOfLowBalances(
+  admin: SupabaseClient,
+  householdId: string,
+  accountId?: string,
+): Promise<void> {
+  try {
+    await notifyLowBalances(
+      {
+        loadAccounts: (household) => readSpendingAccounts(admin, household, accountId),
+        loadMembers: (household) => readThresholds(admin, household),
+        clearLog: async (recovered) => {
+          const accountsByMember = Map.groupBy(recovered, (row) => row.memberId)
+          for (const [memberId, rows] of accountsByMember) {
+            const { error } = await admin.from('notification_log').delete()
+              .eq('member_id', memberId)
+              .eq('trigger', 'account_balance_low')
+              .in('dedupe_key', rows.map((row) => row.accountId))
+            if (error) throw new Error(`Failed to clear notification_log: ${error.message}`)
+          }
+        },
+        delivery: async () => ({
+          ...deliveryDeps(admin, await loadSenders(admin)),
+          loadRecentLog: async (household) => {
+            const { data, error } = await admin
+              .from('notification_log')
+              .select('member_id, trigger, dedupe_key, sent_at')
+              .eq('household_id', household)
+              .eq('trigger', 'account_balance_low')
+            if (error) throw new Error(`Failed to read notification_log: ${error.message}`)
+            return (data ?? []) as LogRow[]
+          },
+        }),
+      },
+      householdId,
+      new Date(),
+    )
+  } catch (error) {
+    log.error(`Checking for low balances in household ${householdId} failed:`, error)
   }
 }

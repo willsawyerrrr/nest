@@ -65,6 +65,7 @@ function fakes(overrides: Partial<DeliveryDeps> = {}) {
   const deleted: string[][] = []
   const prompted: Array<{ householdId: string; ids: string[] }> = []
   const covers: Array<{ accountId: string; ids: string[] }> = []
+  const checked: Array<{ householdId: string; accountId: string; token: string }> = []
   const deps: DeliveryDeps = {
     secretFor: () => Promise.resolve(SECRET),
     householdFor: () => Promise.resolve('h-1'),
@@ -92,9 +93,13 @@ function fakes(overrides: Partial<DeliveryDeps> = {}) {
       prompted.push({ householdId, ids })
       return Promise.resolve()
     },
+    checkBalance: (householdId, account, token) => {
+      checked.push({ householdId, accountId: account.id, token })
+      return Promise.resolve()
+    },
     ...overrides,
   }
-  return { deps, synced, deleted, prompted, covers }
+  return { deps, synced, deleted, prompted, covers, checked }
 }
 
 async function deliver(body: string, deps: DeliveryDeps, memberId: string | null = MEMBER) {
@@ -161,6 +166,17 @@ Deno.test('an inserted row prompts its review', async () => {
   const { deps, prompted } = fakes()
   await deliver(event('TRANSACTION_CREATED'), deps)
   assertEquals(prompted, [{ householdId: 'h-1', ids: ['row-1'] }])
+})
+
+Deno.test('an inserted row checks its account’s balance; an updated one does not', async () => {
+  const inserted = fakes()
+  await deliver(event('TRANSACTION_CREATED'), inserted.deps)
+  assertEquals(inserted.checked, [{ householdId: 'h-1', accountId: 'acc-1', token: 'up:tok' }])
+  const updated = fakes({
+    syncTransactions: () => Promise.resolve([{ id: 'row-1', inserted: false }]),
+  })
+  await deliver(event('TRANSACTION_SETTLED'), updated.deps)
+  assertEquals(updated.checked, [])
 })
 
 Deno.test('an updated row is not reported as inserted', async () => {

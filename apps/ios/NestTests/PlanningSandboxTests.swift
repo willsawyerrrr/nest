@@ -131,6 +131,14 @@ import Testing
         #expect(PlanningPresentation.parseCents("-5") == nil)
         #expect(PlanningPresentation.parseCents("abc") == nil)
         #expect(PlanningPresentation.parseCents("") == nil)
+        #expect(PlanningPresentation.parseCents("12.5") == 1_250)
+        #expect(PlanningPresentation.parseCents("12.") == 1_200)
+        #expect(PlanningPresentation.parseCents(".50") == 50)
+    }
+
+    @Test(arguments: ["12abc", "12.5.6", "1e3", ".", "$", "+5", "٣", "99999999999999999999"])
+    func rejectsMalformedDollars(text: String) {
+        #expect(PlanningPresentation.parseCents(text) == nil)
     }
 
     @Test func listsEditsNewRowsAndRemovalsWithWasAndNow() throws {

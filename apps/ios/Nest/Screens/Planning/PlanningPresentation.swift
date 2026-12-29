@@ -109,17 +109,17 @@ enum PlanningPresentation {
     }
 
     /// Dollars typed by hand (`1,234.50`, `$20`) as integer cents; `nil` when
-    /// the text is not a non-negative amount with at most two decimals.
+    /// the text is not a non-negative amount with at most two decimals, or is
+    /// too large to hold as cents.
     static func parseCents(_ text: String) -> Int? {
         let cleaned = text.filter { $0 != "$" && $0 != "," && !$0.isWhitespace }
-        guard !cleaned.isEmpty, let dollars = Decimal(string: cleaned, locale: Locale(identifier: "en_US")),
-            dollars >= 0
+        let parts = cleaned.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count <= 2, parts.contains(where: { !$0.isEmpty }),
+            parts.allSatisfy({ $0.allSatisfy { ("0"..."9").contains($0) } })
         else { return nil }
-        var cents = dollars * 100
-        var whole = Decimal()
-        NSDecimalRound(&whole, &cents, 0, .plain)
-        guard whole == cents else { return nil }
-        return NSDecimalNumber(decimal: whole).intValue
+        let decimals = parts.count == 2 ? parts[1] : ""
+        guard decimals.count <= 2 else { return nil }
+        return Int(parts[0] + decimals + String(repeating: "0", count: 2 - decimals.count))
     }
 
     private static func originalRows(_ table: PlanningTable, real: SummaryRows) -> [String: JSONRow] {

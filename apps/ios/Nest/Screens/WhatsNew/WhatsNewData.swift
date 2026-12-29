@@ -32,6 +32,10 @@ struct Changelog: Decodable, Equatable, Sendable {
     let implemented: [ImplementedEntry]
     let inProgress: [InProgressEntry]
 
+    /// Whether the newest published build adds a new feature (a `feat` change), as
+    /// the PWA's `useUpdateAvailable`; other change types do not count.
+    var hasNewFeature: Bool { available.contains { $0.type == "feat" } }
+
     init(
         configured: Bool, available: [ImplementedEntry] = [], implemented: [ImplementedEntry],
         inProgress: [InProgressEntry]

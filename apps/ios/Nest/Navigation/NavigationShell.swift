@@ -187,10 +187,13 @@ struct NavigationShell: View {
     }
 }
 
-/// The "What's new" button, brand-tinted so it reads as a destination.
+/// The "What's new" button, brand-tinted so it reads as a destination, with a lime
+/// dot while a newer build carrying a new feature is published.
 private struct WhatsNewButton: View {
     let isActive: Bool
     let action: () -> Void
+
+    private var hasNewFeature: Bool { WhatsNewViewModel.shared.hasNewFeature }
 
     var body: some View {
         Button(action: action) {
@@ -198,9 +201,16 @@ private struct WhatsNewButton: View {
                 .font(.system(size: 18))
                 .foregroundStyle(isActive ? NestColor.navActiveText : NestColor.brand)
                 .frame(width: 34, height: 34)
+                .overlay(alignment: .topTrailing) {
+                    if hasNewFeature {
+                        Circle().fill(NestColor.brand).frame(width: 8, height: 8)
+                            .offset(x: 2, y: -2)
+                    }
+                }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("What's new")
+        .accessibilityValue(hasNewFeature ? WhatsNewPresentation.updateTitle : "")
     }
 }
 

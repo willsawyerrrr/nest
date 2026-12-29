@@ -1,7 +1,10 @@
+import { Fragment, useState } from 'react'
 import { Alert, Badge, Button, Divider, Group, Loader, Stack, Switch, Text } from '@mantine/core'
 import type { NotificationTrigger } from '../hooks/useNotificationPreferences'
 import type { PushAction, PushStatus } from '../hooks/usePushNotifications'
+import { centsToDollars, dollarsToCents } from '../lib/money'
 import { AppCard } from './AppCard'
+import { MoneyInput } from './MoneyInput'
 
 /** One trigger's on/off state for the signed-in member. */
 export interface NotificationPreferenceToggle {
@@ -43,6 +46,10 @@ const TRIGGER_COPY: Record<NotificationTrigger, { label: string; detail: string 
     label: 'A new transaction to review',
     detail: 'Each new Up transaction you make, to confirm its category.',
   },
+  account_balance_low: {
+    label: 'An account balance is low',
+    detail: 'When a transaction leaves a spending account below your alert amount.',
+  },
 }
 
 export interface PushNotificationsCardProps {
@@ -57,6 +64,59 @@ export interface PushNotificationsCardProps {
   preferences: NotificationPreferenceToggle[]
   /** Toggles one trigger for the signed-in member. */
   onTogglePreference: (trigger: NotificationTrigger, next: boolean) => void
+  /** The balance the signed-in member is alerted below. */
+  lowBalanceThresholdCents: number
+  /** Saves the balance the signed-in member is alerted below. */
+  onSaveLowBalanceThreshold: (cents: number) => Promise<void>
+}
+
+/** The low-balance alert amount, saved on blur or Enter; an amount that cannot be saved reverts. */
+function LowBalanceThresholdInput({
+  thresholdCents,
+  onSave,
+}: {
+  thresholdCents: number
+  onSave: (cents: number) => Promise<void>
+}) {
+  const stored = centsToDollars(thresholdCents)
+  const [amount, setAmount] = useState<number | string>(stored)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const commit = async () => {
+    const cents = dollarsToCents(amount)
+    if (cents === null || cents <= 0 || cents === thresholdCents) {
+      setAmount(stored)
+      return
+    }
+    setSaving(true)
+    try {
+      await onSave(cents)
+    } catch {
+      setAmount(stored)
+      setError('Could not save this amount. Please try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <MoneyInput
+      label="Alert me below"
+      size="sm"
+      allowNegative={false}
+      hideControls
+      value={amount}
+      onChange={(value) => {
+        setAmount(value)
+        setError(null)
+      }}
+      onBlur={() => void commit()}
+      onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+      disabled={saving}
+      error={error}
+    />
+  )
 }
 
 /**
@@ -120,6 +180,8 @@ export function PushNotificationsCard({
   onSendTest,
   preferences,
   onTogglePreference,
+  lowBalanceThresholdCents,
+  onSaveLowBalanceThreshold,
 }: PushNotificationsCardProps) {
   return (
     <AppCard>
@@ -174,13 +236,23 @@ export function PushNotificationsCard({
                 <Divider mt="xs" label="Notify me about" labelPosition="left" />
                 <Stack gap="sm">
                   {preferences.map(({ trigger, enabled }) => (
-                    <Switch
-                      key={trigger}
-                      checked={enabled}
-                      onChange={(event) => onTogglePreference(trigger, event.currentTarget.checked)}
-                      label={TRIGGER_COPY[trigger].label}
-                      description={TRIGGER_COPY[trigger].detail}
-                    />
+                    <Fragment key={trigger}>
+                      <Switch
+                        checked={enabled}
+                        onChange={(event) =>
+                          onTogglePreference(trigger, event.currentTarget.checked)
+                        }
+                        label={TRIGGER_COPY[trigger].label}
+                        description={TRIGGER_COPY[trigger].detail}
+                      />
+                      {trigger === 'account_balance_low' && enabled && (
+                        <LowBalanceThresholdInput
+                          key={lowBalanceThresholdCents}
+                          thresholdCents={lowBalanceThresholdCents}
+                          onSave={onSaveLowBalanceThreshold}
+                        />
+                      )}
+                    </Fragment>
                   ))}
                 </Stack>
                 <Text size="xs" c="dimmed">

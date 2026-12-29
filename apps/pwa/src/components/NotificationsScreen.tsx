@@ -7,13 +7,17 @@ interface NotificationsScreenProps {
   push: UsePushNotificationsResult
   notificationPreferences: NotificationPreferenceToggle[]
   onToggleNotificationPreference: (trigger: NotificationTrigger, next: boolean) => void
+  lowBalanceThresholdCents: number
+  onSaveLowBalanceThreshold: (cents: number) => Promise<void>
 }
 
-/** Presentational push-notification settings: device opt-in and per-trigger toggles. */
+/** Presentational push-notification settings: device opt-in, per-trigger toggles and the low-balance alert amount. */
 export function NotificationsScreen({
   push,
   notificationPreferences,
   onToggleNotificationPreference,
+  lowBalanceThresholdCents,
+  onSaveLowBalanceThreshold,
 }: NotificationsScreenProps) {
   return (
     <PageSection title="Notifications">
@@ -27,6 +31,8 @@ export function NotificationsScreen({
         onSendTest={() => void push.sendTest()}
         preferences={notificationPreferences}
         onTogglePreference={onToggleNotificationPreference}
+        lowBalanceThresholdCents={lowBalanceThresholdCents}
+        onSaveLowBalanceThreshold={onSaveLowBalanceThreshold}
       />
     </PageSection>
   )

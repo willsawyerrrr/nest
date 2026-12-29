@@ -14,7 +14,11 @@ export const NOTIFICATION_TRIGGERS: readonly NotificationTrigger[] = [
   'gift_purchase_unassigned',
   'gift_candidate_new',
   'transaction_review',
+  'account_balance_low',
 ]
+
+/** The balance an account must fall below to notify a member who has not chosen their own. */
+export const DEFAULT_LOW_BALANCE_THRESHOLD_CENTS = 100_00
 
 /**
  * Whether a trigger is on for a member with no preference row, matching the
@@ -29,6 +33,7 @@ interface PreferenceUpsert {
   member_id: string
   trigger: NotificationTrigger
   enabled: boolean
+  threshold_cents?: number
 }
 
 export interface UseNotificationPreferencesResult {
@@ -37,6 +42,10 @@ export interface UseNotificationPreferencesResult {
   enabled: (trigger: NotificationTrigger) => boolean
   /** Turns a trigger on or off for the signed-in member (upserts its row). */
   setEnabled: (trigger: NotificationTrigger, next: boolean) => Promise<void>
+  /** The signed-in member's `account_balance_low` threshold — {@link DEFAULT_LOW_BALANCE_THRESHOLD_CENTS} when none is stored. */
+  lowBalanceThresholdCents: number
+  /** Stores the signed-in member's `account_balance_low` threshold, turning the trigger on. */
+  setLowBalanceThreshold: (cents: number) => Promise<void>
 }
 
 /**
@@ -60,15 +69,30 @@ export function useNotificationPreferences(
     [rows],
   )
 
-  const setEnabled = useCallback(
-    async (trigger: NotificationTrigger, next: boolean) => {
+  const lowBalanceThresholdCents =
+    rows?.find((row) => row.trigger === 'account_balance_low')?.threshold_cents ??
+    DEFAULT_LOW_BALANCE_THRESHOLD_CENTS
+
+  const save = useCallback(
+    async (preference: Omit<PreferenceUpsert, 'member_id'>) => {
       if (memberId === null) {
         throw new Error('The signed-in user has no member row to set a preference against')
       }
-      await upsert({ member_id: memberId, trigger, enabled: next })
+      await upsert({ member_id: memberId, ...preference })
     },
     [memberId, upsert],
   )
 
-  return { loading, enabled, setEnabled }
+  const setEnabled = useCallback(
+    (trigger: NotificationTrigger, next: boolean) => save({ trigger, enabled: next }),
+    [save],
+  )
+
+  const setLowBalanceThreshold = useCallback(
+    (cents: number) =>
+      save({ trigger: 'account_balance_low', enabled: true, threshold_cents: cents }),
+    [save],
+  )
+
+  return { loading, enabled, setEnabled, lowBalanceThresholdCents, setLowBalanceThreshold }
 }

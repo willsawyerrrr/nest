@@ -24,8 +24,11 @@ function renderNotifications(overrides: Partial<Parameters<typeof NotificationsS
         { trigger: 'fy_boundary', enabled: true },
         { trigger: 'gift_purchase_unassigned', enabled: true },
         { trigger: 'gift_candidate_new', enabled: true },
+        { trigger: 'account_balance_low', enabled: true },
       ]}
       onToggleNotificationPreference={vi.fn()}
+      lowBalanceThresholdCents={100_00}
+      onSaveLowBalanceThreshold={vi.fn().mockResolvedValue(undefined)}
       {...overrides}
     />,
   )
@@ -58,5 +61,21 @@ describe('NotificationsScreen', () => {
 
     expect(sendTest).toHaveBeenCalledOnce()
     expect(unsubscribe).toHaveBeenCalledOnce()
+  })
+
+  it('shows and saves the low-balance threshold', () => {
+    const onSaveLowBalanceThreshold = vi.fn().mockResolvedValue(undefined)
+    renderNotifications({
+      push: { ...push, status: 'subscribed' },
+      lowBalanceThresholdCents: 150_00,
+      onSaveLowBalanceThreshold,
+    })
+
+    const input = screen.getByLabelText('Alert me below')
+    expect(input).toHaveValue('$150.00')
+    fireEvent.change(input, { target: { value: '$250.00' } })
+    fireEvent.blur(input)
+
+    expect(onSaveLowBalanceThreshold).toHaveBeenCalledWith(250_00)
   })
 })

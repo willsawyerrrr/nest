@@ -23,10 +23,9 @@ struct InProgressEntry: Decodable, Equatable, Identifiable, Sendable {
     var id: Int { number }
 }
 
-/// The `changelog` edge function's response, every list newest first. The
-/// function drops entries newer than a build's commit when sent one; the native
-/// app sends none, so `available` is empty and the version check decides whether
-/// an update exists.
+/// The `changelog` edge function's response, every list newest first. `implemented`
+/// is what the running build contains, `available` what the newest published build
+/// adds to it.
 struct Changelog: Decodable, Equatable, Sendable {
     let configured: Bool
     let available: [ImplementedEntry]
@@ -61,6 +60,6 @@ struct ChangelogSource: Sendable {
     var load: @Sendable () async throws -> Changelog
 
     static let live = ChangelogSource {
-        try await NestData.live.api.invoke("changelog")
+        try await NestData.live.api.invoke("changelog", body: RunningBuild.current)
     }
 }

@@ -1106,18 +1106,19 @@ a 96pt right column from 768pt and under the description below.
 
 The changelog is the PWA's own source: the `changelog` edge function, called
 through `SupabaseAPI.invoke` and decoded as `Changelog`, every list newest first as
-the function returns it. The native app sends no commit SHA, so `available` is
-empty; the update alert comes from a version check instead of the PWA's reload
-prompt. A failed load shows the PWA's inline error alert, not `ErrorView`.
+the function returns it. The request body is `RunningBuild`: the commit the app was
+built from (`sha`, the Info.plist's `GitCommitSHA`; see
+[`ios.md`](ios.md#deployment)) and its `UpdateChannel` (`testflight` on iOS,
+`homebrew` on `NestMac`). Implemented is then what the running build contains, and
+`available` what the channel's newest published build adds. A merged change whose
+build is not published is in neither list. A local build has no commit: it is offered
+nothing, and Implemented lists the published history.
 
-`VersionSource` compares the bundle's `CFBundleShortVersionString` with the latest
-release on the app's channel (`UpdateChannel`): the App Store on iOS (an
-iTunes lookup by bundle id, linking to `trackViewUrl`), and Homebrew on
-`NestMac` (the `version` in the tap's `Casks/nest.rb`, shown with
-`brew upgrade --cask willsawyerrrr/tap/nest`). `AppVersion` compares numerically
-per component. A failed lookup, or no published release, offers no update; a failed
-changelog fails the screen. Current version, latest release and changelog are
-injected, so tests stub all three.
+While `available` holds a change, the update alert lists its rows with the way to get
+it: an Open TestFlight button (Nest's page, `UpdateChannel.testFlightURL`) on iOS and
+`brew upgrade --cask willsawyerrrr/tap/nest` on `NestMac`. A failed load shows the
+PWA's inline error alert, not `ErrorView`. The changelog source is injected, so tests
+stub it.
 
 ## Household
 

@@ -18,3 +18,27 @@ jobs:
       project-dir: apps/ios
       scheme: Nest
     secrets: inherit
+
+  # Points the `testflight` tag at the newest published build's commit, which the
+  # `changelog` function reads to offer the update.
+  tag:
+    needs: testflight
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Move the testflight tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          if [[ -z "$(gh api "$repo/git/matching-refs/tags/testflight" --jq '.[] | select(.ref == "refs/tags/testflight") | .ref')" ]]; then
+            gh api "$repo/git/refs" -f ref=refs/tags/testflight -f sha="$GITHUB_SHA" --silent
+            exit 0
+          fi
+          # A re-run of an older run leaves the tag on the newer build.
+          status="$(gh api "$repo/compare/testflight...$GITHUB_SHA?per_page=1" --jq .status)"
+          echo "$GITHUB_SHA is $status the testflight tag"
+          [[ "$status" == ahead ]] || exit 0
+          gh api -X PATCH "$repo/git/refs/tags/testflight" -f sha="$GITHUB_SHA" -F force=true --silent

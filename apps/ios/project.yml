@@ -83,6 +83,10 @@ targets:
         # treats that the same as missing.
         SupabaseURL: ${SUPABASE_URL}
         SupabaseAnonKey: ${SUPABASE_ANON_KEY}
+        # The commit the app is built from, substituted the same way (GitHub
+        # Actions sets it) and read in `RunningBuild.swift`, which treats the
+        # placeholder a local build keeps as no commit.
+        GitCommitSHA: ${GITHUB_SHA}
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.willsawyerrrr.nest
@@ -279,6 +283,7 @@ targets:
               - com.googleusercontent.apps.878376923948-40983m6oavpmvfkn520npd9vv0ujk1aq
         SupabaseURL: ${SUPABASE_URL}
         SupabaseAnonKey: ${SUPABASE_ANON_KEY}
+        GitCommitSHA: ${GITHUB_SHA}
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.willsawyerrrr.nest.macos

@@ -13,6 +13,19 @@ export const REPO = 'nest'
 
 const API_BASE = 'https://api.github.com'
 
+/** The tap's cask, whose `version` is the macOS release `brew upgrade` installs. */
+const CASK_URL = 'https://raw.githubusercontent.com/willsawyerrrr/homebrew-tap/main/Casks/nest.rb'
+
+const CHANNELS = ['testflight', 'homebrew'] as const
+
+/** How a native app is distributed, and so which build is its newest published one. */
+export type Channel = (typeof CHANNELS)[number]
+
+/** `value` as a `Channel`, or `undefined` when it names none. */
+export function parseChannel(value: unknown): Channel | undefined {
+  return CHANNELS.find((channel) => channel === value)
+}
+
 /** Conventional Commit types that describe a user-facing change. */
 const CHANGELOG_TYPES = new Set(['feat', 'fix', 'perf'])
 
@@ -111,20 +124,86 @@ export function splitCommitsAtSha<T extends { sha: string }>(
 }
 
 /**
+ * Reads the 100 newest commits reachable from `ref`: the commits, `null` when
+ * GitHub has no such ref, or `undefined` when the request failed.
+ */
+type CommitReader = (ref: string) => Promise<GitHubCommit[] | null | undefined>
+
+/** The git ref of the channel's newest published build, `null` when unknown. */
+async function publishedRef(channel: Channel, fetchImpl: typeof fetch): Promise<string | null> {
+  if (channel === 'testflight') {
+    return 'tags/testflight'
+  }
+  const response = await fetchImpl(CASK_URL)
+  const version = response.ok
+    ? /^\s*version\s+"(\d+(?:\.\d+)*)"/m.exec(await response.text())?.[1]
+    : undefined
+  return version ? `tags/v${version}` : null
+}
+
+/** The channel's published commits, `null` when they cannot be read for any reason. */
+async function publishedCommits(
+  channel: Channel,
+  readCommits: CommitReader,
+  fetchImpl: typeof fetch,
+): Promise<GitHubCommit[] | null> {
+  try {
+    const ref = await publishedRef(channel, fetchImpl)
+    return ref ? ((await readCommits(ref)) ?? null) : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Splits a native app's history: `newer` holds the commits in the channel's
+ * newest published build that the running build lacks, `current` those the running
+ * build contains. Each history is read from its own ref, so a commit whose build is
+ * unpublished is in neither, and a build of any age is placed exactly. An unknown
+ * published build yields no `newer`; an unknown running build yields no `newer` and
+ * the published history (else `main`'s) as `current`. `null` when GitHub failed.
+ */
+async function splitForChannel(
+  channel: Channel,
+  buildSha: string | undefined,
+  readCommits: CommitReader,
+  fetchImpl: typeof fetch,
+): Promise<{ newer: GitHubCommit[]; current: GitHubCommit[] } | null> {
+  const [published, running] = await Promise.all([
+    publishedCommits(channel, readCommits, fetchImpl),
+    buildSha && /^[0-9a-f]{40}$/i.test(buildSha) ? readCommits(buildSha) : null,
+  ])
+  if (running === undefined) {
+    return null
+  }
+  if (running === null) {
+    const current = published ?? (await readCommits('main'))
+    return current ? { newer: [], current } : null
+  }
+  const contained = new Set(running.map((commit) => commit.sha))
+  const shared = (published ?? []).findIndex((commit) => contained.has(commit.sha))
+  const newer = shared === -1 ? (published ?? []) : (published ?? []).slice(0, shared)
+  return { newer, current: running }
+}
+
+/**
  * Builds the changelog from GitHub. When the token is missing the function
  * degrades gracefully — a `200` marked `configured: false` with empty lists —
  * so the UI can show a "not configured yet" note rather than an error. A GitHub
  * failure surfaces as a `502` so the client can show an error state.
  *
- * `buildSha` is the running build's commit: the raw commit list is split at it
- * so `implemented` (that commit and older) never includes changes newer than the
- * loaded build, and `available` reports the merged-and-deployed changes the build
- * is missing (newer than it). When `buildSha` is absent or unknown, `available`
- * is empty and `implemented` is the full list.
+ * `buildSha` is the running build's commit. Without a `channel` (the PWA, whose
+ * deploys follow `main`) the raw commit list is split at it, so `implemented` (that
+ * commit and older) never includes changes newer than the loaded build, and
+ * `available` reports the merged-and-deployed changes the build is missing (newer
+ * than it). When `buildSha` is absent or unknown, `available` is empty and
+ * `implemented` is the full list. With a `channel`, `available` stops at the
+ * channel's newest published build (see `splitForChannel`).
  */
 export async function runChangelog(
   token: string | undefined,
   buildSha?: string,
+  channel?: Channel,
   fetchImpl: typeof fetch = fetch,
 ): Promise<FlowResult> {
   if (!token) {
@@ -140,24 +219,30 @@ export async function runChangelog(
     'User-Agent': 'nest-changelog',
   }
   const repo = `${API_BASE}/repos/${OWNER}/${REPO}`
+  const readCommits: CommitReader = async (ref) => {
+    const response = await fetchImpl(`${repo}/commits?sha=${ref}&per_page=100`, { headers })
+    if (response.ok) {
+      return (await response.json()) as GitHubCommit[]
+    }
+    await response.body?.cancel()
+    return response.status === 404 ? null : undefined
+  }
 
-  const [commitsRes, pullsRes] = await Promise.all([
-    fetchImpl(`${repo}/commits?sha=main&per_page=100`, { headers }),
+  const [split, pullsRes] = await Promise.all([
+    channel
+      ? splitForChannel(channel, buildSha, readCommits, fetchImpl)
+      : readCommits('main').then((commits) => commits && splitCommitsAtSha(commits, buildSha)),
     fetchImpl(`${repo}/pulls?state=open&per_page=100`, { headers }),
   ])
-  if (!commitsRes.ok || !pullsRes.ok) {
+  if (!split || !pullsRes.ok) {
     return { status: 502, body: { error: 'Could not reach GitHub.' } }
   }
 
-  const rawCommits = (await commitsRes.json()) as GitHubCommit[]
   const pulls = (await pullsRes.json()) as GitHubPull[]
 
-  // GitHub returns commits newest-first, so splitting at the build's commit gives
-  // the deployed-but-newer changes (`available`) and that-commit-and-older
-  // (`implemented`); both stay newest-first.
-  const { newer, current } = splitCommitsAtSha(rawCommits, buildSha)
-  const available = parseCommits(newer)
-  const implemented = parseCommits(current)
+  // GitHub returns commits newest-first, and both halves stay so.
+  const available = parseCommits(split.newer)
+  const implemented = parseCommits(split.current)
 
   const inProgress: InProgressEntry[] = []
   for (const pull of pulls) {

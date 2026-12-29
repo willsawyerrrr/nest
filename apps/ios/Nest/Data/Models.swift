@@ -1289,6 +1289,7 @@ enum NotificationTrigger: String, Codable, CaseIterable, Sendable {
     case giftCandidateNew = "gift_candidate_new"
     case upDisconnected = "up_disconnected"
     case transactionReview = "transaction_review"
+    case accountBalanceLow = "account_balance_low"
 
     /// Whether the trigger is on for a member with no preference row, as the
     /// evaluator's `DEFAULT_ENABLED`: every trigger but the opt-in transaction review.
@@ -1304,6 +1305,8 @@ struct NotificationPreference: NestRow {
     let householdId: String
     let id: String
     let memberId: String
+    /// For `accountBalanceLow` only: the balance an account must fall below. Nil means the default.
+    let thresholdCents: Int?
     let trigger: NotificationTrigger
     let updatedAt: String
 
@@ -1313,6 +1316,7 @@ struct NotificationPreference: NestRow {
         case householdId = "household_id"
         case id
         case memberId = "member_id"
+        case thresholdCents = "threshold_cents"
         case trigger
         case updatedAt = "updated_at"
     }

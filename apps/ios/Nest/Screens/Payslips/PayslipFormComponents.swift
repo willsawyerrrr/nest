@@ -52,6 +52,7 @@ struct AmountField: View {
                 Text("$").foregroundStyle(NestColor.dimmedText)
                 TextField(placeholder, text: $text, prompt: .placeholder(placeholder))
                     .textFieldStyle(.plain)
+                    .accessibilityLabel(label)
                     #if os(iOS)
                         .keyboardType(.decimalPad)
                     #endif

@@ -110,6 +110,7 @@ private enum Notifications {
         #expect(body["member_id"] as? String == "m1")
         #expect(body["trigger"] as? String == "buffer_negative")
         #expect(body["enabled"] as? Bool == false)
+        #expect(body["threshold_cents"] == nil)
         #expect(model.pending.isEmpty)
     }
 
@@ -120,6 +121,41 @@ private enum Notifications {
         server.failing = ["notification_preference"]
         await #expect(throws: (any Error).self) { try await model.setEnabled(.bufferNegative, false) }
         #expect(model.pending.isEmpty)
+    }
+
+    @Test func savingAThresholdUpsertsItEnabled() async throws {
+        let server = Server()
+        let model = NotificationsViewModel(data: makeData(server, directory: directory()))
+        await model.load()
+        try await model.setThreshold(250_00)
+        let write = try #require(server.requests.first { $0.method == "POST" && $0.name == "notification_preference" })
+        #expect(write.query == "on_conflict=member_id,trigger")
+        let body = try #require(
+            JSONSerialization.jsonObject(with: Data(write.body.utf8)) as? [String: Any])
+        #expect(body["trigger"] as? String == "account_balance_low")
+        #expect(body["enabled"] as? Bool == true)
+        #expect(body["threshold_cents"] as? Int == 250_00)
+        #expect(model.pendingThreshold == nil)
+    }
+
+    @Test func aFailedThresholdSaveThrowsAndLeavesNothingPending() async {
+        let server = Server()
+        let model = NotificationsViewModel(data: makeData(server, directory: directory()))
+        await model.load()
+        server.failing = ["notification_preference"]
+        await #expect(throws: (any Error).self) { try await model.setThreshold(250_00) }
+        #expect(model.pendingThreshold == nil)
+        #expect(NotificationsPresentation.threshold(in: model.state.value?.preferences ?? []) == 100_00)
+    }
+
+    @Test func aThresholdIsNotSavedWhileTheTriggerIsOff() async {
+        let server = Server()
+        server.bodies["notification_preference"] = Notifications.preferenceJSON
+            .replacingOccurrences(of: "fy_boundary", with: "account_balance_low")
+        let model = NotificationsViewModel(data: makeData(server, directory: directory()))
+        await model.load()
+        await #expect(throws: (any Error).self) { try await model.setThreshold(250_00) }
+        #expect(!server.requests.contains { $0.method == "POST" })
     }
 
     @Test func aTestSendReportsItsResult() async {

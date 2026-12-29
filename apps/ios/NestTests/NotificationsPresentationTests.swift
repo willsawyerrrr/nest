@@ -4,10 +4,12 @@ import Testing
 @testable import Nest
 
 @Suite struct NotificationsPresentationTests {
-    private func preference(_ trigger: NotificationTrigger, enabled: Bool) -> NotificationPreference {
+    private func preference(_ trigger: NotificationTrigger, enabled: Bool, thresholdCents: Int? = nil)
+        -> NotificationPreference
+    {
         NotificationPreference(
             createdAt: "", enabled: enabled, householdId: "h", id: "p-\(trigger.rawValue)",
-            memberId: "m", trigger: trigger, updatedAt: "")
+            memberId: "m", thresholdCents: thresholdCents, trigger: trigger, updatedAt: "")
     }
 
     private func result(
@@ -18,12 +20,13 @@ import Testing
             devices: devices, sent: sent, pruned: pruned, failed: failed, failures: failures)
     }
 
-    @Test func listsSevenTriggersInOrderWithoutUpDisconnected() {
+    @Test func listsEightTriggersInOrderWithoutUpDisconnected() {
         let rows = NotificationsPresentation.toggles(for: [])
         #expect(
             rows.map(\.trigger) == [
                 .bufferNegative, .goalEtaSlipped, .temporaryItemExpiring, .fyBoundary,
                 .giftPurchaseUnassigned, .giftCandidateNew, .transactionReview,
+                .accountBalanceLow,
             ])
         #expect(rows.first?.label == "Buffer goes negative")
     }
@@ -42,6 +45,37 @@ import Testing
         #expect(rows.first { $0.trigger == .fyBoundary }?.enabled == false)
         let overridden = NotificationsPresentation.toggles(for: stored, overrides: [.fyBoundary: true])
         #expect(overridden.first { $0.trigger == .fyBoundary }?.enabled == true)
+    }
+
+    private func threshold(_ rows: [NotificationToggleRow]) -> Int? {
+        rows.first { $0.trigger == .accountBalanceLow }?.thresholdCents
+    }
+
+    @Test func theThresholdIsTheStoredOneOrTheDefault() {
+        let rows = NotificationsPresentation.toggles(for: [])
+        #expect(threshold(rows) == 100_00)
+        #expect(rows.filter { $0.thresholdCents != nil }.map(\.trigger) == [.accountBalanceLow])
+        #expect(
+            threshold(NotificationsPresentation.toggles(for: [preference(.accountBalanceLow, enabled: true)]))
+                == 100_00)
+        let stored = [preference(.accountBalanceLow, enabled: true, thresholdCents: 250_00)]
+        #expect(threshold(NotificationsPresentation.toggles(for: stored)) == 250_00)
+        #expect(threshold(NotificationsPresentation.toggles(for: stored, pendingThreshold: 50_00)) == 50_00)
+    }
+
+    @Test func theThresholdShowsOnlyWhileTheTriggerIsOn() {
+        let off = [preference(.accountBalanceLow, enabled: false, thresholdCents: 250_00)]
+        #expect(threshold(NotificationsPresentation.toggles(for: off)) == nil)
+        #expect(
+            threshold(NotificationsPresentation.toggles(for: off, overrides: [.accountBalanceLow: true]))
+                == 250_00)
+    }
+
+    @Test func onlyANewPositiveAmountIsAThresholdToSave() {
+        #expect(NotificationsPresentation.newThreshold("$1,250.50", current: 100_00) == 1_250_50)
+        for text in ["", " ", "0", "0.00", "-5", "abc", "100", "100.00"] {
+            #expect(NotificationsPresentation.newThreshold(text, current: 100_00) == nil, "\(text)")
+        }
     }
 
     @Test func describesNoDevices() {

@@ -16,6 +16,8 @@ final class NotificationsViewModel {
     private(set) var test: TestState = .idle
     /// Choices being saved, shown until the write settles.
     private(set) var pending: [NotificationTrigger: Bool] = [:]
+    /// The low-balance threshold being saved, shown until the write settles.
+    private(set) var pendingThreshold: Int?
 
     private let data: NestData
 
@@ -54,6 +56,24 @@ final class NotificationsViewModel {
     func setEnabled(_ trigger: NotificationTrigger, _ next: Bool) async throws {
         pending[trigger] = next
         defer { pending[trigger] = nil }
+        try await save(trigger, enabled: next)
+    }
+
+    /// Saves the low-balance threshold for the signed-in member, then reloads. A
+    /// failed write, or one while the trigger is off, leaves the threshold as it was.
+    func setThreshold(_ cents: Int) async throws {
+        guard
+            NotificationsPresentation.isEnabled(
+                .accountBalanceLow, in: state.value?.preferences ?? [], overrides: pending)
+        else { throw NestError(.invalidRequest) }
+        pendingThreshold = cents
+        defer { pendingThreshold = nil }
+        try await save(.accountBalanceLow, enabled: true, thresholdCents: cents)
+    }
+
+    private func save(
+        _ trigger: NotificationTrigger, enabled: Bool, thresholdCents: Int? = nil
+    ) async throws {
         guard let rows = state.value, let userID = try? await data.userID(),
             let member = rows.member(userID: userID)
         else { throw NestError(.invalidRequest) }
@@ -61,7 +81,7 @@ final class NotificationsViewModel {
             NotificationPreference.self,
             values: NotificationPreferenceUpsert(
                 householdID: member.householdId, memberID: member.id, trigger: trigger,
-                enabled: next),
+                enabled: enabled, thresholdCents: thresholdCents),
             onConflict: NotificationPreferenceUpsert.onConflict)
         await load()
     }

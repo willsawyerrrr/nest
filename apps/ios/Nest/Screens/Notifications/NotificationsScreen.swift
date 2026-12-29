@@ -13,9 +13,11 @@ struct NotificationsScreen: View {
         ScreenStateView(state: model.state, retry: { Task { await model.retry() } }) { rows in
             NotificationsContentView(
                 toggles: NotificationsPresentation.toggles(
-                    for: rows.preferences, overrides: model.pending),
+                    for: rows.preferences, overrides: model.pending,
+                    pendingThreshold: model.pendingThreshold),
                 test: model.test,
                 setEnabled: { trigger, next in try? await model.setEnabled(trigger, next) },
+                setThreshold: { cents in try? await model.setThreshold(cents) },
                 sendTest: { await model.sendTest() })
         }
         .task { await model.load() }
@@ -26,6 +28,7 @@ struct NotificationsContentView: View {
     let toggles: [NotificationToggleRow]
     let test: NotificationsViewModel.TestState
     let setEnabled: (NotificationTrigger, Bool) async -> Void
+    let setThreshold: (Int) async -> Void
     let sendTest: () async -> Void
 
     var body: some View {
@@ -50,6 +53,13 @@ struct NotificationsContentView: View {
                                     ToggleRow(row: row) { next in
                                         Task { await setEnabled(row.trigger, next) }
                                     }
+                                    if let cents = row.thresholdCents {
+                                        ThresholdField(cents: cents) { next in
+                                            // Shows the pending value in the same update that clears the draft.
+                                            Task.immediate { await setThreshold(next) }
+                                        }
+                                        .padding(.leading, ToggleRow.switchWidth + NestSpacing.xs)
+                                    }
                                 }
                             }
                             Text(NotificationsPresentation.footnote)
@@ -62,6 +72,7 @@ struct NotificationsContentView: View {
             }
             .padding(NestSpacing.md)
         }
+        .scrollDismissesKeyboard(.immediately)
     }
 
     private var sending: Bool { test == .sending }
@@ -117,6 +128,8 @@ private struct SectionDivider: View {
 
 /// One trigger: a small switch beside its label and description, as Mantine's `Switch`.
 private struct ToggleRow: View {
+    static let switchWidth: CGFloat = 38
+
     let row: NotificationToggleRow
     let onChange: (Bool) -> Void
 
@@ -129,7 +142,7 @@ private struct ToggleRow: View {
             .labelsHidden()
             .tint(NestColor.brand)
             .scaleEffect(0.75)
-            .frame(width: 38, height: 22)
+            .frame(width: Self.switchWidth, height: 22)
             VStack(alignment: .leading, spacing: 0) {
                 Text(row.label).font(.system(size: 14)).foregroundStyle(NestColor.text)
                 Text(row.detail).font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
@@ -137,6 +150,35 @@ private struct ToggleRow: View {
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The low-balance alert amount, saved on submit, focus loss or leaving the screen.
+/// Input that is not a new positive amount reverts to `cents`.
+private struct ThresholdField: View {
+    let cents: Int
+    let onChange: (Int) -> Void
+    /// The text being typed; nil shows `cents`.
+    @State private var draft: String?
+    @FocusState private var focused: Bool
+
+    private var text: String { draft ?? PayslipDraft.dollars(cents) }
+
+    var body: some View {
+        AmountField(
+            label: NotificationsPresentation.thresholdLabel,
+            text: Binding(get: { text }, set: { if $0 != text { draft = $0 } })
+        )
+        .focused($focused)
+        .onSubmit(commit)
+        .onChange(of: focused) { if !focused { commit() } }
+        .onDisappear(perform: commit)
+    }
+
+    private func commit() {
+        guard let typed = draft else { return }
+        draft = nil
+        if let next = NotificationsPresentation.newThreshold(typed, current: cents) { onChange(next) }
     }
 }
 

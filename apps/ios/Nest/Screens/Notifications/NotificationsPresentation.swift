@@ -6,6 +6,8 @@ struct NotificationToggleRow: Equatable, Identifiable, Sendable {
     let label: String
     let detail: String
     let enabled: Bool
+    /// The alert amount to edit under the switch; nil for a trigger without one, or while off.
+    let thresholdCents: Int?
 
     var id: NotificationTrigger { trigger }
 }
@@ -20,12 +22,15 @@ enum NotificationsPresentation {
     static let sendTestLabel = "Send test notification"
     static let sectionLabel = "Notify me about"
     static let footnote = "These apply to every device you've turned on."
+    static let thresholdLabel = "Alert me below"
+    static let defaultThresholdCents = 100_00
     static let testFailed = "Could not send the test notification. Try again."
 
     /// The triggers in the order the list shows them (`up_disconnected` is not offered).
     static let listed: [NotificationTrigger] = [
         .bufferNegative, .goalEtaSlipped, .temporaryItemExpiring, .fyBoundary,
         .giftPurchaseUnassigned, .giftCandidateNew, .transactionReview,
+        .accountBalanceLow,
     ]
 
     static func copy(_ trigger: NotificationTrigger) -> (label: String, detail: String) {
@@ -52,6 +57,11 @@ enum NotificationsPresentation {
             )
         case .transactionReview:
             ("A new transaction to review", "Each new Up transaction you make, to confirm its category.")
+        case .accountBalanceLow:
+            (
+                "An account balance is low",
+                "When a transaction leaves a spending account below your alert amount."
+            )
         }
     }
 
@@ -66,14 +76,29 @@ enum NotificationsPresentation {
     }
 
     static func toggles(
-        for preferences: [NotificationPreference], overrides: [NotificationTrigger: Bool] = [:]
+        for preferences: [NotificationPreference], overrides: [NotificationTrigger: Bool] = [:],
+        pendingThreshold: Int? = nil
     ) -> [NotificationToggleRow] {
         listed.map { trigger in
             let text = copy(trigger)
+            let enabled = isEnabled(trigger, in: preferences, overrides: overrides)
             return NotificationToggleRow(
                 trigger: trigger, label: text.label, detail: text.detail,
-                enabled: isEnabled(trigger, in: preferences, overrides: overrides))
+                enabled: enabled,
+                thresholdCents: enabled && trigger == .accountBalanceLow
+                    ? pendingThreshold ?? threshold(in: preferences) : nil)
         }
+    }
+
+    /// The balance an account must fall below to notify the member.
+    static func threshold(in preferences: [NotificationPreference]) -> Int {
+        preferences.first { $0.trigger == .accountBalanceLow }?.thresholdCents ?? defaultThresholdCents
+    }
+
+    /// The threshold to save for typed dollars; nil when blank, zero, unparseable or
+    /// the same as `current`.
+    static func newThreshold(_ text: String, current: Int) -> Int? {
+        PlanningPresentation.parseCents(text).flatMap { $0 > 0 && $0 != current ? $0 : nil }
     }
 
     /// The test send's counts as a sentence, as `describeTestResult`.

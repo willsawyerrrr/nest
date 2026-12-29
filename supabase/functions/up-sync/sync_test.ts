@@ -160,6 +160,7 @@ function deps(overrides: Partial<SyncDeps> = {}): SyncDeps {
     listMembersWithWebhook: () => Promise.resolve(['m-1', 'm-2']),
     registerWebhook: () => Promise.resolve(),
     promptReview: () => Promise.resolve(),
+    warnOfLowBalances: () => Promise.resolve(),
     ...overrides,
   }
 }
@@ -1089,6 +1090,22 @@ Deno.test('runSync prompts review of only the rows it newly inserted, per househ
     },
   }))
   assertEquals(prompted, [{ householdId: 'h-1', ids: ['id-tx-new'] }])
+})
+
+Deno.test('runSync checks each household for low balances once its accounts are stored', async () => {
+  const calls: string[] = []
+  await runSync(deps({
+    upsertAccounts: () => {
+      calls.push('upsert')
+      return Promise.resolve()
+    },
+    warnOfLowBalances: (householdId) => {
+      calls.push(householdId)
+      return Promise.resolve()
+    },
+  }))
+  assertEquals(calls.filter((call) => call === 'h-1').length, 1)
+  assertEquals(calls.indexOf('h-1') > calls.lastIndexOf('upsert'), true)
 })
 
 /** An Up saver on `accountId` with a target, or none when `cents` is null. */

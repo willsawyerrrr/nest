@@ -174,6 +174,18 @@ function recordSleeps(waits: number[]): (ms: number) => Promise<void> {
   }
 }
 
+Deno.test('getAccount reads one account by id', async () => {
+  let requestedUrl = ''
+  const fetchImpl: typeof fetch = (input) => {
+    requestedUrl = typeof input === 'string' ? input : (input as Request).url
+    return Promise.resolve(jsonResponse({ data: { id: 'acc-1' } }))
+  }
+
+  const account = await new UpClient('token', 'https://up.test', fetchImpl).getAccount('acc-1')
+  assertEquals(account.id, 'acc-1')
+  assertEquals(requestedUrl, 'https://up.test/accounts/acc-1')
+})
+
 Deno.test('getTransaction reads one transaction by id', async () => {
   let requestedUrl = ''
   const fetchImpl: typeof fetch = (input) => {

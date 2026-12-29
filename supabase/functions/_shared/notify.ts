@@ -8,7 +8,8 @@
  * `notifyClient.ts` wires the real service-role reads and senders.
  *
  * `notify-eval` delivers its daily firings through it, and `up-sync` and
- * `up-webhook` deliver the transaction-review prompt for the rows they insert.
+ * `up-webhook` deliver the transaction-review prompt for the rows they insert
+ * and the low-balance warning for the accounts they land on.
  */
 
 import type { ApnsDevice } from './apns.ts'
@@ -24,6 +25,7 @@ export type Trigger =
   | 'gift_candidate_new'
   | 'up_disconnected'
   | 'transaction_review'
+  | 'account_balance_low'
 
 /**
  * Whether a trigger is on for a member with no `notification_preference` row.
@@ -39,6 +41,7 @@ export const DEFAULT_ENABLED: Readonly<Record<Trigger, boolean>> = {
   gift_candidate_new: true,
   up_disconnected: true,
   transaction_review: false,
+  account_balance_low: true,
 }
 
 /** After this long a still-negative buffer is notified again. */

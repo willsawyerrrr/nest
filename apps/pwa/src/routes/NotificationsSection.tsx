@@ -30,6 +30,8 @@ export function NotificationsSection({ session }: { session: Session }) {
       onToggleNotificationPreference={(trigger, next) =>
         void notificationPreferences.setEnabled(trigger, next)
       }
+      lowBalanceThresholdCents={notificationPreferences.lowBalanceThresholdCents}
+      onSaveLowBalanceThreshold={notificationPreferences.setLowBalanceThreshold}
     />
   )
 }

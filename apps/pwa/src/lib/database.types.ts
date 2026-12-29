@@ -1662,6 +1662,7 @@ export type Database = {
           household_id: string
           id: string
           member_id: string
+          threshold_cents: number | null
           trigger: Database['public']['Enums']['notification_trigger']
           updated_at: string
         }
@@ -1672,6 +1673,7 @@ export type Database = {
           household_id: string
           id?: string
           member_id: string
+          threshold_cents?: number | null
           trigger: Database['public']['Enums']['notification_trigger']
           updated_at?: string
         }
@@ -1681,6 +1683,7 @@ export type Database = {
           household_id?: string
           id?: string
           member_id?: string
+          threshold_cents?: number | null
           trigger?: Database['public']['Enums']['notification_trigger']
           updated_at?: string
         }
@@ -3919,6 +3922,7 @@ export type Database = {
         | 'gift_candidate_new'
         | 'up_disconnected'
         | 'transaction_review'
+        | 'account_balance_low'
       one_off_tax_treatment:
         'ordinary' | 'genuine_redundancy' | 'employment_termination' | 'unused_leave'
       payslip_line_kind: 'earning' | 'tax'
@@ -4085,6 +4089,7 @@ export const Constants = {
         'gift_candidate_new',
         'up_disconnected',
         'transaction_review',
+        'account_balance_low',
       ],
       one_off_tax_treatment: [
         'ordinary',

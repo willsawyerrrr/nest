@@ -1,9 +1,12 @@
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '../test/render'
 import { PushNotificationsCard } from './PushNotificationsCard'
 
-function renderCard(overrides: Partial<Parameters<typeof PushNotificationsCard>[0]> = {}) {
-  return render(
+type CardProps = Parameters<typeof PushNotificationsCard>[0]
+
+function card(overrides: Partial<CardProps> = {}) {
+  return (
     <PushNotificationsCard
       status="not-subscribed"
       pending={null}
@@ -19,12 +22,17 @@ function renderCard(overrides: Partial<Parameters<typeof PushNotificationsCard>[
         { trigger: 'fy_boundary', enabled: true },
         { trigger: 'gift_purchase_unassigned', enabled: true },
         { trigger: 'gift_candidate_new', enabled: true },
+        { trigger: 'account_balance_low', enabled: true },
       ]}
       onTogglePreference={vi.fn()}
+      lowBalanceThresholdCents={100_00}
+      onSaveLowBalanceThreshold={vi.fn().mockResolvedValue(undefined)}
       {...overrides}
-    />,
+    />
   )
 }
+
+const renderCard = (overrides?: Partial<CardProps>) => render(card(overrides))
 
 const testButton = () => screen.getByRole('button', { name: /send test notification/i })
 
@@ -158,5 +166,90 @@ describe('PushNotificationsCard', () => {
     renderCard({ status: 'subscribed', preferences: [] })
 
     expect(screen.queryByText('Notify me about')).not.toBeInTheDocument()
+  })
+
+  describe('low-balance threshold', () => {
+    const input = () => screen.getByLabelText('Alert me below')
+
+    async function enter(text: string) {
+      const user = userEvent.setup()
+      await user.clear(input())
+      if (text !== '') {
+        await user.type(input(), text)
+      }
+      return user
+    }
+
+    it('shows the threshold under the low-balance switch', () => {
+      renderCard({ status: 'subscribed', lowBalanceThresholdCents: 1_250_50 })
+
+      expect(screen.getByRole('switch', { name: /an account balance is low/i })).toBeChecked()
+      expect(
+        screen.getByText('When a transaction leaves a spending account below your alert amount.'),
+      ).toBeInTheDocument()
+      expect(input()).toHaveValue('$1,250.50')
+    })
+
+    it('hides the threshold while the trigger is off', () => {
+      renderCard({
+        status: 'subscribed',
+        preferences: [{ trigger: 'account_balance_low', enabled: false }],
+      })
+
+      expect(screen.queryByLabelText('Alert me below')).not.toBeInTheDocument()
+    })
+
+    it('saves on blur, not per keystroke', async () => {
+      const onSaveLowBalanceThreshold = vi.fn().mockResolvedValue(undefined)
+      renderCard({ status: 'subscribed', onSaveLowBalanceThreshold })
+
+      const user = await enter('250.50')
+      expect(onSaveLowBalanceThreshold).not.toHaveBeenCalled()
+      await user.tab()
+
+      expect(onSaveLowBalanceThreshold.mock.calls).toEqual([[250_50]])
+    })
+
+    it('saves once on Enter', async () => {
+      const onSaveLowBalanceThreshold = vi.fn().mockResolvedValue(undefined)
+      renderCard({ status: 'subscribed', onSaveLowBalanceThreshold })
+
+      await enter('250{Enter}')
+
+      expect(onSaveLowBalanceThreshold.mock.calls).toEqual([[250_00]])
+    })
+
+    it.each(['', '0', '0.00', '.', '100'])('reverts %j without saving', async (text) => {
+      const onSaveLowBalanceThreshold = vi.fn()
+      renderCard({ status: 'subscribed', onSaveLowBalanceThreshold })
+
+      const user = await enter(text)
+      await user.tab()
+
+      expect(onSaveLowBalanceThreshold).not.toHaveBeenCalled()
+      expect(input()).toHaveValue('$100.00')
+    })
+
+    it('reverts and says so when the save fails', async () => {
+      renderCard({
+        status: 'subscribed',
+        onSaveLowBalanceThreshold: vi.fn().mockRejectedValue(new Error('offline')),
+      })
+
+      await enter('250{Enter}')
+
+      expect(await screen.findByText(/could not save this amount/i)).toBeInTheDocument()
+      expect(input()).toHaveValue('$100.00')
+      expect(input()).toBeEnabled()
+    })
+
+    it('follows the stored threshold', () => {
+      const { rerender } = renderCard({ status: 'subscribed' })
+      expect(input()).toHaveValue('$100.00')
+
+      rerender(card({ status: 'subscribed', lowBalanceThresholdCents: 250_00 }))
+
+      expect(input()).toHaveValue('$250.00')
+    })
   })
 })

@@ -1519,7 +1519,7 @@ sets the split in Up by hand and confirms the amount app-side. See
 - **notification_preference** — one member's on/off choice for one notification
   trigger, the same own-member boundary as `push_subscription`.
   - `id`, `household_id`, `member_id`, `trigger`, `enabled` (`not null default
-    true`), `created_at`, `updated_at`. `unique (member_id, trigger)`; an absent
+    true`), `threshold_cents`, `created_at`, `updated_at`. `unique (member_id, trigger)`; an absent
     row means the trigger is on, so a member who never opens the settings
     receives every trigger — except `transaction_review`, which is opt-in: an
     absent row means off. Composite FK `(member_id, household_id)` → `members`
@@ -1527,10 +1527,14 @@ sets the split in Up by hand and confirms the amount app-side. See
   - `trigger` is the `notification_trigger` enum: `buffer_negative`,
     `goal_eta_slipped`, `temporary_item_expiring`, `fy_boundary`,
     `gift_purchase_unassigned`, `gift_candidate_new`, `up_disconnected`,
-    `transaction_review`. Each but `up_disconnected` is a
+    `transaction_review`, `account_balance_low`. Each but `up_disconnected` is a
     per-trigger toggle on the Notifications settings page
     (`useNotificationPreferences`), shown once a device is subscribed or the page
     is running in the native app.
+  - `threshold_cents` is the balance an account must fall below for
+    `account_balance_low` to notify the member; null means $100.00. The
+    `notification_preference_threshold` check holds it positive, and null for
+    every other trigger.
   - RLS is own-member-only (four per-command policies gated on
     `current_member_ids()`), like `push_subscription`. `authenticated` holds all
     four grants; `service_role` holds `select` alone — the evaluator reads
@@ -1547,11 +1551,12 @@ sets the split in Up by hand and confirms the amount app-side. See
     (re-notified after 14 days) and `fy_boundary`, `<goal_id>:<target_date>` for
     `goal_eta_slipped`, the budget line id for `temporary_item_expiring`, the purchase id for
     `gift_purchase_unassigned`, the transaction id for `gift_candidate_new` and
-    `transaction_review`, and `<member_id>:<failed_at>` for `up_disconnected`. A
+    `transaction_review`, `<member_id>:<failed_at>` for `up_disconnected`, and the account id for
+    `account_balance_low`, whose row is deleted once the balance recovers. A
     send logged twice by concurrent notifiers keeps the first row.
   - RLS is enabled with **no `authenticated` policy and no `authenticated`
     grant** — a member sees that a notification arrived, never the ledger.
-    `service_role` holds `select` and `insert` only.
+    `service_role` holds `select`, `insert` and `delete`.
 
 ## Storage buckets
 

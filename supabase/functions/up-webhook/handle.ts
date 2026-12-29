@@ -59,6 +59,11 @@ export interface DeliveryDeps {
   recordCovers: (householdId: string, accountId: string, covers: CoverUpsert[]) => Promise<void>
   /** Prompts review of the rows this delivery newly inserted. Best effort: it logs rather than throws. */
   promptReview: (householdId: string, insertedIds: string[]) => Promise<void>
+  /**
+   * Refreshes the account's stored balance from Up and warns the members who see
+   * it when it is low. Best effort: it logs rather than throws.
+   */
+  checkBalance: (householdId: string, account: SyncedAccount, token: string) => Promise<void>
 }
 
 export interface DeliveryResult {
@@ -86,7 +91,8 @@ function result(status: number, body: string, insertedIds: string[] = []): Deliv
  * household its holders share, and land in each one's own household otherwise; a
  * transaction on an account not yet synced is skipped for the poll to land.
  * A newly inserted row prompts its owner, or a joint account's purchaser, to
- * review it. A cover (or its undo) on a spending account is never landed: it is
+ * review it, and its account's balance is refreshed and checked against each
+ * member's low-balance threshold. A cover (or its undo) on a spending account is never landed: it is
  * recorded through `record_up_covers`, which marks the purchase it covered; a
  * landed expense re-pairs its account's covers, so one read first resolves.
  * `TRANSACTION_DELETED` deletes the row unless a gift purchase links it.
@@ -159,6 +165,7 @@ export async function handleDelivery(
     const insertedIds = synced.filter((tx) => tx.inserted).map((tx) => tx.id)
     if (row.kind === 'expense') await deps.recordCovers(householdId, account.id, [])
     await deps.promptReview(householdId, insertedIds)
+    if (insertedIds.length > 0) await deps.checkBalance(householdId, account, token)
     return result(200, 'OK', insertedIds)
   } catch (error) {
     log.error(`Handling ${eventType} for member ${memberId} failed:`, error)

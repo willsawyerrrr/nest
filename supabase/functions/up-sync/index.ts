@@ -24,14 +24,15 @@
  * per run it also refreshes `up_category` from Up's category taxonomy, and it
  * registers an Up webhook for any connected member without one. The rows it
  * newly inserts prompt their owner, or a joint account's purchaser, to review
- * them (`_shared/transactionReview.ts`).
+ * them (`_shared/transactionReview.ts`), and a spending account left low warns
+ * the members who see it (`_shared/lowBalance.ts`).
  */
 
 import { createClient } from '@supabase/supabase-js'
 import { UpClient } from '../_shared/up.ts'
 import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import { resolveCaller } from '../_shared/caller.ts'
-import { promptReviewOfInserted } from '../_shared/notifyClient.ts'
+import { promptReviewOfInserted, warnOfLowBalances } from '../_shared/notifyClient.ts'
 import { registerWithUp } from '../_shared/upWebhook.ts'
 import { isServiceRoleToken } from './auth.ts'
 import type { TransactionUpsert } from './map.ts'
@@ -237,6 +238,7 @@ Deno.serve(withTelemetry('up-sync', async (request) => {
     },
     promptReview: (householdId, insertedIds) =>
       promptReviewOfInserted(supabase, householdId, insertedIds),
+    warnOfLowBalances: (householdId) => warnOfLowBalances(supabase, householdId),
   }, householdId)
 
   return json(result, 200)

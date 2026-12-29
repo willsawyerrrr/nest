@@ -25,6 +25,7 @@ vi.mock('../hooks/useNotificationPreferences', () => ({
     'fy_boundary',
     'gift_purchase_unassigned',
     'gift_candidate_new',
+    'account_balance_low',
   ],
   useNotificationPreferences: hooks.useNotificationPreferences,
 }))
@@ -89,6 +90,7 @@ describe('NotificationsSection', () => {
       { trigger: 'fy_boundary', enabled: false },
       { trigger: 'gift_purchase_unassigned', enabled: true },
       { trigger: 'gift_candidate_new', enabled: true },
+      { trigger: 'account_balance_low', enabled: true },
     ])
     const toggle = hooks.screenProps!.onToggleNotificationPreference as (
       trigger: string,
@@ -96,6 +98,28 @@ describe('NotificationsSection', () => {
     ) => void
     toggle('goal_eta_slipped', false)
     expect(setEnabled).toHaveBeenCalledWith('goal_eta_slipped', false)
+  })
+
+  it('passes the low-balance threshold and its setter through', () => {
+    const setLowBalanceThreshold = vi.fn()
+    hooks.useNotificationPreferences.mockReturnValue({
+      loading: false,
+      enabled: () => true,
+      setEnabled: vi.fn(),
+      lowBalanceThresholdCents: 250_00,
+      setLowBalanceThreshold,
+    })
+    hooks.useMembers.mockReturnValue({
+      members: [{ id: 'm1', name: 'Alex', user_id: 'u1' }],
+      loading: false,
+    })
+
+    render(<NotificationsSection session={session} />)
+
+    expect(hooks.screenProps).toMatchObject({
+      lowBalanceThresholdCents: 250_00,
+      onSaveLowBalanceThreshold: setLowBalanceThreshold,
+    })
   })
 
   it('resolves the current member id from the signed-in session', () => {

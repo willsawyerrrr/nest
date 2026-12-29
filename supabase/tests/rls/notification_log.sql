@@ -3,8 +3,9 @@
 -- Nothing client-facing reads or writes it — no `authenticated` grant and no
 -- `authenticated` policy — so a member cannot see which of their devices were
 -- told what, only that a notification arrived. `service_role` (the evaluator)
--- holds select and insert alone: it appends a row when it sends and reads the
--- recent rows to skip a send it already made. The `(member, trigger,
+-- holds select, insert and delete: it appends a row when it sends, reads the
+-- rows to skip a send it already made, and deletes a low-balance row once the
+-- balance recovers. The `(member, trigger,
 -- dedupe_key)` unique key is the dedupe.
 --
 -- Any failed assertion aborts the script (psql ON_ERROR_STOP). Wrapped in a
@@ -23,7 +24,7 @@ select set_config('db.hid', :'db_hid', false);
 select id as db_mid from public.members where household_id = current_setting('db.hid')::uuid \gset
 select set_config('db.mid', :'db_mid', false);
 
--- ── Grants: authenticated has none; service_role has select + insert only ────
+-- ── Grants: authenticated has none; service_role has no update ───────────────
 
 do $$ begin
   assert not has_table_privilege('authenticated', 'public.notification_log', 'select'),
@@ -40,8 +41,8 @@ do $$ begin
     'service_role should insert notification_log';
   assert not has_table_privilege('service_role', 'public.notification_log', 'update'),
     'service_role must not update notification_log';
-  assert not has_table_privilege('service_role', 'public.notification_log', 'delete'),
-    'service_role must not delete notification_log';
+  assert has_table_privilege('service_role', 'public.notification_log', 'delete'),
+    'service_role should delete notification_log';
 end $$;
 
 do $$ begin
@@ -85,6 +86,17 @@ insert into public.notification_log (household_id, member_id, trigger, dedupe_ke
 do $$ begin
   assert (select count(*) from public.notification_log) = 2,
     'a distinct dedupe_key is a distinct notification';
+end $$;
+
+-- A recovered balance clears its row, so the same account can notify again.
+insert into public.notification_log (household_id, member_id, trigger, dedupe_key)
+  values (current_setting('db.hid')::uuid, current_setting('db.mid')::uuid, 'account_balance_low', 'acc-1');
+delete from public.notification_log
+  where member_id = current_setting('db.mid')::uuid
+    and trigger = 'account_balance_low' and dedupe_key = 'acc-1';
+do $$ begin
+  assert (select count(*) from public.notification_log) = 2,
+    'service_role should clear only the recovered balance''s row';
 end $$;
 
 reset role;

@@ -24,6 +24,8 @@ struct NotificationPreferenceUpsert: Encodable, Equatable, Sendable {
     let memberID: String
     let trigger: NotificationTrigger
     let enabled: Bool
+    /// Nil is left out of the body, keeping the stored threshold.
+    var thresholdCents: Int?
 
     static let onConflict = "member_id,trigger"
 
@@ -31,6 +33,7 @@ struct NotificationPreferenceUpsert: Encodable, Equatable, Sendable {
         case trigger, enabled
         case householdID = "household_id"
         case memberID = "member_id"
+        case thresholdCents = "threshold_cents"
     }
 }
 

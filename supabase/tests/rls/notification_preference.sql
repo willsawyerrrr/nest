@@ -85,6 +85,33 @@ exception when unique_violation then
   raise notice 'PASS: a member has at most one row per trigger';
 end $$;
 
+-- A low-balance threshold survives a toggle that does not state it.
+insert into public.notification_preference (household_id, member_id, trigger, threshold_cents)
+  values (current_setting('db.hid')::uuid, current_setting('db.alice_mid')::uuid, 'account_balance_low', 25000);
+insert into public.notification_preference (household_id, member_id, trigger, enabled)
+  values (current_setting('db.hid')::uuid, current_setting('db.alice_mid')::uuid, 'account_balance_low', false)
+  on conflict (member_id, trigger) do update set enabled = excluded.enabled;
+do $$ begin
+  assert (select threshold_cents = 25000 and not enabled from public.notification_preference
+    where trigger = 'account_balance_low'),
+    'toggling the trigger should keep its threshold';
+end $$;
+
+-- The threshold is positive, and only the low-balance trigger has one.
+do $$ begin
+  update public.notification_preference set threshold_cents = 0 where trigger = 'account_balance_low';
+  raise exception 'FAIL: a zero threshold was accepted';
+exception when check_violation then
+  raise notice 'PASS: a threshold must be positive';
+end $$;
+do $$ begin
+  update public.notification_preference set threshold_cents = 25000 where trigger = 'buffer_negative';
+  raise exception 'FAIL: another trigger took a threshold';
+exception when check_violation then
+  raise notice 'PASS: only account_balance_low takes a threshold';
+end $$;
+delete from public.notification_preference where trigger = 'account_balance_low';
+
 -- Alice cannot attribute a preference to her co-member.
 do $$ begin
   insert into public.notification_preference (household_id, member_id, trigger, enabled)

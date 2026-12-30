@@ -227,8 +227,16 @@ Deno.test("listAccountTransactions lists one account's transactions since an ins
   const url = new URL(requestedUrl)
   assertEquals(url.pathname, '/accounts/acc-1/transactions')
   assertEquals(url.searchParams.get('filter[since]'), '2025-06-30T14:00:00.000Z')
+  assertEquals(url.searchParams.get('filter[until]'), null)
   assertEquals(url.searchParams.get('page[size]'), '100')
   assertEquals(transactions.map((tx) => tx.id), ['tx-1'])
+
+  await new UpClient('token', 'https://up.test', fetchImpl)
+    .listAccountTransactions('acc-1', new Date(0), new Date('2025-06-30T14:00:00Z'))
+  assertEquals(
+    new URL(requestedUrl).searchParams.get('filter[until]'),
+    '2025-06-30T14:00:00.000Z',
+  )
 })
 
 Deno.test('a 429 is retried after the Retry-After wait', async () => {

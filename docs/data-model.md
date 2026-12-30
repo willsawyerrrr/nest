@@ -83,7 +83,7 @@ and so without the trigger.
 - **members** — a person in a household, linked to an auth user.
   - `id`, `household_id`, `user_id` (→ `auth.users`), `name`, `email`
     (nullable), `date_of_birth` (date, nullable), `up_connected_at` (nullable),
-    `created_at`, `updated_at`.
+    `up_history_start` (nullable), `created_at`, `updated_at`.
   - `date_of_birth` is optional and read for the member's age: today, for the
     retirement projection and the net worth projection's retirement horizon (unset
     leaves the member out of both), and at a one-off payment's date, tested against the financial year's preservation age
@@ -106,6 +106,10 @@ and so without the trigger.
     (`members_clear_vault_secrets`, an `after delete` SECURITY DEFINER trigger).
     It is service-role-write-only: `authenticated` holds column-scoped UPDATE on
     `name`/`email` only, so a client cannot forge its Up connection status.
+  - `up_history_start` is the instant the member's Up history is synced from,
+    fixed when they connect (1970-01-01 for all time) and written only by
+    `store_up_token`; null means the start of the prior financial year. See
+    [`up-ledger-sync.md`](up-ledger-sync.md#history-start).
   - `service_role` holds the table grants the Up edge functions read under:
     `select` on `members` and `select`/`insert`/`update` on `accounts`, for member
     lookup and for resolving a synced transaction's account. The sync's writes go
@@ -1188,9 +1192,10 @@ null; Up's own taxonomy is mirrored in `up_category`.
     reporting a still-referenced account, cleared if it reappears; the PWA shows
     such an account as "Deleted at source"), `ledger_resync_pending` (default
     `false` — when set, `up-sync`'s next ledger pass for the account re-reads
-    from the backfill start, re-landing every row, then clears it),
-    `ledger_read_through` (nullable — the newest Up `createdAt` the ledger pass
-    has read on the account, landed or not; the next pass resumes a day behind
+    from the history start, re-landing every row, and clears it),
+    `ledger_read_through` (nullable — how far the ledger pass has read the
+    account: the newest Up `createdAt`, landed or not, or the end of the last
+    history window; the next pass resumes a day behind
     it, and null backfills),
     `created_at`, `updated_at`.
   - `unique (household_id, source, external_id)` is the sync's dedupe key: a joint
@@ -1759,8 +1764,10 @@ The Up token and VAPID RPCs are also `SECURITY DEFINER`, but granted to
 `service_role` alone (not `authenticated`) — they are the only path to secrets
 that live in Vault:
 
-- `store_up_token(member_id, token)` — upsert the token into Vault under
-  `up_token:<member_id>` and stamp `members.up_connected_at`.
+- `store_up_token(member_id, token, history_start)` — upsert the token into Vault
+  under `up_token:<member_id>`, stamp `members.up_connected_at`, and set
+  `members.up_history_start` (left as it is when null), flagging the accounts
+  already read that the start reaches behind for a resync.
 - `up_token_for_member(member_id)` — return the decrypted token (server-side
   sync only).
 - `clear_up_token(member_id)` — delete the Vault secret and null

@@ -6,6 +6,7 @@ import {
   Badge,
   Button,
   PasswordInput,
+  Select,
   Stack,
   Text,
   Title,
@@ -14,6 +15,7 @@ import { IconPlugConnectedX } from '@tabler/icons-react'
 import type { CalendarFeedRow } from '../hooks/useCalendarFeed'
 import type { Member } from '../hooks/useMembers'
 import { type RedbarkCompleteResult, type RedbarkConnection } from '../hooks/useRedbarkConnections'
+import { DEFAULT_UP_HISTORY, UP_HISTORY_OPTIONS, type UpHistoryRange } from '../lib/upHistory'
 import { AppCard } from './AppCard'
 import { CalendarFeedControl } from './CalendarFeedControl'
 import { ConfirmDeleteModal, type ConfirmDeleteTarget } from './ConfirmDeleteModal'
@@ -23,7 +25,7 @@ import { PageSection } from './PageSection'
 interface ConnectionsScreenProps {
   currentUserId: string
   members: Member[]
-  onConnectUp: (token: string) => Promise<void>
+  onConnectUp: (token: string, history: UpHistoryRange) => Promise<void>
   onDisconnectUp: () => Promise<void>
   upBusy: boolean
   redbark: {
@@ -75,6 +77,7 @@ function ConnectUpCard({
   'currentUserId' | 'members' | 'onConnectUp' | 'onDisconnectUp' | 'upBusy'
 >) {
   const [token, setToken] = useState('')
+  const [history, setHistory] = useState<UpHistoryRange>(DEFAULT_UP_HISTORY)
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false)
   const me = members.find((member) => member.user_id === currentUserId)
   const connected = me?.up_connected_at != null
@@ -105,12 +108,23 @@ function ConnectUpCard({
               value={token}
               onChange={(event) => setToken(event.currentTarget.value)}
             />
+            <Select
+              label="How far back do you want to sync?"
+              allowDeselect={false}
+              data={UP_HISTORY_OPTIONS}
+              value={history}
+              onChange={(value) => {
+                if (value) {
+                  setHistory(value)
+                }
+              }}
+            />
             <Button
               variant="light"
               disabled={token.trim() === ''}
               loading={upBusy}
               onClick={() => {
-                void onConnectUp(token.trim())
+                void onConnectUp(token.trim(), history)
                 setToken('')
               }}
             >

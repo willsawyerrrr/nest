@@ -49,6 +49,13 @@ export interface DeliveryDeps {
   getTransaction: (token: string, id: string) => Promise<UpTransaction | null>
   /** Resolves a household's local Up account by its Up id, or null when unsynced. */
   accountFor: (householdId: string, upAccountId: string) => Promise<SyncedAccount | null>
+  /**
+   * Where the account's history starts: its owner's, or for a joint account
+   * (`owner_member_id` null) the earliest among the household's connected members.
+   */
+  historyStartFor: (account: SyncedAccount) => Promise<Date>
+  /** Whether the household's ledger already holds the Up transaction. */
+  isStored: (householdId: string, externalId: string) => Promise<boolean>
   syncTransactions: (householdId: string, rows: TransactionUpsert[]) => Promise<SyncedTransaction[]>
   /** Deletes a household's Up rows Up no longer has, keeping any a gift purchase links. */
   deleteTransactions: (householdId: string, externalIds: string[]) => Promise<void>
@@ -90,6 +97,8 @@ function result(status: number, body: string, insertedIds: string[] = []): Deliv
  * account's two deliveries (one per member's webhook) collapse to one row in a
  * household its holders share, and land in each one's own household otherwise; a
  * transaction on an account not yet synced is skipped for the poll to land.
+ * One made before the account's history starts updates the row the ledger holds
+ * and is otherwise skipped, so a late settlement adds no older row.
  * A newly inserted row prompts its owner, or a joint account's purchaser, to
  * review it, and its account's balance is refreshed and checked against each
  * member's low-balance threshold. A cover (or its undo) on a spending account is never landed: it is
@@ -160,6 +169,14 @@ export async function handleDelivery(
     }
     const row = mapTransaction(transaction, new Map([[upAccountId, account]]))
     if (!row) return result(200, 'Ignored')
+
+    const start = await deps.historyStartFor(account)
+    if (
+      Date.parse(row.posted_at) < start.getTime() &&
+      !(await deps.isStored(householdId, transactionId))
+    ) {
+      return result(200, 'Ignored')
+    }
 
     const synced = await deps.syncTransactions(householdId, [row])
     const insertedIds = synced.filter((tx) => tx.inserted).map((tx) => tx.id)

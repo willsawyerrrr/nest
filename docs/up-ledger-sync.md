@@ -256,22 +256,61 @@ through both partners' tokens is read once per household per run, through the fi
   harmless. `filter[since]` bounds `createdAt`, and a transaction that settles
   days after creation is re-read inside the overlap while it is the account's
   latest, its `status`/`settledAt` flowing through the upsert.
-- An account the pass has read nothing on backfills from midnight AEST on 1 July of the
-  prior financial year — two financial years, all tax and budget reconciliation
-  read, and a bound on the first run's volume. Because the mark is per account,
-  an account newly visible to a member backfills even when their others are
-  current, and an empty account costs one empty page.
-- An account with `ledger_resync_pending` re-reads from that same backfill start
-  instead of its mark, re-landing every row it holds, and the flag clears once
-  the rows land. A migration sets it to rewrite stored rows after a mapping
-  change, without manual SQL.
+- An account the pass has read nothing on backfills from its [history
+  start](#history-start). Because the mark is per account, an account newly
+  visible to a member backfills even when their others are current, and an empty
+  account costs one empty page. The 24-hour overlap never reaches before the start.
+- An account with `ledger_resync_pending` re-reads from its history start instead
+  of its mark, re-landing every row from there. A migration sets it to rewrite
+  stored rows after a mapping change, without manual SQL, and `store_up_token`
+  sets it when a member reconnects with an earlier start.
+- A span longer than 90 days is read oldest first in 90-day windows
+  (`filter[since]` / `filter[until]`), beginning no earlier than the Up account's
+  own `createdAt`. Each window lands its rows, records and re-pairs its covers,
+  then moves the mark to its end, so a run cut short carries on from there, and a
+  resync flag clears with its first window. A run starts no further history
+  window past 60 seconds, keeping within the 150 seconds an edge function may
+  take; every account's last window is always read, so an account that is up to
+  date never waits on another's backfill. The hourly poll finishes the rest.
+
+#### History start
+
+Connecting Up asks "How far back do you want to sync?" and `up-connect` takes the
+answer as `history`, resolving it (`_shared/upHistory.ts`) on the household's
+calendar to an instant stored with the token in `members.up_history_start`. It is
+fixed from then on: an account opened years later still reads from it.
+
+| Choice                  | `history`             | Start                              |
+| ----------------------- | --------------------- | ---------------------------------- |
+| Don’t go back           | `none`                | The moment of connecting           |
+| This month              | `this_month`          | The 1st                            |
+| Last 3 months           | `last_3_months`       | The same day three months ago      |
+| This financial year     | `this_financial_year` | 1 July                             |
+| Last financial year     | `last_financial_year` | 1 July of the prior financial year |
+| All time                | `all_time`            | 1970-01-01                         |
+
+No `history` means last financial year, and an unknown one is a `400` before
+anything is stored. A member with no stored start reads from midnight AEST on
+1 July of the prior financial year.
+
+- **Joint accounts** read from the earliest start among the household's connected
+  members, whichever token reads them.
+- **Reconnecting** with an earlier start flags the accounts already read for a
+  resync, a joint one only when no connected partner's start already reaches as
+  far. A later start deletes nothing, and an account still resumes from its mark,
+  so payments made while disconnected are read.
+- **The gift rescan** reaches no further back than the member's start, and **the
+  webhook** skips a payment made before the account's start unless the ledger
+  already holds it, so a late settlement adds no older row.
+- **Review.** Backfilled rows arrive unreviewed like any other (pay, interest and
+  transfers aside) and are never notified, so a long history fills To review.
 
 **Gift rescan.** The per-account mark never revisits a transaction behind it, and
 a transaction's category is not part of any cursor Up offers — no `updatedAt`, no
 event on recategorisation, and `filter[since]` filters on `createdAt`, which never
 moves. Most gift spend is categorised by hand well after the purchase (Up files it
 under the merchant's category first), so every run also lists
-`listTransactions({ since, category: 'gifts-and-charity' })` over a fixed 365-day
+`listTransactions({ since, category: 'gifts-and-charity' })` over a 365-day
 trailing window (a year keeps a full annual cycle of occasions in scope, and is a
 handful of pages once `filter[category]` has narrowed it) and lands it, catching a
 transaction moved into gifts behind the mark.
@@ -652,8 +691,9 @@ clearing the token.
 
 ### Stages (smallest-useful-first)
 
-1. **Poll-only transaction sync (built).** Every category, a bounded backfill on
-   an account's first run and a derived per-account `since` after,
+1. **Poll-only transaction sync (built).** Every category, a backfill from the
+   member's history start on an account's first run and a derived per-account
+   `since` after,
    `category_id` null, the `transfer` kind, `member_id` from the account owner.
    This populates the ledger.
 2. **Webhook ingestion (built).** Per-member webhook registration on connect,
@@ -662,12 +702,12 @@ clearing the token.
 3. **Up-category mirror.** Seed `public.categories` from `GET /categories`, map
    `category_id` on sync. Prerequisite for spend reconciliation.
 
-Risks for this section: **rate limits** on backfill (bounded window,
+Risks for this section: **rate limits** on backfill (90-day windows,
 `page[size]=100`, `429` retried after `Retry-After`); **webhook security** (HMAC per-member secret,
 constant-time compare; reject unsigned/mismatched);
 **idempotency** (the `(household_id, source, external_id)` upsert + overlap window make
 re-delivery and re-poll safe; `TRANSACTION_DELETED` must delete); **backfill
-volume** (first run is the outlier — bound it); **member routing** correctness for
+volume** (first run is the outlier — windowed, resumable and time-limited); **member routing** correctness for
 joint accounts (two deliveries, one row per household).
 
 ## 2. Ledger UI (accounts + transactions)
@@ -941,14 +981,14 @@ The PWA hides all of it when the household has no credits (no Up connection).
 
 ## Cross-cutting risks
 
-- **Rate limits (`429`).** Backfill is the outlier: its window is bounded,
+- **Rate limits (`429`).** Backfill is the outlier: it is read in 90-day windows,
   pages are `page[size]=100`, and a `429` is retried after `Retry-After`.
   Steady-state incremental polls are one page per account.
 - **Webhook security.** HMAC-SHA256 over the raw body, per-member `secretKey`
   in Vault, constant-time compare; `verify_jwt = false` means the signature
   **is** the boundary — unsigned/mismatched is rejected.
-- **Backfill of history.** An account's first run only, from the start of the
-  prior financial year. All-time would be a separate on-demand action.
+- **Backfill of history.** An account's first run, or a resync, from its
+  [history start](#history-start), across as many runs as it takes.
 - **Idempotency.** `(household_id, source, external_id)` upsert + an overlap `since` window make
   re-delivery and re-poll safe; `HELD`→`SETTLED` is an in-place update;
   `TRANSACTION_DELETED` must delete the row.
@@ -959,8 +999,3 @@ The PWA hides all of it when the household has no credits (no Up connection).
   SECURITY DEFINER RPCs and hold only `select` on `transactions`; a category
   mirror into `categories` would need its own deliberate grant or RPC, per the
   surgical grant policy ([`operations.md`](operations.md#service_role-grants)).
-
-## Open questions (for the user to resolve later — not blocking)
-
-1. **All-time history** — whether to offer an on-demand backfill past the prior
-   financial year.

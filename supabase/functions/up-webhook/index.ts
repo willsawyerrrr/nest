@@ -11,6 +11,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { promptReviewOfInserted, warnOfLowBalances } from '../_shared/notifyClient.ts'
 import { UpClient } from '../_shared/up.ts'
+import { earliestHistoryStart } from '../_shared/upHistory.ts'
 import { requirePost } from '../_shared/http.ts'
 import { handleDelivery } from './handle.ts'
 import { log, withTelemetry } from '../_shared/telemetry.ts'
@@ -68,6 +69,29 @@ Deno.serve(withTelemetry('up-webhook', async (request) => {
         .maybeSingle()
       if (error) throw new Error(`Failed to resolve the account: ${error.message}`)
       return data
+    },
+    historyStartFor: async ({ household_id, owner_member_id }) => {
+      const members = supabase.from('members').select('up_history_start')
+      const { data, error } = await (owner_member_id
+        ? members.eq('id', owner_member_id)
+        : members.eq('household_id', household_id).not('up_connected_at', 'is', null))
+      if (error) {
+        throw new Error(`Failed to read the history start: ${error.message}`)
+      }
+      return earliestHistoryStart((data ?? []).map((row) =>
+        row.up_history_start
+      ))
+    },
+    isStored: async (householdId, externalId) => {
+      const { data, error } = await supabase
+        .from('transactions')
+        .select('id')
+        .eq('source', 'up')
+        .eq('household_id', householdId)
+        .eq('external_id', externalId)
+        .maybeSingle()
+      if (error) throw new Error(`Failed to look up the transaction: ${error.message}`)
+      return data !== null
     },
     syncTransactions: async (householdId, rows) => {
       const { data, error } = await supabase.rpc('sync_up_transactions', {

@@ -15,15 +15,17 @@ describe('useUpConnection', () => {
     invoke.mockResolvedValue({ data: null, error: null })
   })
 
-  it('connect sends the token to up-connect, then refreshes members', async () => {
+  it('connect sends the token and history range to up-connect, then refreshes members', async () => {
     const reload = vi.fn().mockResolvedValue(undefined)
     const { result } = renderHook(() => useUpConnection(reload))
 
     await act(async () => {
-      await result.current.connect('up:yeah:secret')
+      await result.current.connect('up:yeah:secret', 'all_time')
     })
 
-    expect(invoke).toHaveBeenCalledWith('up-connect', { body: { token: 'up:yeah:secret' } })
+    expect(invoke).toHaveBeenCalledWith('up-connect', {
+      body: { token: 'up:yeah:secret', history: 'all_time' },
+    })
     expect(reload).toHaveBeenCalledOnce()
     expect(result.current.busy).toBe(false)
   })
@@ -45,7 +47,7 @@ describe('useUpConnection', () => {
     invoke.mockResolvedValue({ data: null, error: new Error('rejected') })
     const { result } = renderHook(() => useUpConnection(reload))
 
-    await expect(result.current.connect('bad')).rejects.toThrow('rejected')
+    await expect(result.current.connect('bad', 'none')).rejects.toThrow('rejected')
     expect(reload).not.toHaveBeenCalled()
   })
 

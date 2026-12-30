@@ -8,7 +8,7 @@ import Testing
     private static func member(_ id: String, _ name: String, user: String) -> Member {
         Member(
             createdAt: "", dateOfBirth: nil, email: nil, householdId: "h", id: id, name: name,
-            upConnectedAt: nil, upSyncFailedAt: nil, updatedAt: "", userId: user)
+            upConnectedAt: nil, upHistoryStart: nil, upSyncFailedAt: nil, updatedAt: "", userId: user)
     }
 
     private static func allowance(_ memberID: String) -> MemberAllowance {

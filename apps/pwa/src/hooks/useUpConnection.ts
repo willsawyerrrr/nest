@@ -1,26 +1,30 @@
 import { useCallback, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import type { UpHistoryRange } from '../lib/upHistory'
 
 export interface UseUpConnectionResult {
   busy: boolean
-  connect: (token: string) => Promise<void>
+  connect: (token: string, history: UpHistoryRange) => Promise<void>
   disconnect: () => Promise<void>
 }
 
 /**
  * Connect or disconnect the signed-in member's Up personal access token. Both
  * actions call a JWT-verified edge function; the token is sent to `up-connect`
- * and never stored client-side. On success the members list is refreshed so the
- * connection status (`members.up_connected_at`) reflects the change.
+ * with how far back to sync, and never stored client-side. On success the members
+ * list is refreshed so the connection status (`members.up_connected_at`) reflects
+ * the change.
  */
 export function useUpConnection(reloadMembers: () => Promise<void>): UseUpConnectionResult {
   const [busy, setBusy] = useState(false)
 
   const connect = useCallback(
-    async (token: string) => {
+    async (token: string, history: UpHistoryRange) => {
       setBusy(true)
       try {
-        const { error } = await supabase.functions.invoke('up-connect', { body: { token } })
+        const { error } = await supabase.functions.invoke('up-connect', {
+          body: { token, history },
+        })
         if (error) {
           throw error
         }

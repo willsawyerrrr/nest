@@ -78,11 +78,11 @@ webhooks, with a scheduled poll as a backstop.
   a secret again), and creates one only under Up's 10-per-user cap. `_shared/upFailure.ts` maps a failed Up call to a stable `code` with
   fixed copy, as `_shared/redbarkFailure.ts` does for Redbark.
 - **`up-connect`** — JWT-verified. Resolves the caller's member from the JWT
-  (never the body), validates the posted `{ token }` with `UpClient.ping()`, and
-  on success stores it encrypted in Vault via the service-role-only
-  `store_up_token` RPC. The token is never returned to the client. It then
-  registers the member's webhook at `up-webhook?m=<member_id>` (best effort),
-  storing its id and secret through `store_up_webhook`.
+  (never the body), validates the posted `{ token, history }` (the token with
+  `UpClient.ping()`), and on success stores the token encrypted in Vault with the
+  instant `history` reaches back to, via the service-role-only `store_up_token`
+  RPC. The token is never returned to the client. It then registers the member's
+  webhook at `up-webhook?m=<member_id>` (best effort), storing its id and secret through `store_up_webhook`.
 - **`up-disconnect`** — JWT-verified. Resolves the caller's member from the JWT,
   deletes their webhook at Up (best effort) and clears it through
   `clear_up_webhook`, then clears their Vault token via the service-role-only
@@ -108,9 +108,8 @@ webhooks, with a scheduled poll as a backstop.
   from Up, and upserts (deduping on `external_id`): every account's balance,
   a savings goal for every saver with a target (`sync_up_goals`; a failed
   `GET /savers` changes no goal and fails nothing else), every transaction since
-  each account's latest synced one (first run: from the
-  start of the prior financial year), and a 365-day rescan of the gift category
-  that refreshes a transaction recategorised in the Up app. Transactions land
+  each account's latest synced one (first run: from the member's history start, in
+  resumable 90-day windows), and a 365-day rescan of the gift category that refreshes a transaction recategorised in the Up app. Transactions land
   through the `sync_up_transactions` RPC, which never writes `notes`, and a
   `429` from Up is retried after its `Retry-After`. JWT-verified-capable and
   scoped by caller: a member's Refresh from the PWA carries their JWT and the run

@@ -3,13 +3,14 @@ import {
   accountName,
   type AccountReconcile,
   type AccountRow,
-  backfillStart,
   buildAccountRows,
   type ConnectedMember,
   GIFT_WINDOW_DAYS,
   giftWindowStart,
   type GoalSync,
   goalTargets,
+  HISTORY_BUDGET_MS,
+  HISTORY_WINDOW_DAYS,
   type JointAccountReconcile,
   ledgerSince,
   membersToSync,
@@ -21,7 +22,11 @@ import {
 } from './sync.ts'
 import type { TransactionUpsert } from './map.ts'
 import { UpApiError } from '../_shared/up.ts'
+import { defaultHistoryStart } from '../_shared/upHistory.ts'
 import type { UpAccount, UpSaver, UpTransaction } from '../_shared/up.ts'
+
+/** When a test's Up account was opened: recently, so its whole history is one window. */
+const OPENED_AT = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
 
 function account(overrides: Partial<UpAccount['attributes']> = {}, id = 'acc-1'): UpAccount {
   return {
@@ -31,13 +36,18 @@ function account(overrides: Partial<UpAccount['attributes']> = {}, id = 'acc-1')
       accountType: 'TRANSACTIONAL',
       ownershipType: 'INDIVIDUAL',
       balance: { currencyCode: 'AUD', value: '12.34', valueInBaseUnits: 1234 },
-      createdAt: '2026-01-01T00:00:00+11:00',
+      createdAt: OPENED_AT,
       ...overrides,
     },
   }
 }
 
-const member: ConnectedMember = { memberId: 'm-1', householdId: 'h-1', name: 'Alex' }
+const member: ConnectedMember = {
+  memberId: 'm-1',
+  householdId: 'h-1',
+  name: 'Alex',
+  historyStart: null,
+}
 
 Deno.test('buildAccountRows attributes an individual account to the member', () => {
   assertEquals(buildAccountRows([account()], member), [
@@ -81,7 +91,12 @@ Deno.test('accountName leaves a saver unprefixed', () => {
   assertEquals(accountName(saver, member, false), '🏖 Holiday')
 })
 
-const otherMember: ConnectedMember = { memberId: 'm-2', householdId: 'h-2', name: 'Sam' }
+const otherMember: ConnectedMember = {
+  memberId: 'm-2',
+  householdId: 'h-2',
+  name: 'Sam',
+  historyStart: null,
+}
 
 Deno.test('membersToSync passes every member through for the cron path (null)', () => {
   assertEquals(membersToSync([member, otherMember], null), [member, otherMember])
@@ -227,7 +242,12 @@ Deno.test("runSync upserts every connected member's accounts and counts them", a
 })
 
 Deno.test('runSync dedups a joint account seen through both partners', async () => {
-  const sam: ConnectedMember = { memberId: 'm-2', householdId: 'h-1', name: 'Sam' }
+  const sam: ConnectedMember = {
+    memberId: 'm-2',
+    householdId: 'h-1',
+    name: 'Sam',
+    historyStart: null,
+  }
   const joint = account({ ownershipType: 'JOINT', displayName: '2Up' }, 'joint-1')
   const upserted: AccountRow[][] = []
   const result = await runSync(
@@ -328,7 +348,12 @@ Deno.test('runSync skips a member whose token is unreadable', async () => {
 })
 
 Deno.test("runSync keeps going when one member's account listing fails", async () => {
-  const sam: ConnectedMember = { memberId: 'm-2', householdId: 'h-1', name: 'Sam' }
+  const sam: ConnectedMember = {
+    memberId: 'm-2',
+    householdId: 'h-1',
+    name: 'Sam',
+    historyStart: null,
+  }
   const reconciles: AccountReconcile[] = []
   const result = await runSync(deps({
     listConnectedMembers: () => Promise.resolve([member, sam]),
@@ -433,83 +458,94 @@ Deno.test('giftWindowStart is a fixed span back from now, not a moving cursor', 
   )
 })
 
-Deno.test('backfillStart is midnight AEST on 1 July of the prior financial year', () => {
-  // 20 Nov 2026 is in FY2027, so the prior year, FY2026, began 1 Jul 2025.
+Deno.test('ledgerSince starts an unread account at its start, else overlaps a day', () => {
+  const start = new Date('2025-06-30T14:00:00Z')
+  assertEquals(ledgerSince(null, start), start)
   assertEquals(
-    backfillStart(new Date('2026-11-20T00:00:00Z')).toISOString(),
-    '2025-06-30T14:00:00.000Z',
-  )
-  // 30 Jun 2026 is still FY2026, so the prior year began 1 Jul 2024.
-  assertEquals(
-    backfillStart(new Date('2026-06-30T00:00:00Z')).toISOString(),
-    '2024-06-30T14:00:00.000Z',
+    ledgerSince('2026-11-19T12:00:00+00:00', start).toISOString(),
+    '2026-11-18T12:00:00.000Z',
   )
 })
 
-Deno.test('ledgerSince backfills an account with no rows, else overlaps a day', () => {
-  const now = new Date('2026-11-20T00:00:00Z')
-  assertEquals(ledgerSince(null, now).toISOString(), '2025-06-30T14:00:00.000Z')
-  assertEquals(
-    ledgerSince('2026-11-19T12:00:00+00:00', now).toISOString(),
-    '2026-11-18T12:00:00.000Z',
-  )
+Deno.test('ledgerSince never overlaps past the start, nor skips a gap behind it', () => {
+  const start = new Date('2026-11-19T09:00:00Z')
+  // Read an hour past the start: the overlap stops at the start.
+  assertEquals(ledgerSince('2026-11-19T10:00:00Z', start), start)
+  // Read up to before a later start: the gap between them is still read.
+  assertEquals(ledgerSince('2026-10-01T00:00:00Z', start).toISOString(), '2026-10-01T00:00:00.000Z')
 })
 
 Deno.test('runSync lands each account from its own high-water mark', async () => {
   const calls: SyncCall[] = []
   const polled: { accountId: string; since: string }[] = []
-  const result = await runSync(deps({
-    listAccounts: () => Promise.resolve([account({}, 'acc-1'), account({}, 'acc-2')]),
-    listSyncedAccounts: (householdId, externalIds) =>
-      Promise.resolve(externalIds.map((externalId) => ({
-        external_id: externalId,
-        id: `local-${externalId}`,
-        household_id: householdId,
-        owner_member_id: 'm-1',
-        ledger_resync_pending: false,
-        ledger_read_through: externalId === 'acc-1' ? '2026-11-19T12:00:00Z' : null,
-      }))),
-    listAccountTransactions: (_token, accountId, since) => {
-      polled.push({ accountId, since: since.toISOString() })
-      return Promise.resolve([transaction(`tx-${accountId}`, accountId, 'groceries')])
-    },
-    ...recordSyncs(calls),
-  }))
+  const result = await runSync(
+    deps({
+      listAccounts: () =>
+        Promise.resolve([
+          account({ createdAt: '2026-10-01T00:00:00Z' }, 'acc-1'),
+          account({ createdAt: '2026-10-01T00:00:00Z' }, 'acc-2'),
+        ]),
+      listSyncedAccounts: (householdId, externalIds) =>
+        Promise.resolve(externalIds.map((externalId) => ({
+          external_id: externalId,
+          id: `local-${externalId}`,
+          household_id: householdId,
+          owner_member_id: 'm-1',
+          ledger_resync_pending: false,
+          ledger_read_through: externalId === 'acc-1' ? '2026-11-19T12:00:00Z' : null,
+        }))),
+      listAccountTransactions: (_token, accountId, since) => {
+        polled.push({ accountId, since: since.toISOString() })
+        return Promise.resolve([transaction(`tx-${accountId}`, accountId, 'groceries')])
+      },
+      ...recordSyncs(calls),
+    }),
+    null,
+    () => NOW,
+  )
 
   assertEquals(polled[0], { accountId: 'acc-1', since: '2026-11-18T12:00:00.000Z' })
   assertEquals(polled[1].accountId, 'acc-2')
-  assertEquals(polled[1].since, backfillStart().toISOString())
+  assertEquals(polled[1].since, '2026-10-01T00:00:00.000Z')
   assertEquals(landedIds(calls), ['tx-acc-1', 'tx-acc-2'])
   assertEquals(calls.map((call) => call.householdId), ['h-1', 'h-1'])
   assertEquals(result.transactions, 2)
 })
 
-Deno.test('runSync re-reads an account pending a resync from the backfill start', async () => {
+Deno.test('runSync re-reads an account pending a resync from its history start', async () => {
   const polled: { accountId: string; since: string }[] = []
   const cleared: string[] = []
-  await runSync(deps({
-    listAccounts: () => Promise.resolve([account({}, 'acc-1'), account({}, 'acc-2')]),
-    listSyncedAccounts: (householdId, externalIds) =>
-      Promise.resolve(externalIds.map((externalId) => ({
-        external_id: externalId,
-        id: `local-${externalId}`,
-        household_id: householdId,
-        owner_member_id: 'm-1',
-        ledger_resync_pending: externalId === 'acc-1',
-        ledger_read_through: '2026-11-19T12:00:00Z',
-      }))),
-    listAccountTransactions: (_token, accountId, since) => {
-      polled.push({ accountId, since: since.toISOString() })
-      return Promise.resolve([])
-    },
-    recordLedgerPass: (accountId) => {
-      cleared.push(accountId)
-      return Promise.resolve()
-    },
-  }))
+  await runSync(
+    deps({
+      listAccounts: () =>
+        Promise.resolve([
+          account({ createdAt: '2026-10-01T00:00:00Z' }, 'acc-1'),
+          account({ createdAt: '2026-10-01T00:00:00Z' }, 'acc-2'),
+        ]),
+      listSyncedAccounts: (householdId, externalIds) =>
+        Promise.resolve(externalIds.map((externalId) => ({
+          external_id: externalId,
+          id: `local-${externalId}`,
+          household_id: householdId,
+          owner_member_id: 'm-1',
+          ledger_resync_pending: externalId === 'acc-1',
+          ledger_read_through: '2026-11-19T12:00:00Z',
+        }))),
+      listAccountTransactions: (_token, accountId, since) => {
+        polled.push({ accountId, since: since.toISOString() })
+        return Promise.resolve([])
+      },
+      recordLedgerPass: (accountId) => {
+        cleared.push(accountId)
+        return Promise.resolve()
+      },
+    }),
+    null,
+    () => NOW,
+  )
 
   assertEquals(polled, [
-    { accountId: 'acc-1', since: backfillStart().toISOString() },
+    { accountId: 'acc-1', since: '2026-10-01T00:00:00.000Z' },
     { accountId: 'acc-2', since: '2026-11-18T12:00:00.000Z' },
   ])
   assertEquals(cleared, ['local-acc-1'])
@@ -602,28 +638,37 @@ Deno.test("runSync records each account's covers once its rows have landed", asy
 
 Deno.test('runSync leaves an unchanged mark unwritten', async () => {
   const recorded: string[] = []
-  await runSync(deps({
-    listSyncedAccounts: (householdId, externalIds) =>
-      Promise.resolve(externalIds.map((externalId) => ({
-        external_id: externalId,
-        id: `local-${externalId}`,
-        household_id: householdId,
-        owner_member_id: 'm-1',
-        ledger_resync_pending: false,
-        ledger_read_through: '2026-06-01T22:00:00+00:00',
-      }))),
-    listAccountTransactions: () => Promise.resolve([transaction('tx-1', 'acc-1', 'groceries')]),
-    recordLedgerPass: (accountId) => {
-      recorded.push(accountId)
-      return Promise.resolve()
-    },
-  }))
+  await runSync(
+    deps({
+      listSyncedAccounts: (householdId, externalIds) =>
+        Promise.resolve(externalIds.map((externalId) => ({
+          external_id: externalId,
+          id: `local-${externalId}`,
+          household_id: householdId,
+          owner_member_id: 'm-1',
+          ledger_resync_pending: false,
+          ledger_read_through: '2026-06-01T22:00:00+00:00',
+        }))),
+      listAccountTransactions: () => Promise.resolve([transaction('tx-1', 'acc-1', 'groceries')]),
+      recordLedgerPass: (accountId) => {
+        recorded.push(accountId)
+        return Promise.resolve()
+      },
+    }),
+    null,
+    () => Date.parse('2026-06-02T00:00:00Z'),
+  )
 
   assertEquals(recorded, [])
 })
 
 Deno.test('runSync lands a joint account once, through the first token that sees it', async () => {
-  const sam: ConnectedMember = { memberId: 'm-2', householdId: 'h-1', name: 'Sam' }
+  const sam: ConnectedMember = {
+    memberId: 'm-2',
+    householdId: 'h-1',
+    name: 'Sam',
+    historyStart: null,
+  }
   const joint = account({ ownershipType: 'JOINT', displayName: '2Up' }, 'joint-1')
   const polled: string[] = []
   await runSync(deps({
@@ -778,7 +823,12 @@ Deno.test('runSync syncs no transactions for a member whose token is unreadable'
 })
 
 Deno.test("runSync keeps going when one member's transaction passes fail", async () => {
-  const sam: ConnectedMember = { memberId: 'm-2', householdId: 'h-1', name: 'Sam' }
+  const sam: ConnectedMember = {
+    memberId: 'm-2',
+    householdId: 'h-1',
+    name: 'Sam',
+    historyStart: null,
+  }
   const calls: SyncCall[] = []
   const result = await runSync(deps({
     listConnectedMembers: () => Promise.resolve([member, sam]),
@@ -799,7 +849,12 @@ Deno.test("runSync keeps going when one member's transaction passes fail", async
 })
 
 Deno.test('runSync reconciles each synced member against the ids their token returned', async () => {
-  const sam: ConnectedMember = { memberId: 'm-2', householdId: 'h-1', name: 'Sam' }
+  const sam: ConnectedMember = {
+    memberId: 'm-2',
+    householdId: 'h-1',
+    name: 'Sam',
+    historyStart: null,
+  }
   const joint = account({ ownershipType: 'JOINT', displayName: '2Up' }, 'joint-1')
   const reconciles: AccountReconcile[] = []
   await runSync(deps({
@@ -837,7 +892,12 @@ Deno.test('runSync does not reconcile a member whose token is unreadable', async
 })
 
 Deno.test("runSync keeps going when one member's reconcile fails", async () => {
-  const sam: ConnectedMember = { memberId: 'm-2', householdId: 'h-1', name: 'Sam' }
+  const sam: ConnectedMember = {
+    memberId: 'm-2',
+    householdId: 'h-1',
+    name: 'Sam',
+    historyStart: null,
+  }
   const calls: SyncCall[] = []
   const result = await runSync(deps({
     listConnectedMembers: () => Promise.resolve([member, sam]),
@@ -858,7 +918,12 @@ Deno.test("runSync keeps going when one member's reconcile fails", async () => {
 })
 
 Deno.test("runSync reconciles a household's joint accounts against the union of its members' ids", async () => {
-  const sam: ConnectedMember = { memberId: 'm-2', householdId: 'h-1', name: 'Sam' }
+  const sam: ConnectedMember = {
+    memberId: 'm-2',
+    householdId: 'h-1',
+    name: 'Sam',
+    historyStart: null,
+  }
   const joint = account({ ownershipType: 'JOINT', displayName: '2Up' }, 'joint-1')
   const jointReconciles: JointAccountReconcile[] = []
   await runSync(deps({
@@ -880,7 +945,12 @@ Deno.test("runSync reconciles a household's joint accounts against the union of 
 })
 
 Deno.test('runSync passes a joint account absent from every member to the joint reconcile', async () => {
-  const sam: ConnectedMember = { memberId: 'm-2', householdId: 'h-1', name: 'Sam' }
+  const sam: ConnectedMember = {
+    memberId: 'm-2',
+    householdId: 'h-1',
+    name: 'Sam',
+    historyStart: null,
+  }
   const jointReconciles: JointAccountReconcile[] = []
   await runSync(deps({
     listConnectedMembers: () => Promise.resolve([member, sam]),
@@ -908,7 +978,12 @@ Deno.test('runSync reconciles the joint accounts of a household with a single co
 })
 
 Deno.test('runSync skips the joint reconcile for a household with an unreadable-token member', async () => {
-  const sam: ConnectedMember = { memberId: 'm-2', householdId: 'h-1', name: 'Sam' }
+  const sam: ConnectedMember = {
+    memberId: 'm-2',
+    householdId: 'h-1',
+    name: 'Sam',
+    historyStart: null,
+  }
   const jointReconciles: JointAccountReconcile[] = []
   await runSync(deps({
     listConnectedMembers: () => Promise.resolve([member, sam]),
@@ -923,9 +998,24 @@ Deno.test('runSync skips the joint reconcile for a household with an unreadable-
 })
 
 Deno.test('runSync reconciles a fully-synced household and skips one with a gap in the same run', async () => {
-  const sam: ConnectedMember = { memberId: 'm-2', householdId: 'h-1', name: 'Sam' }
-  const jo: ConnectedMember = { memberId: 'm-3', householdId: 'h-2', name: 'Jo' }
-  const kit: ConnectedMember = { memberId: 'm-4', householdId: 'h-2', name: 'Kit' }
+  const sam: ConnectedMember = {
+    memberId: 'm-2',
+    householdId: 'h-1',
+    name: 'Sam',
+    historyStart: null,
+  }
+  const jo: ConnectedMember = {
+    memberId: 'm-3',
+    householdId: 'h-2',
+    name: 'Jo',
+    historyStart: null,
+  }
+  const kit: ConnectedMember = {
+    memberId: 'm-4',
+    householdId: 'h-2',
+    name: 'Kit',
+    historyStart: null,
+  }
   const jointReconciles: JointAccountReconcile[] = []
   await runSync(deps({
     listConnectedMembers: () => Promise.resolve([member, sam, jo, kit]),
@@ -941,7 +1031,12 @@ Deno.test('runSync reconciles a fully-synced household and skips one with a gap 
 })
 
 Deno.test('runSync keeps going when a joint reconcile fails', async () => {
-  const jo: ConnectedMember = { memberId: 'm-3', householdId: 'h-2', name: 'Jo' }
+  const jo: ConnectedMember = {
+    memberId: 'm-3',
+    householdId: 'h-2',
+    name: 'Jo',
+    historyStart: null,
+  }
   const jointReconciles: JointAccountReconcile[] = []
   const result = await runSync(deps({
     listConnectedMembers: () => Promise.resolve([member, jo]),
@@ -1199,7 +1294,12 @@ Deno.test('goalTargets calls no saver missing while one names no account', () =>
 })
 
 Deno.test('runSync syncs individual goals before the reconcile, then joint ones once', async () => {
-  const sam: ConnectedMember = { memberId: 'm-2', householdId: 'h-1', name: 'Sam' }
+  const sam: ConnectedMember = {
+    memberId: 'm-2',
+    householdId: 'h-1',
+    name: 'Sam',
+    historyStart: null,
+  }
   const goals: GoalSync[] = []
   const order: string[] = []
   await runSync(deps({
@@ -1257,7 +1357,12 @@ Deno.test('runSync syncs individual goals before the reconcile, then joint ones 
 })
 
 Deno.test("runSync removes no joint goal when one member's savers went unread", async () => {
-  const sam: ConnectedMember = { memberId: 'm-2', householdId: 'h-1', name: 'Sam' }
+  const sam: ConnectedMember = {
+    memberId: 'm-2',
+    householdId: 'h-1',
+    name: 'Sam',
+    historyStart: null,
+  }
   const goals: GoalSync[] = []
   await runSync(deps({
     listConnectedMembers: () => Promise.resolve([member, sam]),
@@ -1314,4 +1419,193 @@ Deno.test('runSync carries on when the goals fail to sync', async () => {
 
   assertEquals(reconciles.length, 1)
   assertEquals(jointReconciles.length, 1)
+})
+
+const DAY = 24 * 60 * 60 * 1000
+const NOW = Date.parse('2026-11-20T00:00:00Z')
+
+/** One read of an account's transactions. */
+interface Poll {
+  token: string
+  accountId: string
+  since: string
+  until: string | null
+}
+
+/**
+ * Deps over accounts Up opened in 2020, each at `mark` (`resync` pending when
+ * asked), recording every read and every recorded pass.
+ */
+function historyDeps(
+  { mark = null, resync = false, joint = false, ...overrides }:
+    & { mark?: string | null; resync?: boolean; joint?: boolean }
+    & Partial<SyncDeps> = {},
+) {
+  const polls: Poll[] = []
+  const passes: { readThrough: string | null; resynced: boolean }[] = []
+  const base = deps({
+    listAccounts: () =>
+      Promise.resolve([account({
+        createdAt: '2020-01-01T00:00:00Z',
+        ownershipType: joint ? 'JOINT' : 'INDIVIDUAL',
+      })]),
+    listSyncedAccounts: (householdId, externalIds) =>
+      Promise.resolve(externalIds.map((externalId) => ({
+        external_id: externalId,
+        id: `local-${externalId}`,
+        household_id: householdId,
+        owner_member_id: joint ? null : 'm-1',
+        ledger_resync_pending: resync,
+        ledger_read_through: mark,
+      }))),
+    listAccountTransactions: (token, accountId, since, until) => {
+      polls.push({
+        token,
+        accountId,
+        since: since.toISOString(),
+        until: until?.toISOString() ?? null,
+      })
+      return Promise.resolve([])
+    },
+    recordLedgerPass: (_accountId, readThrough, resynced) => {
+      passes.push({ readThrough, resynced })
+      return Promise.resolve()
+    },
+    ...overrides,
+  })
+  return { base, polls, passes }
+}
+
+/** `historyStart` on the default member. */
+function memberFrom(historyStart: string | null): Partial<SyncDeps> {
+  return { listConnectedMembers: () => Promise.resolve([{ ...member, historyStart }]) }
+}
+
+Deno.test("runSync reads a new account from the member's history start", async () => {
+  const start = '2026-11-01T00:00:00.000Z'
+  const { base, polls } = historyDeps(memberFrom(start))
+  await runSync(base, null, () => NOW)
+  assertEquals(polls.map(({ since, until }) => [since, until]), [[start, null]])
+})
+
+Deno.test('runSync reads a member with no stored start from the default', async () => {
+  const { base, polls } = historyDeps()
+  await runSync(base, null, () => NOW)
+  assertEquals(polls[0].since, defaultHistoryStart(new Date(NOW)).toISOString())
+})
+
+Deno.test('runSync reads all time oldest first in windows, from when Up opened the account', async () => {
+  const { base, polls, passes } = historyDeps(memberFrom('1970-01-01T00:00:00+00:00'))
+  await runSync(base, null, () => NOW)
+
+  assertEquals(polls[0].since, '2020-01-01T00:00:00.000Z')
+  for (const [i, poll] of polls.slice(1).entries()) assertEquals(poll.since, polls[i].until)
+  assertEquals(polls.at(-1)!.until, null)
+  const span = NOW - Date.parse(polls[0].since)
+  assertEquals(polls.length, Math.ceil(span / (HISTORY_WINDOW_DAYS * DAY)))
+  // Every window but the last, which read nothing, moves the mark to its end.
+  assertEquals(passes.map((pass) => pass.readThrough), polls.slice(0, -1).map((poll) => poll.until))
+})
+
+Deno.test('runSync stops a long history when out of time and resumes from its mark', async () => {
+  let clock = NOW
+  const { base, polls, passes } = historyDeps({
+    ...memberFrom('1970-01-01T00:00:00Z'),
+    listCategories: () => {
+      clock = NOW + HISTORY_BUDGET_MS - 1
+      return Promise.resolve([])
+    },
+    recordCovers: () => {
+      clock += 2
+      return Promise.resolve()
+    },
+  })
+  await runSync(base, null, () => clock)
+  assertEquals(polls.length, 1)
+  assertEquals(passes, [{ readThrough: polls[0].until, resynced: false }])
+
+  const mark = passes[0].readThrough!
+  const next = historyDeps({ mark, ...memberFrom('1970-01-01T00:00:00Z') })
+  await runSync(next.base, null, () => NOW)
+  assertEquals(Date.parse(next.polls[0].since), Date.parse(mark) - DAY)
+  assertEquals(next.polls.at(-1)!.until, null)
+})
+
+Deno.test('runSync still reads an up-to-date account when out of time', async () => {
+  let clock = NOW
+  const { base, polls } = historyDeps({
+    mark: '2026-11-19T12:00:00Z',
+    listCategories: () => {
+      clock = NOW + HISTORY_BUDGET_MS + 1
+      return Promise.resolve([])
+    },
+  })
+  await runSync(base, null, () => clock)
+  assertEquals(polls.map((poll) => poll.since), ['2026-11-18T12:00:00.000Z'])
+})
+
+Deno.test('runSync resyncs in windows, clearing the flag with the first', async () => {
+  const { base, polls, passes } = historyDeps({
+    mark: '2026-11-19T12:00:00Z',
+    resync: true,
+    ...memberFrom('2026-05-01T00:00:00Z'),
+  })
+  await runSync(base, null, () => NOW)
+  assertEquals(polls[0].since, '2026-05-01T00:00:00.000Z')
+  assertEquals(passes[0], { readThrough: polls[0].until, resynced: true })
+  assertEquals(passes.slice(1).every((pass) => !pass.resynced), true)
+})
+
+Deno.test('runSync leaves a pending resync alone when recording an ordinary pass', async () => {
+  const { base, passes } = historyDeps({
+    mark: '2026-05-31T00:00:00Z',
+    listAccountTransactions: () => Promise.resolve([transaction('tx-1', 'acc-1', 'groceries')]),
+  })
+  await runSync(base, null, () => Date.parse('2026-06-02T00:00:00Z'))
+  assertEquals(passes, [{ readThrough: '2026-06-01T08:00:00+10:00', resynced: false }])
+})
+
+Deno.test("runSync reads a joint account from the earlier partner's start, whoever syncs it", async () => {
+  const early = '2026-10-01T00:00:00.000Z'
+  const alex = { ...member, historyStart: '2026-11-15T00:00:00Z' }
+  const sam = { ...member, memberId: 'm-2', name: 'Sam', historyStart: early }
+  for (const order of [[alex, sam], [sam, alex]]) {
+    const { base, polls } = historyDeps({
+      joint: true,
+      listConnectedMembers: () => Promise.resolve(order),
+    })
+    await runSync(base, null, () => NOW)
+    assertEquals(polls.map((poll) => poll.since), [early])
+  }
+})
+
+Deno.test('runSync reads a member who reconnects mid-run from their new start', async () => {
+  const chosen = '2026-10-01T00:00:00.000Z'
+  let reads = 0
+  const { base, polls } = historyDeps({
+    mark: '2026-11-19T12:00:00Z',
+    resync: true,
+    listConnectedMembers: () =>
+      Promise.resolve([{ ...member, historyStart: reads++ ? chosen : '2026-11-15T00:00:00Z' }]),
+  })
+  await runSync(base, null, () => NOW)
+  assertEquals(polls.map((poll) => poll.since), [chosen])
+})
+
+Deno.test("runSync rescans gifts no further back than the member's history start", async () => {
+  const start = '2026-11-01T00:00:00.000Z'
+  const since: string[] = []
+  const { base } = historyDeps({
+    ...memberFrom(start),
+    listGiftTransactions: (_token, from) => {
+      since.push(from.toISOString())
+      return Promise.resolve([])
+    },
+    listStoredGiftTransactionIds: (query) => {
+      since.push(query.since)
+      return Promise.resolve([])
+    },
+  })
+  await runSync(base, null, () => NOW)
+  assertEquals(since, [start, start])
 })

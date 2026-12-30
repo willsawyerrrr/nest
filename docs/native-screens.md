@@ -1051,7 +1051,8 @@ page: three cards (Connect Up, Connect a bank, Calendar feed). It reads `members
 `token_hash`.
 
 - **Up**: the signed-in member pastes a personal access token (a secure field, cleared on
-  submit) which goes to `up-connect`. Every member has one row whose status reads
+  submit) and answers "How far back do you want to sync?" (`UpHistoryRange`, starting
+  on Last financial year), both going to `up-connect`. Every member has one row whose status reads
   Connected, Needs reconnecting or Not connected; the signed-in member's own row carries
   an icon Disconnect action while connected (confirm alert, `up-disconnect`).
 - **Bank**: `redbark-connect` returns a link session id and Redbark's hosted consent URL,

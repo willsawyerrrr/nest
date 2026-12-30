@@ -61,7 +61,28 @@ describe('ConnectionsScreen', () => {
     await user.type(field, 'up:yeah:secret')
     await user.click(screen.getByRole('button', { name: /^connect$/i }))
 
-    expect(onConnectUp).toHaveBeenCalledWith('up:yeah:secret')
+    expect(onConnectUp).toHaveBeenCalledWith('up:yeah:secret', 'last_financial_year')
+  })
+
+  it('connects with the chosen history range', async () => {
+    const user = userEvent.setup()
+    const onConnectUp = vi.fn()
+    renderConnections({ onConnectUp })
+
+    await user.type(screen.getByLabelText(/Up personal access token/i), 'up:yeah:secret')
+    await user.click(screen.getByRole('combobox', { name: 'How far back do you want to sync?' }))
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Don’t go back',
+      'This month',
+      'Last 3 months',
+      'This financial year',
+      'Last financial year',
+      'All time',
+    ])
+    await user.click(screen.getByRole('option', { name: 'All time' }))
+    await user.click(screen.getByRole('button', { name: /^connect$/i }))
+
+    expect(onConnectUp).toHaveBeenCalledWith('up:yeah:secret', 'all_time')
   })
 
   it('shows the signed-in member once, with a confirmed disconnect on their own row', async () => {

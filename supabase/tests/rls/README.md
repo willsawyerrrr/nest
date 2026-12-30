@@ -218,6 +218,10 @@ instance and can also be run locally.
   the row to unreviewed leaving its category and note, marking it reviewed or
   changing its category clears the flag (writing the same category does not),
   and a co-member's individual account and another household are out of reach.
+- `up_history_start.sql` — the assertions that `store_up_token` stores where a
+  member's Up history starts and flags for a resync only the accounts already read
+  that no start reaching as far back covers (a joint account counting its
+  connected members), and that a client can neither write the start nor call it.
 - `up_customer_handles.sql` — the assertions that `up_customer_handles` learns
   each member's Up handles from their own individual accounts alone (never a
   joint account, never another household), that only `service_role` may call

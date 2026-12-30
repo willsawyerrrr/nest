@@ -174,6 +174,7 @@ struct Member: NestRow {
     let id: String
     let name: String
     let upConnectedAt: String?
+    let upHistoryStart: String?
     let upSyncFailedAt: String?
     let updatedAt: String
     let userId: String
@@ -186,6 +187,7 @@ struct Member: NestRow {
         case id
         case name
         case upConnectedAt = "up_connected_at"
+        case upHistoryStart = "up_history_start"
         case upSyncFailedAt = "up_sync_failed_at"
         case updatedAt = "updated_at"
         case userId = "user_id"

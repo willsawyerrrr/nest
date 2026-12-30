@@ -1573,6 +1573,7 @@ export type Database = {
           id: string
           name: string
           up_connected_at: string | null
+          up_history_start: string | null
           up_sync_failed_at: string | null
           updated_at: string
           user_id: string
@@ -1586,6 +1587,7 @@ export type Database = {
           id?: string
           name: string
           up_connected_at?: string | null
+          up_history_start?: string | null
           up_sync_failed_at?: string | null
           updated_at?: string
           user_id: string
@@ -1598,6 +1600,7 @@ export type Database = {
           id?: string
           name?: string
           up_connected_at?: string | null
+          up_history_start?: string | null
           up_sync_failed_at?: string | null
           updated_at?: string
           user_id?: string
@@ -3811,7 +3814,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      store_up_token: { Args: { p_member_id: string; p_token: string }; Returns: undefined }
+      store_up_token: {
+        Args: { p_history_start?: string; p_member_id: string; p_token: string }
+        Returns: undefined
+      }
       store_up_webhook: {
         Args: { p_member_id: string; p_secret: string; p_webhook_id: string }
         Returns: undefined

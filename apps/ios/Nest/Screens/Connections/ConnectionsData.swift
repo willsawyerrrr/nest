@@ -28,6 +28,18 @@ struct ConnectionsRows: Codable, Sendable, Equatable {
 /// request; it is never logged or cached.
 struct UpConnectBody: Encodable, Sendable {
     let token: String
+    let history: UpHistoryRange
+}
+
+/// How far back `up-connect` can sync a member's Up history, by the code it takes,
+/// in the order offered.
+enum UpHistoryRange: String, Encodable, CaseIterable, Sendable {
+    case none
+    case thisMonth = "this_month"
+    case last3Months = "last_3_months"
+    case thisFinancialYear = "this_financial_year"
+    case lastFinancialYear = "last_financial_year"
+    case allTime = "all_time"
 }
 
 /// The body of `redbark-connect`.

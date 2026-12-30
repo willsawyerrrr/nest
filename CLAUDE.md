@@ -1237,8 +1237,8 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   (`category_flagged_wrong_at`, `category_flagged_wrong_by_member_id`) are the
   household's own and the sync never sets them: a member annotates and confirms
   a transaction through `review_transaction` and flags its Up category wrong
-  through `flag_transaction_category`, the only client write paths to
-  `transactions` (members hold no table `update` grant, so synced amounts and
+  through `flag_transaction_category`, with `answer_backfill_review` the only
+  client write paths to `transactions` (members hold no table `update` grant, so synced amounts and
   ids are out of their reach), and a joint-account transaction's note, review
   and flag are shared with both partners, the last write winning. A flagged
   transaction stays unreviewed, marked "Wrong category" on the review and
@@ -1275,7 +1275,10 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   on each for what only Up can change, such as a cover. Rows can be selected
   (one by one or all) and marked reviewed or given one category together, the
   category going through `up-categorise`'s batch form; a transaction that fails
-  stays unreviewed and is named; see
+  stays unreviewed and is named. Once a synced history has all been read
+  (`accounts.ledger_caught_up`), the screen offers to mark the backfilled
+  transactions reviewed, all or up to or since a day (`backfill_review_offer`,
+  `answer_backfill_review`), asking each member once per backfill; see
   [`docs/up-ledger-sync.md`](docs/up-ledger-sync.md#reviewing-transactions-transactionsreview).
   The native app's Transactions screen (`/transactions`, Review nav group
   beside To review) lists every transaction the member can see, newest first

@@ -24,6 +24,7 @@ const member = (id: string, name: string): Tables<'members'> => ({
   email: null,
   date_of_birth: null,
   up_connected_at: null,
+  backfill_review_answered_at: null,
   up_history_start: null,
   up_sync_failed_at: null,
 })

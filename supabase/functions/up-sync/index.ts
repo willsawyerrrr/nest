@@ -151,7 +151,7 @@ Deno.serve(withTelemetry('up-sync', async (request) => {
       const { data, error } = await supabase
         .from('accounts')
         .select(
-          'id, external_id, household_id, owner_member_id, ledger_resync_pending, ledger_read_through',
+          'id, external_id, household_id, owner_member_id, ledger_resync_pending, ledger_read_through, ledger_caught_up',
         )
         .eq('source', 'up')
         .eq('household_id', householdId)
@@ -159,11 +159,12 @@ Deno.serve(withTelemetry('up-sync', async (request) => {
       if (error) throw new Error(`Failed to resolve synced accounts: ${error.message}`)
       return data ?? []
     },
-    recordLedgerPass: async (accountId, readThrough, resynced) => {
+    recordLedgerPass: async (accountId, readThrough, resynced, caughtUp) => {
       const { error } = await supabase
         .from('accounts')
         .update({
           ledger_read_through: readThrough,
+          ledger_caught_up: caughtUp,
           ...(resynced && { ledger_resync_pending: false }),
         })
         .eq('id', accountId)

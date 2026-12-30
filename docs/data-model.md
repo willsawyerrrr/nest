@@ -83,7 +83,8 @@ and so without the trigger.
 - **members** — a person in a household, linked to an auth user.
   - `id`, `household_id`, `user_id` (→ `auth.users`), `name`, `email`
     (nullable), `date_of_birth` (date, nullable), `up_connected_at` (nullable),
-    `up_history_start` (nullable), `created_at`, `updated_at`.
+    `up_history_start` (nullable), `backfill_review_answered_at` (nullable),
+    `created_at`, `updated_at`.
   - `date_of_birth` is optional and read for the member's age: today, for the
     retirement projection and the net worth projection's retirement horizon (unset
     leaves the member out of both), and at a one-off payment's date, tested against the financial year's preservation age
@@ -106,6 +107,9 @@ and so without the trigger.
     (`members_clear_vault_secrets`, an `after delete` SECURITY DEFINER trigger).
     It is service-role-write-only: `authenticated` holds column-scoped UPDATE on
     `name`/`email` only, so a client cannot forge its Up connection status.
+  - `backfill_review_answered_at` is when the member last answered the offer to
+    mark backfilled transactions reviewed, which covers only transactions first
+    seen since. Written only by `answer_backfill_review`.
   - `up_history_start` is the instant the member's Up history is synced from,
     fixed when they connect (1970-01-01 for all time) and written only by
     `store_up_token`; null means the start of the prior financial year. See
@@ -1197,6 +1201,8 @@ null; Up's own taxonomy is mirrored in `up_category`.
     account: the newest Up `createdAt`, landed or not, or the end of the last
     history window; the next pass resumes a day behind
     it, and null backfills),
+    `ledger_caught_up` (default `false` — whether the ledger pass has read the
+    account up to the present, false while older history windows remain),
     `created_at`, `updated_at`.
   - `unique (household_id, source, external_id)` is the sync's dedupe key: a joint
     account seen by both partners collapses to one shared row in their household,
@@ -1317,7 +1323,8 @@ null; Up's own taxonomy is mirrored in `up_category`.
     a gift for the caller is withheld from them (see **Private gifts**). `INSERT`
     carries the account gate alone — a row being created cannot yet be claimed by
     any purchase. `authenticated` holds no `UPDATE` grant and there is no update
-    policy: `review_transaction` is the only client write to an existing row, so
+    policy: `review_transaction`, `flag_transaction_category` and
+    `answer_backfill_review` are the only client writes to an existing row, so
     a synced amount, account, or id stays as the sync wrote it.
   - Attribution mirrors the account: `member_id` is the resolved account's
     `owner_member_id`, null for a joint account. A synced transaction whose
@@ -1682,8 +1689,8 @@ not-yet-member can act past RLS in the narrow ways allowed:
   `type = 'transaction'` account in the caller's household, so households writes
   stay controlled without opening a broad column update.
 - `review_transaction(p_transaction_id, p_note default null, p_reviewed default true) returns transactions`
-  — with `flag_transaction_category`, the only client write paths to
-  `transactions`. Sets the note (null leaves it, blank clears it, anything else
+  — with `flag_transaction_category` and `answer_backfill_review`, the only client
+  write paths to `transactions`. Sets the note (null leaves it, blank clears it, anything else
   is stored trimmed) and the review state (true stamps `reviewed_at = now()` and
   the caller's member in the transaction's household and clears the
   wrong-category flag, false returns it to unreviewed, null leaves it),
@@ -1692,6 +1699,20 @@ not-yet-member can act past RLS in the narrow ways allowed:
   re-applies the read policy's predicate itself — the balance-visible account set
   and the gift gate — raising `no_data_found` for a transaction the caller cannot
   see.
+- `backfill_review_offer(p_from default null, p_to default null) returns table (transactions, first_on, last_on)`
+  — how many backfilled transactions the caller can mark reviewed, and the first
+  and last day they were made, within the inclusive range: unreviewed,
+  categorisable, unflagged Up transactions the caller can see, first seen over 48
+  hours after they were made and since the caller's last answer. Counts none
+  while a connected account the caller can see still has history to read. Always
+  one row.
+- `answer_backfill_review(p_mark_reviewed, p_from default null, p_to default null) returns integer`
+  — closes the caller's offer, stamping `backfill_review_answered_at`. True marks
+  the offered transactions in the range reviewed by the caller's member, keeping
+  their notes; false marks none. Returns how many it marked. Both read the rows
+  through `backfilled_transactions_to_review()`, which runs as its owner,
+  re-applies `review_transaction`'s visibility predicate and is granted to no
+  client.
 - `flag_transaction_category(p_transaction_id) returns transactions` — flags the
   Up category wrong: stamps `category_flagged_wrong_at = now()` and the caller's
   member and returns the transaction to unreviewed, leaving the category and

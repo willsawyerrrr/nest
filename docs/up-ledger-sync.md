@@ -84,8 +84,8 @@ from Nest are built and deployed.
   `reviewed_by_member_id` and the wrong-category flag
   (`category_flagged_wrong_at`, `category_flagged_wrong_by_member_id`) — the
   household's own, which the sync never sets and members set through
-  `review_transaction` and `flag_transaction_category`, their only write paths
-  to the table. A change to `external_category`, by the sync or
+  `review_transaction`, `flag_transaction_category` and `answer_backfill_review`,
+  their only write paths to the table. A change to `external_category`, by the sync or
   `up-categorise`, clears the flag (a `before update of external_category`
   trigger). `unique (household_id, source, external_id)` and `unique (id, household_id)`;
   RLS gates each row on the balance-visible account set and withholds a row
@@ -304,6 +304,8 @@ anything is stored. A member with no stored start reads from midnight AEST on
   already holds it, so a late settlement adds no older row.
 - **Review.** Backfilled rows arrive unreviewed like any other (pay, interest and
   transfers aside) and are never notified, so a long history fills To review.
+  Once it has all been read, To review [offers to mark it
+  reviewed](#marking-a-synced-history-reviewed).
 
 **Gift rescan.** The per-account mark never revisits a transaction behind it, and
 a transaction's category is not part of any cursor Up offers — no `updatedAt`, no
@@ -479,6 +481,30 @@ it:
 A transaction either step fails stays unreviewed and selected, and an alert
 names each one with Nest's copy for its code (linking to Connections where that
 is the fix). The rest leave the list.
+
+#### Marking a synced history reviewed
+
+Above the list, the review screen offers to mark backfilled transactions
+reviewed in one go (`components/BackfillReviewOffer.tsx`,
+`hooks/useBackfillReview.ts`; `BackfillReview.swift` in the native app): **All**
+of them, those made **Up to** a day, or those made **Since** one, both days
+inclusive on the household's calendar. The button counts what it will mark, and
+**Keep them to review** marks none.
+
+- **Which rows.** `backfill_review_offer` counts the unreviewed, categorisable Up
+  transactions the member can see whose first sight (`created_at`) came more than
+  48 hours after they were made (`posted_at`), the line that keeps a backfill out
+  of [review prompts](#review-prompt-on-first-sight). One flagged **Wrong
+  category** is left out, so its fix is never lost.
+- **When.** Only once every connected account the member can see has been read up
+  to the present: `accounts.ledger_caught_up`, which the ledger pass sets with an
+  account's last window and clears while older windows remain, with no
+  `ledger_resync_pending`.
+- **Answering.** `answer_backfill_review` marks the range reviewed by the member,
+  keeping notes, and either answer stamps `members.backfill_review_answered_at`.
+  That closes the offer for that member alone; the rest stay to review, and a
+  later backfill is offered on its own. A joint transaction one partner marks is
+  reviewed for both.
 
 ### Webhook — near-real-time (`up-webhook`)
 

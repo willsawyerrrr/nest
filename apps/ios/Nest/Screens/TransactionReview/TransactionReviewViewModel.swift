@@ -14,6 +14,8 @@ struct BulkFailure: Equatable, Sendable {
 @MainActor @Observable
 final class TransactionReviewViewModel {
     private(set) var state: ScreenState<TransactionReviewPresentation> = .loading
+    /// The offer to mark a synced history reviewed.
+    let backfill: BackfillReviewModel
 
     private let data: NestData
     /// The transaction leading the list, until it is reviewed here.
@@ -31,6 +33,7 @@ final class TransactionReviewViewModel {
     ) {
         self.focusID = TransactionReviewRows.validFocusID(focusID)
         self.data = data
+        backfill = BackfillReviewModel(data: data)
         self.calendar = calendar
         self.dismissals = dismissals
         self.now = now

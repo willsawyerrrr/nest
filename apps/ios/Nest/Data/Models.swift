@@ -167,6 +167,7 @@ struct Household: NestRow {
 struct Member: NestRow {
     static let table = "members"
 
+    let backfillReviewAnsweredAt: String?
     let createdAt: String
     let dateOfBirth: String?
     let email: String?
@@ -180,6 +181,7 @@ struct Member: NestRow {
     let userId: String
 
     enum CodingKeys: String, CodingKey, CaseIterable {
+        case backfillReviewAnsweredAt = "backfill_review_answered_at"
         case createdAt = "created_at"
         case dateOfBirth = "date_of_birth"
         case email
@@ -230,6 +232,7 @@ struct Account: NestRow {
     let externalId: String?
     let householdId: String
     let id: String
+    let ledgerCaughtUp: Bool
     let ledgerReadThrough: String?
     let ledgerResyncPending: Bool
     let name: String
@@ -246,6 +249,7 @@ struct Account: NestRow {
         case externalId = "external_id"
         case householdId = "household_id"
         case id
+        case ledgerCaughtUp = "ledger_caught_up"
         case ledgerReadThrough = "ledger_read_through"
         case ledgerResyncPending = "ledger_resync_pending"
         case name

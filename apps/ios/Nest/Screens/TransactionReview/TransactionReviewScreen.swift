@@ -50,6 +50,7 @@ struct TransactionReviewContentView: View {
     @State private var selectedIDs: Set<String> = []
     @State private var busy: BulkReviewAction?
     @State private var bulkFailures: [BulkFailureLine]?
+    @Environment(\.scenePhase) private var scenePhase
 
     private var selectable: [ReviewRow] { presentation.rows.filter { !$0.reviewed } }
     /// Rows that leave the list (reviewed elsewhere, or by this action) leave the selection.
@@ -61,6 +62,7 @@ struct TransactionReviewContentView: View {
             intro:
                 "Check each Up transaction's category, fix any that are wrong, and add a note. Select several to review them together."
         ) {
+            BackfillReviewOffer(model: model.backfill) { await model.load() }
             if let bulkFailures {
                 BulkFailureAlert(failures: bulkFailures) { self.bulkFailures = nil }
             }
@@ -117,6 +119,11 @@ struct TransactionReviewContentView: View {
                     }
                 }
             }
+        }
+        // The offer counts what the list holds, so it is read again whenever that changes.
+        .task(id: presentation.rows.map(\.id)) { await model.backfill.load() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await model.backfill.load() } }
         }
     }
 

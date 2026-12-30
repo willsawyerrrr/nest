@@ -36,6 +36,8 @@ interface TransactionReviewScreenProps {
     transactionIds: readonly string[],
     categoryId: string | null,
   ) => Promise<BulkOutcome>
+  /** Shown above the list, whether or not anything awaits review. */
+  notice?: ReactNode
 }
 
 /**
@@ -62,6 +64,7 @@ export function TransactionReviewScreen({
   onSpendChoice,
   onReviewMany,
   onCategoriseMany,
+  notice,
 }: TransactionReviewScreenProps) {
   const [giftFiled, setGiftFiled] = useState(false)
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set())
@@ -168,6 +171,7 @@ export function TransactionReviewScreen({
       title="Review transactions"
       intro="Check each Up transaction's category, fix any that are wrong, and add a note. Select several to review them together."
     >
+      {notice}
       {bulkFailure && (
         <BulkFailureAlert failure={bulkFailure} onClose={() => setBulkFailure(null)} />
       )}

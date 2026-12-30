@@ -1,4 +1,4 @@
-import { assertEquals } from '@std/assert'
+import { assert, assertEquals } from '@std/assert'
 import {
   accountName,
   type AccountReconcile,
@@ -160,6 +160,7 @@ function deps(overrides: Partial<SyncDeps> = {}): SyncDeps {
         owner_member_id: 'm-1',
         ledger_resync_pending: false,
         ledger_read_through: null,
+        ledger_caught_up: true,
       }))),
     recordLedgerPass: () => Promise.resolve(),
     listAccountTransactions: () => Promise.resolve([]),
@@ -290,6 +291,7 @@ Deno.test("runSync gives each partner's household its own copy of a joint accoun
         owner_member_id: null,
         ledger_resync_pending: false,
         ledger_read_through: null,
+        ledger_caught_up: true,
       }))),
     listAccountTransactions: () => Promise.resolve([transaction('tx-1', 'joint-1', 'groceries')]),
     recordLedgerPass: (accountId) => {
@@ -493,6 +495,7 @@ Deno.test('runSync lands each account from its own high-water mark', async () =>
           owner_member_id: 'm-1',
           ledger_resync_pending: false,
           ledger_read_through: externalId === 'acc-1' ? '2026-11-19T12:00:00Z' : null,
+          ledger_caught_up: true,
         }))),
       listAccountTransactions: (_token, accountId, since) => {
         polled.push({ accountId, since: since.toISOString() })
@@ -530,6 +533,7 @@ Deno.test('runSync re-reads an account pending a resync from its history start',
           owner_member_id: 'm-1',
           ledger_resync_pending: externalId === 'acc-1',
           ledger_read_through: '2026-11-19T12:00:00Z',
+          ledger_caught_up: true,
         }))),
       listAccountTransactions: (_token, accountId, since) => {
         polled.push({ accountId, since: since.toISOString() })
@@ -562,6 +566,7 @@ Deno.test('runSync keeps a resync pending when its rows fail to land', async () 
         owner_member_id: 'm-1',
         ledger_resync_pending: true,
         ledger_read_through: null,
+        ledger_caught_up: true,
       }))),
     listAccountTransactions: () => Promise.resolve([transaction('tx-1', 'acc-1', 'groceries')]),
     syncTransactions: () => Promise.reject(new Error('db down')),
@@ -648,6 +653,7 @@ Deno.test('runSync leaves an unchanged mark unwritten', async () => {
           owner_member_id: 'm-1',
           ledger_resync_pending: false,
           ledger_read_through: '2026-06-01T22:00:00+00:00',
+          ledger_caught_up: true,
         }))),
       listAccountTransactions: () => Promise.resolve([transaction('tx-1', 'acc-1', 'groceries')]),
       recordLedgerPass: (accountId) => {
@@ -720,6 +726,7 @@ Deno.test('runSync skips a transaction on an account the pass did not sync', asy
         owner_member_id: 'm-1',
         ledger_resync_pending: false,
         ledger_read_through: null,
+        ledger_caught_up: true,
       }]),
     listAccountTransactions: () =>
       Promise.resolve([transaction('tx-1'), transaction('tx-2', 'acc-unsynced')]),
@@ -1457,6 +1464,7 @@ function historyDeps(
         owner_member_id: joint ? null : 'm-1',
         ledger_resync_pending: resync,
         ledger_read_through: mark,
+        ledger_caught_up: true,
       }))),
     listAccountTransactions: (token, accountId, since, until) => {
       polls.push({
@@ -1504,7 +1512,8 @@ Deno.test('runSync reads all time oldest first in windows, from when Up opened t
   const span = NOW - Date.parse(polls[0].since)
   assertEquals(polls.length, Math.ceil(span / (HISTORY_WINDOW_DAYS * DAY)))
   // Every window but the last, which read nothing, moves the mark to its end.
-  assertEquals(passes.map((pass) => pass.readThrough), polls.slice(0, -1).map((poll) => poll.until))
+  const ends = polls.slice(0, -1).map((poll) => poll.until)
+  assertEquals(passes.map((pass) => pass.readThrough), [...ends, ends.at(-1)!])
 })
 
 Deno.test('runSync stops a long history when out of time and resumes from its mark', async () => {
@@ -1608,4 +1617,37 @@ Deno.test("runSync rescans gifts no further back than the member's history start
   })
   await runSync(base, null, () => NOW)
   assertEquals(since, [start, start])
+})
+
+Deno.test('runSync marks an account caught up only once its last window lands', async () => {
+  const caught: boolean[] = []
+  const { base } = historyDeps({
+    ...memberFrom('1970-01-01T00:00:00+00:00'),
+    recordLedgerPass: (_accountId, _readThrough, _resynced, caughtUp) => {
+      caught.push(caughtUp)
+      return Promise.resolve()
+    },
+  })
+  await runSync(base, null, () => NOW)
+  assert(caught.length > 1)
+  assertEquals(caught, [...caught.slice(1).map(() => false), true])
+})
+
+Deno.test('runSync marks an account with nothing to read caught up', async () => {
+  const caught: boolean[] = []
+  const recordLedgerPass: SyncDeps['recordLedgerPass'] = (_id, _through, _resynced, caughtUp) => {
+    caught.push(caughtUp)
+    return Promise.resolve()
+  }
+  const { base } = historyDeps({ ...memberFrom('2026-11-01T00:00:00.000Z'), recordLedgerPass })
+  const stored = (caughtUp: boolean): SyncDeps => ({
+    ...base,
+    listSyncedAccounts: async (householdId, externalIds) =>
+      (await base.listSyncedAccounts(householdId, externalIds))
+        .map((synced) => ({ ...synced, ledger_caught_up: caughtUp })),
+  })
+  await runSync(stored(false), null, () => NOW)
+  assertEquals(caught, [true])
+  await runSync(stored(true), null, () => NOW)
+  assertEquals(caught, [true])
 })

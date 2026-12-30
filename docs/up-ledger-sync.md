@@ -672,13 +672,14 @@ Purely PostgREST + RLS (no new edge functions): the household already reads
   net-worth inclusion is set on Net worth. Labels and grouping live in
   `apps/pwa/src/lib/accounts.ts`, mirrored natively by `AccountsPresentation`
   (see [`native-screens.md`](native-screens.md#accounts)).
-- **Transactions view (built natively)** — the native app's `/transactions`
-  ("Transactions", in the Plan nav group): a paginated list from
+- **Transactions view (built)** — `/transactions` ("Transactions", in the
+  Review nav group) in the native app and the PWA: a paginated list from
   `public.transactions` ordered by `posted_at` desc, filtered by account, date
   range, kind, status (pending vs settled) and Up category, each row showing the
   signed amount in the app's green/red money semantics, description, account,
   date, category, pending pill and member attribution tag, and expanding to the
   review form; mobile cards, desktop dense rows. See
+  [Transactions list](#transactions-list-transactions) and
   [`native-screens.md`](native-screens.md#transactions).
 
 ## 3. Reconcile actual spend vs budget
@@ -947,5 +948,3 @@ The PWA hides all of it when the household has no credits (no Up connection).
    financial year.
 2. **Tags** — whether to ingest Up tags at all. No column today, and the gift
    use case is served by `external_category`, so nothing needs them yet.
-3. **Ledger UI placement** — a new Ledger/Transactions tab vs extending Net
-   worth / Household.

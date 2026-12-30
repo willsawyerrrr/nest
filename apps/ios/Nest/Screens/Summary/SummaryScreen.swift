@@ -6,6 +6,7 @@ import SwiftUI
 struct SummaryScreen: View {
     @State private var model: SummaryViewModel
     private let planning = PlanningStore.shared
+    private let reviews = TransactionReviewRevision.shared
 
     init(model: SummaryViewModel = SummaryViewModel()) {
         _model = State(initialValue: model)
@@ -16,6 +17,7 @@ struct SummaryScreen: View {
             SummaryContentView(content: content, basis: $model.basis, toReview: model.toReview)
         }
         .task(id: planning.revision) { await model.load() }
+        .onChange(of: reviews.value) { Task { await model.loadReviewCount() } }
     }
 }
 

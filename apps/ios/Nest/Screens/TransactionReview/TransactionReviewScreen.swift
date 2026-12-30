@@ -1,14 +1,27 @@
 import SwiftUI
 
+/// Bumped when a review notification's action changed a transaction, so a
+/// screen already showing what awaits review reloads.
+@MainActor @Observable
+final class TransactionReviewRevision {
+    static let shared = TransactionReviewRevision()
+    private(set) var value = 0
+    func bump() { value += 1 }
+}
+
 /// The native transaction review route (`/transactions/review`): the member's
 /// unreviewed Up transactions, each confirmed, recategorised and annotated, or
 /// filed as a gift. `focusID` (a notification's `?id=`) leads the list,
-/// expanded and scrolled to, even once reviewed. Unreviewed rows can be
+/// expanded and scrolled to, even if already reviewed, and leaves once it is
+/// reviewed here. The list reloads when the app becomes active and when a
+/// notification's action changes a transaction. Unreviewed rows can be
 /// selected, one by one or all at once, and the selection marked reviewed or
 /// given one category together; a transaction a bulk action could not save
 /// stays selected and waiting, and the screen names it and why.
 struct TransactionReviewScreen: View {
     @State private var model: TransactionReviewViewModel
+    @Environment(\.scenePhase) private var scenePhase
+    private let revision = TransactionReviewRevision.shared
 
     init(focusID: String? = nil) {
         _model = State(initialValue: TransactionReviewViewModel(focusID: focusID))
@@ -22,7 +35,10 @@ struct TransactionReviewScreen: View {
         ScreenStateView(state: model.state, retry: { Task { await model.retry() } }) { presentation in
             TransactionReviewContentView(model: model, presentation: presentation)
         }
-        .task { await model.load() }
+        .task(id: revision.value) { await model.load() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await model.load() } }
+        }
     }
 }
 

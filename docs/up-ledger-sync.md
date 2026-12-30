@@ -384,7 +384,8 @@ someone else (e.g. `Transfer from
 $friend`, which lands as `kind = 'income'`). Other incoming payments
 (`Direct Credit`, `Osko Payment Received`) await review. RLS already limits them to the member's
 balance-visible accounts. It sits under To review in the nav's Review group, and `?id=<transaction id>` leads with that transaction, expanded and
-scrolled to, even once it is reviewed (what a notification opens). The same
+scrolled to, even if it is already reviewed (what a notification opens). Once
+reviewed from the screen it leaves the list like any other. The same
 rows and review form appear on the [transactions list](#transactions-list-transactions),
 which shows every transaction rather than only those awaiting review.
 

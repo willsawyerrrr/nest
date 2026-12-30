@@ -45,7 +45,7 @@ interface TransactionReviewScreenProps {
  * Gifts inbox where it waits to be linked. An outflow without a deduction can
  * also become one ("Create deduction"), which opens the Deductions form
  * prefilled from it; one that has a deduction is marked instead. `focused` — the transaction a
- * notification names — leads the list, expanded, even once reviewed.
+ * notification names — leads the list, expanded, even if already reviewed.
  *
  * Unreviewed rows can be selected, one by one or all at once, and the selection
  * marked reviewed or given one category together. A transaction a bulk action

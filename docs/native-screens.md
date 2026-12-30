@@ -1361,6 +1361,10 @@ Pending pill while Up holds it,
 a Wrong category pill while a member's flag from the review notification awaits a fix,
 the Up category (`Parent › Child`), Up's own note and message (read-only), and
 an "Open in Up" link to the transaction's deep link, outside the disclosure.
+The transaction a notification opens leads the list, expanded, even if it is already
+reviewed, and leaves once it is reviewed from the screen. The list reloads whenever the app
+becomes active and when a review notification's action changes a transaction
+(`TransactionReviewRevision`), which also refreshes the Summary's "N to review" card.
 Tapping a row expands the editor: a category menu (Up's child categories under
 their parents), the Nest note prefilled from `notes`, and Save (enabled once
 the category or note changes), Looks right (disabled while the category is

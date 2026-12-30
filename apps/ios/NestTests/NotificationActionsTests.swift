@@ -220,7 +220,9 @@ import UserNotifications
 
     @Test func looksRightMarksTheTransactionReviewedLeavingItsNote() async throws {
         let requests = Requests()
+        let revision = await TransactionReviewRevision.shared.value
         try await marker(requests).markReviewed(transactionID: Self.reviewID)
+        #expect(await TransactionReviewRevision.shared.value > revision)
         let write = try #require(requests.all.last)
         #expect(write.method == "POST")
         #expect(write.path.hasSuffix("/rpc/review_transaction"))
@@ -230,7 +232,9 @@ import UserNotifications
 
     @Test func wrongCategoryFlagsTheTransaction() async throws {
         let requests = Requests()
+        let revision = await TransactionReviewRevision.shared.value
         try await marker(requests).flagWrongCategory(transactionID: Self.reviewID)
+        #expect(await TransactionReviewRevision.shared.value > revision)
         let write = try #require(requests.all.last)
         #expect(write.method == "POST")
         #expect(write.path.hasSuffix("/rpc/flag_transaction_category"))

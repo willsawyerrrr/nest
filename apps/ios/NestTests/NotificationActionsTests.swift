@@ -27,7 +27,7 @@ import UserNotifications
             NotificationActions.categories.first { $0.identifier == "transaction_review" })
         #expect(
             category.actions.map(\.identifier)
-                == [NotificationActions.markReviewed, NotificationActions.flagWrongCategory])
+                == [ReviewNotification.markReviewed, ReviewNotification.flagWrongCategory])
         #expect(category.actions.map(\.title) == ["Looks right", "Wrong category"])
         for action in category.actions {
             #expect(!action.options.contains(.foreground))
@@ -45,18 +45,18 @@ import UserNotifications
 
     @Test func looksRightNamesTheTransaction() {
         #expect(
-            NotificationResponse(actionIdentifier: NotificationActions.markReviewed, userInfo: review)
+            NotificationResponse(actionIdentifier: ReviewNotification.markReviewed, userInfo: review)
                 == .markReviewed(transactionID: Self.reviewID))
     }
 
     @Test func wrongCategoryNamesTheTransaction() {
         #expect(
             NotificationResponse(
-                actionIdentifier: NotificationActions.flagWrongCategory, userInfo: review)
+                actionIdentifier: ReviewNotification.flagWrongCategory, userInfo: review)
                 == .flagWrongCategory(transactionID: Self.reviewID))
     }
 
-    @Test(arguments: [NotificationActions.markReviewed, NotificationActions.flagWrongCategory])
+    @Test(arguments: [ReviewNotification.markReviewed, ReviewNotification.flagWrongCategory])
     func theReviewActionsNeedAUUIDTransactionID(_ action: String) {
         for id: Any in ["", "tx-1", 3] {
             #expect(
@@ -64,6 +64,54 @@ import UserNotifications
                     actionIdentifier: action,
                     userInfo: ["url": "/transactions/review", "transactionId": id]) == .ignore)
         }
+    }
+
+    // MARK: Suggested categories
+
+    private func suggesting(_ categories: Any, id: String = reviewID) -> [AnyHashable: Any] {
+        ["transactionId": id, "suggestedCategories": categories]
+    }
+
+    private static let suggestions = [
+        ["id": "groceries", "name": "Groceries"], ["id": "takeaway", "name": "Takeaway"],
+    ]
+
+    @Test func suggestedCategoriesSitBetweenLooksRightAndWrongCategory() {
+        let actions = ReviewNotification.actions(
+            suggesting: ReviewNotification.suggestedCategories(suggesting(Self.suggestions)))
+        #expect(actions.map(\.title) == ["Looks right", "Groceries", "Takeaway", "Wrong category"])
+        #expect(Set(actions.map(\.identifier)).count == 4)
+        for action in actions {
+            #expect(!action.options.contains(.foreground))
+            #expect(action.options.contains(.authenticationRequired))
+        }
+    }
+
+    @Test func aPayloadWithoutUsableSuggestionsOffersNone() {
+        #expect(ReviewNotification.suggestedCategories(review).isEmpty)
+        #expect(ReviewNotification.suggestedCategories(suggesting("groceries")).isEmpty)
+        #expect(
+            ReviewNotification.suggestedCategories(
+                suggesting([["id": "", "name": "Blank"], ["id": "groceries"]])
+            ).isEmpty)
+    }
+
+    @Test func offersAtMostThreeSuggestions() {
+        let many = (0..<5).map { ["id": "c\($0)", "name": "C\($0)"] }
+        #expect(
+            ReviewNotification.suggestedCategories(suggesting(many)).map(\.id) == ["c0", "c1", "c2"])
+    }
+
+    @Test func aSuggestedCategoryNamesTheTransactionAndCategory() {
+        let action = ReviewNotification.setSuggestedCategory(1)
+        #expect(
+            NotificationResponse(actionIdentifier: action, userInfo: suggesting(Self.suggestions))
+                == .setCategory(transactionID: Self.reviewID, categoryID: "takeaway"))
+        #expect(NotificationResponse(actionIdentifier: action, userInfo: review) == .ignore)
+        #expect(
+            NotificationResponse(
+                actionIdentifier: action, userInfo: suggesting(Self.suggestions, id: "tx-1"))
+                == .ignore)
     }
 
     @Test func tappingAReviewNotificationOpensTheReviewScreen() {
@@ -199,7 +247,9 @@ import UserNotifications
 
     // MARK: Review actions
 
-    private func marker(_ requests: Requests) -> TransactionReviewMarker {
+    private func marker(
+        _ requests: Requests, categoriseStatus: Int = 200
+    ) -> TransactionReviewMarker {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("NotificationActionsTests-\(UUID().uuidString)", isDirectory: true)
         return TransactionReviewMarker(
@@ -209,10 +259,11 @@ import UserNotifications
                     accessToken: { "t" },
                     send: { request in
                         requests.record(request)
+                        let categorises = request.url!.path.hasSuffix("/up-categorise")
                         return (
                             Data("{}".utf8),
                             HTTPURLResponse(
-                                url: request.url!, statusCode: 200, httpVersion: nil,
+                                url: request.url!, statusCode: categorises ? categoriseStatus : 200, httpVersion: nil,
                                 headerFields: nil)!)
                     }),
                 cache: RowCache(directory: directory), userID: { "u" }))
@@ -239,5 +290,29 @@ import UserNotifications
         #expect(write.method == "POST")
         #expect(write.path.hasSuffix("/rpc/flag_transaction_category"))
         #expect(write.body as NSDictionary == ["p_transaction_id": Self.reviewID])
+    }
+
+    @Test func aSuggestedCategoryIsSetThenTheTransactionReviewed() async throws {
+        let requests = Requests()
+        let revision = await TransactionReviewRevision.shared.value
+        try await marker(requests).setCategory(
+            transactionID: Self.reviewID, categoryID: "takeaway")
+        #expect(await TransactionReviewRevision.shared.value > revision)
+        try #require(requests.all.count == 2)
+        #expect(requests.all[0].path.hasSuffix("/functions/v1/up-categorise"))
+        #expect(
+            requests.all[0].body as NSDictionary
+                == ["transaction_id": Self.reviewID, "category_id": "takeaway"])
+        #expect(requests.all[1].path.hasSuffix("/rpc/review_transaction"))
+        #expect(requests.all[1].body as NSDictionary == ["p_transaction_id": Self.reviewID])
+    }
+
+    @Test func aRefusedCategoryLeavesTheTransactionUnreviewed() async {
+        let requests = Requests()
+        await #expect(throws: NestError.self) {
+            try await marker(requests, categoriseStatus: 409).setCategory(
+                transactionID: Self.reviewID, categoryID: "takeaway")
+        }
+        #expect(requests.all.count == 1)
     }
 }

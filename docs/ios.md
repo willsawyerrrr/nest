@@ -515,8 +515,15 @@ with Web Push (see [`architecture.md`](architecture.md#push-notifications)).
   flags the category wrong without changing it and leaves the transaction
   unreviewed: it stays in To review, marked **Wrong category**, until its
   category is changed in the app (on the native or PWA review screen, or the
-  Transactions list) or it is confirmed there with Looks right. The notification
-  never changes a category, and ignoring it leaves the transaction unreviewed.
+  Transactions list) or it is confirmed there with Looks right. A payload with
+  `suggestedCategories` (`[{ id, name }]`, at most three) also offers each by
+  name between the two: `TransactionReviewMarker` sets it through
+  `up-categorise`, then marks the transaction reviewed. A refused change (Up
+  not connected, or unavailable) is logged and leaves the transaction in To
+  review. A category's registered actions are fixed, so the content extension
+  adds these when the notification is expanded; their identifiers carry the
+  suggestion's position, resolved against the payload, so no category reaches
+  the logs. Ignoring the notification leaves the transaction unreviewed.
   Expanding the notification shows the
   [notification content extension](#notification-content-extension), and a
   plain tap still opens the review screen on the transaction. A review action
@@ -543,9 +550,10 @@ the `transaction_review` category. Expanding a review notification shows its
 title (merchant and amount) and the transaction's current Up category, read
 live by `ReviewNotificationLoader` (labelled by `UpCategories.label`), with
 whether it is reviewed or already flagged wrong, or the reason it could not be
-read. It offers no controls of its own: the category's **Looks right** and
-**Wrong category** actions sit beneath it, and the extension does not handle
-them, so the system forwards both to the app (see
+read. It offers no controls of its own: it sets the notification's actions
+(`ReviewNotification.actions`) to **Looks right**, the payload's suggested
+categories, and **Wrong category**, which sit beneath it, and does not handle
+them, so the system forwards each to the app (see
 [Actions](#push-notifications)). `ReviewNotificationModel` holds the view's
 state and is compiled into the app too, so `NestTests` covers it; the extension
 compiles only the data-layer files it needs (`SupabaseConfig`, `Data/Models`,

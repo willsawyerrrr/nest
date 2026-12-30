@@ -48,8 +48,8 @@ final class NestAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
 
     /// Acts on the member's response: opens the screen a tapped notification (or
     /// its link action) names, sets a gift candidate aside from its dismiss
-    /// action, or marks a transaction reviewed or flags its category wrong from
-    /// its review actions, then completes on the main thread.
+    /// action, or marks a transaction reviewed, flags its category wrong or sets
+    /// a suggested one from its review actions, then completes on the main thread.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse,
@@ -86,6 +86,8 @@ final class NestAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
             try await TransactionReviewMarker().markReviewed(transactionID: id)
         case .flagWrongCategory(let id):
             try await TransactionReviewMarker().flagWrongCategory(transactionID: id)
+        case .setCategory(let id, let categoryID):
+            try await TransactionReviewMarker().setCategory(transactionID: id, categoryID: categoryID)
         case .open, .ignore: break
         }
     }

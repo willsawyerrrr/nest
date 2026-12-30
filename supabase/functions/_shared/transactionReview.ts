@@ -17,6 +17,11 @@
  */
 
 import {
+  type PayeeCategoryRow,
+  suggestCategories,
+  type SuggestedCategory,
+} from './categorySuggestions.ts'
+import {
   deliverFirings,
   type DeliveryDeps,
   type DeliverySummary,
@@ -84,6 +89,8 @@ export interface ReviewContext {
   categories: readonly UpCategoryNameRow[]
   /** Transactions a gift purchase links: already handled, never announced. */
   linkedTransactionIds: ReadonlySet<string>
+  /** The categories the transactions' payees have had, on every account. */
+  payeeCategories: readonly PayeeCategoryRow[]
 }
 
 /** Case- and space-insensitive comparison form of a name or handle. */
@@ -139,14 +146,22 @@ export function isReviewable(transaction: ReviewTransactionRow, now: Date): bool
     firstSeen - Date.parse(transaction.posted_at) <= REVIEW_FRESH_HOURS * HOUR_MS
 }
 
+/** `A`, `A or B`, or `A, B or C`. */
+function eitherOf(names: readonly string[]): string {
+  if (names.length < 2) return names.join('')
+  return `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`
+}
+
 /**
  * The notification for one transaction, e.g. "Myer · $42.10" / "Shopping —
- * right category?". Its `native` action lets the app mark it reviewed or pick
- * another category from the notification.
+ * right category?", or with `suggestions` "BP · $12.00" / "Fuel — or Groceries
+ * or Takeaway?". Its `native` action lets the app mark it reviewed, flag its
+ * category wrong or set a suggested one from the notification.
  */
 export function reviewPayload(
   transaction: ReviewTransactionRow,
   categories: readonly UpCategoryNameRow[],
+  suggestions: readonly SuggestedCategory[] = [],
 ): Firing['payload'] {
   const label = transaction.description.trim() || 'A transaction'
   const amount = transaction.amount_cents > 0
@@ -156,11 +171,19 @@ export function reviewPayload(
     ? null
     : categories.find((row) => row.id === transaction.external_category)?.name ??
       transaction.external_category
+  const names = eitherOf(suggestions.map(({ name }) => name))
+  const question = category == null
+    ? `Uncategorised — ${names || 'pick a category'}?`
+    : `${category} — ${names ? `or ${names}` : 'right category'}?`
   return {
     title: `${label} · ${amount}`,
-    body: category == null ? 'Uncategorised — pick a category?' : `${category} — right category?`,
+    body: question,
     url: `/transactions/review?id=${transaction.id}`,
-    native: { category: 'transaction_review', transactionId: transaction.id },
+    native: {
+      category: 'transaction_review',
+      transactionId: transaction.id,
+      ...(suggestions.length > 0 && { suggestedCategories: suggestions }),
+    },
   }
 }
 
@@ -168,7 +191,8 @@ export function reviewPayload(
  * The review prompts for `transactions` at `now`, each for the one member it
  * goes to: an individual account's owner, or a joint account's purchaser. A
  * joint transaction with no confident purchaser, or a transaction a gift
- * purchase links, produces none.
+ * purchase links, produces none. It suggests the other categories the payee has
+ * had, counting only accounts that member sees: their own and joint.
  */
 export function reviewFirings(
   transactions: readonly ReviewTransactionRow[],
@@ -190,11 +214,19 @@ export function reviewFirings(
       )
       continue
     }
+    const history = context.payeeCategories.filter((row) => {
+      const seen = accounts.get(row.account_id)
+      return seen && (seen.owner_member_id === null || seen.owner_member_id === memberId)
+    })
     firings.push({
       trigger: 'transaction_review',
       dedupeKey: transaction.id,
       visibleToMemberId: memberId,
-      payload: reviewPayload(transaction, context.categories),
+      payload: reviewPayload(
+        transaction,
+        context.categories,
+        suggestCategories(transaction, history, context.categories),
+      ),
     })
   }
   return firings
@@ -203,7 +235,11 @@ export function reviewFirings(
 export interface ReviewNotifyDeps {
   /** The household's Up transactions with these ids. */
   loadTransactions: (householdId: string, ids: string[]) => Promise<ReviewTransactionRow[]>
-  loadContext: (householdId: string) => Promise<ReviewContext>
+  /** The context for prompting about `transactions`. */
+  loadContext: (
+    householdId: string,
+    transactions: readonly ReviewTransactionRow[],
+  ) => Promise<ReviewContext>
   /** The delivery loop's I/O, bound only once there is a prompt to send. */
   delivery: () => Promise<DeliveryDeps>
 }
@@ -219,7 +255,11 @@ export async function notifyInsertedTransactions(
   const transactions = (await deps.loadTransactions(householdId, [...ids]))
     .filter((transaction) => isReviewable(transaction, now))
   if (transactions.length === 0) return null
-  const firings = reviewFirings(transactions, await deps.loadContext(householdId), now)
+  const firings = reviewFirings(
+    transactions,
+    await deps.loadContext(householdId, transactions),
+    now,
+  )
   if (firings.length === 0) return null
   return deliverFirings(await deps.delivery(), householdId, firings, now)
 }

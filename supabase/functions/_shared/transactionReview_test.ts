@@ -41,6 +41,7 @@ function context(overrides: Partial<ReviewContext> = {}): ReviewContext {
     handles: HANDLES,
     categories: [{ id: 'clothing-and-accessories', name: 'Clothing & Accessories' }],
     linkedTransactionIds: new Set(),
+    payeeCategories: [],
     ...overrides,
   }
 }
@@ -141,6 +142,62 @@ Deno.test('reviewFirings skips an unmatched joint purchaser, a linked gift, and 
     NOW,
   )
   assertEquals(firings, [])
+})
+
+Deno.test('reviewPayload offers the suggested categories', () => {
+  const [groceries, takeaway, booze] = [
+    { id: 'groceries', name: 'Groceries' },
+    { id: 'takeaway', name: 'Takeaway' },
+    { id: 'booze', name: 'Booze' },
+  ]
+  const categories = [{ id: 'fuel', name: 'Fuel' }, groceries, takeaway, booze]
+  const two = reviewPayload(tx({ external_category: 'fuel' }), categories, [groceries, takeaway])
+  assertEquals(two.body, 'Fuel — or Groceries or Takeaway?')
+  assertEquals(two.native, {
+    category: 'transaction_review',
+    transactionId: 'tx-1',
+    suggestedCategories: [groceries, takeaway],
+  })
+  const three = [groceries, takeaway, booze]
+  assertEquals(
+    reviewPayload(tx({ external_category: 'fuel' }), categories, three).body,
+    'Fuel — or Groceries, Takeaway or Booze?',
+  )
+  assertEquals(
+    reviewPayload(tx({ external_category: null }), categories, three).body,
+    'Uncategorised — Groceries, Takeaway or Booze?',
+  )
+})
+
+Deno.test('reviewFirings ranks suggestions only from accounts the recipient sees', () => {
+  const used = (account_id: string, external_category: string) => ({
+    payee: 'myer',
+    account_id,
+    external_category,
+    uses: 1,
+    last_used_at: '2026-11-01T00:00:00Z',
+  })
+  const suggested = (payeeCategories: ReviewContext['payeeCategories']) =>
+    reviewFirings(
+      [tx()],
+      context({
+        categories: [
+          { id: 'clothing-and-accessories', name: 'Clothing & Accessories' },
+          { id: 'hobbies', name: 'Hobbies' },
+          { id: 'pets', name: 'Pets' },
+        ],
+        payeeCategories,
+      }),
+      NOW,
+    )[0].payload.native?.suggestedCategories?.map(({ id }) => id)
+
+  assertEquals(suggested([used('joint', 'hobbies'), used('joint', 'pets')]), [
+    'hobbies',
+    'pets',
+  ])
+  // `own` is the co-member's account.
+  assertEquals(suggested([used('own', 'hobbies'), used('own', 'pets')]), undefined)
+  assertEquals(suggested([used('gone', 'hobbies'), used('gone', 'pets')]), undefined)
 })
 
 Deno.test('notifyInsertedTransactions binds delivery only when there is a prompt to send', async () => {

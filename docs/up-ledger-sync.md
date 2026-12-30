@@ -501,8 +501,24 @@ to send.
 - **Payload.** `Myer · $42.10` / `Clothing & Accessories — right category?`
   (the `up_category` name), opening `/transactions/review?id=<id>`. On iOS it
   offers **Looks right** (marks it reviewed) and **Wrong category** (flags the
-  category wrong, leaving it unreviewed to fix in the app); the notification
-  never changes a category.
+  category wrong, leaving it unreviewed to fix in the app).
+
+#### Suggested categories
+
+Up's category is the starting point. When the payee's other transactions hold
+different ones, the prompt suggests those too: a service station Up files under
+Fuel, whose purchases have also been groceries and takeaway, reads `Fuel — or
+Takeaway or Groceries?`. On iOS each is an action that sets the category and
+marks the transaction reviewed. `suggestCategories`
+(`_shared/categorySuggestions.ts`) takes up to three, most used first, then most
+recently used. A payee only ever filed under the current category keeps the
+plain prompt, as does every prompt when the history cannot be read.
+
+`payee_categories` counts them over the whole ledger, a payee being the
+description trimmed and ignoring case, as on the Payees screen. Only the
+recipient's own and joint accounts count, and never a transaction flagged
+**Wrong category** or one a gift purchase links, so a suggestion reveals nothing
+the recipient cannot see.
 
 ### Low-balance warning
 

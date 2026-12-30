@@ -48,6 +48,8 @@ export interface NativeAction {
   category: string
   /** The transaction the category's actions act on. */
   transactionId: string
+  /** The Up categories a review prompt suggests beside the current one. */
+  suggestedCategories?: readonly { id: string; name: string }[]
 }
 
 /** The outcome of one device's delivery attempt. */

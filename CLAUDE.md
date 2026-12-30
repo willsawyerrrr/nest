@@ -33,11 +33,12 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   and App Shortcuts open the Gifts, Summary, Goals, Budget and transaction-review
   screens. A gift-candidate notification offers Link to a gift and Not a gift
   actions; a transaction review notification offers Looks right and Wrong
-  category (which flags the category wrong without changing it), and expanding
-  it on iOS (a notification content extension, `apps/ios/NotificationContent`,
-  reading and refreshing the app's Keychain session through a shared keychain
-  access group, never deleting it) shows the transaction's current Up category
-  above those actions. The native app is the single session owner: one Google OAuth at
+  category (which flags the category wrong without changing it), with up to
+  three other categories the payee has had between them, and expanding it on iOS
+  (a notification content extension, `apps/ios/NotificationContent`, reading and
+  refreshing the app's Keychain session through a shared keychain access group,
+  never deleting it) shows the transaction's current Up category above those
+  actions. The native app is the single session owner: one Google OAuth at
   launch (`supabase-swift`, Keychain-stored), so an in-process App Shortcut can
   answer with the app closed, and it mirrors that session into its `WKWebView`
   of the PWA (`WebRouteView`, kept for a `.web` route though none uses one; a `.atDocumentStart` `window.__NEST_NATIVE_SHELL__` marker, `setSession` on
@@ -1365,7 +1366,9 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   open Gifts or set the candidate aside; a transaction-review payload carries one
   too, whose Looks right action marks it reviewed, whose Wrong category action
   flags its category wrong, and whose expanded view shows its current
-  category. The native app's web view reports its device as on
+  category; a payee with other categories in its history also has it carry
+  `suggestedCategories`, each an action that sets that category and marks the
+  transaction reviewed. The native app's web view reports its device as on
   in the Notifications settings (status `native`, gated on
   `__NEST_NATIVE_SHELL__`), with no web opt-in; the native Notifications screen
   shows the same state, reads and upserts `notification_preference` on
@@ -1408,6 +1411,9 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   or first name for a member with no handle; without exactly one match nobody
   is notified and the skip is logged. The push reads `<merchant> · <amount>` /
   `<Up category> — right category?` and opens `/transactions/review?id=<id>`.
+  When the payee's past transactions hold other categories it reads `Fuel — or
+  Takeaway or Groceries?`, suggesting up to three, most used first
+  (`_shared/categorySuggestions.ts`).
   Each member turns a trigger on or off with a per-trigger toggle on
   the Notifications settings page, shown once a device is on
   (`useNotificationPreferences`); an absent `notification_preference` row means

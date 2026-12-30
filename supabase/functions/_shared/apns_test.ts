@@ -85,6 +85,15 @@ Deno.test('apnsBody carries a native action as the aps category and a transactio
   })
 })
 
+Deno.test('apnsBody carries a review prompt’s suggested categories', () => {
+  const suggestedCategories = [{ id: 'groceries', name: 'Groceries' }]
+  const native = { category: 'transaction_review', transactionId: 'tx-1', suggestedCategories }
+  assertEquals(
+    JSON.parse(apnsBody({ ...PAYLOAD, native })).suggestedCategories,
+    suggestedCategories,
+  )
+})
+
 Deno.test('isGone matches 410 and a 400 BadDeviceToken only', () => {
   assert(isGone(410, 'Unregistered'))
   assert(isGone(410, null))

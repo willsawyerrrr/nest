@@ -133,8 +133,8 @@ targets:
         # Extensions must not use app-only APIs.
         APPLICATION_EXTENSION_API_ONLY: true
 
-  # The expanded transaction review notification: Up's categories to move the
-  # transaction to, saved over the app's session without opening the app.
+  # The expanded transaction review notification: the transaction's current Up
+  # category, above actions to confirm it, set a suggested one or flag it wrong.
   NotificationContent:
     type: app-extension
     supportedDestinations: [iOS]

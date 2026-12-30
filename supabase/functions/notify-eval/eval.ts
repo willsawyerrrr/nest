@@ -28,6 +28,7 @@ import {
   type BudgetSummaryBundle,
   summariseHouseholdFromRows,
 } from '@nest/household'
+import type { PayeeCategoryRow } from '../_shared/categorySuggestions.ts'
 import {
   addDeliverySummary,
   deliverFirings,
@@ -169,6 +170,8 @@ export interface HouseholdBundle extends BudgetSummaryBundle {
   /** The Up handles each member's own individual accounts carry. */
   upHandles: readonly UpHandleRow[]
   upCategories: readonly UpCategoryNameRow[]
+  /** The categories the payees of `reviewTransactions` have had. */
+  payeeCategories: readonly PayeeCategoryRow[]
   payCycles: readonly PayCycle[]
 }
 
@@ -417,6 +420,7 @@ export function evaluateHousehold(bundle: HouseholdBundle, now: Date): Firing[] 
       handles: bundle.upHandles,
       categories: bundle.upCategories,
       linkedTransactionIds,
+      payeeCategories: bundle.payeeCategories,
     }, now),
   )
 

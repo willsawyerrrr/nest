@@ -1424,9 +1424,11 @@ Changing a flagged transaction's category clears the flag (a database trigger on
 the category), as does Looks right. `UpCategories` (labels) and
 `ReviewWrites.swift`'s request bodies are shared with the review notification:
 its **Looks right** action makes the screen's Looks right write and its **Wrong
-category** action calls `flag_transaction_category`, both without opening the
-app, and its expanded view (the notification content extension) shows the
-current category (see [`ios.md`](ios.md#notification-content-extension)).
+category** action calls `flag_transaction_category`, and a suggested category's
+action sets it through `up-categorise` before marking the transaction reviewed,
+all without opening the app, and its expanded view (the notification content
+extension) shows the current category (see
+[`ios.md`](ios.md#notification-content-extension)).
 
 ## Transactions
 

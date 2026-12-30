@@ -11,12 +11,9 @@ enum NotificationActions {
     /// Marks the candidate "not a gift", as the Gifts screen does.
     static let dismissGiftCandidate = "dismiss-gift-candidate"
     /// A transaction review notification: confirm its Up category, or flag it
-    /// wrong to fix in the app.
+    /// wrong to fix in the app. The notification content extension adds the
+    /// payload's suggested categories.
     static let transactionReviewCategory = "transaction_review"
-    /// Marks the transaction reviewed, as the review screen's Looks right does.
-    static let markReviewed = "mark-reviewed"
-    /// Flags the Up category wrong, leaving the category and the transaction unreviewed.
-    static let flagWrongCategory = "flag-wrong-category"
 
     static var categories: Set<UNNotificationCategory> {
         [
@@ -33,14 +30,7 @@ enum NotificationActions {
             ),
             UNNotificationCategory(
                 identifier: transactionReviewCategory,
-                actions: [
-                    UNNotificationAction(
-                        identifier: markReviewed, title: "Looks right",
-                        options: [.authenticationRequired]),
-                    UNNotificationAction(
-                        identifier: flagWrongCategory, title: "Wrong category",
-                        options: [.authenticationRequired, .destructive]),
-                ],
+                actions: ReviewNotification.actions(),
                 intentIdentifiers: []
             ),
         ]
@@ -57,6 +47,8 @@ enum NotificationResponse: Equatable, Sendable {
     case markReviewed(transactionID: String)
     /// Flag the transaction's Up category wrong without opening the app.
     case flagWrongCategory(transactionID: String)
+    /// Set the transaction's Up category and mark it reviewed without opening the app.
+    case setCategory(transactionID: String, categoryID: String)
     case ignore
 
     /// The case's name, for logs: never the transaction it names.
@@ -66,18 +58,20 @@ enum NotificationResponse: Equatable, Sendable {
         case .dismissGiftCandidate: "dismiss_gift_candidate"
         case .markReviewed: "mark_reviewed"
         case .flagWrongCategory: "flag_wrong_category"
+        case .setCategory: "set_category"
         case .ignore: "ignore"
         }
     }
 
     /// The response for the action the member chose. A tap and the link action
     /// open the payload's destination; the dismiss action needs the payload's
-    /// non-empty `transactionId`, and the review actions a uuid one.
+    /// non-empty `transactionId`, and the review actions a uuid one. A suggested
+    /// category's action also needs that category in the payload.
     init(actionIdentifier: String, userInfo: [AnyHashable: Any]) {
         switch actionIdentifier {
-        case NotificationActions.markReviewed:
+        case ReviewNotification.markReviewed:
             self = ReviewNotification.transactionID(userInfo).map(Self.markReviewed) ?? .ignore
-        case NotificationActions.flagWrongCategory:
+        case ReviewNotification.flagWrongCategory:
             self = ReviewNotification.transactionID(userInfo).map(Self.flagWrongCategory) ?? .ignore
         case NotificationActions.dismissGiftCandidate:
             if let id = userInfo["transactionId"] as? String, !id.isEmpty {
@@ -88,7 +82,13 @@ enum NotificationResponse: Equatable, Sendable {
         case UNNotificationDefaultActionIdentifier, NotificationActions.linkGift:
             self = NotificationDestination(userInfo: userInfo).map(Self.open) ?? .ignore
         default:
-            self = .ignore
+            if let id = ReviewNotification.transactionID(userInfo),
+                let category = ReviewNotification.suggestedCategory(for: actionIdentifier, userInfo)
+            {
+                self = .setCategory(transactionID: id, categoryID: category.id)
+            } else {
+                self = .ignore
+            }
         }
     }
 }
@@ -117,8 +117,7 @@ struct GiftCandidateDismisser: Sendable {
     }
 }
 
-/// Answers a review notification's actions, leaving the transaction's note and
-/// category, and has the screens showing what awaits review reload.
+/// Answers a review notification's actions, leaving the transaction's note, and has the screens showing what awaits review reload.
 struct TransactionReviewMarker: Sendable {
     var data: NestData = .live
 
@@ -129,6 +128,18 @@ struct TransactionReviewMarker: Sendable {
             "review_transaction", params: ReviewTransactionParams(transactionId: transactionID),
             invalidating: ["transactions"])
         await TransactionReviewRevision.shared.bump()
+    }
+
+    /// Sets the Up category through `up-categorise`, then marks the transaction
+    /// reviewed. A refused category leaves it awaiting review.
+    func setCategory(transactionID: String, categoryID: String) async throws {
+        let _: SupabaseAPI.Ignored = try await data.invoke(
+            "up-categorise",
+            body: UpCategoriseBody(transactionId: transactionID, categoryId: categoryID),
+            invalidating: SpendReads.functions.union(["transactions"]))
+        // Reloads the review list even if the review below fails: the category changed.
+        await TransactionReviewRevision.shared.bump()
+        try await markReviewed(transactionID: transactionID)
     }
 
     /// Flags the Up category wrong, leaving the transaction awaiting review.

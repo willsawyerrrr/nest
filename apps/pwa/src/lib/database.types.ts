@@ -3549,6 +3549,16 @@ export type Database = {
         Returns: string
       }
       leave_household: { Args: Record<PropertyKey, never>; Returns: Json }
+      payee_categories: {
+        Args: { p_household_id: string; p_payees: string[] }
+        Returns: {
+          account_id: string
+          external_category: string
+          last_used_at: string
+          payee: string
+          uses: number
+        }[]
+      }
       payee_spend: {
         Args: { p_end?: string; p_start: string }
         Returns: {

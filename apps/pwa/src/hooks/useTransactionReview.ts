@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useHouseholdId } from '../components/HouseholdProvider'
 import { functionFailureCode } from '../lib/functionFailure'
@@ -112,7 +112,7 @@ async function categoriseBatches(
  * {@link useReviewTransaction}. RLS scopes the reads to the member's
  * balance-visible accounts. The bulk actions follow the same save order per
  * transaction: one that fails either step stays unreviewed and is reported
- * back.
+ * back. The focused transaction is dropped once it is reviewed here.
  */
 export function useTransactionReview(focusId: string | null): UseTransactionReviewResult {
   const householdId = useHouseholdId()
@@ -153,7 +153,21 @@ export function useTransactionReview(focusId: string | null): UseTransactionRevi
   )
 
   const categories = useUpCategories()
-  const review = useReviewTransaction()
+  const saveReview = useReviewTransaction()
+  const [reviewedIds, setReviewedIds] = useState<ReadonlySet<string>>(new Set())
+
+  const noteReviewed = useCallback(
+    (ids: readonly string[]) => setReviewedIds((current) => new Set([...current, ...ids])),
+    [],
+  )
+
+  const review = useCallback(
+    async (transactionId: string, input: ReviewInput) => {
+      await saveReview(transactionId, input)
+      noteReviewed([transactionId])
+    },
+    [saveReview, noteReviewed],
+  )
 
   const refresh = useCallback(
     () =>
@@ -168,9 +182,10 @@ export function useTransactionReview(focusId: string | null): UseTransactionRevi
     async (transactionIds: readonly string[]) => {
       const failed = await markReviewed(transactionIds)
       await refresh()
+      noteReviewed(transactionIds.filter((id) => !failed.some((f) => f.id === id)))
       return { failed }
     },
-    [refresh],
+    [refresh, noteReviewed],
   )
 
   const categoriseMany = useCallback(
@@ -179,14 +194,15 @@ export function useTransactionReview(focusId: string | null): UseTransactionRevi
       const unreviewed = await markReviewed(categorised.done)
       await refresh()
       const failed = [...categorised.failed, ...unreviewed]
+      noteReviewed(transactionIds.filter((id) => !failed.some((f) => f.id === id)))
       return { failed: transactionIds.flatMap((id) => failed.filter((f) => f.id === id)) }
     },
-    [refresh],
+    [refresh, noteReviewed],
   )
 
   return {
     transactions: list.data ?? null,
-    focused: focus.data ?? null,
+    focused: focus.data && !reviewedIds.has(focus.data.id) ? focus.data : null,
     categories: categories.categories,
     loading: list.loading || focus.loading || categories.loading,
     review,

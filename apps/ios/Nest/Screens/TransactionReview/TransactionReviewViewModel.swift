@@ -16,7 +16,10 @@ final class TransactionReviewViewModel {
     private(set) var state: ScreenState<TransactionReviewPresentation> = .loading
 
     private let data: NestData
-    private let focusID: String?
+    /// The transaction leading the list, until it is reviewed here.
+    private var focusID: String?
+    /// Counts the loads begun, so only the latest publishes.
+    private var loads = 0
     /// Local days are read in the household's timezone once its row is read.
     private var calendar: Calendar
     private let dismissals: RuleSuggestionDismissals
@@ -26,7 +29,7 @@ final class TransactionReviewViewModel {
         focusID: String? = nil, data: NestData = .live, calendar: Calendar = .current,
         dismissals: RuleSuggestionDismissals = .standard, now: @escaping @Sendable () -> Date = Date.init
     ) {
-        self.focusID = focusID
+        self.focusID = TransactionReviewRows.validFocusID(focusID)
         self.data = data
         self.calendar = calendar
         self.dismissals = dismissals
@@ -34,8 +37,11 @@ final class TransactionReviewViewModel {
     }
 
     /// Streams the screen's rows until the fresh fetch lands, then reads where
-    /// each transaction counts. Call from `.task`.
+    /// each transaction counts. A load that a later one overtakes publishes
+    /// nothing, so rows it read before a review never return. Call from `.task`.
     func load() async {
+        loads += 1
+        let current = loads
         calendar = await data.householdCalendar(calendar)
         let userID = try? await data.userID()
         let stream = RowsCombiner.stream(
@@ -44,6 +50,7 @@ final class TransactionReviewViewModel {
         var resolved: (ids: [String], counts: [String: CountsToward])?
         do {
             for try await snapshot in stream {
+                guard current == loads else { return }
                 let rows = snapshot.rows
                 let transactions = rows.transactions + rows.focused
                 let ids = transactions.map(\.id)
@@ -65,11 +72,13 @@ final class TransactionReviewViewModel {
                     targets.countsToward(
                         transactions, resolutions: resolutions, history: history, today: today, calendar: calendar)
                 )
+                guard current == loads else { return }
                 publish(resolved?.counts ?? [:])
             }
         } catch is CancellationError {
             return
         } catch {
+            guard current == loads else { return }
             let failure = (NestError.from(error) as? NestError) ?? NestError(.unknown)
             if let content = state.value {
                 state = .loaded(content, isRefreshing: false, refreshError: failure)
@@ -85,12 +94,20 @@ final class TransactionReviewViewModel {
         await load()
     }
 
+    /// Stops leading with the focused transaction once it is among `reviewed`.
+    private func releaseFocus(_ reviewed: [String]) {
+        if reviewed.contains(where: { $0.lowercased() == focusID }) { focusID = nil }
+    }
+
     /// Saves a review through `NestData.reviewTransaction`, reloading once it lands.
     func review(
         transactionID: String, note: String, category: ReviewCategory = .unchanged
     ) async -> ReviewOutcome {
         let outcome = await data.reviewTransaction(transactionID, note: note, category: category)
-        if outcome == .saved { await load() }
+        if outcome == .saved {
+            releaseFocus([transactionID])
+            await load()
+        }
         return outcome
     }
 
@@ -108,6 +125,7 @@ final class TransactionReviewViewModel {
     /// is. Returns the ones the database refused, in the order given.
     func reviewMany(_ transactionIDs: [String]) async -> [BulkFailure] {
         let failed = await markReviewed(transactionIDs)
+        releaseFocus(transactionIDs.filter { id in !failed.contains { $0.id == id } })
         await load()
         return failed
     }
@@ -143,6 +161,7 @@ final class TransactionReviewViewModel {
             }
         }
         failed += await markReviewed(done)
+        releaseFocus(transactionIDs.filter { id in !failed.contains { $0.id == id } })
         await load()
         return transactionIDs.compactMap { id in failed.first { $0.id == id } }
     }

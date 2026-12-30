@@ -61,6 +61,40 @@ describe('useTransactionReview', () => {
     expect(result.current.focused).toEqual({ id: FOCUS_ID })
   })
 
+  it('drops the focused transaction once it is reviewed', async () => {
+    builder.result = { data: { id: FOCUS_ID }, error: null }
+    const { result } = await loaded(FOCUS_ID)
+
+    await act(() => result.current.review('t1', { note: '' }))
+    expect(result.current.focused).toEqual({ id: FOCUS_ID })
+
+    await act(() => result.current.review(FOCUS_ID, { note: '' }))
+    expect(result.current.focused).toBeNull()
+  })
+
+  it.each(['reviewMany', 'categoriseMany'] as const)(
+    'drops the focused transaction once %s reviews it, keeping one it could not',
+    async (action) => {
+      builder.result = { data: { id: FOCUS_ID }, error: null }
+      invoke.mockResolvedValue({
+        data: { results: [{ transaction_id: FOCUS_ID }] },
+        error: null,
+      })
+      const { result } = await loaded(FOCUS_ID)
+      const run = () =>
+        action === 'reviewMany'
+          ? result.current.reviewMany([FOCUS_ID])
+          : result.current.categoriseMany([FOCUS_ID], 'groceries')
+
+      rpc.mockResolvedValueOnce({ data: null, error: new Error('refused') })
+      await act(run)
+      expect(result.current.focused).toEqual({ id: FOCUS_ID })
+
+      await act(run)
+      expect(result.current.focused).toBeNull()
+    },
+  )
+
   it('stays loading while the focused read fails', async () => {
     builder.maybeSingle.mockImplementationOnce(() => ({
       then: (resolve: (value: unknown) => unknown) =>

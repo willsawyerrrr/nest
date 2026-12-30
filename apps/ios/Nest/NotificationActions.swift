@@ -118,7 +118,7 @@ struct GiftCandidateDismisser: Sendable {
 }
 
 /// Answers a review notification's actions, leaving the transaction's note and
-/// category.
+/// category, and has the screens showing what awaits review reload.
 struct TransactionReviewMarker: Sendable {
     var data: NestData = .live
 
@@ -128,6 +128,7 @@ struct TransactionReviewMarker: Sendable {
         try await data.call(
             "review_transaction", params: ReviewTransactionParams(transactionId: transactionID),
             invalidating: ["transactions"])
+        await TransactionReviewRevision.shared.bump()
     }
 
     /// Flags the Up category wrong, leaving the transaction awaiting review.
@@ -136,5 +137,6 @@ struct TransactionReviewMarker: Sendable {
             "flag_transaction_category",
             params: FlagTransactionCategoryParams(transactionId: transactionID),
             invalidating: ["transactions"])
+        await TransactionReviewRevision.shared.bump()
     }
 }

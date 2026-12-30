@@ -180,6 +180,43 @@ enum ReviewFixtures {
         #expect(presentation.rows.first?.reviewed == true)
     }
 
+    @Test func theFocusedTransactionLeavesTheListOnceReviewed() async throws {
+        let server = Server()
+        server.focused = "[\(ReviewFixtures.transaction(focusID))]"
+        let model = TransactionReviewViewModel(focusID: focusID.uppercased(), data: makeData(server))
+        await model.load()
+
+        _ = await model.review(transactionID: "t1", note: "")
+        #expect(model.state.value?.focusedID == focusID)
+
+        #expect(await model.review(transactionID: focusID, note: "") == .saved)
+        let presentation = try #require(model.state.value)
+        #expect(presentation.rows.map(\.id) == ["t1"])
+        #expect(presentation.focusedID == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func theFocusedTransactionLeavesTheListOnceABulkActionReviewsIt(categorise: Bool) async {
+        let server = Server()
+        server.focused = "[\(ReviewFixtures.transaction(focusID))]"
+        server.categorise = (200, "{\"results\":[{\"transaction_id\":\"\(focusID)\"}]}")
+        server.refusedReviews = [focusID]
+        let model = TransactionReviewViewModel(focusID: focusID, data: makeData(server))
+        await model.load()
+        func run() async -> [BulkFailure] {
+            categorise
+                ? await model.categoriseMany([focusID], categoryID: "gifts-and-charity")
+                : await model.reviewMany([focusID])
+        }
+
+        #expect(await run().map(\.id) == [focusID])
+        #expect(model.state.value?.focusedID == focusID)
+
+        server.refusedReviews = []
+        #expect(await run().isEmpty)
+        #expect(model.state.value?.rows.map(\.id) == ["t1"])
+    }
+
     @Test func ignoresAFocusIdThatIsNotAUUID() async {
         let server = Server()
         let model = TransactionReviewViewModel(focusID: "nope", data: makeData(server))

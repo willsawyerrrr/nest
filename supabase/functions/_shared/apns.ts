@@ -123,7 +123,7 @@ export async function signProviderToken(
 /**
  * The body the app renders and routes on: the alert plus the in-app `url` to
  * open. A payload with a `native` action carries its category in `aps` and its
- * transaction id alongside `url`.
+ * transaction id, and any suggested categories, alongside `url`.
  */
 export function apnsBody(payload: PushPayload): string {
   const { native } = payload
@@ -135,6 +135,7 @@ export function apnsBody(payload: PushPayload): string {
     },
     url: payload.url,
     ...(native && { transactionId: native.transactionId }),
+    ...(native?.suggestedCategories && { suggestedCategories: native.suggestedCategories }),
   })
 }
 

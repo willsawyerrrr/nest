@@ -6,6 +6,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { type ApnsSender, createApnsSender, loadApnsKeys } from './apns.ts'
+import type { PayeeCategoryRow } from './categorySuggestions.ts'
 import type {
   ApnsDeviceRow,
   DeliveryDeps,
@@ -130,19 +131,44 @@ export async function readUpCategories(admin: SupabaseClient): Promise<UpCategor
   return (data ?? []) as UpCategoryNameRow[]
 }
 
+/**
+ * The categories the payees of `transactions` have had. Best effort: a failure
+ * is logged and suggests nothing, so the prompt still goes out.
+ */
+export async function readPayeeCategories(
+  admin: SupabaseClient,
+  householdId: string,
+  transactions: readonly ReviewTransactionRow[],
+): Promise<PayeeCategoryRow[]> {
+  if (transactions.length === 0) return []
+  const { data, error } = await admin.rpc('payee_categories', {
+    p_household_id: householdId,
+    p_payees: [...new Set(transactions.map((transaction) => transaction.description))],
+  })
+  if (error) {
+    log.error(`Failed to read payee categories: ${error.message}`)
+    return []
+  }
+  return (data ?? []) as PayeeCategoryRow[]
+}
+
 /** Everything besides the transactions the review prompt reads for one household. */
 async function readReviewContext(
   admin: SupabaseClient,
   householdId: string,
+  transactions: readonly ReviewTransactionRow[],
 ): Promise<ReviewContext> {
-  const [accounts, members, handles, categories, purchases] = await Promise.all([
-    admin.from('accounts').select('id, owner_member_id').eq('household_id', householdId),
-    admin.from('members').select('id, name').eq('household_id', householdId),
-    readUpHandles(admin, householdId),
-    readUpCategories(admin),
-    admin.from('gift_purchase').select('transaction_id').eq('household_id', householdId)
-      .not('transaction_id', 'is', null),
-  ])
+  const [accounts, members, handles, categories, purchases, payeeCategories] = await Promise.all(
+    [
+      admin.from('accounts').select('id, owner_member_id').eq('household_id', householdId),
+      admin.from('members').select('id, name').eq('household_id', householdId),
+      readUpHandles(admin, householdId),
+      readUpCategories(admin),
+      admin.from('gift_purchase').select('transaction_id').eq('household_id', householdId)
+        .not('transaction_id', 'is', null),
+      readPayeeCategories(admin, householdId, transactions),
+    ],
+  )
   for (
     const [table, result] of [
       ['accounts', accounts],
@@ -160,6 +186,7 @@ async function readReviewContext(
     linkedTransactionIds: new Set(
       (purchases.data ?? []).map((row) => row.transaction_id as string),
     ),
+    payeeCategories,
   }
 }
 
@@ -188,7 +215,7 @@ export async function promptReviewOfInserted(
           if (error) throw new Error(`Failed to read transactions: ${error.message}`)
           return (data ?? []) as ReviewTransactionRow[]
         },
-        loadContext: (household) => readReviewContext(admin, household),
+        loadContext: (household, transactions) => readReviewContext(admin, household, transactions),
         delivery: async () => deliveryDeps(admin, await loadSenders(admin)),
       },
       householdId,

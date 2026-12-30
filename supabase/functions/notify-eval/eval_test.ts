@@ -63,6 +63,7 @@ function bundle(overrides: Partial<HouseholdBundle> = {}): HouseholdBundle {
     reviewTransactions: [],
     upHandles: [],
     upCategories: [],
+    payeeCategories: [],
     payCycles: [],
     savers: [],
     timeZone: 'Australia/Sydney',
@@ -762,6 +763,29 @@ Deno.test('transaction_review fires for the owner of an individual account', () 
       native: { category: 'transaction_review', transactionId: 'tx-r' },
     },
   }])
+})
+
+Deno.test('transaction_review suggests the other categories its payee has had', () => {
+  const [firing] = evaluateHousehold(
+    bundle({
+      accounts: [{ id: 'a-1', owner_member_id: 'm-1' }],
+      reviewTransactions: [reviewTransaction()],
+      upCategories: [
+        { id: 'clothing-and-accessories', name: 'Clothing & Accessories' },
+        { id: 'hobbies', name: 'Hobbies' },
+        { id: 'pets', name: 'Pets' },
+      ],
+      payeeCategories: ['hobbies', 'pets'].map((external_category) => ({
+        payee: 'myer',
+        account_id: 'a-1',
+        external_category,
+        uses: 1,
+        last_used_at: '2027-02-01T00:00:00Z',
+      })),
+    }),
+    NOW,
+  ).filter((firing) => firing.trigger === 'transaction_review')
+  assertEquals(firing.payload.body, 'Clothing & Accessories — or Hobbies or Pets?')
 })
 
 Deno.test('transaction_review skips a transaction a gift purchase already links', () => {

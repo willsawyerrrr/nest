@@ -26,6 +26,7 @@ import {
 import {
   deliveryDeps,
   loadSenders,
+  readPayeeCategories,
   readUpCategories,
   readUpHandles,
   REVIEW_TRANSACTION_COLUMNS,
@@ -162,6 +163,7 @@ Deno.serve(withTelemetry('notify-eval', async (request) => {
         reviewTransactions,
         upHandles,
         upCategories,
+        payeeCategories: await readPayeeCategories(admin, householdId, reviewTransactions),
         payCycles,
       }
     },

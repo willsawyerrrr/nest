@@ -335,9 +335,9 @@ that `20260915000000` had added while it re-derived those amounts. It also holds
 `select` on `notification_preference` and `select`/`insert`/`delete` on `notification_log`; every
 write to a preference is a member's own. `up-sync` and `up-webhook` send the
 transaction-review prompt and the low-balance warning through the same delivery loop under those grants and
-the push tables', plus `up_customer_handles` (an invoker-rights function granted
-to `service_role` alone, reading `transactions` and `accounts` under their
-existing `select`).
+the push tables', plus `up_customer_handles` and `payee_categories` (invoker-rights
+functions granted to `service_role` alone, reading `transactions`, `accounts`
+and `gift_purchase` under their existing `select`).
 
 `calendar-ics`, the anonymous iCalendar feed, reads the tables whose dated rows
 become events with a service-role client (a subscribing calendar client has no

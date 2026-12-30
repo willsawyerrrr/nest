@@ -5,8 +5,8 @@ import UserNotifications
 import UserNotificationsUI
 
 /// The expanded transaction review notification: the transaction and its
-/// current Up category, above the category's Looks right and Wrong category
-/// actions, which the system forwards to the app.
+/// current Up category, above its Looks right and Wrong category actions and one
+/// for each category the payload suggests, which the system forwards to the app.
 final class NotificationViewController: UIViewController, UNNotificationContentExtension {
     private let model = ReviewNotificationModel()
 
@@ -18,6 +18,8 @@ final class NotificationViewController: UIViewController, UNNotificationContentE
             "Review notification expanded", attributes: [
                 "notification.category": .string(content.categoryIdentifier),
             ])
+        let suggestions = ReviewNotification.suggestedCategories(content.userInfo)
+        extensionContext?.notificationActions = ReviewNotification.actions(suggesting: suggestions)
         let host = UIHostingController(rootView: ReviewNotificationView(title: content.title, model: model))
         addChild(host)
         host.view.translatesAutoresizingMaskIntoConstraints = false

@@ -222,6 +222,10 @@ instance and can also be run locally.
   each member's Up handles from their own individual accounts alone (never a
   joint account, never another household), that only `service_role` may call
   it, and that `service_role` reads `up_category` without a write grant.
+- `payee_categories.sql` — the assertions that `payee_categories` counts the Up
+  categories of the household's transactions for the payees named (trimmed,
+  ignoring case), per account, leaving out one flagged as wrongly categorised
+  and one a gift purchase links, and that only `service_role` may call it.
 - `allowance_overdraw.sql` — the assertions that an allowance is never overdrawn:
   a zero allowance admits no line; creating, raising, or repointing a drawn line
   (and `commit_planning_changes` creates and updates) past the allowance is

@@ -347,8 +347,10 @@ channel:
   set it aside as not a gift, and `transaction_review` the `transaction_review`
   category, whose Looks right action marks the transaction reviewed, whose
   Wrong category action flags its category wrong, and whose expanded view
-  shows its current category. Like a
-  subscription, a token is readable and deletable only by its member.
+  shows its current category. A `transaction_review` whose payee has had other
+  categories also carries `suggestedCategories` (`[{ id, name }]`), each offered
+  as an action that sets that category. Like a subscription, a token is readable
+  and deletable only by its member.
 - `push-key` returns the VAPID public key for
   `pushManager.subscribe({ applicationServerKey })`. Serving it beats baking it
   into the build: rotating the keypair is then a Vault change with no rebuild.
@@ -447,8 +449,12 @@ channel:
   (`review_transaction`), **Wrong category** flags the category wrong without
   changing it (`flag_transaction_category`), leaving it to fix in the app, and
   expanding it shows the transaction's current category (see
-  [`ios.md`](ios.md#notification-content-extension)). The notification never
-  changes a category; ignoring it leaves the transaction unreviewed.
+  [`ios.md`](ios.md#notification-content-extension)). When the payee's past
+  transactions hold other categories, the prompt reads `Fuel — or Takeaway or
+  Groceries?` and offers those too, each setting the category and marking the
+  transaction reviewed (see
+  [`up-ledger-sync.md`](up-ledger-sync.md#suggested-categories)). Ignoring the
+  notification leaves the transaction unreviewed.
 - **account_balance_low** is sent at ingestion too (`_shared/lowBalance.ts`):
   `up-webhook` re-reads the account from Up for each newly inserted transaction,
   stores its balance and checks it; `up-sync` checks every open Up spending

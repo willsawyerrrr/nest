@@ -159,7 +159,9 @@ transaction's category and tags and for webhooks:
 - **Categories:** `GET /categories` — non-paginated, fixed parent/child taxonomy
   (e.g. child `restaurants-and-cafes` under parent `good-life`). Child only can be
   assigned to a transaction. Mirrored into `up_category` each sync run.
-- **Tags:** `GET /tags` — paginated custom labels, max 6 per transaction.
+- **Tags:** `GET /tags` — paginated custom labels, max 6 per transaction. Nest
+  does not ingest them: nothing needs them, and the gift use case is served by
+  `external_category`.
 
 ## Savers with targets
 
@@ -946,5 +948,3 @@ The PWA hides all of it when the household has no credits (no Up connection).
 
 1. **All-time history** — whether to offer an on-demand backfill past the prior
    financial year.
-2. **Tags** — whether to ingest Up tags at all. No column today, and the gift
-   use case is served by `external_category`, so nothing needs them yet.

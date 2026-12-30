@@ -122,7 +122,9 @@ private struct UpCard: View {
                         ListRowLine {
                             Text(member.name).font(.system(size: 14)).foregroundStyle(NestColor.text)
                                 .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                            StatusBadge(status: ConnectionsPresentation.upStatus(member))
+                            StatusBadge(
+                                status: ConnectionsPresentation.upStatus(member),
+                                list: rows.members.map(ConnectionsPresentation.upStatus))
                             if connected {
                                 ZStack {
                                     if member.id == me?.id {
@@ -190,7 +192,10 @@ private struct BankCard: View {
                                 )
                                 .font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
                                 .lineLimit(1).frame(width: 72, alignment: .leading)
-                                StatusBadge(status: ConnectionsPresentation.bankStatus(connection))
+                                StatusBadge(
+                                    status: ConnectionsPresentation.bankStatus(connection),
+                                    list: rows.redbarkConnections.map(
+                                        ConnectionsPresentation.bankStatus))
                                 ZStack {
                                     if connection.memberId == currentMemberID {
                                         DisconnectButton(
@@ -337,9 +342,11 @@ private struct ListRowLine<Content: View>: View {
     }
 }
 
-/// A status pill, fixed-width so statuses align down a list of rows.
+/// A status pill as wide as the longest status in its `list`, so statuses align down
+/// the rows.
 private struct StatusBadge: View {
     let status: ConnectionStatus
+    let list: [ConnectionStatus]
 
     private var color: Color {
         switch status.tone {
@@ -350,16 +357,19 @@ private struct StatusBadge: View {
     }
 
     var body: some View {
-        Text(status.label)
-            .font(.system(size: 10, weight: .bold))
-            .foregroundStyle(color)
-            .lineLimit(1)
-            .padding(.horizontal, 6).padding(.vertical, 2)
-            .frame(width: 88)
-            .background(
-                color.opacity(0.16),
-                in: RoundedRectangle(cornerRadius: NestRadius.sm, style: .continuous))
-            .fixedSize()
+        ZStack {
+            ForEach(Set(list.map(\.label)).sorted(), id: \.self) { Text($0).hidden() }
+            Text(status.label).foregroundStyle(color)
+        }
+        .font(.system(size: 10, weight: .bold))
+        .lineLimit(1)
+        .padding(.horizontal, 6).padding(.vertical, 2)
+        .frame(minWidth: 88)
+        .background(
+            color.opacity(0.16),
+            in: RoundedRectangle(cornerRadius: NestRadius.sm, style: .continuous)
+        )
+        .fixedSize()
     }
 }
 

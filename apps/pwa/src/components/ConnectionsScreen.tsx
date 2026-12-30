@@ -43,10 +43,21 @@ interface ConnectionsScreenProps {
   }
 }
 
-/** A fixed-width status pill, so statuses align down a list of rows. */
-function StatusBadge({ label, color }: { label: string; color: 'green' | 'gray' | 'warning' }) {
+/**
+ * A fixed-width status pill, so statuses align down a list of rows. `width` fits the
+ * list's longest status.
+ */
+function StatusBadge({
+  label,
+  color,
+  width = '5.5rem',
+}: {
+  label: string
+  color: 'green' | 'gray' | 'warning'
+  width?: string
+}) {
   return (
-    <Badge size="xs" variant="light" color={color} style={{ width: '5.5rem', flexShrink: 0 }}>
+    <Badge size="xs" variant="light" color={color} style={{ width, flexShrink: 0 }}>
       {label}
     </Badge>
   )
@@ -141,7 +152,7 @@ function ConnectUpCard({
                 <Text size="sm" truncate style={{ flex: 1, minWidth: 0 }}>
                   {member.name}
                 </Text>
-                <StatusBadge label={status.label} color={status.color} />
+                <StatusBadge label={status.label} color={status.color} width="7rem" />
                 {connected && (
                   <div style={{ width: 28, flexShrink: 0 }}>
                     {member.id === me?.id && (

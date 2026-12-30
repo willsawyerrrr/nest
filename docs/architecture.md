@@ -191,7 +191,7 @@ RLS.
   by SECURITY DEFINER RPCs granted to `service_role` alone (`store_up_token` /
   `up_token_for_member` / `clear_up_token`); a member sees only a boolean status
   (`members.up_connected_at`). The Connections card lists each member once as a
-  `ListRow` (name, fixed-width status pill); the caller's own row carries an icon
+  `ListRow` (name, aligned status pill); the caller's own row carries an icon
   Disconnect action while connected, guarded by a confirm dialog. The Up scope
   funds savings goals from saver balances and offers gift-category card spend as
   candidate gift purchases; general spend/ledger reconciliation is deprioritised.
@@ -306,7 +306,7 @@ token.
   revokes it with Redbark (`DELETE /connections/{id}`, treating an
   already-gone connection as success), and deletes the local row. The
   Connections card lists each connection as a `ListRow` (institution, member,
-  fixed-width status pill) with an icon Disconnect action, shown for the
+  aligned status pill) with an icon Disconnect action, shown for the
   caller's own connections only and guarded by a confirm dialog.
 - **Sync** — `redbark-sync` follows `up-sync`'s cron-vs-manual JWT pattern.
   Per connection: lists its accounts, filters to `category = 'banking'`

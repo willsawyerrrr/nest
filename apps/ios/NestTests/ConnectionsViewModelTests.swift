@@ -128,11 +128,25 @@ private enum Fixture {
         let server = Server()
         let model = model(makeData(server, directory: directory()))
         await model.load()
-        await model.connectUp(token: "up:yeah:abc")
+        await model.connectUp(token: "up:yeah:abc", history: .last3Months)
         let post = try #require(server.requests.first { $0.name == "up-connect" })
-        #expect(post.body == #"{"token":"up:yeah:abc"}"#)
+        let body = try JSONDecoder().decode([String: String].self, from: Data(post.body.utf8))
+        #expect(body == ["token": "up:yeah:abc", "history": "last_3_months"])
         #expect(server.requests.last?.method == "GET")
         #expect(model.upError == nil && !model.upBusy)
+    }
+
+    @Test func theHistoryChoicesAreOfferedInOrder() {
+        #expect(
+            ConnectionsPresentation.upHistoryOptions.map(\.value.rawValue) == [
+                "none", "this_month", "last_3_months", "this_financial_year",
+                "last_financial_year", "all_time",
+            ])
+        #expect(
+            ConnectionsPresentation.upHistoryOptions.map(\.label) == [
+                "Don’t go back", "This month", "Last 3 months", "This financial year",
+                "Last financial year", "All time",
+            ])
     }
 
     @Test func aFailedUpConnectReportsFixedCopy() async {
@@ -140,7 +154,7 @@ private enum Fixture {
         server.failing = ["up-connect": #"{"error":"bad token up:yeah:abc"}"#]
         let model = model(makeData(server, directory: directory()))
         await model.load()
-        await model.connectUp(token: "up:yeah:abc")
+        await model.connectUp(token: "up:yeah:abc", history: .none)
         #expect(model.upError?.code == .server)
         #expect(!(model.upError?.userMessage.contains("abc") ?? true))
     }

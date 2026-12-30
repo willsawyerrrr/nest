@@ -29,7 +29,7 @@ private func line(_ id: String, _ name: String, _ group: BudgetGroup, startsOn: 
 private func member(_ id: String, _ name: String, user: String) -> Member {
     Member(
         createdAt: "", dateOfBirth: nil, email: nil, householdId: "h", id: id, name: name,
-        upConnectedAt: nil, upSyncFailedAt: nil, updatedAt: "", userId: user)
+        upConnectedAt: nil, upHistoryStart: nil, upSyncFailedAt: nil, updatedAt: "", userId: user)
 }
 
 private func resolution(

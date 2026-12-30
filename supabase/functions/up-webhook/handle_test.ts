@@ -77,6 +77,8 @@ function fakes(overrides: Partial<DeliveryDeps> = {}) {
           ? { id: 'acc-1', external_id: 'up-acc', household_id: householdId, owner_member_id: null }
           : null,
       ),
+    historyStartFor: () => Promise.resolve(new Date('2025-06-30T14:00:00Z')),
+    isStored: () => Promise.resolve(false),
     syncTransactions: (_householdId, rows) => {
       synced.push(rows)
       return Promise.resolve([{ id: 'row-1', inserted: true }])
@@ -262,4 +264,24 @@ Deno.test("a landed expense re-pairs its account's covers", async () => {
   const { deps, covers } = fakes()
   await deliver(event('TRANSACTION_SETTLED'), deps)
   assertEquals(covers, [{ accountId: 'acc-1', ids: [] }])
+})
+
+Deno.test('a payment made before the history start is not added when it settles', async () => {
+  const { deps, synced, prompted } = fakes({
+    historyStartFor: () => Promise.resolve(new Date('2026-11-20T00:00:00Z')),
+  })
+  const result = await deliver(event('TRANSACTION_SETTLED'), deps)
+  assertEquals(result, { status: 200, body: 'Ignored', insertedIds: [] })
+  assertEquals(synced, [])
+  assertEquals(prompted, [])
+})
+
+Deno.test('a stored payment made before the history start still updates', async () => {
+  const { deps, synced } = fakes({
+    historyStartFor: () => Promise.resolve(new Date('2026-11-20T00:00:00Z')),
+    isStored: (householdId, externalId) =>
+      Promise.resolve(householdId === 'h-1' && externalId === 'tx-1'),
+  })
+  await deliver(event('TRANSACTION_SETTLED'), deps)
+  assertEquals(synced.flat().map((row) => row.external_id), ['tx-1'])
 })

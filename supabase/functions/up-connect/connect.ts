@@ -2,11 +2,12 @@
  * The connect flow, with its I/O injected so the decision logic is unit-tested
  * without a network or database. `index.ts` wires the real Up ping, member
  * resolution, Vault store, and webhook registration; the ordering here (validate
- * the token before resolving the member or writing anything) is the
+ * the request and the token before resolving the member or writing anything) is the
  * security-relevant part.
  */
 
 import { log } from '../_shared/telemetry.ts'
+import { historyStart, parseHistoryRange } from '../_shared/upHistory.ts'
 
 export interface FlowResult {
   status: number
@@ -23,8 +24,10 @@ export interface ConnectDeps {
   validateToken: (token: string) => Promise<boolean>
   /** Resolves the caller's own member id, or an error outcome. */
   resolveMember: () => Promise<MemberOutcome>
-  /** Stores the token for the member; true on success. */
-  storeToken: (memberId: string, token: string) => Promise<boolean>
+  /** The timezone of the member's household. */
+  timeZoneFor: (memberId: string) => Promise<string>
+  /** Stores the token and where the member's history starts; true on success. */
+  storeToken: (memberId: string, token: string, historyStart: Date) => Promise<boolean>
   /** Registers the member's Up webhook with the stored token; may throw. */
   registerWebhook: (memberId: string, token: string) => Promise<void>
 }
@@ -35,15 +38,26 @@ export function normaliseToken(raw: unknown): string {
 }
 
 /**
- * Validates `rawToken` with Up, stores it for the caller's member, then
- * registers their webhook. Registration is best effort: a failure is logged and
- * the connection stands, since `up-sync` registers for a connected member
- * lacking a webhook and the poll covers the gap meanwhile.
+ * Validates `rawToken` with Up, stores it for the caller's member with the
+ * instant `rawHistory` (a `HistoryRange` code) reaches back to, fixed from this
+ * moment, then registers their webhook. No `rawHistory` is the default range; an
+ * unknown one is refused before any I/O. Registration is best effort: a failure
+ * is logged and the connection stands, since `up-sync` registers for a connected
+ * member lacking a webhook and the poll covers the gap meanwhile.
  */
-export async function runConnect(rawToken: unknown, deps: ConnectDeps): Promise<FlowResult> {
+export async function runConnect(
+  rawToken: unknown,
+  rawHistory: unknown,
+  deps: ConnectDeps,
+): Promise<FlowResult> {
   const token = normaliseToken(rawToken)
   if (!token) {
     return { status: 400, body: { error: 'A token is required.' } }
+  }
+
+  const range = parseHistoryRange(rawHistory)
+  if (!range) {
+    return { status: 400, body: { error: 'Choose how far back to sync.' } }
   }
 
   // Validate with Up before the token is ever stored or a member resolved.
@@ -60,7 +74,8 @@ export async function runConnect(rawToken: unknown, deps: ConnectDeps): Promise<
     return { status: error.status, body: { error: error.message } }
   }
 
-  if (!(await deps.storeToken(outcome.memberId, token))) {
+  const start = historyStart(range, new Date(), await deps.timeZoneFor(outcome.memberId))
+  if (!(await deps.storeToken(outcome.memberId, token, start))) {
     return { status: 500, body: { error: 'Failed to store the token.' } }
   }
 

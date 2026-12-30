@@ -360,14 +360,19 @@ export class UpClient {
   }
 
   /**
-   * Lists one account's transactions created at or after `since`, newest first,
-   * walking every page.
+   * Lists one account's transactions created at or after `since`, and up to
+   * `until` when given, newest first, walking every page.
    */
-  async listAccountTransactions(accountId: string, since: Date): Promise<UpTransaction[]> {
+  async listAccountTransactions(
+    accountId: string,
+    since: Date,
+    until?: Date,
+  ): Promise<UpTransaction[]> {
     const query = new URLSearchParams({
       'page[size]': '100',
       'filter[since]': since.toISOString(),
     })
+    if (until) query.set('filter[until]', until.toISOString())
     const transactions: UpTransaction[] = []
     for await (
       const tx of this.paginate<UpTransaction>(

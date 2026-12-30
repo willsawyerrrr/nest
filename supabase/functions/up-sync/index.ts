@@ -81,13 +81,14 @@ Deno.serve(withTelemetry('up-sync', async (request) => {
     listConnectedMembers: async () => {
       const { data, error } = await supabase
         .from('members')
-        .select('id, household_id, name')
+        .select('id, household_id, name, up_history_start')
         .not('up_connected_at', 'is', null)
       if (error) throw new Error(`Failed to list connected members: ${error.message}`)
       return (data ?? []).map((row) => ({
         memberId: row.id,
         householdId: row.household_id,
         name: row.name,
+        historyStart: row.up_history_start,
       }))
     },
     // The token never leaves the server: read via the service-role-only Vault RPC.
@@ -158,15 +159,18 @@ Deno.serve(withTelemetry('up-sync', async (request) => {
       if (error) throw new Error(`Failed to resolve synced accounts: ${error.message}`)
       return data ?? []
     },
-    recordLedgerPass: async (accountId: string, readThrough: string | null) => {
+    recordLedgerPass: async (accountId, readThrough, resynced) => {
       const { error } = await supabase
         .from('accounts')
-        .update({ ledger_resync_pending: false, ledger_read_through: readThrough })
+        .update({
+          ledger_read_through: readThrough,
+          ...(resynced && { ledger_resync_pending: false }),
+        })
         .eq('id', accountId)
       if (error) throw new Error(`Failed to record the ledger pass: ${error.message}`)
     },
-    listAccountTransactions: (token, accountId, since) =>
-      new UpClient(token).listAccountTransactions(accountId, since),
+    listAccountTransactions: (token, accountId, since, until) =>
+      new UpClient(token).listAccountTransactions(accountId, since, until),
     listGiftTransactions: (token, since) =>
       new UpClient(token).listTransactions({ since, category: UP_GIFT_CATEGORY }),
     listStoredGiftTransactionIds: async ({ accountIds, since }: StoredGiftQuery) => {

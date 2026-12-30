@@ -79,14 +79,14 @@ final class ConnectionsViewModel {
 
     // MARK: Up
 
-    /// Sends the token to `up-connect`, then reloads the members.
-    func connectUp(token: String) async {
+    /// Sends the token and how far back to sync to `up-connect`, then reloads the members.
+    func connectUp(token: String, history: UpHistoryRange) async {
         upBusy = true
         upError = nil
         defer { upBusy = false }
         do {
             let _: IgnoredResponse = try await data.api.invoke(
-                "up-connect", body: UpConnectBody(token: token))
+                "up-connect", body: UpConnectBody(token: token, history: history))
             Log.sync.info("Up connected")
             await refresh([Member.table])
         } catch {

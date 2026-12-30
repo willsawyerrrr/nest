@@ -29,6 +29,12 @@ import { log } from './telemetry.ts'
 /** How far back `notification_log` is read for the dedupe check. */
 const LOG_LOOKBACK_DAYS = 40
 
+/**
+ * The most ids one read filters on, keeping its URL short: a history backfill
+ * inserts thousands of rows in a run.
+ */
+const ID_BATCH_SIZE = 100
+
 /** The `transactions` columns the review prompt reads. */
 export const REVIEW_TRANSACTION_COLUMNS =
   'id, account_id, description, amount_cents, posted_at, created_at, is_categorizable, reviewed_at, external_category, performing_customer_name'
@@ -206,14 +212,18 @@ export async function promptReviewOfInserted(
     await notifyInsertedTransactions(
       {
         loadTransactions: async (household, transactionIds) => {
-          const { data, error } = await admin
-            .from('transactions')
-            .select(REVIEW_TRANSACTION_COLUMNS)
-            .eq('household_id', household)
-            .eq('source', 'up')
-            .in('id', transactionIds)
-          if (error) throw new Error(`Failed to read transactions: ${error.message}`)
-          return (data ?? []) as ReviewTransactionRow[]
+          const rows: ReviewTransactionRow[] = []
+          for (let i = 0; i < transactionIds.length; i += ID_BATCH_SIZE) {
+            const { data, error } = await admin
+              .from('transactions')
+              .select(REVIEW_TRANSACTION_COLUMNS)
+              .eq('household_id', household)
+              .eq('source', 'up')
+              .in('id', transactionIds.slice(i, i + ID_BATCH_SIZE))
+            if (error) throw new Error(`Failed to read transactions: ${error.message}`)
+            rows.push(...(data ?? []) as ReviewTransactionRow[])
+          }
+          return rows
         },
         loadContext: (household, transactions) => readReviewContext(admin, household, transactions),
         delivery: async () => deliveryDeps(admin, await loadSenders(admin)),

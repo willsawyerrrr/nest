@@ -3,10 +3,12 @@
  * resolved to their own member from the Authorization JWT (never the body), so a
  * member can only connect their own token.
  *
- * Takes `{ token }`, validates it against Up (`UpClient.ping()`), and on success
- * stores it encrypted in Supabase Vault via the service-role-only
- * `store_up_token` RPC. The token is never returned to the client. It then
- * registers the member's Up webhook (see `_shared/upWebhook.ts`).
+ * Takes `{ token, history }`, validates the token against Up
+ * (`UpClient.ping()`), and on success stores it encrypted in Supabase Vault via
+ * the service-role-only `store_up_token` RPC, with the instant `history` (how far
+ * back to sync, see `_shared/upHistory.ts`) reaches back to. The token is never
+ * returned to the client. It then registers the member's Up webhook (see
+ * `_shared/upWebhook.ts`).
  */
 
 import { UpClient } from '../_shared/up.ts'
@@ -22,7 +24,7 @@ Deno.serve(withTelemetry('up-connect', async (request) => {
   const methodError = requirePost(request)
   if (methodError) return methodError
 
-  let body: { token?: unknown }
+  let body: { token?: unknown; history?: unknown }
   try {
     body = await request.json()
   } catch {
@@ -32,13 +34,23 @@ Deno.serve(withTelemetry('up-connect', async (request) => {
   // Captured from member resolution so storeToken can reuse the service client.
   const { resolveMember, admin } = resolveMemberWithAdmin(request)
 
-  const result = await runConnect(body.token, {
+  const result = await runConnect(body.token, body.history, {
     validateToken: (token) => new UpClient(token).ping(),
     resolveMember,
-    storeToken: async (memberId, token) => {
+    timeZoneFor: async (memberId) => {
+      const { data, error } = await admin()
+        .from('members')
+        .select('households(timezone)')
+        .eq('id', memberId)
+        .single<{ households: { timezone: string } }>()
+      if (error) throw new Error(`Failed to read the household timezone: ${error.message}`)
+      return data.households.timezone
+    },
+    storeToken: async (memberId, token, historyStart) => {
       const { error } = await admin().rpc('store_up_token', {
         p_member_id: memberId,
         p_token: token,
+        p_history_start: historyStart.toISOString(),
       })
       return !error
     },

@@ -294,6 +294,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/up_customer_handles.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/payee_categories.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/up_webhook.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/up_history_start.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/member_vault_cleanup.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/redbark_connection.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/wishlist_item.sql

@@ -26,7 +26,6 @@
  * webhook stored gets one registered, best effort.
  */
 
-import { financialYearBounds, financialYearForDate } from '@nest/tax'
 import {
   isUpAuthError,
   type UpAccount,
@@ -49,6 +48,7 @@ import {
   type TransactionUpsert,
 } from './map.ts'
 import { log } from '../_shared/telemetry.ts'
+import { earliestHistoryStart } from '../_shared/upHistory.ts'
 
 /**
  * The Up category the gift rescan polls. Up files gifts and charity donations
@@ -88,13 +88,6 @@ export const GIFT_WINDOW_DAYS = 365
  */
 export const LEDGER_OVERLAP_HOURS = 24
 
-/**
- * Australian Eastern Standard Time's offset from UTC. Australia observes no
- * daylight saving on 1 July, so a financial year starts at this offset in every
- * eastern state.
- */
-const AEST_OFFSET_MS = 10 * 60 * 60 * 1000
-
 const MILLISECONDS_PER_HOUR = 60 * 60 * 1000
 const MILLISECONDS_PER_DAY = 24 * MILLISECONDS_PER_HOUR
 
@@ -107,38 +100,44 @@ export function giftWindowStart(now: Date = new Date()): Date {
 }
 
 /**
- * Where an account with no synced transactions starts: midnight AEST on 1 July
- * of the financial year before the one `now` falls in. Two financial years of
- * history is all tax and budget reconciliation reads, and it bounds the first
- * run's volume.
+ * The span each ledger read covers. A longer one is read oldest first in windows
+ * of this length, each landed and marked before the next, so a run cut short
+ * resumes from its last window.
  */
-export function backfillStart(now: Date = new Date()): Date {
-  const { start } = financialYearBounds(financialYearForDate(now) - 1)
-  return new Date(start.getTime() - AEST_OFFSET_MS)
-}
+export const HISTORY_WINDOW_DAYS = 90
+
+/**
+ * How long into a run the ledger pass keeps starting windows that end before
+ * the present. It leaves the rest of the 150 seconds an edge function may take
+ * for the final windows and the passes that follow; the next run carries on.
+ */
+export const HISTORY_BUDGET_MS = 60_000
 
 /**
  * Where the ledger pass resumes one account: {@link LEDGER_OVERLAP_HOURS} behind
- * the newest transaction it has read there (`ledger_read_through`), or
- * {@link backfillStart} when it has read none.
+ * how far it has read there (`ledger_read_through`), the overlap never reaching
+ * before `start`, or `start` itself when it has read nothing.
  */
-export function ledgerSince(readThrough: string | null, now: Date = new Date()): Date {
-  return readThrough === null
-    ? backfillStart(now)
-    : new Date(Date.parse(readThrough) - LEDGER_OVERLAP_HOURS * MILLISECONDS_PER_HOUR)
+export function ledgerSince(readThrough: string | null, start: Date): Date {
+  if (readThrough === null) return start
+  const mark = Date.parse(readThrough)
+  return new Date(
+    Math.max(mark - LEDGER_OVERLAP_HOURS * MILLISECONDS_PER_HOUR, Math.min(start.getTime(), mark)),
+  )
 }
 
 /** A synced account as the ledger pass reads it. */
 export interface LedgerAccount extends SyncedAccount {
   /**
-   * Whether the account's next ledger pass re-reads from {@link backfillStart}
-   * rather than its high-water mark, re-landing every row it holds.
+   * Whether the account's next ledger pass re-reads from its history start
+   * rather than its high-water mark, re-landing every row from there.
    */
   ledger_resync_pending: boolean
   /**
-   * The newest Up `createdAt` the ledger pass has read on the account, landed or
-   * not, so an account whose transactions are all automatic transfers still
-   * advances; null until it has read one.
+   * How far the ledger pass has read the account: the newest Up `createdAt`,
+   * landed or not, so an account whose transactions are all automatic transfers
+   * still advances, or while its history is still being read, the end of the last
+   * window; null until it has read anything.
    */
   ledger_read_through: string | null
 }
@@ -149,6 +148,8 @@ export interface ConnectedMember {
   householdId: string
   /** The member's display name, used to disambiguate individual account names. */
   name: string
+  /** Where the member's history starts (`members.up_history_start`), null for the default. */
+  historyStart: string | null
 }
 
 /** An account upsert row stamped with its household and owning member. */
@@ -248,16 +249,22 @@ export interface SyncDeps {
   /** Resolves one household's local ledger rows for the given Up account ids. */
   listSyncedAccounts: (householdId: string, externalIds: string[]) => Promise<LedgerAccount[]>
   /**
-   * Records a ledger pass over one account once its rows have landed: sets
-   * `ledger_read_through` to `readThrough` when given and clears
-   * `ledger_resync_pending`.
+   * Records how far a ledger pass has read one account once its rows have
+   * landed: sets `ledger_read_through` to `readThrough`, and clears
+   * `ledger_resync_pending` only when the pass is a resync (`resynced`), so one
+   * asked for while an ordinary pass runs is kept.
    */
-  recordLedgerPass: (accountId: string, readThrough: string | null) => Promise<void>
-  /** Lists one Up account's transactions created since `since`. */
+  recordLedgerPass: (
+    accountId: string,
+    readThrough: string | null,
+    resynced: boolean,
+  ) => Promise<void>
+  /** Lists one Up account's transactions created since `since`, up to `until` when given. */
   listAccountTransactions: (
     token: string,
     accountId: string,
     since: Date,
+    until?: Date,
   ) => Promise<UpTransaction[]>
   /** Lists the token owner's gift-category transactions created since `since`. */
   listGiftTransactions: (token: string, since: Date) => Promise<UpTransaction[]>
@@ -458,22 +465,33 @@ function mapTransactions(
  * high-water mark ({@link ledgerSince}), returning how many it carried. Each
  * account resumes from its own mark, so an account newly visible to the member
  * is backfilled even when their others are current, and an account with no
- * transactions costs one empty page. The mark moves to the newest transaction
- * read, automatic transfers included, only once the rows have landed, so a run
- * that fails part-way re-reads the same span next time. An account with
- * `ledger_resync_pending` re-reads from {@link backfillStart} instead,
- * refreshing every row it holds, and the flag clears once those rows have landed.
- * Once an account's rows have landed, the covers among the transactions read
- * are recorded and the account's covers re-paired with its purchases, so a
- * purchase that landed after its cover is resolved. An account already settled this run
- * (`settled`, a joint account seen through a partner's token) is skipped, and
- * one joins `settled` only once its rows have landed.
+ * transactions costs one empty page. An account read for the first time, or with
+ * `ledger_resync_pending`, reads from its history start (`startFor`), and never
+ * from before Up opened it (`openedAt`, by Up account id).
+ *
+ * A span longer than {@link HISTORY_WINDOW_DAYS} is read oldest first in windows.
+ * Each window's rows land, its covers are recorded and the account's covers
+ * re-paired with its purchases, so a purchase that landed after its cover is
+ * resolved, and only then does the mark move: to the window's end, or in the
+ * last window to the newest transaction read, automatic transfers included. A run
+ * that fails part-way re-reads that window next time. The resync flag clears with
+ * the first window, whose mark carries the rest. Past `outOfTime`, an account
+ * with more than one window left waits for the next run.
+ *
+ * An account already settled this run (`settled`, a joint account seen through a
+ * partner's token) is skipped, and one joins `settled` only once it is read up to
+ * the present.
  */
 async function syncLedger(
   deps: SyncDeps,
   member: ConnectedMember,
   token: string,
   accounts: ReadonlyMap<string, LedgerAccount>,
+  history: {
+    startFor: (account: LedgerAccount) => Date
+    openedAt: ReadonlyMap<string, string>
+    outOfTime: () => boolean
+  },
   settled: Set<string>,
   now: Date,
   inserted: string[],
@@ -481,21 +499,43 @@ async function syncLedger(
   let landed = 0
   for (const account of accounts.values()) {
     if (settled.has(account.id)) continue
-    const since = account.ledger_resync_pending
-      ? backfillStart(now)
-      : ledgerSince(account.ledger_read_through, now)
-    const transactions = await deps.listAccountTransactions(token, account.external_id, since)
-    const rows = mapTransactions(transactions, accounts)
-    landed += await landTransactions(deps, member.householdId, rows, inserted)
-    const covers = transactions.map(mapCover).filter((cover): cover is CoverUpsert =>
-      cover !== null
+    const opened = history.openedAt.get(account.external_id)
+    const start = new Date(
+      Math.max(history.startFor(account).getTime(), opened ? Date.parse(opened) : 0),
     )
-    await deps.recordCovers(member.householdId, account.id, covers)
-    const readThrough = newestCreatedAt(transactions, account.ledger_read_through)
-    if (account.ledger_resync_pending || readThrough !== account.ledger_read_through) {
-      await deps.recordLedgerPass(account.id, readThrough)
+    let resync = account.ledger_resync_pending
+    let mark = account.ledger_read_through
+    let since = resync ? start : ledgerSince(mark, start)
+    while (true) {
+      const windowEnd = new Date(since.getTime() + HISTORY_WINDOW_DAYS * MILLISECONDS_PER_DAY)
+      const until = windowEnd < now ? windowEnd : undefined
+      if (until && history.outOfTime()) break
+
+      const transactions = await deps.listAccountTransactions(
+        token,
+        account.external_id,
+        since,
+        until,
+      )
+      const rows = mapTransactions(transactions, accounts)
+      landed += await landTransactions(deps, member.householdId, rows, inserted)
+      const covers = transactions.map(mapCover).filter((cover): cover is CoverUpsert =>
+        cover !== null
+      )
+      await deps.recordCovers(member.householdId, account.id, covers)
+
+      const readThrough = until ? until.toISOString() : newestCreatedAt(transactions, mark)
+      if (resync || readThrough !== mark) {
+        await deps.recordLedgerPass(account.id, readThrough, resync)
+      }
+      if (!until) {
+        settled.add(account.id)
+        break
+      }
+      resync = false
+      mark = readThrough
+      since = until
     }
-    settled.add(account.id)
   }
   return landed
 }
@@ -605,16 +645,23 @@ async function syncGiftWindow(
  * it are handed to `promptReview`, which notifies their owner or purchaser,
  * and its spending accounts' balances are checked by `warnOfLowBalances`.
  *
+ * Each member's history starts where they chose when connecting; a joint
+ * account's at the earliest start among the household's connected members,
+ * whichever of their tokens reads it. The gift rescan reaches no further back
+ * than the member's start.
+ *
  * `householdId` scopes the run to one household's connected members (a caller's
- * manual refresh); null syncs every connected member (the cron path).
+ * manual refresh); null syncs every connected member (the cron path). `clock`
+ * reads the time, in milliseconds.
  */
 export async function runSync(
   deps: SyncDeps,
   householdId: string | null = null,
+  clock: () => number = Date.now,
 ): Promise<SyncResult> {
   const members = membersToSync(await deps.listConnectedMembers(), householdId)
-  const now = new Date()
-  const giftSince = giftWindowStart(now)
+  const now = new Date(clock())
+  const outOfTime = () => clock() - now.getTime() > HISTORY_BUDGET_MS
   const settledAccounts = new Set<string>()
   let accounts = 0
   let transactions = 0
@@ -752,12 +799,29 @@ export async function runSync(
       continue
     }
 
+    let memberStart = earliestHistoryStart([member.historyStart], now)
     try {
+      // Read after the accounts, so a resync a member's reconnection just asked
+      // for is always read from their new start.
+      const connected = await deps.listConnectedMembers()
+      const current = connected.find((m) => m.memberId === member.memberId) ?? member
+      memberStart = earliestHistoryStart([current.historyStart], now)
+      const jointStart = earliestHistoryStart(
+        connected.filter((m) => m.householdId === member.householdId).map((m) => m.historyStart),
+        now,
+      )
       transactions += await syncLedger(
         deps,
         member,
         token,
         synced,
+        {
+          startFor: (account) => account.owner_member_id === null ? jointStart : memberStart,
+          openedAt: new Map(
+            upAccounts.map((account) => [account.id, account.attributes.createdAt]),
+          ),
+          outOfTime,
+        },
         settledAccounts,
         now,
         household.inserted,
@@ -772,7 +836,7 @@ export async function runSync(
         member,
         token,
         synced,
-        giftSince,
+        new Date(Math.max(giftWindowStart(now).getTime(), memberStart.getTime())),
         household.inserted,
       )
     } catch (error) {

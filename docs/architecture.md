@@ -187,7 +187,7 @@ RLS.
 - Tokens stored encrypted in **Supabase Vault**; never exposed to clients. A
   member connects their token through the JWT-verified `up-connect` edge function
   (validated against Up, then written via the service-role-only `store_up_token`
-  RPC) and clears it through `up-disconnect`. The token is written and read only
+  RPC with how far back they chose to sync) and clears it through `up-disconnect`. The token is written and read only
   by SECURITY DEFINER RPCs granted to `service_role` alone (`store_up_token` /
   `up_token_for_member` / `clear_up_token`); a member sees only a boolean status
   (`members.up_connected_at`). The Connections card lists each member once as a
@@ -255,7 +255,8 @@ RLS.
 - **Transactions** — after the account pass, `up-sync` lands every transaction
   on each of the member's Up accounts through the `sync_up_transactions` RPC,
   each account resuming 24 hours behind its latest synced non-gift `posted_at`
-  (an account with none backfills from the start of the prior financial year). A joint
+  (an account with none backfills from where the member chose to start when
+  connecting, in resumable 90-day windows). A joint
   account is read once per household per run. Then it rescans the member's `gifts-and-charity`
   transactions over a 365-day trailing window: Up exposes no `updatedAt` and fires
   no event when someone recategorises a transaction in the app, which is how most

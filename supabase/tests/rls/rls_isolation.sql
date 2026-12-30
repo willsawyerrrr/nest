@@ -511,7 +511,7 @@ set local role authenticated;
 
 -- The token RPCs must not be executable by an authenticated (client) role.
 do $$ begin
-  assert not has_function_privilege('authenticated', 'public.store_up_token(uuid, text)', 'execute'),
+  assert not has_function_privilege('authenticated', 'public.store_up_token(uuid, text, timestamptz)', 'execute'),
     'authenticated must not execute store_up_token';
   assert not has_function_privilege('authenticated', 'public.up_token_for_member(uuid)', 'execute'),
     'authenticated must not execute up_token_for_member';

@@ -49,6 +49,23 @@ enum ConnectionsPresentation {
         "Paste your Up personal access token to connect your accounts. It is stored securely and never shown again."
     static let upTokenLabel = "Up personal access token"
     static let upTokenPlaceholder = "up:yeah:…"
+    static let upHistoryLabel = "How far back do you want to sync?"
+
+    /// The history choices and their labels, in the order offered.
+    static let upHistoryOptions: [(value: UpHistoryRange, label: String)] =
+        UpHistoryRange.allCases.map { ($0, upHistoryLabel($0)) }
+
+    /// A history choice's label.
+    static func upHistoryLabel(_ range: UpHistoryRange) -> String {
+        switch range {
+        case .none: "Don’t go back"
+        case .thisMonth: "This month"
+        case .last3Months: "Last 3 months"
+        case .thisFinancialYear: "This financial year"
+        case .lastFinancialYear: "Last financial year"
+        case .allTime: "All time"
+        }
+    }
 
     static func upSubmitLabel(needsReconnecting: Bool) -> String {
         needsReconnecting ? "Reconnect" : "Connect"

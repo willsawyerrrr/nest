@@ -63,6 +63,7 @@ private struct UpCard: View {
     let model: ConnectionsViewModel
 
     @State private var token = ""
+    @State private var history = UpHistoryRange.lastFinancialYear
     @State private var confirmingDisconnect = false
 
     private var me: Member? { rows.member(userID: model.userID) }
@@ -99,6 +100,10 @@ private struct UpCard: View {
                             .padding(NestSpacing.sm)
                             .outlined()
                         }
+                        SelectInput(
+                            label: ConnectionsPresentation.upHistoryLabel,
+                            options: ConnectionsPresentation.upHistoryOptions,
+                            selection: $history)
                         ActionButton(
                             label: ConnectionsPresentation.upSubmitLabel(
                                 needsReconnecting: needsReconnecting),
@@ -107,7 +112,7 @@ private struct UpCard: View {
                         ) {
                             let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
                             token = ""
-                            Task { await model.connectUp(token: trimmed) }
+                            Task { await model.connectUp(token: trimmed, history: history) }
                         }
                     }
                 }

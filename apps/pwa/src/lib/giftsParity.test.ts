@@ -34,6 +34,7 @@ const member = (id: string, name: string): Tables<'members'> => ({
   email: null,
   date_of_birth: null,
   up_connected_at: null,
+  up_history_start: null,
   up_sync_failed_at: null,
 })
 const recipient = (id: string, name: string, member_id: string | null = null) => ({

@@ -1225,8 +1225,14 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   is dated by when the payment was made (`posted_at` is Up's `createdAt`), never
   by its settlement. Each account resumes 24 hours behind the newest transaction
   the poll has read there (`accounts.ledger_read_through`), an account with
-  none, or with `ledger_resync_pending`, backfilling from the start of the prior
-  financial year. `notes`,
+  none, or with `ledger_resync_pending`, backfilling from the member's history start:
+  "How far back do you want to sync?", asked when connecting Up (Don't go back,
+  This month, Last 3 months, This financial year, Last financial year, All time),
+  fixed as `members.up_history_start` (null ⇒ the start of the prior financial
+  year), a joint account taking the earliest among its household's connected
+  members. A long history is read oldest first in 90-day windows across as many
+  runs as it needs; reconnecting with an earlier start fills in the older
+  history. `notes`,
   `reviewed_at`, `reviewed_by_member_id` and the wrong-category flag
   (`category_flagged_wrong_at`, `category_flagged_wrong_by_member_id`) are the
   household's own and the sync never sets them: a member annotates and confirms

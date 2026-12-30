@@ -25,6 +25,7 @@ const member = (id: string, name: string): Tables<'members'> => ({
   date_of_birth: null,
   email: null,
   up_connected_at: null,
+  up_history_start: null,
   up_sync_failed_at: null,
   user_id: `u-${id}`,
 })

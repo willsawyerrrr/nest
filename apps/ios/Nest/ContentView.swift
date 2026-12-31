@@ -79,6 +79,8 @@ private struct SignInView: View {
             .foregroundStyle(.black)
             .controlSize(.large)
             .disabled(auth.isSigningIn)
+
+            PrivacyPolicyLink()
         }
         .padding(.horizontal, 32)
         .frame(maxWidth: 360)

@@ -376,6 +376,13 @@ describe('App', () => {
     expect(mocks.getSession).not.toHaveBeenCalled()
   })
 
+  it('renders the privacy policy without ever checking the session', async () => {
+    renderApp(['/privacy'])
+
+    expect(await screen.findByRole('heading', { name: 'Privacy policy' })).toBeInTheDocument()
+    expect(mocks.getSession).not.toHaveBeenCalled()
+  })
+
   it('matches the share route ahead of the session gate even when signed out', async () => {
     renderApp(['/share/eofy/a-token'])
     expect(await screen.findByText('EofyShareSection')).toBeInTheDocument()

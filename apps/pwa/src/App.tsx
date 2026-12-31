@@ -93,6 +93,9 @@ const PlanningSection = lazy(() =>
 const PlanningModeSection = lazy(() =>
   import('./routes/PlanningModeSection').then((m) => ({ default: m.PlanningModeSection })),
 )
+const PrivacySection = lazy(() =>
+  import('./routes/PrivacySection').then((m) => ({ default: m.PrivacySection })),
+)
 const SplitsSection = lazy(() =>
   import('./routes/SplitsSection').then((m) => ({ default: m.SplitsSection })),
 )
@@ -127,10 +130,10 @@ const WishlistSection = lazy(() =>
 )
 
 /**
- * The public `/share/eofy/:token` route is matched before the session gate
- * below, so a tax agent opening a shared link never touches
- * `supabase.auth.getSession()` or waits on it — every other path falls
- * through to {@link AuthGate}, unchanged.
+ * The public `/share/eofy/:token` and `/privacy` routes are matched before the
+ * session gate below, so a tax agent opening a shared link or anyone reading
+ * the privacy policy never touches `supabase.auth.getSession()` or waits on
+ * it — every other path falls through to {@link AuthGate}.
  */
 export default function App() {
   return (
@@ -140,6 +143,14 @@ export default function App() {
         element={
           <Suspense fallback={<LoadingScreen />}>
             <EofyShareSection />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/privacy"
+        element={
+          <Suspense fallback={<LoadingScreen />}>
+            <PrivacySection />
           </Suspense>
         }
       />

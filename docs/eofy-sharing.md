@@ -174,7 +174,7 @@ the in-app card's by construction. No function or grant change is needed:
   one.
 
 `App.tsx` matches `/share/eofy/:token` in its own top-level `<Routes>`,
-ahead of the session gate (renamed `AuthGate`, otherwise unchanged): a tax
+alongside the public `/privacy` page and ahead of the session gate (`AuthGate`): a tax
 agent opening a shared link never calls `supabase.auth.getSession()`.
 `EofyShareSection` is lazy-loaded like every other route and imports nothing
 from `supabase.auth`.

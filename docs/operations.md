@@ -924,6 +924,18 @@ allow-list cover `nest.willsawyerrrr.dev`, `nest.vercel.app`,
 OAuth server is also on (dynamic registration, consent at `/oauth/consent`) so
 the remote MCP server can authenticate agents; see [`mcp.md`](mcp.md#remote-server).
 
+## Privacy policy
+
+`apps/pwa/src/routes/PrivacySection.tsx` serves the public privacy policy at
+<https://nest.willsawyerrrr.dev/privacy>, linked from sign-in and household
+settings in the PWA and native apps. Requests go to
+`privacy@willsawyerrrr.dev`, and the policy commits to answering access,
+correction, deletion and complaint requests within 30 days.
+
+Update the policy and its effective date in the same change as anything that
+alters what Nest collects, who receives it, who can see it or what gets
+deleted, such as a new third-party service or bank data source.
+
 ## Backend domain
 
 Supabase serves the project at the custom domain `https://api.nest.willsawyerrrr.dev`

@@ -371,3 +371,12 @@ extension View {
                 .strokeBorder(NestColor.border, lineWidth: 1))
     }
 }
+
+/// Opens the public privacy policy in the browser.
+struct PrivacyPolicyLink: View {
+    var body: some View {
+        Link("Privacy policy", destination: Route.url(forPath: "/privacy"))
+            .font(NestFont.caption)
+            .foregroundStyle(NestColor.dimmedText)
+    }
+}

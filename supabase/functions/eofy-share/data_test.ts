@@ -1,5 +1,11 @@
 import { assertEquals } from '@std/assert'
-import { type EofyShareDeps, type EofyShareRows, normaliseToken, runEofyShare } from './data.ts'
+import {
+  type EofyShareDeps,
+  type EofyShareRows,
+  interestRows,
+  normaliseToken,
+  runEofyShare,
+} from './data.ts'
 
 function emptyRows(): EofyShareRows {
   return {
@@ -93,4 +99,28 @@ Deno.test('runEofyShare passes the resolved grant to loadRows', async () => {
     }),
   )
   assertEquals(seenGrant, { householdId: 'h-9', financialYear: 2025 })
+})
+
+Deno.test('interestRows serves only interest-earning goals and the accounts they link to', () => {
+  const goal = (annual_interest_bps: number | null, linked_account_id: string | null) => ({
+    name: 'Private goal',
+    annual_interest_bps,
+    current_balance_cents: 100,
+    linked_account_id,
+  })
+  const account = (id: string) => ({ id, owner_member_id: 'm-1', balance_cents: 500 })
+
+  assertEquals(
+    interestRows(
+      [goal(450, 'earning'), goal(450, null), goal(0, 'zero-rate'), goal(null, 'no-rate')],
+      ['earning', 'zero-rate', 'no-rate', 'unlinked'].map(account),
+    ),
+    {
+      savingsGoals: [
+        { annual_interest_bps: 450, current_balance_cents: 100, linked_account_id: 'earning' },
+        { annual_interest_bps: 450, current_balance_cents: 100, linked_account_id: null },
+      ],
+      accounts: [account('earning')],
+    },
+  )
 })

@@ -50,11 +50,11 @@ export interface EofyShareRows {
   payslips: Row[]
   /**
    * `{ annual_interest_bps, current_balance_cents, linked_account_id }` per
-   * savings goal — never its name, target or date, since a goal may be one
-   * member's own and the link is shared — unfiltered by financial year (matching `useGoals`): a goal
-   * modelling an interest rate (`annual_interest_bps`) feeds projected savings
-   * interest into `estimateHouseholdTaxFromRows` as assessable `other` income,
-   * so the shared estimate agrees with the household's own.
+   * savings goal modelling an interest rate — never its name, target or date,
+   * since a goal may be one member's own and the link is shared — unfiltered by
+   * financial year: each feeds projected savings interest into
+   * `estimateHouseholdTaxFromRows` as assessable `other` income, so the shared
+   * estimate agrees with the household's own. See {@link interestRows}.
    */
   savingsGoals: Row[]
   /**
@@ -73,12 +73,32 @@ export interface EofyShareRows {
   equityExercises: Row[]
   equitySales: Row[]
   /**
-   * `{ id, owner_member_id, balance_cents }` per household account — the
-   * identity joined to its balance, as `accounts_with_balance` gives the
-   * household's own tab. Resolves a goal's linked saver balance and its
-   * ownership for interest attribution; no balance is rendered anywhere.
+   * `{ id, owner_member_id, balance_cents }` per account linked to one of
+   * `savingsGoals`, and no other account: resolves the saver's balance and
+   * ownership for interest attribution. No balance is rendered anywhere.
    */
   accounts: Row[]
+}
+
+/**
+ * Narrows goals and accounts to what the projected-interest estimate reads:
+ * goals with a positive interest rate, and the accounts those goals link to.
+ * Anyone holding the link receives these rows, so no other balance is included.
+ */
+export function interestRows(
+  goals: readonly Row[],
+  accounts: readonly Row[],
+): Pick<EofyShareRows, 'savingsGoals' | 'accounts'> {
+  const earning = goals.filter((goal) => Number(goal.annual_interest_bps ?? 0) > 0)
+  const linkedIds = new Set(earning.map((goal) => goal.linked_account_id))
+  return {
+    savingsGoals: earning.map((goal) => ({
+      annual_interest_bps: goal.annual_interest_bps,
+      current_balance_cents: goal.current_balance_cents,
+      linked_account_id: goal.linked_account_id,
+    })),
+    accounts: accounts.filter((account) => linkedIds.has(account.id)),
+  }
 }
 
 export interface EofyShareBody extends EofyShareRows {

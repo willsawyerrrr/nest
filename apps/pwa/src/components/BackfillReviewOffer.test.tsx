@@ -42,6 +42,8 @@ describe('BackfillReviewOffer', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Mark 1,204 reviewed' }))
     expect(answer).toHaveBeenCalledWith({ from: null, to: null })
     expect(await screen.findByText('Marked 412 transactions reviewed.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByText('Marked 412 transactions reviewed.')).not.toBeInTheDocument()
   })
 
   it.each([
@@ -53,6 +55,17 @@ describe('BackfillReviewOffer', () => {
     expect(screen.getByLabelText(label)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Mark 412 reviewed' }))
     expect(answer).toHaveBeenCalledWith(range)
+  })
+
+  it('marks up to the day picked', async () => {
+    render(<BackfillReviewOffer />)
+    await userEvent.click(screen.getByRole('radio', { name: 'Up to' }))
+    const day = screen.getByLabelText('Last day to mark')
+    await userEvent.clear(day)
+    await userEvent.type(day, '1 Jan 2022')
+    await userEvent.tab()
+    await userEvent.click(screen.getByRole('button', { name: 'Mark 412 reviewed' }))
+    expect(answer).toHaveBeenCalledWith({ from: null, to: '2022-01-01' })
   })
 
   it('keeps them to review without a notice', async () => {

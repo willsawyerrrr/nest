@@ -50,6 +50,7 @@ export function BackfillReviewOffer() {
         variant="light"
         p="xs"
         withCloseButton
+        closeButtonLabel="Dismiss"
         onClose={() => setMarked(null)}
       >
         <Text size="sm">{backfillOutcome(marked)}</Text>

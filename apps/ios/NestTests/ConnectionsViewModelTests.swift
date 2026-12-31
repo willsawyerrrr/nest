@@ -12,6 +12,10 @@ private enum Fixture {
         "date_of_birth":null,"up_connected_at":"2026-01-01T00:00:00Z","up_sync_failed_at":"2026-02-01T00:00:00Z",\
         "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}]
         """
+    static let openfeed = """
+        [{"member_id":"m1","status":"active","institution_names":["ANZ","ING"],"balances_unavailable":0,\
+        "last_synced_at":null,"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}]
+        """
     static let feed = #"[{"household_id":"h","created_at":"2026-01-01T00:00:00Z"}]"#
 }
 
@@ -20,6 +24,9 @@ private enum Fixture {
     private final class Server: @unchecked Sendable {
         var bodies: [String: String] = [
             "members": Fixture.members, "calendar_feed": Fixture.feed,
+            "openfeed_connection": Fixture.openfeed,
+            "openfeed-connect": #"{"url":"https://auth.example/x"}"#,
+            "openfeed-disconnect": #"{"connected":false,"revoked":true}"#,
             "create_calendar_feed_token": "\"tok en/1\"",
         ]
         var failing: [String: String] = [:]
@@ -155,6 +162,100 @@ private enum Fixture {
         #expect(server.requests.last?.method == "GET")
     }
 
+    private static let signedIn = URL(string: "dev.willsawyerrrr.nest:/openfeed/return?code=c1&state=s%201&iss=https://i")!
+    private static let consented = URL(string: "dev.willsawyerrrr.nest:/openfeed/return?grantId=g1&consented=true")!
+
+    private func completions(_ server: Server) throws -> [[String: String]] {
+        try server.requests.filter { $0.name == "openfeed-connect-complete" }.map {
+            try JSONDecoder().decode([String: String].self, from: Data($0.body.utf8))
+        }
+    }
+
+    @Test func readsOnlyTheGrantedOpenfeedColumns() async {
+        let server = Server()
+        let model = model(makeData(server, directory: directory()))
+        await model.load()
+        #expect(model.state.value?.openfeedConnections.map(\.institutionNames) == [["ANZ", "ING"]])
+        let read = server.requests.first { $0.name == "openfeed_connection" }
+        #expect(read?.query.contains("select=\(OpenfeedConnection.columns)") == true)
+    }
+
+    @Test func connectingThroughOpenfeedReturnsItsParametersThenSyncsAndReloads() async throws {
+        let server = Server()
+        server.bodies["openfeed-connect-complete"] = #"{"status":"connected"}"#
+        let model = model(makeData(server, directory: directory()))
+        var shown: [URL] = []
+        await model.connectOpenfeed { url in
+            shown.append(url)
+            return Self.signedIn
+        }
+        #expect(shown == [URL(string: "https://auth.example/x")!])
+        #expect(server.requests.first?.body == #"{"platform":"native"}"#)
+        #expect(try completions(server) == [["code": "c1", "state": "s 1", "iss": "https://i"]])
+        #expect(server.requests.contains { $0.name == "openfeed-sync" })
+        #expect(server.requests.last?.method == "GET")
+        #expect(model.openfeedResult == .connected && !model.openfeedBusy)
+    }
+
+    @Test func aFirstTimeMemberIsShownTheConsentPageAfterSigningIn() async throws {
+        let server = Server()
+        server.bodies["openfeed-connect-complete"] =
+            #"{"status":"consent_required","url":"https://consent.example/y"}"#
+        let model = model(makeData(server, directory: directory()))
+        var shown: [String] = []
+        await model.connectOpenfeed { url in
+            shown.append(url.absoluteString)
+            if shown.count == 1 { return Self.signedIn }
+            server.bodies["openfeed-connect-complete"] = #"{"status":"connected"}"#
+            return Self.consented
+        }
+        #expect(shown == ["https://auth.example/x", "https://consent.example/y"])
+        #expect(try completions(server).last == ["grantId": "g1", "consented": "true"])
+        #expect(model.openfeedResult == .connected)
+    }
+
+    @Test func aDeclinedOrFailedOpenfeedConnectionSyncsNothing() async {
+        for (body, failing, expected): (String, Bool, OpenfeedResult) in [
+            (#"{"status":"declined"}"#, false, .declined),
+            (#"{"code":"connection_expired"}"#, true, .failed(code: "connection_expired")),
+        ] {
+            let server = Server()
+            if failing {
+                server.failing = ["openfeed-connect-complete": body]
+            } else {
+                server.bodies["openfeed-connect-complete"] = body
+            }
+            let model = model(makeData(server, directory: directory()))
+            await model.connectOpenfeed { _ in Self.signedIn }
+            #expect(model.openfeedResult == expected)
+            #expect(!server.requests.contains { $0.name == "openfeed-sync" })
+            model.dismissOpenfeedResult()
+            #expect(model.openfeedResult == nil)
+        }
+    }
+
+    @Test func closingTheOpenfeedSheetEndsTheAttemptQuietly() async {
+        let server = Server()
+        let model = model(makeData(server, directory: directory()))
+        await model.connectOpenfeed { _ in throw CancellationError() }
+        #expect(model.openfeedResult == nil && !model.openfeedBusy)
+        #expect(server.requests.map(\.name) == ["openfeed-connect"])
+    }
+
+    @Test func disconnectingOpenfeedSaysWhenTheConsentRemains() async {
+        let server = Server()
+        let model = model(makeData(server, directory: directory()))
+        await model.disconnectOpenfeed()
+        #expect(model.openfeedResult == nil)
+        #expect(server.requests.last?.method == "GET")
+        server.bodies["openfeed-disconnect"] = #"{"connected":false,"revoked":false}"#
+        await model.disconnectOpenfeed()
+        #expect(model.openfeedResult == .consentRemains)
+        server.failing = ["openfeed-disconnect": "{}"]
+        await model.disconnectOpenfeed()
+        #expect(model.openfeedResult == .failed(code: nil))
+    }
+
     @Test func creatingTheFeedKeepsItsURLsOnceAndRevokingClearsThem() async {
         let server = Server()
         let model = model(makeData(server, directory: directory()))
@@ -195,6 +296,52 @@ private enum Fixture {
         #expect(try ConnectionsPresentation.upStatus(member(up: "t", failed: nil)).label == "Connected")
         #expect(try ConnectionsPresentation.upStatus(member(up: nil, failed: nil)).label == "Not connected")
         #expect(try ConnectionsPresentation.upStatus(member(up: "t", failed: nil)).tone == .positive)
+    }
+
+    private func openfeed(_ status: String, unavailable: Int = 0) -> OpenfeedConnection {
+        OpenfeedConnection(
+            balancesUnavailable: unavailable, createdAt: "t", institutionNames: [], lastSyncedAt: nil,
+            memberId: "m", status: status, updatedAt: "t")
+    }
+
+    @Test func openfeedStatusLabelsActionsAndNoticesFollowTheConnection() {
+        let connections = [openfeed("active"), openfeed("paused"), openfeed("needs_reconnect")]
+        #expect(
+            connections.map { ConnectionsPresentation.openfeedStatus($0).label }
+                == ["Connected", "Updates paused", "Needs reconnecting"])
+        #expect(
+            ([nil] + connections).map(ConnectionsPresentation.openfeedActionLabel)
+                == ["Connect with openfeed", "Change shared accounts", "Change shared accounts", "Reconnect"])
+        #expect(
+            (connections + [openfeed("active", unavailable: 1), openfeed("active", unavailable: 2)])
+                .map { ConnectionsPresentation.openfeedNotice($0)?.title } == [
+                    nil, "Bank updates are paused", "Your bank connection needs reconnecting",
+                    "1 balance not updated", "2 balances not updated",
+                ])
+        #expect(ConnectionsPresentation.openfeedBanks(openfeed("active")) == "No accounts yet")
+    }
+
+    @Test func openfeedFailureCopyIsKeyedOnTheCode() {
+        let codes = ["bank_connections_unavailable", "connection_expired", "connection_failed", nil]
+        #expect(
+            codes.map(ConnectionsPresentation.openfeedFailureMessage) == [
+                "Bank connections are unavailable right now. Try again later.",
+                "That connection attempt has expired. Connect your bank again.",
+                "Your bank wasn’t connected. Try again.",
+                "openfeed is unavailable right now. Try again shortly.",
+            ])
+    }
+
+    @Test func bannersTitleEachOutcome() {
+        let openfeed: [OpenfeedResult] = [.connected, .declined, .failed(code: nil), .consentRemains]
+        #expect(
+            openfeed.map { ConnectionsPresentation.openfeedBanner(for: $0).title } == [
+                "Bank connected", "No bank connected", "Something went wrong", "Disconnected from Nest",
+            ])
+    }
+
+    @Test func unknownNamesFallBack() {
+        #expect(ConnectionsPresentation.memberName([], id: "x") == "Unknown")
     }
 
     @Test func submitLabelFollowsTheReconnectState() {

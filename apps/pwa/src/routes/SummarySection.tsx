@@ -14,6 +14,7 @@ import { useMemberAllowances } from '../hooks/useMemberAllowances'
 import { useMembers } from '../hooks/useMembers'
 import { useNotificationPreferences } from '../hooks/useNotificationPreferences'
 import { useNow } from '../hooks/useNow'
+import { useOpenfeedConnectionList } from '../hooks/useOpenfeedConnections'
 import { useSavers } from '../hooks/useSavers'
 import { useSuperContributions } from '../hooks/useSuperContributions'
 import { useTaxProfiles } from '../hooks/useTaxProfiles'
@@ -46,6 +47,7 @@ export function SummarySection() {
     !notificationPreferences.loading && notificationPreferences.enabled('transaction_review')
   const toReview = useTransactionReviewCount(reviewOn)
   // Only ticks an optional setup step, so the Summary never waits on it.
+  const { data: openfeedConnections = [] } = useOpenfeedConnectionList()
 
   if (
     membersLoading ||
@@ -105,6 +107,7 @@ export function SummarySection() {
     inflows: inflows.baselineInflows,
     budgetLines: budgetLines.baselineLines,
     members,
+    openfeedConnections,
   })
 
   return (

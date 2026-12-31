@@ -2,7 +2,8 @@
 
 Once a non-Up bank account exists in `accounts`/`account_balance`, it is
 usable everywhere the **Splits** tab and **Savings goals** already read those
-tables, with no schema change.
+tables, with no schema change. The same holds for an account synced
+through [openfeed](openfeed-ingestion.md).
 
 ## The ledger is source-blind end to end
 

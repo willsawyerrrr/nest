@@ -620,7 +620,7 @@ resource also carries `service.namespace=nest`, `deployment.environment`
 
 `Log` (categories `auth`, `sync`, `notifications`, `intents`, `share`, `api`,
 `engine`, `app`) records launch, auth state changes and sign-in outcomes, Up
-sync and connection outcomes, push registration, notification responses,
+and openfeed sync and connection outcomes, push registration, notification responses,
 App Intent runs, Spotlight indexing, shared-file imports and every failure path.
 `SupabaseAPI` sends every PostgREST, RPC, Storage and edge function request
 through `URLSession.tracedData(for:)` inside a span named for its method and

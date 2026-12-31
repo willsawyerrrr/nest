@@ -6,6 +6,7 @@ import { ConnectionsSection } from './ConnectionsSection'
 const hooks = vi.hoisted(() => ({
   useMembers: vi.fn(),
   useUpConnection: vi.fn(),
+  useOpenfeedConnections: vi.fn(),
   useCalendarFeed: vi.fn(),
   screenProps: null as Record<string, unknown> | null,
 }))
@@ -15,6 +16,9 @@ vi.mock('../components/LoadingScreen', () => ({
 }))
 vi.mock('../hooks/useMembers', () => ({ useMembers: hooks.useMembers }))
 vi.mock('../hooks/useUpConnection', () => ({ useUpConnection: hooks.useUpConnection }))
+vi.mock('../hooks/useOpenfeedConnections', () => ({
+  useOpenfeedConnections: hooks.useOpenfeedConnections,
+}))
 vi.mock('../hooks/useCalendarFeed', () => ({ useCalendarFeed: hooks.useCalendarFeed }))
 vi.mock('../components/ConnectionsScreen', () => ({
   ConnectionsScreen: (props: Record<string, unknown>) => {
@@ -25,9 +29,19 @@ vi.mock('../components/ConnectionsScreen', () => ({
 
 const session = { user: { id: 'u1', email: 'a@example.com' } } as unknown as Session
 
+const openfeed = {
+  connections: null,
+  busy: false,
+  result: null,
+  connect: vi.fn(),
+  disconnect: vi.fn(),
+  dismissResult: vi.fn(),
+}
+
 describe('ConnectionsSection', () => {
   beforeEach(() => {
     hooks.screenProps = null
+    hooks.useOpenfeedConnections.mockReturnValue(openfeed)
     hooks.useCalendarFeed.mockReturnValue({
       status: null,
       loading: false,
@@ -58,6 +72,26 @@ describe('ConnectionsSection', () => {
 
     expect(screen.getByTestId('connections-screen')).toBeInTheDocument()
     expect(hooks.screenProps).toMatchObject({ currentUserId: 'u1' })
+  })
+
+  it('wires the openfeed connections and actions through to the screen', () => {
+    hooks.useMembers.mockReturnValue({
+      members: [{ id: 'm1', name: 'Alex', user_id: 'u1' }],
+      loading: false,
+      reload: vi.fn(),
+    })
+    hooks.useUpConnection.mockReturnValue({ connect: vi.fn(), disconnect: vi.fn(), busy: false })
+
+    render(<ConnectionsSection session={session} />)
+
+    expect(hooks.screenProps!.openfeed).toEqual({
+      connections: [],
+      busy: false,
+      result: null,
+      onConnect: openfeed.connect,
+      onDisconnect: openfeed.disconnect,
+      onDismissResult: openfeed.dismissResult,
+    })
   })
 
   it('wires the calendar feed status and actions through to the screen', () => {

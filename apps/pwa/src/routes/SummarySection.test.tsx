@@ -31,6 +31,7 @@ const hooks = vi.hoisted(() => ({
   useCurrentMember: vi.fn(),
   useNotificationPreferences: vi.fn(),
   useTransactionReviewCount: vi.fn(),
+  useOpenfeedConnectionList: vi.fn(),
   planningActive: false,
   screenProps: null as Record<string, unknown> | null,
 }))
@@ -64,6 +65,9 @@ vi.mock('../hooks/useNotificationPreferences', () => ({
 vi.mock('../hooks/useTransactionReviewCount', () => ({
   useTransactionReviewCount: hooks.useTransactionReviewCount,
 }))
+vi.mock('../hooks/useOpenfeedConnections', () => ({
+  useOpenfeedConnectionList: hooks.useOpenfeedConnectionList,
+}))
 vi.mock('../components/SummaryView', () => ({
   SummaryView: (props: Record<string, unknown>) => {
     hooks.screenProps = props
@@ -79,6 +83,7 @@ describe('SummarySection', () => {
     hooks.useCurrentMember.mockReturnValue({ loading: false, member: { id: 'm1' } })
     hooks.useNotificationPreferences.mockReturnValue({ loading: false, enabled: () => false })
     hooks.useTransactionReviewCount.mockImplementation((enabled: boolean) => (enabled ? 3 : null))
+    hooks.useOpenfeedConnectionList.mockReturnValue({ loading: false, data: [] })
   })
 
   function loaded() {
@@ -146,6 +151,22 @@ describe('SummarySection', () => {
     render(<SummarySection />)
     hooks.planningActive = false
     expect(setupDone()).toEqual([false, false, false])
+  })
+
+  it('shows the Summary while bank connections load, ticking the step once one arrives', () => {
+    loaded()
+    hooks.useInflows.mockReturnValue({ loading: false, inflows: [], baselineInflows: [] })
+    hooks.useBudgetLines.mockReturnValue({ loading: false, lines: [], baselineLines: [] })
+    hooks.useOpenfeedConnectionList.mockReturnValue({ loading: true, data: undefined })
+    render(<SummarySection />)
+    expect(setupDone()).toEqual([false, false, false])
+
+    hooks.useOpenfeedConnectionList.mockReturnValue({
+      loading: false,
+      data: [{ member_id: 'm1' }],
+    })
+    render(<SummarySection />)
+    expect(setupDone()).toEqual([false, false, true])
   })
 
   it('shows the loading screen until data loads', () => {

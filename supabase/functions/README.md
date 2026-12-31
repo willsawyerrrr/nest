@@ -59,6 +59,9 @@ document-reading functions, `payslip-extract/{fields,extract}.ts` and
 `deduction-extract/{fields,extract,groups}.ts` (and `trade-extract/{fields,extract}.ts`) hold their own field shaping and
 extraction flow, and each function's `model.ts` takes an injectable `fetch` the
 same way `UpClient` does, so the Anthropic request is asserted against a stub.
+The `openfeed-*` functions are split the same way over `_shared/openfeed.ts`'s
+`OpenfeedClient`, whose tests verify its signed assertions and DPoP proofs against
+generated keys.
 
 ## Up Bank sync
 
@@ -175,12 +178,13 @@ directory.
 The per-function JWT posture lives in `config.toml`, so the "deploy all" is safe:
 `up-connect`, `up-disconnect`, `leave-household`, `up-sync`, `up-categorise`, `changelog`, `push-key`, `push-test`,
 `payslip-extract`, `deduction-extract`, `trade-extract`, `share-create`, `intent-summary`,
-`goal-progress`, `pay-split`, `notify-eval`, and `exchange-rate-sync` are JWT-verified (the default, so they
+`goal-progress`, `pay-split`, `notify-eval`, `exchange-rate-sync`, `openfeed-connect`,
+`openfeed-connect-complete`, `openfeed-disconnect`, and `openfeed-sync` are JWT-verified (the default, so they
 carry no `config.toml` entry) — the caller is resolved from their JWT, so a
 member can only touch their own token, their own devices, files in their own household,
 their own household's share, and their own household's buffer and goals;
-`up-sync`'s PWA Refresh action carries the member's JWT
-while its hourly cron presents the service-role key, and `notify-eval` and
+`up-sync` and `openfeed-sync` calls from the apps carry the member's JWT
+while their hourly crons present the service-role key, and `notify-eval` and
 `exchange-rate-sync` are cron-only — the gateway verifies the
 bearer and the handler admits nothing but a `service_role` one. `up-webhook`,
 `eofy-share`, `eofy-share-file`, and `calendar-ics` are the `config.toml` entries
@@ -213,6 +217,10 @@ supabase functions serve notify-eval
 supabase functions serve intent-summary
 supabase functions serve goal-progress
 supabase functions serve pay-split
+supabase functions serve openfeed-connect
+supabase functions serve openfeed-connect-complete
+supabase functions serve openfeed-disconnect
+supabase functions serve openfeed-sync
 supabase functions serve exchange-rate-sync
 
 supabase functions deploy up-connect --project-ref dgfeittjtxjtgbretdkj
@@ -269,6 +277,23 @@ when the secrets are absent. Verify with
 reuses the up-sync secrets: the `up_sync_cron_key` bearer, and `up_sync_cron_url`
 with its `/up-sync` suffix swapped for `/exchange-rate-sync`. Verify with
 `select * from cron.job where jobname = 'exchange-rate-sync';`.
+
+## openfeed bank sync
+
+The openfeed integration syncs bank **accounts and balances only**. The flow, statuses and
+failure handling are in [`docs/openfeed-ingestion.md`](../../docs/openfeed-ingestion.md);
+secrets and the cron are in [`docs/operations.md`](../../docs/operations.md#openfeed-setup).
+
+- **`_shared/openfeed.ts`** — the OAuth and API client.
+- **`_shared/openfeedFailure.ts`** — a failed call's stable `code` and fixed copy.
+- **`openfeed-connect`** — starts a connection, or a change to one, and returns the URL to
+  open.
+- **`openfeed-connect-complete`** — takes what openfeed returned the member with, and
+  connects them or answers with the consent page to open.
+- **`openfeed-disconnect`** — deletes the member's connection and openfeed data, then
+  revokes the grant where openfeed allows it.
+- **`openfeed-sync`** — reads each connection's accounts and balances: the caller's own, or
+  every one for the hourly cron.
 
 ## Payslip extraction
 

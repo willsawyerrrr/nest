@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 #if os(iOS)
@@ -6,9 +7,10 @@ import SwiftUI
     import AppKit
 #endif
 
-/// The native Connections route: Up and the calendar feed.
+/// The native Connections route: Up, openfeed and the calendar feed.
 struct ConnectionsScreen: View {
     @State private var model: ConnectionsViewModel
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
 
     init(model: ConnectionsViewModel = ConnectionsViewModel()) {
         _model = State(initialValue: model)
@@ -16,15 +18,31 @@ struct ConnectionsScreen: View {
 
     var body: some View {
         ScreenStateView(state: model.state, retry: { Task { await model.retry() } }) { rows in
-            ConnectionsContentView(rows: rows, model: model)
+            ConnectionsContentView(
+                rows: rows, model: model,
+                connectOpenfeed: { await model.connectOpenfeed(authenticate: authenticate) })
         }
         .task { await model.load() }
+    }
+
+    /// Shows `url` in the system's sign-in sheet and returns the URL it hands back,
+    /// throwing `CancellationError` when the member closes the sheet.
+    private func authenticate(_ url: URL) async throws -> URL {
+        do {
+            return try await webAuthenticationSession.authenticate(
+                using: url,
+                callback: .customScheme(ConnectionsViewModel.openfeedCallbackScheme),
+                additionalHeaderFields: [:])
+        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+            throw CancellationError()
+        }
     }
 }
 
 private struct ConnectionsContentView: View {
     let rows: ConnectionsRows
     let model: ConnectionsViewModel
+    let connectOpenfeed: () async -> Void
 
     var body: some View {
         ScrollView {
@@ -35,6 +53,7 @@ private struct ConnectionsContentView: View {
                     .foregroundStyle(NestColor.text)
                     .accessibilityAddTraits(.isHeader)
                 UpCard(rows: rows, model: model)
+                OpenfeedCard(rows: rows, model: model, connect: connectOpenfeed)
                 FeedCard(rows: rows, model: model)
             }
             .padding(NestSpacing.md)
@@ -61,7 +80,8 @@ private struct UpCard: View {
             VStack(alignment: .leading, spacing: NestSpacing.md) {
                 CardTitle(ConnectionsPresentation.upTitle)
                 if needsReconnecting {
-                    WarningAlert(
+                    ToneAlert(
+                        tone: .warning,
                         title: ConnectionsPresentation.reconnectTitle,
                         message: ConnectionsPresentation.reconnectMessage)
                 }
@@ -131,6 +151,97 @@ private struct UpCard: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(ConnectionsPresentation.disconnectUpDescription)
+        }
+    }
+}
+
+private struct OpenfeedCard: View {
+    let rows: ConnectionsRows
+    let model: ConnectionsViewModel
+    let connect: () async -> Void
+
+    @State private var confirmingDisconnect = false
+
+    private var mine: OpenfeedConnection? {
+        let id = rows.member(userID: model.userID)?.id
+        return rows.openfeedConnections.first { $0.memberId == id }
+    }
+
+    var body: some View {
+        NestCard {
+            VStack(alignment: .leading, spacing: NestSpacing.md) {
+                CardTitle(ConnectionsPresentation.openfeedTitle)
+                if let result = model.openfeedResult {
+                    let banner = ConnectionsPresentation.openfeedBanner(for: result)
+                    ToneAlert(
+                        tone: tone(of: result), title: banner.title, message: banner.message,
+                        onClose: model.dismissOpenfeedResult)
+                    if result == .consentRemains {
+                        Link(
+                            ConnectionsPresentation.openfeedDashboardLabel,
+                            destination: ConnectionsPresentation.openfeedDashboardURL
+                        )
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(NestColor.navActiveText)
+                    }
+                }
+                if let mine, let notice = ConnectionsPresentation.openfeedNotice(mine) {
+                    ToneAlert(
+                        tone: mine.status == "needs_reconnect" ? .warning : .info,
+                        title: notice.title, message: notice.message)
+                }
+                Text(ConnectionsPresentation.openfeedIntro).dimmed()
+                ActionButton(
+                    label: ConnectionsPresentation.openfeedActionLabel(mine), tone: .brand,
+                    loading: model.openfeedBusy
+                ) { Task { await connect() } }
+                if !rows.openfeedConnections.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(rows.openfeedConnections) { connection in
+                            ListRowLine {
+                                Text(ConnectionsPresentation.openfeedBanks(connection))
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(NestColor.text).lineLimit(1)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Text(
+                                    ConnectionsPresentation.memberName(
+                                        rows.members, id: connection.memberId)
+                                )
+                                .font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
+                                .lineLimit(1).frame(width: 72, alignment: .leading)
+                                StatusBadge(
+                                    status: ConnectionsPresentation.openfeedStatus(connection),
+                                    list: rows.openfeedConnections.map(
+                                        ConnectionsPresentation.openfeedStatus))
+                                ZStack {
+                                    if connection.memberId == mine?.memberId {
+                                        DisconnectButton(
+                                            label: "Disconnect openfeed", busy: model.openfeedBusy
+                                        ) { confirmingDisconnect = true }
+                                    }
+                                }
+                                .frame(width: 28, height: 28)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .alert(
+            ConnectionsPresentation.disconnectOpenfeedTitle, isPresented: $confirmingDisconnect
+        ) {
+            Button("Disconnect", role: .destructive) { Task { await model.disconnectOpenfeed() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(ConnectionsPresentation.disconnectOpenfeedDescription)
+        }
+    }
+
+    private func tone(of result: OpenfeedResult) -> ToneAlert.Tone {
+        switch result {
+        case .connected: .positive
+        case .failed: .negative
+        case .declined, .consentRemains: .info
         }
     }
 }
@@ -290,21 +401,44 @@ private struct DisconnectButton: View {
     }
 }
 
-/// A tinted, titled warning, as Mantine's light `Alert`.
-private struct WarningAlert: View {
+/// A tinted, titled message, as Mantine's light `Alert`.
+private struct ToneAlert: View {
+    enum Tone { case positive, negative, info, warning }
+
+    let tone: Tone
     let title: String
     let message: String
+    var onClose: (() -> Void)?
+
+    private var color: Color {
+        switch tone {
+        case .positive: NestColor.positive
+        case .negative: NestColor.negative
+        case .info: NestColor.info
+        case .warning: NestColor.warning
+        }
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 14, weight: .bold)).foregroundStyle(NestColor.warning)
-            Text(message).font(.system(size: 14)).foregroundStyle(NestColor.text)
+        HStack(alignment: .top, spacing: NestSpacing.xs) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 14, weight: .bold)).foregroundStyle(color)
+                Text(message).font(.system(size: 14)).foregroundStyle(NestColor.text)
+            }
+            Spacer(minLength: 0)
+            if let onClose {
+                Button(action: onClose) {
+                    Image(systemName: "xmark").font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(color)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Dismiss")
+            }
         }
         .padding(NestSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            NestColor.warning.opacity(0.12),
-            in: RoundedRectangle(cornerRadius: NestRadius.md, style: .continuous))
+            color.opacity(0.12), in: RoundedRectangle(cornerRadius: NestRadius.md, style: .continuous))
     }
 }
 

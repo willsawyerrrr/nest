@@ -23,6 +23,8 @@ final class SummaryViewModel {
     /// How many transactions await the member's review, or nil while loading,
     /// while their transaction review prompt is off, or when the count fails.
     private(set) var toReview: Int?
+    /// Whether the household has an openfeed connection, read only while setting up.
+    private(set) var hasBankFeed = false
     var basis: IncomeBasis {
         didSet { defaults.set(basis.rawValue, forKey: Self.basisKey) }
     }
@@ -60,7 +62,18 @@ final class SummaryViewModel {
     func load() async {
         async let review: Void = loadReviewCount()
         await loadSummary()
+        if state.value?.getStarted != nil { await loadBankFeed() }
         await review
+    }
+
+    /// Reads whether a bank is connected through openfeed; a failed read leaves the
+    /// checklist's optional bank step as it was.
+    private func loadBankFeed() async {
+        do {
+            for try await snapshot in data.rows(OpenfeedConnection.self) {
+                hasBankFeed = !snapshot.rows.isEmpty
+            }
+        } catch {}
     }
 
     private func loadSummary() async {
@@ -129,7 +142,11 @@ final class SummaryViewModel {
     }
 
     /// The setup checklist to show, or nil once setting up is finished.
-    var getStarted: GetStarted? { state.value?.getStarted }
+    var getStarted: GetStarted? {
+        guard var progress = state.value?.getStarted else { return nil }
+        if hasBankFeed { progress.done.insert(.bank) }
+        return progress
+    }
 
     /// Discards the shown state and loads again.
     func retry() async {

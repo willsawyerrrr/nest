@@ -66,6 +66,9 @@ vi.mock('./components/OnboardingScreen', () => ({
 vi.mock('./routes/OAuthConsentSection', () => ({
   OAuthConsentSection: () => <div>OAuthConsentSection</div>,
 }))
+vi.mock('./routes/OpenfeedReturnSection', () => ({
+  OpenfeedReturnSection: () => <div>OpenfeedReturnSection</div>,
+}))
 vi.mock('./routes/SummarySection', () => ({ SummarySection: () => <div>SummarySection</div> }))
 vi.mock('./routes/AccountsSection', () => ({ AccountsSection: () => <div>AccountsSection</div> }))
 vi.mock('./routes/NetWorthSection', () => ({ NetWorthSection: () => <div>NetWorthSection</div> }))
@@ -393,6 +396,12 @@ describe('App', () => {
     renderApp(['/privacy'])
 
     expect(await screen.findByRole('heading', { name: 'Privacy policy' })).toBeInTheDocument()
+    expect(mocks.getSession).not.toHaveBeenCalled()
+  })
+
+  it('renders the openfeed return route without ever checking the session', async () => {
+    renderApp(['/openfeed/return?code=c'])
+    expect(await screen.findByText('OpenfeedReturnSection')).toBeInTheDocument()
     expect(mocks.getSession).not.toHaveBeenCalled()
   })
 

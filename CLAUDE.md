@@ -105,7 +105,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   transaction across several gifts; portions must add up, `split_mismatch`); a
   member's own recipient is not editable and a purchase for their own gift is
   refused (`private_gift`). `categorise_transaction`
-  recategorises an Up transaction through `up-categorise`. Credentials and outward-facing surfaces (Up
+  recategorises an Up transaction through `up-categorise`. Credentials and outward-facing surfaces (Up/openfeed
   tokens, push, calendar tokens, share grants, invite codes, household create/join/leave,
   Vault) are never exposed. Income, tax, super, and equity are managed in full:
   `list_inflows` / `add_inflow` / `update_inflow` / `delete_inflow` (recurring or
@@ -180,7 +180,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   timezone) — income, payslips, tax and super, HELP debt, deductions, equity,
   trades, their own accounts (and a super account only their super profile links)
   with their transactions, the goals made from their own savers, their allowance with its items and rules, devices,
-  notification settings, and Up connection — with stored files moved to
+  notification settings, and Up/openfeed connections — with stored files moved to
   the new household's Storage prefix. The shared plan stays: budget lines,
   breakdowns, every other goal, gifts, wishlist, categories, joint accounts, pay splits, the
   calendar feed, share grant, and invite code. The member takes a copy of each joint
@@ -1299,7 +1299,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   badges; it is read-only (see
   [`docs/up-ledger-sync.md`](docs/up-ledger-sync.md#2-ledger-ui-accounts--transactions)).
   Salary credits corroborate payslips' net pay (see Payslips).
-  Sources (Up Bank API + manual entry) are
+  Sources (Up Bank API + openfeed + manual entry) are
   source-agnostic. Edge functions (`up-connect` / `up-disconnect` / `up-sync` /
   `up-categorise` / `up-webhook` / `changelog`) live under `supabase/functions/` and auto-deploy to
   prod on merge via `.github/workflows/deploy-functions.yml`, whose deploy step
@@ -1307,9 +1307,19 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   running every function in the directory is asserted, not assumed:
   `.github/workflows/check-function-drift.yml` compares the two every six hours,
   and the deploy workflow re-runs the same check straight after its push (see
-  [`docs/operations.md`](docs/operations.md#deployment)). A synced savings
-  account from any source is a goal-linkable saver and pay-split destination (see
-  [`docs/cdr-pay-splitting-goals.md`](docs/cdr-pay-splitting-goals.md)).
+  [`docs/operations.md`](docs/operations.md#deployment)). openfeed
+  (openfeed.au) is a second ledger source, accounts and balances only over the Consumer Data
+  Right, billed to the operator and never the member: one connection per member
+  (`openfeed_connection`) covers every bank they share, its accounts always theirs and
+  never joint, through an OAuth flow held in edge functions (`openfeed-connect` /
+  `openfeed-connect-complete` / `openfeed-disconnect`, `OPENFEED_*` secrets, each
+  refresh token in Vault). `openfeed-sync` runs hourly and on demand under a
+  per-connection lease, keeps a balance it cannot read, and removes nothing on a
+  failed or partial read. When the consent is revoked or the member disconnects,
+  openfeed's balances and the accounts the plan does not use are deleted. See
+  [`docs/openfeed-ingestion.md`](docs/openfeed-ingestion.md).
+  A synced savings account from any source is a goal-linkable saver and pay-split
+  destination (see [`docs/cdr-pay-splitting-goals.md`](docs/cdr-pay-splitting-goals.md)).
 - Changelog: an in-app "What's new" tab reads recent user-facing changes from
   GitHub via the `changelog` edge function (a server-held `GITHUB_CHANGELOG_TOKEN`
   fine-grained PAT), showing open PR titles as in-progress and merged-commit
@@ -1506,7 +1516,8 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   stable `code` plus fixed copy, the upstream detail is logged server-side
   (`log.error` from `_shared/telemetry.ts`, no secrets), and the PWA renders its
   own copy per `code`.
-  Up does this via `_shared/upFailure.ts`.
+  Up does this via `_shared/upFailure.ts` and openfeed via
+  `_shared/openfeedFailure.ts`.
 - Money is stored as integer minor units (cents); never floats.
 - Integer-cent numeric literals are grouped to read as dollars: a trailing `_NN`
   for the cents, then `_NNN` groups for the dollars (e.g. `18_200_00` = $18,200.00).

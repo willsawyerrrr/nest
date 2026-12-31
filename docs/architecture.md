@@ -37,7 +37,9 @@ Clients talk to the database in the way that fits each job:
   transactions and the gift-category rescan window, and refresh Up's category
   taxonomy), `up-categorise` (write a transaction's category, or a batch's, back to Up
   with the caller's own token), `up-webhook`
-  (near-real-time receiver), `changelog` (proxy GitHub for the in-app "What's
+  (near-real-time receiver), `openfeed-connect` / `openfeed-connect-complete` /
+  `openfeed-disconnect` / `openfeed-sync` (connect, disconnect, and poll the accounts and
+  balances of banks shared through openfeed; see *openfeed API* below), `changelog` (proxy GitHub for the in-app "What's
   new" feed; it accepts the client's build commit SHA and splits the raw commit
   list at it — that commit and older are `implemented` (so a stale/cached PWA
   never shows changes newer than its build), while the commits newer than it are
@@ -60,7 +62,8 @@ Clients talk to the database in the way that fits each job:
   groups the receipt clearly belongs to, for which their group names and those
   groups' payment descriptions and dates are sent to Anthropic with the receipt).
   The Up functions hold Up
-  tokens server-side (via Vault); `changelog` holds a GitHub PAT server-side; the
+  tokens server-side (via Vault); the openfeed functions hold each member's refresh token
+  (via Vault) and Nest's signing keys (edge function secrets); `changelog` holds a GitHub PAT server-side; the
   push functions hold the VAPID keypair; `payslip-extract`,
   `deduction-extract`, and `trade-extract` read the same Vault-held Anthropic key. All are
   JWT-verified except `up-webhook`
@@ -162,7 +165,8 @@ RLS.
   check, and shared parity fixtures, keep it honest. See
   [`ios.md`](ios.md#engines-in-javascriptcore).
 - **Import layer** — source-agnostic ingestion boundary; Up (transactions and
-  accounts/balances) is its one adapter.
+  accounts/balances) and openfeed (accounts/balances only) are its
+  adapters.
 - **Storage** — private buckets for the documents the household attaches:
   `receipts` (deduction receipts and trade documents) and `payslips` (payslip documents). Any
   type of file up to 25 MiB is accepted; only PDFs and JPEG/PNG/GIF/WebP images are read
@@ -268,6 +272,16 @@ RLS.
 - Each member links their own token; accounts are attributed to that member
   (joint accounts left owner-null) in the shared household ledger.
 - Reference: <https://developer.up.com.au/>
+
+### openfeed API
+
+openfeed ([openfeed.au](https://openfeed.au)) is a second ledger source, accounts and
+balances only, over the Consumer Data Right. A member consents once for every bank they
+share, through an OAuth flow held entirely in edge functions (PAR, PKCE,
+`private_key_jwt`, DPoP). `openfeed-sync` follows `up-sync`'s cron-vs-manual JWT pattern,
+under a per-connection lease because refresh tokens may rotate. When a member's consent
+ends, the data openfeed supplied is deleted. The design lives in
+[`openfeed-ingestion.md`](openfeed-ingestion.md).
 
 ### Push notifications
 

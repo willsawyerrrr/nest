@@ -6,6 +6,10 @@
     {
       "source": "/share/(.*)",
       "headers": [{ "key": "Referrer-Policy", "value": "no-referrer" }]
+    },
+    {
+      "source": "/openfeed/(.*)",
+      "headers": [{ "key": "Referrer-Policy", "value": "no-referrer" }]
     }
   ]
 }

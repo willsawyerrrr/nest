@@ -300,6 +300,8 @@ stance is surgical, per-feature.
 `20260919030000_reconcile_source_accounts.sql`) read `source`
 as a parameter rather than hardcoding one, so any sync can share both RPCs;
 `reconcile_joint_up_accounts` stays Up-specific.
+The openfeed functions hold `select` on `openfeed_connection` and write only through
+SECURITY DEFINER RPCs (`20270108010000_openfeed_connection.sql`).
 
 Two more read paths add their own `select` grants the same way. `eofy-share` /
 `eofy-share-file` read the EOFY source tables (`members`, `inflows`,
@@ -398,7 +400,7 @@ Workflows and local commands read secrets from [1Password Environments](https://
 | ----------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Apple Development | `b5zkkwxuutlttwbrv5xhgojye4` | `DEVELOPMENT_TEAM`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `DEVELOPER_ID_P12`, `DEVELOPER_ID_P12_PASSWORD`, `NOTARY_KEY`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID`                                  |
 | Shared   | `3i642eynjpsx2uctyqlexobgge` | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PAT`, `GITHUB_TOKEN`, `LINEAR_API_KEY`, `VAPI_API_KEY`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `RECRAFT_API_KEY`, `RESEND_API_KEY`, `DIGITALOCEAN_TOKEN`, `HF_TOKEN`, `TAILSCALE_AUTHKEY`, `TAP_DEPLOY_KEY` |
-| Nest              | `we4tm6dkfoffx42g243qr7ju6m` | `SUPABASE_URL`, `SUPABASE_ANON_KEY` |
+| Nest              | `we4tm6dkfoffx42g243qr7ju6m` | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `OPENFEED_CLIENT_ID`, `OPENFEED_APP_ID`, `OPENFEED_APP_PRIVATE_KEY`, `OPENFEED_DPOP_PRIVATE_KEY`                                                                                                                                      |
 
 - **CI** loads them with `willsawyerrrr/platform/.github/actions/load-op-environment`, which exports every variable to later steps. It uses the repository secret `OP_SERVICE_ACCOUNT_TOKEN` (a service account scoped to all three Environments) and the repository variable `OP_ENVIRONMENT_IDS` (`b5zkkwxuutlttwbrv5xhgojye4 3i642eynjpsx2uctyqlexobgge we4tm6dkfoffx42g243qr7ju6m`; the last Environment wins on a duplicate name). The reusable `ios-testflight.yml` and `release.yml` workflows load them the same way.
 - **Local** commands read the Environments' mounted `.env` files (`~/willsawyerrrr.dev/.env` for Shared, `.env.apple` for Apple Development, `nest/.env` for Nest), loaded in that order with `~/willsawyerrrr.dev/platform/main/scripts/load-env ~/willsawyerrrr.dev/.env ~/willsawyerrrr.dev/.env.apple ~/willsawyerrrr.dev/nest/.env -- <command>`; the last file wins on a duplicate name.
@@ -411,8 +413,10 @@ Vault holds every secret that must never reach a client:
 | ------------------------ | ---------------------------------------------------------- |
 | `up_token:<member_id>`   | a member's Up personal access token                        |
 | `up_webhook_secret:<member_id>` | a member's Up webhook HMAC secret, captured at registration |
-| `up_sync_cron_url`       | the hourly cron's `up-sync` invocation URL                 |
-| `up_sync_cron_key`       | the service-role key the cron POSTs with                   |
+| `openfeed_token:<member_id>` | a member's openfeed refresh token                      |
+| `openfeed_pending_token:<member_id>` | that token while the member is at openfeed's consent page |
+| `up_sync_cron_url`       | the hourly cron's `up-sync` invocation URL, from which `openfeed-sync`'s is derived |
+| `up_sync_cron_key`       | the service-role key both crons POST with                  |
 | `notify_cron_url`        | the daily cron's `notify-eval` invocation URL              |
 | `notify_cron_key`        | the service-role key that cron POSTs with                  |
 | `anthropic_api_key`      | the `payslip-extract`/`deduction-extract`/`trade-extract` functions' Anthropic key (see below) |
@@ -434,7 +438,7 @@ by the equally service-role-only `vapid_keys()`, the APNs set by `apns_keys()`, 
 `anthropic_api_key()`.
 
 Deleting a member, directly or with their household, deletes their
-`up_token:<member_id>` and `up_webhook_secret:<member_id>` through the
+`up_token:<member_id>`, `up_webhook_secret:<member_id>` and openfeed tokens through the
 `members_clear_vault_secrets` trigger. Their webhook stays registered at Up,
 which SQL cannot reach; its deliveries get `401` from `up-webhook` (no secret
 for the member) and are otherwise harmless.
@@ -564,6 +568,17 @@ answered. To bring it up in prod:
    ```sql
    select * from cron.job where jobname = 'up-sync-hourly';
    ```
+
+## openfeed-sync hourly cron (prod only)
+
+Migration `20270108020000_openfeed_sync_schedule.sql` schedules `openfeed-sync-hourly`
+(`10 * * * *`). It reuses `up_sync_cron_url` and `up_sync_cron_key`, so it needs no Vault
+secrets of its own and schedules itself when the migration deploys. With no member
+connected, each run does nothing. Verify with:
+
+```sql
+select * from cron.job where jobname = 'openfeed-sync-hourly';
+```
 
 ## exchange-rate-sync cron (prod only)
 
@@ -786,6 +801,7 @@ out the setup, set the same way as `GITHUB_CHANGELOG_TOKEN` above:
   link with an empty origin, which is why prod must set it before the emailed
   link is usable — the PWA's own **Copy Link** button on the EOFY tab builds
   the same path from `window.location.origin` instead, so it works either way.
+  `openfeed-connect` builds the address openfeed returns members to from it.
 - **`RESEND_FROM_ADDRESS`** — the sending identity, e.g. `Nest
   <share@notifications.nest.willsawyerrrr.dev>`. Defaults to Resend's shared
   `onboarding@resend.dev` test address, which only delivers to the Resend
@@ -860,6 +876,38 @@ Plan locally from the repo root:
 ~/willsawyerrrr.dev/platform/main/scripts/load-env ~/willsawyerrrr.dev/.env -- terraform -chdir=grafana plan
 ```
 
+
+## openfeed setup
+
+The openfeed functions read four edge function secrets, held in the Nest 1Password
+Environment. Until all four are set, connecting answers `503`
+`bank_connections_unavailable`.
+
+| Secret                      | Holds                                                       |
+| --------------------------- | ----------------------------------------------------------- |
+| `OPENFEED_CLIENT_ID`        | Nest's OAuth client id (not secret)                         |
+| `OPENFEED_APP_ID`           | Nest's openfeed app id, for the consent page (not secret)   |
+| `OPENFEED_APP_PRIVATE_KEY`  | the PKCS8 PEM key whose public half openfeed holds for Nest |
+| `OPENFEED_DPOP_PRIVATE_KEY` | the PKCS8 PEM key tokens are bound to                       |
+
+- **Prod:** with the [privacy policy](https://nest.willsawyerrrr.dev/privacy) live and
+  `PWA_APP_URL` set, run:
+
+  ```sh
+  ~/willsawyerrrr.dev/platform/main/scripts/load-env ~/willsawyerrrr.dev/.env ~/willsawyerrrr.dev/.env.apple ~/willsawyerrrr.dev/nest/.env -- sh -c 'supabase secrets set OPENFEED_CLIENT_ID="$OPENFEED_CLIENT_ID" OPENFEED_APP_ID="$OPENFEED_APP_ID" OPENFEED_APP_PRIVATE_KEY="$OPENFEED_APP_PRIVATE_KEY" OPENFEED_DPOP_PRIVATE_KEY="$OPENFEED_DPOP_PRIVATE_KEY" --project-ref dgfeittjtxjtgbretdkj'
+  ```
+
+- **Local dev:** the same four in `supabase/functions/.env`.
+- **Native builds** must include the `openfeed` ledger source before their member
+  connects: an older build cannot decode an openfeed account and fails to load accounts.
+- **Keys.** Replacing `OPENFEED_DPOP_PRIVATE_KEY` invalidates every stored refresh token, so
+  each member has to reconnect. `OPENFEED_APP_PRIVATE_KEY` changes together with the public
+  key registered at openfeed.
+- **Credit.** Out of credit, syncs pause every connection, and log
+  `credit_exhausted`; topping up at openfeed resumes them within the hour.
+- **Revoking.** Disconnecting ends the consent at openfeed only while openfeed has
+  assigned Nest the `openfeed-au:grant:self:revoke` scope. Without it, members end it from
+  their openfeed dashboard. Once assigned, a member's next connection picks it up.
 
 ## Auth
 

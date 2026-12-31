@@ -38,9 +38,12 @@ locals {
   # Edge functions the default latency alert (p95 above 1 s, 20 calls in 10
   # minutes) doesn't suit: they normally take longer, or run about hourly.
   edge_function_latency = {
-    "budget-line" = { p95_threshold_seconds = 2 }
-    "up-webhook"  = { p95_threshold_seconds = 4 }
-    "up-sync"     = { p95_threshold_seconds = 30, window = "24h", min_requests = 10 }
+    "budget-line"               = { p95_threshold_seconds = 2 }
+    "up-webhook"                = { p95_threshold_seconds = 4 }
+    "up-sync"                   = { p95_threshold_seconds = 30, window = "24h", min_requests = 10 }
+    "openfeed-sync"             = { p95_threshold_seconds = 30, window = "24h", min_requests = 10 }
+    "openfeed-connect"          = { p95_threshold_seconds = 5 }
+    "openfeed-connect-complete" = { p95_threshold_seconds = 5 }
   }
 }
 

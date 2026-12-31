@@ -880,7 +880,10 @@ dashboard `nest / <name>` in the `Services` folder: `mcp-server` and
 `edge-functions` as `server` (with production error-ratio and p95-latency alert
 rules), and `ios`, `macos`, `ios-share`, `macos-share` and
 `ios-notification-content` as `native`. The PWA's Faro app lives in platform's
-own root. State is in HCP Terraform workspace `nest-grafana`; CI's `grafana` job
+own root. Latency alerts judge each edge function separately, against 1 s unless
+`local.edge_function_latency` sets its own limit; give a function that is
+normally slower, or runs too rarely to reach 20 calls in 10 minutes, an entry
+there. State is in HCP Terraform workspace `nest-grafana`; CI's `grafana` job
 plans on pull requests and applies on merge, so never apply locally. A new
 `service.name` gets its entry in `local.services`.
 

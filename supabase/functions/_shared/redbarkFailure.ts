@@ -2,19 +2,12 @@ import { RedbarkApiError } from './redbark.ts'
 import { log } from './telemetry.ts'
 
 /** The stable error codes a failed Redbark call is reported to clients as. */
-export type RedbarkFailureCode =
-  | 'plan_upgrade_required'
-  | 'redbark_auth_failed'
-  | 'redbark_unavailable'
+export type RedbarkFailureCode = 'bank_connections_unavailable' | 'redbark_unavailable'
 
 const FAILURES: Record<RedbarkFailureCode, { status: number; error: string }> = {
-  plan_upgrade_required: {
+  bank_connections_unavailable: {
     status: 503,
-    error: 'Bank connections need the Redbark Developer or Professional plan.',
-  },
-  redbark_auth_failed: {
-    status: 500,
-    error: 'Bank connections are misconfigured. Try again later.',
+    error: 'Bank connections are unavailable right now. Try again later.',
   },
   redbark_unavailable: {
     status: 502,
@@ -22,13 +15,15 @@ const FAILURES: Record<RedbarkFailureCode, { status: number; error: string }> = 
   },
 }
 
-/** Classifies a Redbark failure: a plan without API access, a rejected key, or anything else. */
+/**
+ * Classifies a Redbark failure: `bank_connections_unavailable` when Redbark
+ * refuses Nest's own account (a rejected key, or a plan without API access),
+ * which only the operator can fix, or `redbark_unavailable` for anything else.
+ */
 export function redbarkFailureCode(error: unknown): RedbarkFailureCode {
-  if (error instanceof RedbarkApiError) {
-    if (error.code === 'plan_upgrade_required') return 'plan_upgrade_required'
-    if (error.status === 401 || error.status === 403) return 'redbark_auth_failed'
-  }
-  return 'redbark_unavailable'
+  const refused = error instanceof RedbarkApiError &&
+    (error.code === 'plan_upgrade_required' || error.status === 401 || error.status === 403)
+  return refused ? 'bank_connections_unavailable' : 'redbark_unavailable'
 }
 
 /**

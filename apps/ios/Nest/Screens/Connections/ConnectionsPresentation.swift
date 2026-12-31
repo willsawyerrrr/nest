@@ -81,35 +81,24 @@ enum ConnectionsPresentation {
     static let disconnectBankDescription = "Its accounts stop syncing."
     static let connectBankFailureTitle = "Couldn’t connect a bank"
 
-    /// Where a Redbark plan without API access is upgraded.
-    static let redbarkBillingURL = URL(string: "https://app.redbark.com/settings/billing")!
-
     /// Our own copy for a failed Redbark call, keyed on the edge function's stable error code.
-    static func failureMessage(code: String?) -> AttributedString {
-        switch code {
-        case "plan_upgrade_required":
-            var link = AttributedString("Upgrade your plan")
-            link.link = redbarkBillingURL
-            return AttributedString("Bank connections need the Redbark Developer or Professional plan. ")
-                + link + AttributedString(".")
-        case "redbark_auth_failed":
-            return AttributedString("Bank connections are misconfigured. Try again later.")
-        default:
-            return AttributedString("Redbark is unavailable right now. Try again shortly.")
-        }
+    static func failureMessage(code: String?) -> String {
+        code == "bank_connections_unavailable"
+            ? "Bank connections are unavailable right now. Try again later."
+            : "Redbark is unavailable right now. Try again shortly."
     }
 
     /// The banner title and message for a resolved Redbark round-trip.
-    static func banner(for result: RedbarkCompleteResult) -> (title: String, message: AttributedString) {
+    static func banner(for result: RedbarkCompleteResult) -> (title: String, message: String) {
         switch result {
         case .connected:
-            ("Bank connected", AttributedString("Syncing its accounts now."))
+            ("Bank connected", "Syncing its accounts now.")
         case .failed(let code):
             ("Connection failed", failureMessage(code: code))
         case .pending:
             (
                 "Still connecting",
-                AttributedString("The connection hasn’t finished yet. Check back shortly, or try connecting again.")
+                "The connection hasn’t finished yet. Check back shortly, or try connecting again."
             )
         }
     }

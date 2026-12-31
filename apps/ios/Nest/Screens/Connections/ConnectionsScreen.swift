@@ -77,7 +77,7 @@ private struct UpCard: View {
                 if needsReconnecting {
                     ToneAlert(
                         tone: .warning, title: ConnectionsPresentation.reconnectTitle,
-                        message: AttributedString(ConnectionsPresentation.reconnectMessage))
+                        message: ConnectionsPresentation.reconnectMessage)
                 }
                 if !connected {
                     VStack(alignment: .leading, spacing: NestSpacing.xs) {
@@ -397,7 +397,7 @@ private struct ToneAlert: View {
 
     let tone: Tone
     let title: String
-    let message: AttributedString
+    let message: String
     var onClose: (() -> Void)?
 
     private var color: Color {

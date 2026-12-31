@@ -2,7 +2,6 @@ import { useState } from 'react'
 import {
   ActionIcon,
   Alert,
-  Anchor,
   Badge,
   Button,
   PasswordInput,
@@ -196,27 +195,11 @@ function ConnectUpCard({
   )
 }
 
-/** Where a Redbark plan without API access is upgraded. */
-const REDBARK_BILLING_URL = 'https://app.redbark.com/settings/billing'
-
 /** Our own copy for a failed Redbark call, keyed on the edge function's stable error code. */
-function RedbarkFailureMessage({ code }: { code: string | null }) {
-  switch (code) {
-    case 'plan_upgrade_required':
-      return (
-        <>
-          Bank connections need the Redbark Developer or Professional plan.{' '}
-          <Anchor href={REDBARK_BILLING_URL} target="_blank" rel="noreferrer" inherit>
-            Upgrade your plan
-          </Anchor>
-          .
-        </>
-      )
-    case 'redbark_auth_failed':
-      return 'Bank connections are misconfigured. Try again later.'
-    default:
-      return 'Redbark is unavailable right now. Try again shortly.'
-  }
+function redbarkFailureMessage(code: string | null): string {
+  return code === 'bank_connections_unavailable'
+    ? 'Bank connections are unavailable right now. Try again later.'
+    : 'Redbark is unavailable right now. Try again shortly.'
 }
 
 /** The result banner shown once, after resolving a pending Redbark connection found on mount. */
@@ -251,7 +234,7 @@ function RedbarkCompleteBanner({
         withCloseButton
         closeButtonLabel="Dismiss"
       >
-        <RedbarkFailureMessage code={result.code} />
+        {redbarkFailureMessage(result.code)}
       </Alert>
     )
   }
@@ -318,7 +301,7 @@ function ConnectRedbarkCard({
             withCloseButton
             closeButtonLabel="Dismiss"
           >
-            <RedbarkFailureMessage code={connectFailure.code} />
+            {redbarkFailureMessage(connectFailure.code)}
           </Alert>
         )}
 

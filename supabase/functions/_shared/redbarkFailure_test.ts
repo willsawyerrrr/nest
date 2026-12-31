@@ -13,17 +13,23 @@ function failure(error: unknown) {
   }
 }
 
-Deno.test('redbarkFailure maps a plan without API access to 503', () => {
-  const { result } = failure(new RedbarkApiError(403, 'plan_upgrade_required', 'secret detail'))
-  assertEquals(result.status, 503)
-  assertEquals(result.body.code, 'plan_upgrade_required')
-})
-
-Deno.test('redbarkFailure maps a rejected key to 500', () => {
-  for (const status of [401, 403]) {
-    const { result } = failure(new RedbarkApiError(status, 'invalid_api_key', 'secret detail'))
-    assertEquals(result.status, 500)
-    assertEquals(result.body.code, 'redbark_auth_failed')
+Deno.test('redbarkFailure maps a refused Redbark account to 503 without saying why', () => {
+  for (
+    const error of [
+      new RedbarkApiError(403, 'plan_upgrade_required', 'secret detail'),
+      new RedbarkApiError(402, 'plan_upgrade_required', 'secret detail'),
+      new RedbarkApiError(401, 'invalid_api_key', 'secret detail'),
+      new RedbarkApiError(403, 'invalid_api_key', 'secret detail'),
+    ]
+  ) {
+    const { result } = failure(error)
+    assertEquals(result, {
+      status: 503,
+      body: {
+        code: 'bank_connections_unavailable',
+        error: 'Bank connections are unavailable right now. Try again later.',
+      },
+    })
   }
 })
 

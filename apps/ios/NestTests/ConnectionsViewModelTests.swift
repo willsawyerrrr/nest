@@ -181,10 +181,10 @@ private enum Fixture {
 
     @Test func aFailedBankConnectCarriesTheFunctionsCode() async {
         let server = Server()
-        server.failing = ["redbark-connect": #"{"code":"plan_upgrade_required"}"#]
+        server.failing = ["redbark-connect": #"{"code":"bank_connections_unavailable"}"#]
         let model = model(makeData(server, directory: directory()))
         #expect(await model.startBankConnection() == nil)
-        #expect(model.bankFailure == .init(code: "plan_upgrade_required"))
+        #expect(model.bankFailure == .init(code: "bank_connections_unavailable"))
         model.dismissBankFailure()
         #expect(model.bankFailure == nil)
     }
@@ -208,7 +208,7 @@ private enum Fixture {
         for (body, failing, expected): (String, Bool, RedbarkCompleteResult) in [
             (#"{"connected":false,"status":"pending"}"#, false, .pending),
             (#"{"connected":false,"status":"failed"}"#, false, .failed(code: nil)),
-            (#"{"code":"redbark_auth_failed"}"#, true, .failed(code: "redbark_auth_failed")),
+            (#"{"code":"bank_connections_unavailable"}"#, true, .failed(code: "bank_connections_unavailable")),
         ] {
             let server = Server()
             if failing {
@@ -293,14 +293,11 @@ private enum Fixture {
     }
 
     @Test func failureCopyIsKeyedOnTheCode() {
-        let upgrade = ConnectionsPresentation.failureMessage(code: "plan_upgrade_required")
-        #expect(String(upgrade.characters).hasSuffix("Upgrade your plan."))
-        #expect(upgrade.runs.contains { $0.link == ConnectionsPresentation.redbarkBillingURL })
         #expect(
-            String(ConnectionsPresentation.failureMessage(code: "redbark_auth_failed").characters)
-                == "Bank connections are misconfigured. Try again later.")
+            ConnectionsPresentation.failureMessage(code: "bank_connections_unavailable")
+                == "Bank connections are unavailable right now. Try again later.")
         #expect(
-            String(ConnectionsPresentation.failureMessage(code: nil).characters)
+            ConnectionsPresentation.failureMessage(code: nil)
                 == "Redbark is unavailable right now. Try again shortly.")
     }
 

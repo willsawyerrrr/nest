@@ -74,7 +74,7 @@ Deno.test('runConnect reports a Redbark failure with a stable code and no upstre
     )
 
     assertEquals(result.status, 503)
-    assertEquals(result.body.code, 'plan_upgrade_required')
+    assertEquals(result.body.code, 'bank_connections_unavailable')
     assertEquals(JSON.stringify(result.body).includes('req_123'), false)
   } finally {
     console.error = original

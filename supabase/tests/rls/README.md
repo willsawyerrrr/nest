@@ -304,6 +304,13 @@ instance and can also be run locally.
   through `redbark-connect-complete`/`redbark-disconnect`/`redbark-sync`), that
   a different household's connection is invisible, and that `service_role`
   holds every grant.
+- `openfeed_connection.sql` — the assertions that household members read an
+  openfeed connection's status but never its grant, lease, attempts or tokens,
+  and no client can call its RPCs; that an attempt is single use, short-lived
+  and bound to its member; that a sync writes only under its lease; that a
+  missing balance keeps the known one, an empty read deletes nothing, and a
+  co-member's account is left alone; and that revocation and disconnecting
+  delete balances and unused accounts, reconnecting restoring the rest.
 - `leave_household.sql` — the assertions that a member leaving takes their own
   data into a new household (same member id, the old timezone, their pay
   account): their accounts with balances, transactions and covers, inflows,
@@ -380,7 +387,7 @@ instance and can also be run locally.
 `notification_preference.sql` → `apns_device.sql` → `notification_log.sql` →
 `reconcile_source_accounts.sql` → `reconcile_joint_up_accounts.sql` →
 `up_managed_goals.sql` →
-`member_vault_cleanup.sql` → `redbark_connection.sql` → `wishlist_item.sql` → `calendar_feed.sql` →
+`member_vault_cleanup.sql` → `redbark_connection.sql` → `openfeed_connection.sql` → `wishlist_item.sql` → `calendar_feed.sql` →
 `inflow_joint_split.sql` → `trade.sql` → `trade_unit_price.sql` →
 `equity_exercise_sale.sql` → `leave_household.sql` → `household_name.sql` →
 `household_pay_cycle.sql` → `service_role_pay_split_grant.sql` →
@@ -421,6 +428,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/reconcile_joint_up_accounts.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/up_managed_goals.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/member_vault_cleanup.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/redbark_connection.sql
+psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/openfeed_connection.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/wishlist_item.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/calendar_feed.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/inflow_joint_split.sql

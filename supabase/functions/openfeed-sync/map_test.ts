@@ -1,0 +1,57 @@
+import { assertEquals } from '@std/assert'
+import { accountName, amountCents, mapAccount, mapAccountType } from './map.ts'
+
+const account = {
+  providerId: 'p',
+  providerName: 'ANZ',
+  accountId: 'a=',
+  displayName: 'Everyday',
+  productCategory: 'TRANS_AND_SAVINGS_ACCOUNTS',
+}
+
+Deno.test('mapAccountType reads the product category, then the name', () => {
+  const type = (productCategory: string | undefined, displayName = 'Account') =>
+    mapAccountType({ productCategory, displayName })
+  assertEquals(type('TRANS_AND_SAVINGS_ACCOUNTS'), 'transaction')
+  assertEquals(type('TRANS_AND_SAVINGS_ACCOUNTS', 'Savings Maximiser'), 'savings')
+  assertEquals(type('TRANS_AND_SAVINGS_ACCOUNTS', 'Online Saver'), 'savings')
+  assertEquals(type('TRANS_AND_SAVINGS_ACCOUNTS', 'Mortgage Offset Saver'), 'offset')
+  assertEquals(type('TERM_DEPOSITS'), 'savings')
+  assertEquals(type('TRAVEL_CARDS'), 'transaction')
+  assertEquals(type('RESIDENTIAL_MORTGAGES'), 'home_loan')
+  assertEquals(type('CRED_AND_CHRG_CARDS'), 'credit')
+  assertEquals(type('PERS_LOANS'), 'other')
+  assertEquals(type(undefined), 'other')
+})
+
+Deno.test('accountName labels an account by its bank once, and a spending account by its member', () => {
+  assertEquals(accountName(account, 'Alex', 'transaction'), "Alex's ANZ Everyday")
+  assertEquals(accountName({ ...account, displayName: 'ANZ Plus' }, 'Alex', 'savings'), 'ANZ Plus')
+  assertEquals(accountName(account, 'Alex', 'savings'), 'ANZ Everyday')
+})
+
+Deno.test('amountCents converts exact cents and refuses anything else', () => {
+  assertEquals(amountCents('1234.56'), 1_234_56)
+  assertEquals(amountCents('-1234.5'), -1_234_50)
+  assertEquals(amountCents('7'), 7_00)
+  assertEquals(amountCents('0.10000'), 10)
+  assertEquals(amountCents('-0.00'), 0)
+  for (const bad of ['1.234', '1,234.00', '', 'abc', 12, null, undefined]) {
+    assertEquals(amountCents(bad), null)
+  }
+})
+
+Deno.test('mapAccount keeps an unread, missing or foreign balance null', () => {
+  const row = (balance: Parameters<typeof mapAccount>[1]) => mapAccount(account, balance, 'Alex')
+  assertEquals(row({ accountId: 'a=', currency: 'AUD', currentBalance: '-5.25' }), {
+    external_id: 'a=',
+    name: "Alex's ANZ Everyday",
+    type: 'transaction',
+    currency: 'AUD',
+    balance_cents: -5_25,
+  })
+  assertEquals(row(null).balance_cents, null)
+  assertEquals(row({ accountId: 'a=', currency: 'AUD' }).balance_cents, null)
+  const foreign = row({ accountId: 'a=', currency: 'USD', currentBalance: '5.00' })
+  assertEquals([foreign.currency, foreign.balance_cents], ['USD', null])
+})

@@ -1713,6 +1713,93 @@ export type Database = {
           },
         ]
       }
+      openfeed_connection: {
+        Row: {
+          balances_unavailable: number
+          created_at: string
+          grant_id: string | null
+          institution_names: string[]
+          last_synced_at: string | null
+          lease_expires_at: string | null
+          lease_id: string | null
+          member_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          balances_unavailable?: number
+          created_at?: string
+          grant_id?: string | null
+          institution_names?: string[]
+          last_synced_at?: string | null
+          lease_expires_at?: string | null
+          lease_id?: string | null
+          member_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          balances_unavailable?: number
+          created_at?: string
+          grant_id?: string | null
+          institution_names?: string[]
+          last_synced_at?: string | null
+          lease_expires_at?: string | null
+          lease_id?: string | null
+          member_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'openfeed_connection_member_id_fkey'
+            columns: ['member_id']
+            isOneToOne: true
+            referencedRelation: 'members'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      openfeed_pending_connection: {
+        Row: {
+          code_verifier: string | null
+          expires_at: string
+          member_id: string
+          redirect_uri: string | null
+          replaces_grant_id: string | null
+          stage: string
+          state: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          code_verifier?: string | null
+          expires_at: string
+          member_id: string
+          redirect_uri?: string | null
+          replaces_grant_id?: string | null
+          stage: string
+          state?: string | null
+        }
+        Update: {
+          code_verifier?: string | null
+          expires_at?: string
+          member_id?: string
+          redirect_uri?: string | null
+          replaces_grant_id?: string | null
+          stage?: string
+          state?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'openfeed_pending_connection_member_id_fkey'
+            columns: ['member_id']
+            isOneToOne: true
+            referencedRelation: 'members'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       pay_split: {
         Row: {
           account_id: string
@@ -3360,6 +3447,16 @@ export type Database = {
           transaction_id: string
         }[]
       }
+      begin_openfeed_connection: {
+        Args: {
+          p_code_verifier: string
+          p_member_id: string
+          p_redirect_uri: string
+          p_replaces_grant_id: string
+          p_state: string
+        }
+        Returns: undefined
+      }
       budget_line_derived_fields: {
         Args: {
           p_breakdown_id: string
@@ -3388,6 +3485,23 @@ export type Database = {
           p_name: string
         }
         Returns: string
+      }
+      claim_openfeed_connection: {
+        Args: { p_member_id: string }
+        Returns: {
+          grant_id: string
+          lease_id: string
+          member_name: string
+          refresh_token: string
+        }[]
+      }
+      clear_expired_openfeed_attempts: { Args: Record<PropertyKey, never>; Returns: undefined }
+      clear_openfeed_connection: {
+        Args: { p_member_id: string }
+        Returns: {
+          grant_id: string
+          refresh_token: string
+        }[]
       }
       clear_transaction_spend_target: { Args: { p_transaction_id: string }; Returns: undefined }
       clear_up_token: { Args: { p_member_id: string }; Returns: undefined }
@@ -3462,12 +3576,17 @@ export type Database = {
         Returns: number
       }
       current_member_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      delete_openfeed_data: { Args: { p_member_id: string }; Returns: undefined }
       delete_spend_rule: { Args: { p_apply_from?: string; p_rule_id: string }; Returns: undefined }
       delete_up_transactions: {
         Args: { p_external_ids: string[]; p_household_id: string }
         Returns: undefined
       }
       end_managed_budget_line: { Args: { p_budget_line_id: string }; Returns: undefined }
+      end_openfeed_sync: {
+        Args: { p_lease_id: string; p_member_id: string; p_outcome: string }
+        Returns: boolean
+      }
       fail_up_token: { Args: { p_member_id: string }; Returns: undefined }
       flag_transaction_category: {
         Args: { p_transaction_id: string }
@@ -3524,6 +3643,10 @@ export type Database = {
       hidden_gift_transaction_ids_for_current_member: {
         Args: Record<PropertyKey, never>
         Returns: string[]
+      }
+      hold_openfeed_consent: {
+        Args: { p_member_id: string; p_refresh_token: string }
+        Returns: undefined
       }
       household_day_start: { Args: { p_day: string; p_household_id: string }; Returns: string }
       household_default_budget_line_on: {
@@ -3769,6 +3892,19 @@ export type Database = {
       revoke_calendar_feed_token: { Args: Record<PropertyKey, never>; Returns: undefined }
       revoke_invite_code: { Args: Record<PropertyKey, never>; Returns: undefined }
       revoke_share_grant: { Args: Record<PropertyKey, never>; Returns: undefined }
+      rotate_openfeed_token: {
+        Args: { p_lease_id: string; p_member_id: string; p_refresh_token: string }
+        Returns: boolean
+      }
+      save_openfeed_accounts: {
+        Args: {
+          p_accounts: Json
+          p_institution_names: string[]
+          p_lease_id: string
+          p_member_id: string
+        }
+        Returns: boolean
+      }
       set_household_default_budget_line: {
         Args: { p_budget_line_id: string; p_from?: string }
         Returns: undefined
@@ -3786,6 +3922,7 @@ export type Database = {
         Args: { p_date_of_birth: string; p_member_id: string }
         Returns: undefined
       }
+      set_openfeed_secret: { Args: { p_name: string; p_secret: string }; Returns: undefined }
       set_transaction_spend_target: {
         Args: {
           p_allowance_member_id?: string
@@ -3840,6 +3977,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      store_openfeed_connection: {
+        Args: { p_grant_id: string; p_member_id: string; p_refresh_token: string }
+        Returns: undefined
+      }
       store_up_token: {
         Args: { p_history_start?: string; p_member_id: string; p_token: string }
         Returns: undefined
@@ -3866,6 +4007,15 @@ export type Database = {
           inserted: boolean
         }[]
       }
+      take_openfeed_authorization: {
+        Args: { p_member_id: string; p_state: string }
+        Returns: {
+          code_verifier: string
+          redirect_uri: string
+          replaces_grant_id: string
+        }[]
+      }
+      take_openfeed_consent: { Args: { p_member_id: string }; Returns: string }
       up_customer_handles: {
         Args: { p_household_id: string }
         Returns: {
@@ -3952,7 +4102,7 @@ export type Database = {
         | 'every_n_weeks'
         | 'every_n_months'
       inflow_type: 'salary' | 'wage' | 'other' | 'reimbursement' | 'hobby' | 'gift'
-      ledger_source: 'up' | 'manual' | 'redbark'
+      ledger_source: 'up' | 'manual' | 'redbark' | 'openfeed'
       maybuy_instalment_frequency: 'daily' | 'weekly' | 'fortnightly' | 'monthly'
       maybuy_status: 'active' | 'paused' | 'saved'
       notification_trigger:
@@ -4120,7 +4270,7 @@ export const Constants = {
         'every_n_months',
       ],
       inflow_type: ['salary', 'wage', 'other', 'reimbursement', 'hobby', 'gift'],
-      ledger_source: ['up', 'manual', 'redbark'],
+      ledger_source: ['up', 'manual', 'redbark', 'openfeed'],
       maybuy_instalment_frequency: ['daily', 'weekly', 'fortnightly', 'monthly'],
       maybuy_status: ['active', 'paused', 'saved'],
       notification_trigger: [

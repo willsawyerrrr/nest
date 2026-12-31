@@ -276,10 +276,8 @@ describe('nextPay', () => {
 
   it('takes the cadence of the cycle the pay falls in', () => {
     const cycles = [...fortnightly, cycle('monthly', '2027-01-20', '2027-01-20')]
-    expect(nextPay(cycles, [], '2027-01-16')).toEqual({
-      day: '2027-01-20',
-      cadence: 'monthly',
-      payday: '2027-01-20',
-    })
+    const next = { day: '2027-01-20', cadence: 'monthly', payday: '2027-01-20' }
+    expect(nextPay(cycles, [], '2027-01-16')).toEqual(next)
+    expect(nextPay(cycles.toReversed(), [], '2027-01-16')).toEqual(next)
   })
 })

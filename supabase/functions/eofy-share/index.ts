@@ -15,7 +15,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { handlePreflight, json, requirePost } from '../_shared/http.ts'
 import { resolveShareGrant, type ShareGrant } from '../_shared/shareGrant.ts'
-import { type EofyShareRows, type Row, runEofyShare } from './data.ts'
+import { type EofyShareRows, interestRows, type Row, runEofyShare } from './data.ts'
 import { withTelemetry } from '../_shared/telemetry.ts'
 
 Deno.serve(withTelemetry('eofy-share', async (request) => {
@@ -164,16 +164,11 @@ async function loadEofyShareRows(
     deductionGroups,
     deductionReceipts,
     payslips,
-    savingsGoals: savingsGoals.map((goal) => ({
-      annual_interest_bps: goal.annual_interest_bps,
-      current_balance_cents: goal.current_balance_cents,
-      linked_account_id: goal.linked_account_id,
-    })),
+    ...interestRows(savingsGoals, accounts),
     trades,
     equityGrants,
     equityExercises,
     equitySales,
-    accounts,
   }
 }
 
@@ -182,8 +177,8 @@ async function loadEofyShareRows(
  * `accounts_with_balance` gives an authenticated caller — rebuilt here from the
  * `accounts` and `account_balance` tables because that view is granted to
  * `authenticated` alone, not the service role. Only `{ id, owner_member_id,
- * balance_cents }` is kept: enough to resolve a goal's linked saver balance and
- * its ownership for projected-interest attribution, and no balance is rendered.
+ * balance_cents }` is kept, and `interestRows` narrows the result to the
+ * accounts the projected-interest estimate reads before anything is served.
  */
 async function loadAccountsWithBalance(
   admin: SupabaseClient,

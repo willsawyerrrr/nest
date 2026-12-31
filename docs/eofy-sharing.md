@@ -144,8 +144,9 @@ diverge from the household's own for a redundancy near preservation age.
 It also serves the household's `timeZone`, from which the HELP payoff
 projection takes the household's current financial year, as
 `EofySection.tsx` does. For the same reason `eofy-share` serves `savingsGoals`
-(`{ annual_interest_bps, current_balance_cents, linked_account_id }`) and a minimal
-`accounts` set (`{ id, owner_member_id, balance_cents }`): the shared
+(`{ annual_interest_bps, current_balance_cents, linked_account_id }`) for goals
+with an interest rate, and `accounts` (`{ id, owner_member_id, balance_cents }`)
+for the accounts those goals link to and no others (`interestRows`): the shared
 `estimateHouseholdTaxFromRows` call passes them through
 `projectedInterestIncomeInputs` exactly as `EofySection.tsx` does, so a
 goal's projected savings interest lands in the shared estimate too. It serves

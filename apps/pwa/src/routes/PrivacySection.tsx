@@ -52,8 +52,9 @@ export function PrivacySection() {
             <List.Item>
               <b>Documents you upload:</b> payslips, receipts and broker statements, and the details
               read from them. These can contain other information, such as your address, bank
-              details or tax file number. Nest doesn’t ask for your tax file number; cover it before
-              uploading a document that shows it.
+              details or tax file number. Nest doesn’t ask for or use your tax file number; cover it
+              before uploading a document that shows it. If you upload one by mistake, email us and
+              we’ll delete the file.
             </List.Item>
             <List.Item>
               <b>Bank information:</b> accounts and balances from the banks you connect. If you
@@ -62,7 +63,8 @@ export function PrivacySection() {
             </List.Item>
             <List.Item>
               <b>Device and diagnostic information:</b> notification tokens, errors, performance
-              measurements, pages visited and technical logs, which can include account identifiers.
+              measurements, pages visited and technical logs, which can include account identifiers
+              and your IP address.
             </List.Item>
           </List>
           <Text>
@@ -74,9 +76,10 @@ export function PrivacySection() {
         <Section title="Connecting a bank">
           <Text>
             Connecting a bank is optional. You approve access with your bank or a data-sharing
-            provider, such as openfeed or Redbark, and Nest never sees your internet banking
-            password. The provider handles your information under its own privacy policy. For Up,
-            you give Nest a personal access token, which it stores encrypted.
+            provider, and Nest never sees your internet banking password. Nest uses Redbark, which
+            asks for your approval through Fiskil; each handles your information under its own
+            privacy policy. For Up, you give Nest a personal access token, which it stores
+            encrypted.
           </Text>
           <Text>
             Nest can’t move money. It uses bank information only to show your accounts, balances,
@@ -101,9 +104,11 @@ export function PrivacySection() {
           <List spacing="xs">
             <List.Item>
               <b>Your household.</b> Other members can see and change your income, tax, super, HELP
-              debt, deductions and payslips, including uploaded files, and joint accounts. They
-              can’t see the balances or transactions of your personal accounts, your allowance
-              items, or gifts bought for them.
+              debt, deductions, payslips, investments and equity, including uploaded files, and
+              joint accounts. If you link an account as your super, they can see its balance and
+              transactions. They can see the names of your other personal everyday accounts, but not
+              the balances or transactions of any other personal account. They can’t see your
+              allowance items or gifts bought for them.
             </List.Item>
             <List.Item>
               <b>Anyone with an end-of-financial-year link you create.</b> It gives access to your
@@ -140,9 +145,9 @@ export function PrivacySection() {
             </List.Item>
             <List.Item>
               <b>Anthropic</b> reads uploaded documents. It receives the whole file and, for
-              deductions, the names of your deduction groups and payments. On supported Apple
-              devices, receipts can be read on the device instead, though the file is still stored
-              by Nest.
+              deductions, the names of your deduction groups and the names and dates of payments in
+              them. On supported Apple devices, receipts can be read on the device instead, though
+              the file is still stored by Nest.
             </List.Item>
             <List.Item>
               <b>Apple, Google and other browser makers</b> deliver notifications, which can include
@@ -165,8 +170,8 @@ export function PrivacySection() {
           <Text>
             Information is encrypted in transit, access rules separate each household’s records, and
             files are kept in private storage. No system is completely secure. If a data breach is
-            likely to cause you serious harm, we’ll tell you and the Office of the Australian
-            Information Commissioner.
+            likely to cause you serious harm, we’ll tell you, and the Office of the Australian
+            Information Commissioner where the law requires it.
           </Text>
           <Text>
             Nest also stores information on your device to keep you signed in, remember preferences
@@ -186,6 +191,13 @@ export function PrivacySection() {
             joint accounts stay with the household, and you take a copy of the joint accounts and
             their transactions.
           </Text>
+          <Text>
+            If you ask us to delete your account while you share a household, we’ll remove you from
+            the household first, then delete your records and your copy of the joint accounts. What
+            stays with the household isn’t deleted while other members use it, and can still include
+            your name and joint transactions you made. Copies taken by members who have already left
+            aren’t deleted either.
+          </Text>
         </Section>
 
         <Section title="Your choices">
@@ -195,11 +207,11 @@ export function PrivacySection() {
           </Text>
           <Text>
             If you have a complaint, email us first and we’ll reply within 30 days. If you’re not
-            satisfied, contact the{' '}
+            satisfied, you can contact the{' '}
             <Anchor href="https://www.oaic.gov.au/privacy/privacy-complaints">
               Office of the Australian Information Commissioner
             </Anchor>
-            .
+            , which can tell you whether it can look into it.
           </Text>
         </Section>
 

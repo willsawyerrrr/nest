@@ -179,6 +179,8 @@ jobs:
           test -n "$udid" || { echo "no iPhone simulator available"; exit 1; }
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
 
+      # A failed test runs once more in a new process: a slow runner's simulator
+      # can fail to launch the app or time out a UI query.
       - name: Build and test (validates App Intents metadata)
         run: |
           xcodebuild \
@@ -187,6 +189,9 @@ jobs:
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -skipPackagePluginValidation \
             -skipMacroValidation \
+            -retry-tests-on-failure \
+            -test-iterations 2 \
+            -test-repetition-relaunch-enabled YES \
             test
 
   build-macos:

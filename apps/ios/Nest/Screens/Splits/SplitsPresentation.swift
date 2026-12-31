@@ -22,6 +22,9 @@ struct SplitRow: Equatable, Identifiable, Sendable {
     /// The household's pay cycle, which every figure is for one of.
     var cadence = PlanPeriod.fortnightly
 
+    /// Whether no budget line is routed here, so the confirmed split is to be removed.
+    var isStopped: Bool { lines.isEmpty }
+
     /// The exact figure beside a rounded headline, only when rounding changed it.
     var exactNote: String? {
         roundedCents == exactCents ? nil : "\(MoneyFormat.cents(exactCents)) exact"
@@ -127,21 +130,27 @@ struct SplitsPresentation: Equatable, Sendable {
             return PayAccountOption(id: id, label: accountLabel(account.name ?? ""))
         }
 
-        let all: [SplitRow] = content.routes.accounts.compactMap { route in
-            guard let account = byID[route.accountId] else { return nil }
-            let exact = route.cents(in: cadence)
+        let makeRow = { (id: String, exact: Int, lines: [PaySplitRoutes.Line]) -> SplitRow? in
+            guard let account = byID[id] else { return nil }
             let rounded = Self.roundCentsUp(exact)
-            let confirmed = configured[route.accountId]
+            let confirmed = configured[id]
             return SplitRow(
-                id: route.accountId, emoji: Self.emoji(of: account.name ?? ""),
+                id: id, emoji: Self.emoji(of: account.name ?? ""),
                 label: accountLabel(account.name ?? ""),
                 deletedAtSource: account.deletedFromSourceAt != nil,
                 exactCents: exact, roundedCents: rounded,
                 configured: confirmed,
                 needsUpdate: Self.needsUpdate(
                     ConfirmedSplit(cents: rounded, cadence: cadence), configured: confirmed),
-                lines: route.lines, cadence: cadence)
+                lines: lines, cadence: cadence)
         }
+        let all = content.routes.accounts.compactMap {
+            makeRow($0.accountId, $0.cents(in: cadence), $0.lines)
+        }
+        let routed = Set(content.routes.accounts.map(\.accountId))
+        let stopped = accounts.compactMap(\.id)
+            .filter { configured[$0] != nil && !routed.contains($0) }
+            .compactMap { makeRow($0, 0, []) }
         let isRecommended: (SplitRow) -> Bool = { row in
             let account = byID[row.id]
             return Self.isRecommended(
@@ -149,10 +158,11 @@ struct SplitsPresentation: Equatable, Sendable {
                 isSaver: account.map { $0.source != .manual && $0.type == .savings } ?? false,
                 hasPayAccount: payAccountId != nil)
         }
-        recommended = Self.sorted(all.filter(isRecommended), by: sortKey, ascending: ascending)
+        recommended = Self.sorted(
+            (all + stopped).filter(isRecommended), by: sortKey, ascending: ascending)
         stays = Self.sorted(all.filter { !isRecommended($0) }, by: sortKey, ascending: ascending)
         unassignedCents = content.routes.unassigned.cents(in: cadence)
-        nothingRoutedYet = all.isEmpty && unassignedCents == 0
+        nothingRoutedYet = all.isEmpty && recommended.isEmpty && unassignedCents == 0
     }
 
     /// `roundCentsUpToStep(cents, 5_00)`: up to the next $5, never below the amount.

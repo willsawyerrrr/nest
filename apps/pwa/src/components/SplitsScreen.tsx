@@ -50,7 +50,10 @@ interface SplitRowData {
   cents: number
   /** The household's pay cycle, which `cents` is for one of. */
   cadence: PlanPeriod
-  /** The budget lines routed to this account; they sum to `cents`. */
+  /**
+   * The budget lines routed to this account; they sum to `cents`. Empty once the
+   * last one stops, when the confirmed split is to be removed.
+   */
   lines: readonly AssignmentLine[]
 }
 
@@ -225,15 +228,13 @@ function needsSetting(recommended: ConfirmedSplit, configured: ConfirmedSplit | 
  * both cadences where the pay cycle has changed since, and a Confirm control.
  */
 function DriftNote({
-  account,
   configured,
   recommended,
   onConfirm,
 }: {
-  account: AccountDirectoryEntry
   configured: ConfirmedSplit | null
   recommended: ConfirmedSplit
-  onConfirm: (accountId: string, split: ConfirmedSplit) => void | Promise<void>
+  onConfirm: () => void
 }) {
   const forAnotherCycle = configured !== null && configured.cadence !== recommended.cadence
   const was =
@@ -253,7 +254,7 @@ function DriftNote({
             : `was ${was} → ${formatPer(recommended.cadence, recommended.cents)}`}
         </Text>
       </Group>
-      <Button size="compact-xs" variant="light" onClick={() => onConfirm(account.id, recommended)}>
+      <Button size="compact-xs" variant="light" onClick={onConfirm}>
         {configured === null ? 'Mark as set' : 'Confirm'}
       </Button>
     </Group>
@@ -300,18 +301,15 @@ function RecommendedSplitRow({
   const rounded = roundCentsUpToStep(cents, ROUND_STEP_CENTS)
   const recommended = { cents: rounded, cadence }
   const needsUpdate = needsSetting(recommended, configured)
+  const isStopped = lines.length === 0
+  const confirm = () => void (isStopped ? onClear(account.id) : onConfirm(account.id, recommended))
   const { expanded, toggle, bodyId } = useSplitBreakdown(account.id)
   const row = (
     <ListRow
       gap="sm"
       caption={
         needsUpdate ? (
-          <DriftNote
-            account={account}
-            configured={configured}
-            recommended={recommended}
-            onConfirm={onConfirm}
-          />
+          <DriftNote configured={configured} recommended={recommended} onConfirm={confirm} />
         ) : undefined
       }
     >
@@ -325,7 +323,9 @@ function RecommendedSplitRow({
         justify="flex-end"
         style={{ width: '7rem', flexShrink: 0 }}
       />
-      {configured !== null && <ClearSplitButton account={account} onClear={onClear} />}
+      {configured !== null && !isStopped && (
+        <ClearSplitButton account={account} onClear={onClear} />
+      )}
     </ListRow>
   )
   return (
@@ -358,6 +358,8 @@ function RecommendedSplitCard({
   const rounded = roundCentsUpToStep(cents, ROUND_STEP_CENTS)
   const recommended = { cents: rounded, cadence }
   const needsUpdate = needsSetting(recommended, configured)
+  const isStopped = lines.length === 0
+  const confirm = () => void (isStopped ? onClear(account.id) : onConfirm(account.id, recommended))
   const { expanded, toggle, bodyId } = useSplitBreakdown(account.id)
   return (
     <AppCard
@@ -372,17 +374,14 @@ function RecommendedSplitCard({
         <Group gap={8} wrap="nowrap" align="center" style={{ flexShrink: 0 }}>
           <ExactNote exactCents={cents} roundedCents={rounded} />
           <PeriodAmount period={cadence} cents={rounded} />
-          {configured !== null && <ClearSplitButton account={account} onClear={onClear} />}
+          {configured !== null && !isStopped && (
+            <ClearSplitButton account={account} onClear={onClear} />
+          )}
         </Group>
       </Group>
       {needsUpdate && (
         <Box mt={6}>
-          <DriftNote
-            account={account}
-            configured={configured}
-            recommended={recommended}
-            onConfirm={onConfirm}
-          />
+          <DriftNote configured={configured} recommended={recommended} onConfirm={confirm} />
         </Box>
       )}
       <BreakdownPanel expanded={expanded} bodyId={bodyId} lines={lines} cadence={cadence} />
@@ -418,7 +417,8 @@ function RecommendedSplitItem(props: RecommendedSplitProps) {
  * the drift and offers a Confirm to record the new amount. A confirmed row also
  * carries a quiet inline clear icon that deletes the split, so an account left
  * without a live split — after leaving an employer, say — falls back to an
- * unconfirmed recommendation.
+ * unconfirmed recommendation. An account whose last line stops stays listed at $0
+ * until its confirmed split is removed.
  * Savings/Investments lines route via their goal's linked saver; every other line routes via its own
  * funding account. Every row — recommended or staying put — expands to the budget
  * lines behind its total, each with its own figure. Presentational —
@@ -477,6 +477,9 @@ export function SplitsScreen({
       lines: linesByAccount[id] ?? [],
     }))
     .filter((row): row is SplitRowData => row.account !== undefined)
+  const stoppedRows = accounts
+    .filter(({ id }) => configuredByAccount.has(id) && !(id in amountsByAccount))
+    .map((account): SplitRowData => ({ account, cents: 0, cadence, lines: [] }))
 
   const isRecommended = (row: SplitRowData) =>
     isRecommendedSplitAccount(
@@ -485,13 +488,17 @@ export function SplitsScreen({
     )
 
   const comparator = compareRows(sortKey)
-  const recommendedRows = sortBy(rows.filter(isRecommended), comparator, sortDirection)
+  const recommendedRows = sortBy(
+    [...rows, ...stoppedRows].filter(isRecommended),
+    comparator,
+    sortDirection,
+  )
   const staysRows = sortBy(
     rows.filter((row) => !isRecommended(row)),
     comparator,
     sortDirection,
   )
-  const nothingRouted = rows.length === 0 && unassignedCents === 0
+  const nothingRouted = rows.length === 0 && recommendedRows.length === 0 && unassignedCents === 0
 
   const rowsToUpdate = recommendedRows.filter((row) =>
     needsSetting(

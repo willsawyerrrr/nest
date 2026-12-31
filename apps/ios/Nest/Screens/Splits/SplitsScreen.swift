@@ -240,8 +240,12 @@ private struct SplitRowView: View {
                 .lineLimit(row.isForAnotherCycle ? 2 : 1)
             Spacer(minLength: 0)
             Button(row.confirmLabel) {
-                actions.confirm(
-                    row.id, ConfirmedSplit(cents: row.roundedCents, cadence: row.cadence))
+                if row.isStopped {
+                    actions.clear(row.id)
+                } else {
+                    actions.confirm(
+                        row.id, ConfirmedSplit(cents: row.roundedCents, cadence: row.cadence))
+                }
             }
             .buttonStyle(SplitsLightButtonStyle())
         }
@@ -271,7 +275,7 @@ private struct SplitRowView: View {
                         Text(note).font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
                     }
                     SplitsAmount(cents: row.roundedCents, cadence: row.cadence)
-                    if recommended && row.configured != nil { clearButton }
+                    if recommended && row.configured != nil && !row.isStopped { clearButton }
                 }
                 .fixedSize()
             }
@@ -308,7 +312,7 @@ private struct SplitRowView: View {
                     }
                     SplitsAmount(cents: row.roundedCents, cadence: row.cadence)
                         .frame(width: 112, alignment: .trailing)
-                    if recommended && row.configured != nil { clearButton }
+                    if recommended && row.configured != nil && !row.isStopped { clearButton }
                 }
                 if flagged { driftNote }
             }

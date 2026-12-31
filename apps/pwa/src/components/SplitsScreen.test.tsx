@@ -51,6 +51,35 @@ describe('SplitsScreen', () => {
     expect(screen.getByText('$500.00')).toBeInTheDocument()
   })
 
+  it('asks for a confirmed split to be removed once nothing is routed to its account', async () => {
+    const onClear = vi.fn()
+    const onConfirm = vi.fn()
+    renderScreen({
+      accounts: [account({ id: 's1', name: 'Japan', source: 'up', type: 'savings' })],
+      configuredByAccount: new Map([['s1', fortnightly(50_00)]]),
+      onClear,
+      onConfirm,
+    })
+
+    expect(screen.getByText('1 to update')).toBeInTheDocument()
+    expect(screen.getByText('was $50.00 → $0.00 / fn')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Clear pay split')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Route budget items to an account/)).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    expect(onClear).toHaveBeenCalledWith('s1')
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('leaves out a confirmed split on the pay account', () => {
+    renderScreen({
+      accounts: [account({ id: 'p', name: 'Spending', source: 'up', type: 'transaction' })],
+      configuredByAccount: new Map([['p', fortnightly(50_00)]]),
+      payAccountId: 'p',
+    })
+    expect(screen.queryByText('Recommended pay splits')).not.toBeInTheDocument()
+  })
+
   it('leaves out a Maybuy’s instalments, which Up moves itself', () => {
     renderScreen({
       accounts: [account({ id: 's1', name: 'Switch', source: 'up', type: 'savings' })],

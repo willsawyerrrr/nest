@@ -60,6 +60,9 @@ drift, offering a Confirm to record the new amount and clear the alert.
   establishing, as when the splits an employer paid are gone after a job change.
   A plain delete, one account at a time: no bulk "clear all", no separate
   paused or inactive state.
+- **A stopped account asks for $0.** An account with a confirmed split and no budget
+  line routed to it stays among the recommended splits at $0, flagged for update;
+  confirming it deletes its `pay_split` row, and the account leaves the list.
 - **A split belongs to its pay cycle.** When the cycle changes, a split confirmed for
   another cadence needs setting again. The native screen says so with a "Set again"
   badge, naming the old amount and cadence beside the new, never as drift.

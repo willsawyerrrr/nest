@@ -95,4 +95,20 @@ import Testing
         // The super-linked account never appears as a split target.
         #expect(!presentation.recommended.contains { $0.label == "Super" })
     }
+
+    @Test func anAccountWhoseLastLineStopsAsksForItsSplitToBeRemoved() async throws {
+        let engine = try Engine(bundle: Bundle(for: Engine.self))
+        let rows = Self.fixtures[0].rows
+        var routes = try await engine.paySplitRoutes(rows.input(on: "2026-12-01"))
+        let confirmed = try #require(
+            SplitsPresentation(content: SplitsContent(rows: rows, routes: routes))
+                .recommended.first { $0.configured != nil })
+        routes.accounts.removeAll { $0.accountId == confirmed.id }
+
+        let presentation = SplitsPresentation(content: SplitsContent(rows: rows, routes: routes))
+        let stopped = try #require(presentation.recommended.first { $0.id == confirmed.id })
+        #expect(stopped.isStopped && stopped.needsUpdate && stopped.roundedCents == 0)
+        #expect(stopped.driftNote.hasSuffix("→ $0.00 / fn"))
+        #expect(!presentation.stays.contains { $0.id == confirmed.id })
+    }
 }

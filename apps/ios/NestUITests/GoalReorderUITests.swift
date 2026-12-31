@@ -56,7 +56,11 @@ final class GoalReorderUITests: XCTestCase {
         let top = app.staticTexts["Goal 1"].frame.minY
         let card = app.staticTexts["Goal 4"].coordinate(withNormalizedOffset: .zero)
         card.press(forDuration: 0, thenDragTo: card.withOffset(CGVector(dx: 0, dy: -300)))
-        XCTAssertLessThan(app.staticTexts["Goal 1"].frame.minY, top)
+        let scrolled = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in
+                MainActor.assumeIsolated { app.staticTexts["Goal 1"].frame.minY < top }
+            }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [scrolled], timeout: 30), .completed)
         expectOrder([1, 2, 3, 4, 5, 6], app)
     }
 

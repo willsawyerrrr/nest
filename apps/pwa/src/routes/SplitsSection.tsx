@@ -1,3 +1,4 @@
+import { activeBudgetLineRows } from '@nest/household'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { SplitsScreen } from '../components/SplitsScreen'
 import { useAccountDirectory } from '../hooks/useAccountDirectory'
@@ -19,7 +20,7 @@ export function SplitsSection() {
   const superProfiles = useSuperProfiles()
   const paySplits = usePaySplits()
   const payAccount = usePayAccount()
-  const payCycle = usePayCycle()
+  const { nextPay } = usePayCycle()
   const members = useMembers()
   const memberAllowances = useMemberAllowances()
 
@@ -30,7 +31,7 @@ export function SplitsSection() {
     superProfiles.loading ||
     paySplits.loading ||
     payAccount.loading ||
-    !payCycle.loaded ||
+    !nextPay ||
     members.loading ||
     memberAllowances.loading
   ) {
@@ -42,11 +43,12 @@ export function SplitsSection() {
   return (
     <SplitsScreen
       accounts={(accounts.accounts ?? []).filter((account) => !superIds.has(account.id))}
-      lines={budgetLines.lines ?? []}
+      lines={activeBudgetLineRows(budgetLines.allLines ?? [], nextPay.day)}
       allowances={toAssignableAllowances(memberAllowances.allowances ?? [], members.members ?? [])}
       goals={goals.goals ?? []}
       configuredByAccount={paySplits.configuredByAccount}
-      cadence={payCycle.cadence}
+      cadence={nextPay.cadence}
+      payday={nextPay.payday}
       payAccountId={payAccount.payAccountId}
       onSetPayAccount={(id) => void payAccount.setPayAccount(id)}
       onConfirm={(id, split) => void paySplits.confirm(id, split)}

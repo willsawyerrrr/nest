@@ -1296,6 +1296,7 @@ enum NotificationTrigger: String, Codable, CaseIterable, Sendable {
     case upDisconnected = "up_disconnected"
     case transactionReview = "transaction_review"
     case accountBalanceLow = "account_balance_low"
+    case paySplitChange = "pay_split_change"
 
     /// Whether the trigger is on for a member with no preference row, as the
     /// evaluator's `DEFAULT_ENABLED`: every trigger but the opt-in transaction review.

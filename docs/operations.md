@@ -329,7 +329,9 @@ had (`20260905000000_notification_triggers.sql`). It reads `budget_line`
 straight — the `reconcile_derived_lines` triggers keep the breakdown- and
 gift-derived lines canonical (annual, whole cents), so the loader needs none of
 the breakdown tables or the gift tables beyond `gift_purchase` (`select`, for the
-unassigned-purchase trigger, `20261020000000_unassigned_gift_purchase_notification.sql`),
+unassigned-purchase trigger, `20261020000000_unassigned_gift_purchase_notification.sql`)
+and `pay_split` (`select`, for the pay-split trigger,
+`20270105000000_pay_split_change_notification.sql`),
 and `20260917000000` revokes the short-lived grants
 that `20260915000000` had added while it re-derived those amounts. It also holds
 `select` on `notification_preference` and `select`/`insert`/`delete` on `notification_log`; every
@@ -365,7 +367,7 @@ leaving out the goals on a co-member's individual savers (`_shared/goalVisibilit
 `pay-split` does;
 `budget-line` reads `budget_line` and matches one line by the name in the request
 body, leaving out the lines drawn from a co-member's allowance (private to that member). `pay-split` reads `budget_line`, `savings_goal`, `member_allowance`, `members`,
-`accounts` and `households.pay_account_id`. Every table already carries a
+`accounts`, `inflows`, `household_pay_cycle` and `households.pay_account_id`. Every table already carries a
 `service_role` `select` grant, so no migration is needed.
 
 ## Storage buckets

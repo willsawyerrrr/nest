@@ -13,6 +13,24 @@ re-confirm.
 Amounts are integer minor units (cents), per the household's
 [pay cycle](budget-and-savings.md#pay-cycle).
 
+## The next pay
+
+A split is set ahead of the pay it applies to, so the recommendation reads the plan
+as it stands on the household's **next payday** (`nextPay` in `@nest/plan`; today
+counts, and with no payday confirmed the day is today). An item that starts, stops
+or changes from a date is routed as soon as that date is on or before the next
+payday, and the screen names the payday its amounts are for.
+
+The daily `pay_split_change` notification covers those dated changes. Once the last
+pay before a change has passed, it names each account whose split differs between
+that pay and the next (`For your pay on 15 January: Bills $350 → $400.`), opening
+Pay splits. With no payday confirmed it compares today with yesterday. It leaves out
+an account already confirmed at its new amount and pay cycle, and is sent once per
+payday unless a further dated change reaches the same accounts. It goes only to a
+household that has chosen its pay account or confirmed a split, and never names a
+co-member's own saver to a member. An undated edit, a confirmed amount that no
+longer matches, or a foreign price moving with its rate shows on the screen alone.
+
 ## Up cannot expose pay splits — so the app holds the confirmed split
 
 Up's public API is **read-only** over `accounts`, `transactions`, `categories`,
@@ -138,6 +156,8 @@ spending account is `type = 'transaction'`. Both are valid destinations.
   a routed account belongs in the recommended splits (a transfer destination)
   rather than the "stays" section (the pay account, where pay lands). With a pay
   account designated, every account but it is a split; until then, only savers.
+- `nextPay(cycles, inflows, today)` — the day the recommendation reads the plan on,
+  its cadence, and the payday itself (`null` when none is confirmed).
 - `paySplitNeedsUpdate(recommendedCents, configuredCents)` — whether the rounded
   recommendation differs from the configured split (`null` = never confirmed →
   always needs update). Source-agnostic: it does not care where the configured
@@ -199,7 +219,7 @@ All pure, no I/O, unit-tested — consistent with the rest of `@nest/plan`.
 ## Siri and Shortcuts
 
 The native app's `PaySplitIntent` ("How much goes to Japan in Nest") speaks one
-account's recommended fortnightly split — Siri asks "Which account?" when none
+account's recommended split for the next pay — Siri asks "Which account?" when none
 is named — from the `pay-split` edge function, which runs the same `@nest/plan` routing
 (`assignmentsByAccount`, `isRecommendedSplitAccount`, `roundCentsUpToStep`) over
 the household's budget lines, goals, allowances and pay account, a line funding a
@@ -230,7 +250,7 @@ split and its cadence; `@nest/plan` exposes the pure `resolveDestinationAccountI
 `paySplitNeedsUpdate`; the budget-line form offers a "Funded from" picker on
 non-Savings/Investments lines (Savings/Investments show the goal-derived route);
 and the Splits tab (between Budget and Goals) designates the pay account, lists
-every other routed account's recommended fortnightly split rounded up to the
+every other routed account's recommended split for the next pay rounded up to the
 nearest $5, flags accounts whose confirmed split has drifted (or is unset) with a
 Confirm to record the new amount, shows an inline clear icon on any confirmed
 account that deletes its `pay_split` row and reverts it to an unconfirmed

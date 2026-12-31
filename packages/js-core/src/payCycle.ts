@@ -1,4 +1,5 @@
 import {
+  nextPay,
   payCycleOffer,
   payCyclePeriod,
   type PayCadenceInflow,
@@ -22,6 +23,14 @@ export interface PayCyclePeriodInput {
 /** The payday-to-payday period holding today, moved `offset` periods. */
 export function payCyclePeriodOf(input: PayCyclePeriodInput) {
   return payCyclePeriod(input.cycles, input.inflows, input.today, input.offset)
+}
+
+/** The input of {@link nextPayOf}. */
+export type NextPayInput = Omit<PayCyclePeriodInput, 'offset'>
+
+/** The household's next pay, whose plan its pay splits are recommended for. */
+export function nextPayOf(input: NextPayInput) {
+  return nextPay(input.cycles, input.inflows, input.today)
 }
 
 /** The input of {@link payCycleOfferOf}. */

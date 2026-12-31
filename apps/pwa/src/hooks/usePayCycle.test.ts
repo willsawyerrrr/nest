@@ -50,6 +50,16 @@ describe('usePayCycle', () => {
     })
   })
 
+  it('gives the next pay once the inflows load too', async () => {
+    expect((await load()).current.nextPay).toBeNull()
+    mocks.inflows = []
+    expect((await load()).current.nextPay).toEqual({
+      day: '2026-11-26',
+      cadence: 'fortnightly',
+      payday: '2026-11-26',
+    })
+  })
+
   it('stays unloaded when the read fails', async () => {
     builder.result = { data: null, error: new Error('down') }
     const { result } = renderHook(() => usePayCycle(), { wrapper: makeWrapper() })

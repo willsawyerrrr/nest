@@ -71,10 +71,10 @@ import Testing
         var rows = SplitsRows()
         rows.memberAllowances = [Self.allowance("m1")]
         rows.members = Self.sole
-        #expect(rows.input(today: "2026-11-20").allowances.isEmpty)
+        #expect(rows.input(on: "2026-11-20").allowances.isEmpty)
         rows.memberAllowances = Self.allowances
         rows.members = Self.pair
-        #expect(rows.input(today: "2026-11-20").allowances.count == 2)
+        #expect(rows.input(on: "2026-11-20").allowances.count == 2)
     }
 
     @Test func theSoleMemberRefusalReadsAsTheFixedCopy() {

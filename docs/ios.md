@@ -328,7 +328,7 @@ sign in…"; network or decode failure → "Couldn't reach Nest just now."
   and empties it on sign-out.
 - **`Intents/PaySplitIntent.swift`** + **`Intents/PaySplitService.swift`** —
   "how much goes to Japan in Nest": takes a required `account` parameter, calls
-  `pay-split`, and speaks that account's recommended transfer for the pay cycle ("$400.00
+  `pay-split`, and speaks that account's recommended transfer for the next pay ("$400.00
   goes to Japan each fortnight."). Omitted or unresolved, Siri asks "Which
   account?" and offers the options. The parameter is a `PaySplitEntity`
   (`AppEntity`); `PaySplitEntityQuery` offers (`suggestedEntities`) and resolves

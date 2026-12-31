@@ -26,6 +26,7 @@ export type ParityEntry =
   | 'summariseEquity'
   | 'budgetOverview'
   | 'payCyclePeriod'
+  | 'nextPay'
   | 'payCycleOffer'
 
 export interface ParityCase {
@@ -399,6 +400,16 @@ export const parityCases: ParityCase[] = [
     entry: 'payCyclePeriod' as const,
     input: { cycles: payCycles, inflows: payCycleInflows, ...input },
   })),
+  ...['2027-01-07', '2027-01-31'].map((today) => ({
+    name: `next pay: from ${today}`,
+    entry: 'nextPay' as const,
+    input: { cycles: payCycles, inflows: payCycleInflows, today },
+  })),
+  {
+    name: 'next pay: no confirmed payday',
+    entry: 'nextPay',
+    input: { cycles: [], inflows: [], today: '2027-01-07' },
+  },
   {
     name: 'pay cycle offer: a monthly salary on a fortnightly cycle',
     entry: 'payCycleOffer',

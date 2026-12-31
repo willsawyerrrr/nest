@@ -28,6 +28,7 @@ import { useIsWide } from '../hooks/useIsWide'
 import type { ConfirmedSplit } from '../hooks/usePaySplits'
 import { useSortPreference } from '../hooks/useSortPreference'
 import { accountLabel } from '../lib/accountName'
+import { formatIsoDate } from '../lib/dates'
 import { isManagedInUp } from '../lib/managedInUp'
 import { formatCents, formatPer } from '../lib/money'
 import { sortBy, type SortPreference } from '../lib/sort'
@@ -91,6 +92,8 @@ interface SplitsScreenProps {
   configuredByAccount: Map<string, ConfirmedSplit>
   /** The household's pay cycle, which every amount is for one of. */
   cadence: PlanPeriod
+  /** The payday the amounts are for; null while the household has confirmed none. */
+  payday?: string | null
   /**
    * The spending account the household's pay lands in — the split source — or null
    * when none is designated. When set, pay stays here and every other routed
@@ -428,6 +431,7 @@ export function SplitsScreen({
   allowances = [],
   configuredByAccount,
   cadence,
+  payday = null,
   payAccountId,
   onSetPayAccount,
   onConfirm,
@@ -499,7 +503,7 @@ export function SplitsScreen({
   return (
     <PageSection
       title="Pay splits"
-      intro={`No bank exposes an API to read or set your pay split, so these are recommendations: set each account’s pay split with its own bank to match. Amounts are the ${PERIOD_COPY[cadence].adjective} total of the budget items routed to each account, rounded up to the nearest $5.`}
+      intro={`No bank exposes an API to read or set your pay split, so these are recommendations: set each account’s pay split with its own bank to match. Amounts are the ${PERIOD_COPY[cadence].adjective} total of the budget items routed to each account${payday === null ? '' : ` for your pay on ${formatIsoDate(payday)}`}, rounded up to the nearest $5.`}
     >
       {spendingAccounts.length > 0 && (
         <Select

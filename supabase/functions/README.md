@@ -660,6 +660,12 @@ that decides when to notify.
     past its `target_date` (or unreachable); one Up manages only once a budget line
     funds it, and never a Maybuy. A goal on a member's individual saver reaches that member alone.
     Dedupe key: `<goal_id>:<target_date>`.
+  - **pay_split_change** — a `budget_line` starting or stopping after the last pay
+    and by the next one changes an account's rounded pay split, and the account's
+    `pay_split` row does not already hold the new amount. Only for a household
+    with a pay account or a confirmed split; each member's firing names only the
+    accounts they see (`notify-eval/paySplitChange.ts`). Dedupe key:
+    `<next payday>:<dated changes>`.
   - **temporary_item_expiring** — a Temporary `budget_line` active today has
     its last active day (the day before `retired_on`) within 14 days of the
     household's local day. Dedupe key: the line id.
@@ -790,9 +796,9 @@ step.
   Serves the iOS App Intent behind "how are my Nest savings goals".
 - **`pay-split`** — POST, no body, `Bearer` Supabase access token. JWT-verified,
   the same caller → household resolution as `intent-summary`. Loads
-  `budget_line`, `savings_goal`, `member_allowance`, `members`, `accounts` and
-  the household's `pay_account_id` on a service-role client and derives the
-  Splits tab's recommendation with the vendored `@nest/plan` routing, answering
+  `budget_line`, `savings_goal`, `member_allowance`, `members`, `accounts`,
+  `inflows`, the pay cycle and the household's `pay_account_id` on a service-role client and derives the
+  Splits tab's recommendation for the next pay with the vendored `@nest/plan` routing, answering
   `{ cadence, hasPayAccount, splits, totalCents, totalCycleCents, stays,
   unassignedFortnightlyCents, unassignedCycleCents }` (each entry `{ accountId, name,
   fortnightlyCents, cycleCents }`, both rounded up to $5, by name). The `cycle` figures

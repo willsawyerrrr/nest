@@ -84,7 +84,7 @@ import Testing
             entries == [
                 "estimateTax", "summariseHousehold", "projectGoalQueue", "summariseBreakdowns",
                 "budgetOverview", "summariseEquity", "cashFlow",
-                "payCyclePeriod", "payCycleOffer",
+                "payCyclePeriod", "payCycleOffer", "nextPay",
             ])
     }
 
@@ -118,6 +118,21 @@ import Testing
                 == PayCyclePeriod(
                     periodStart: "2027-01-08", periodEnd: "2027-01-30", cadence: .monthly,
                     turn: SpendPeriod(periodStart: "2026-12-31", periodEnd: "2027-01-30")))
+    }
+
+    @Test func decodesTheNextPayAndAnUnknownPayday() async throws {
+        let engine = try await Self.engine.value
+        let cycle = { (anchor: String?) in
+            HouseholdPayCycle(
+                cadence: .fortnightly, createdAt: "", householdId: "h", paydayAnchor: anchor,
+                validFrom: "1970-01-01")
+        }
+        let known = try await engine.nextPay(
+            NextPayInput(cycles: [cycle("2027-01-01")], inflows: [], today: "2027-01-02"))
+        #expect(known == NextPay(day: "2027-01-15", cadence: .fortnightly, payday: "2027-01-15"))
+        let unknown = try await engine.nextPay(
+            NextPayInput(cycles: [cycle(nil)], inflows: [], today: "2027-01-02"))
+        #expect(unknown == NextPay(day: "2027-01-02", cadence: .fortnightly, payday: nil))
     }
 
     @Test func decodesThePayCycleOfferAndItsAbsence() async throws {

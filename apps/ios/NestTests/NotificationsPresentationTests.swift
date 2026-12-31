@@ -20,11 +20,11 @@ import Testing
             devices: devices, sent: sent, pruned: pruned, failed: failed, failures: failures)
     }
 
-    @Test func listsEightTriggersInOrderWithoutUpDisconnected() {
+    @Test func listsNineTriggersInOrderWithoutUpDisconnected() {
         let rows = NotificationsPresentation.toggles(for: [])
         #expect(
             rows.map(\.trigger) == [
-                .bufferNegative, .goalEtaSlipped, .temporaryItemExpiring, .fyBoundary,
+                .bufferNegative, .paySplitChange, .goalEtaSlipped, .temporaryItemExpiring, .fyBoundary,
                 .giftPurchaseUnassigned, .giftCandidateNew, .transactionReview,
                 .accountBalanceLow,
             ])

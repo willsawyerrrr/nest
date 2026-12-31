@@ -153,6 +153,24 @@ struct PayCyclePeriodInput: Encodable, Sendable {
     let offset: Int
 }
 
+/// The engine's `NextPayInput`: the pay cycle history and the stored inflows an
+/// unanchored cycle takes its payday from.
+struct NextPayInput: Encodable, Sendable {
+    let cycles: [HouseholdPayCycle]
+    let inflows: [Inflow]
+    let today: String
+}
+
+/// The next pay the household can still set its pay splits for.
+struct NextPay: Codable, Equatable, Sendable {
+    /// The day whose plan the pay funds: its payday, or today where none is confirmed.
+    var day: String
+    /// The cadence in force on `day`.
+    var cadence: PlanPeriod
+    /// The payday; `nil` while the household has confirmed none.
+    var payday: String?
+}
+
 /// The engine's `PayCycleOfferInput`: an inflow and the cadence the household is on.
 struct PayCycleOfferInput: Encodable, Sendable {
     let inflow: Inflow

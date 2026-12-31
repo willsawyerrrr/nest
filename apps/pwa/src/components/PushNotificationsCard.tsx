@@ -18,6 +18,10 @@ const TRIGGER_COPY: Record<NotificationTrigger, { label: string; detail: string 
     label: 'Buffer goes negative',
     detail: 'When the plan spends more than comes in.',
   },
+  pay_split_change: {
+    label: 'Your pay splits change',
+    detail: 'When a dated budget change alters the pay splits for your next pay.',
+  },
   goal_eta_slipped: {
     label: 'A savings goal slips',
     detail: 'When a dated goal falls behind its target date.',

@@ -28,7 +28,7 @@ enum NotificationsPresentation {
 
     /// The triggers in the order the list shows them (`up_disconnected` is not offered).
     static let listed: [NotificationTrigger] = [
-        .bufferNegative, .goalEtaSlipped, .temporaryItemExpiring, .fyBoundary,
+        .bufferNegative, .paySplitChange, .goalEtaSlipped, .temporaryItemExpiring, .fyBoundary,
         .giftPurchaseUnassigned, .giftCandidateNew, .transactionReview,
         .accountBalanceLow,
     ]
@@ -37,6 +37,8 @@ enum NotificationsPresentation {
         switch trigger {
         case .bufferNegative:
             ("Buffer goes negative", "When the plan spends more than comes in.")
+        case .paySplitChange:
+            ("Your pay splits change", "When a dated budget change alters the pay splits for your next pay.")
         case .goalEtaSlipped:
             ("A savings goal slips", "When a dated goal falls behind its target date.")
         case .temporaryItemExpiring:

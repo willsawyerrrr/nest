@@ -550,6 +550,7 @@ export function makePayCycle(overrides: Partial<UsePayCycleResult> = {}): UsePay
     today: '2026-11-20',
     cadence: 'fortnightly',
     nextPayday: null,
+    nextPay: { day: '2026-11-20', cadence: 'fortnightly', payday: null },
     pending: null,
     change: vi.fn(() => Promise.resolve()),
     cancelPending: vi.fn(() => Promise.resolve()),

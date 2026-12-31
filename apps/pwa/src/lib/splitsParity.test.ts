@@ -202,6 +202,7 @@ const rows = {
       confirmed_at: STAMP,
     },
   ],
+  inflows: [],
   payCycles: [
     {
       household_id: 'h1',

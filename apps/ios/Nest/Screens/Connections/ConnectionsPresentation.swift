@@ -15,6 +15,15 @@ enum RedbarkCompleteResult: Equatable {
     case failed(code: String?)
 }
 
+/// Where an attempt to connect through openfeed, or a disconnection, ended.
+enum OpenfeedResult: Equatable {
+    case connected
+    case declined
+    case failed(code: String?)
+    /// Disconnected in Nest while the consent stands at openfeed.
+    case consentRemains
+}
+
 /// Copy and derived values for the Connections screen, mirroring the PWA's
 /// `ConnectionsScreen` and `CalendarFeedControl`.
 enum ConnectionsPresentation {
@@ -99,6 +108,88 @@ enum ConnectionsPresentation {
             (
                 "Still connecting",
                 "The connection hasn’t finished yet. Check back shortly, or try connecting again."
+            )
+        }
+    }
+
+    static let openfeedTitle = "Connect a bank with openfeed"
+    static let openfeedIntro =
+        "Choose accounts from your banks to share with Nest through openfeed. Nest collects each account’s name, type and balance every hour, to show your balances and fund budget items, pay splits and savings goals. It never sees your banking password, and doesn’t collect your transactions."
+    static let openfeedDashboardURL = URL(string: "https://app.openfeed.au")!
+    static let openfeedDashboardLabel = "Open openfeed"
+    static let disconnectOpenfeedTitle = "Disconnect openfeed?"
+    static let disconnectOpenfeedDescription =
+        "Nest stops collecting from every bank you shared and deletes their balances. Accounts your plan uses stay by name."
+
+    /// A member's openfeed connection: sharing, held up on Nest's side, or ended.
+    static func openfeedStatus(_ connection: OpenfeedConnection) -> ConnectionStatus {
+        switch connection.status {
+        case "active": .init(label: "Connected", tone: .positive)
+        case "paused": .init(label: "Updates paused", tone: .neutral)
+        default: .init(label: "Needs reconnecting", tone: .warning)
+        }
+    }
+
+    /// The button's label for the member's own `connection`.
+    static func openfeedActionLabel(_ connection: OpenfeedConnection?) -> String {
+        switch connection?.status {
+        case nil: "Connect with openfeed"
+        case "needs_reconnect": "Reconnect"
+        default: "Change shared accounts"
+        }
+    }
+
+    /// The banks a connection shares, or fallback copy before its first sync.
+    static func openfeedBanks(_ connection: OpenfeedConnection) -> String {
+        connection.institutionNames.isEmpty
+            ? "No accounts yet" : connection.institutionNames.joined(separator: ", ")
+    }
+
+    /// What the member should know about their own connection, if anything.
+    static func openfeedNotice(_ connection: OpenfeedConnection) -> (title: String, message: String)? {
+        switch connection.status {
+        case "active" where connection.balancesUnavailable == 1:
+            ("1 balance not updated", "Your bank didn’t share it in the last update. Nest tries again every hour.")
+        case "active" where connection.balancesUnavailable > 1:
+            (
+                "\(connection.balancesUnavailable) balances not updated",
+                "Your bank didn’t share them in the last update. Nest tries again every hour."
+            )
+        case "active": nil
+        case "paused":
+            (
+                "Bank updates are paused",
+                "Your balances may be out of date. Updates resume on their own, so there’s nothing for you to do."
+            )
+        default:
+            (
+                "Your bank connection needs reconnecting",
+                "Nest can’t collect from your banks. Reconnect to resume updates."
+            )
+        }
+    }
+
+    /// Our own copy for a failed openfeed step, keyed on the edge function's stable error code.
+    static func openfeedFailureMessage(code: String?) -> String {
+        switch code {
+        case "bank_connections_unavailable":
+            "Bank connections are unavailable right now. Try again later."
+        case "connection_expired": "That connection attempt has expired. Connect your bank again."
+        case "connection_failed": "Your bank wasn’t connected. Try again."
+        default: "openfeed is unavailable right now. Try again shortly."
+        }
+    }
+
+    /// The banner title and message for `result`.
+    static func openfeedBanner(for result: OpenfeedResult) -> (title: String, message: String) {
+        switch result {
+        case .connected: ("Bank connected", "Your accounts appear once their first update finishes.")
+        case .declined: ("No bank connected", "You didn’t share any accounts, so nothing was collected.")
+        case .failed(let code): ("Something went wrong", openfeedFailureMessage(code: code))
+        case .consentRemains:
+            (
+                "Disconnected from Nest",
+                "Nest has stopped collecting. To end your consent as well, remove Nest in openfeed."
             )
         }
     }

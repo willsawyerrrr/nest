@@ -23,6 +23,7 @@ extension LedgerSource {
         switch self {
         case .up: "Up"
         case .redbark: "Redbark"
+        case .openfeed: "openfeed"
         case .manual: "Manual"
         }
     }

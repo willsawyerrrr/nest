@@ -3,6 +3,7 @@ import { ConnectionsScreen } from '../components/ConnectionsScreen'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { useCalendarFeed } from '../hooks/useCalendarFeed'
 import { useMembers } from '../hooks/useMembers'
+import { useOpenfeedConnections } from '../hooks/useOpenfeedConnections'
 import { useRedbarkConnections } from '../hooks/useRedbarkConnections'
 import { useUpConnection } from '../hooks/useUpConnection'
 
@@ -12,6 +13,7 @@ const CONNECTIONS_PATH = '/settings/connections'
 export function ConnectionsSection({ session }: { session: Session }) {
   const { members, loading: membersLoading, reload: reloadMembers } = useMembers()
   const up = useUpConnection(reloadMembers)
+  const openfeed = useOpenfeedConnections()
   const redbark = useRedbarkConnections()
   const calendarFeed = useCalendarFeed()
 
@@ -26,6 +28,14 @@ export function ConnectionsSection({ session }: { session: Session }) {
       onConnectUp={up.connect}
       onDisconnectUp={up.disconnect}
       upBusy={up.busy}
+      openfeed={{
+        connections: openfeed.connections ?? [],
+        busy: openfeed.busy,
+        result: openfeed.result,
+        onConnect: openfeed.connect,
+        onDisconnect: openfeed.disconnect,
+        onDismissResult: openfeed.dismissResult,
+      }}
       redbark={{
         connections: redbark.connections ?? [],
         busy: redbark.busy,

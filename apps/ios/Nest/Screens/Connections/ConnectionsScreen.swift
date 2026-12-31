@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 #if os(iOS)
@@ -6,10 +7,11 @@ import SwiftUI
     import AppKit
 #endif
 
-/// The native Connections route: Up, Redbark and the calendar feed.
+/// The native Connections route: Up, openfeed, Redbark and the calendar feed.
 struct ConnectionsScreen: View {
     @State private var model: ConnectionsViewModel
     @Environment(\.openURL) private var openURL
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @Environment(\.scenePhase) private var scenePhase
 
     init(model: ConnectionsViewModel = ConnectionsViewModel()) {
@@ -22,7 +24,8 @@ struct ConnectionsScreen: View {
                 rows: rows, model: model,
                 connectBank: {
                     if let url = await model.startBankConnection() { openURL(url) }
-                })
+                },
+                connectOpenfeed: { await model.connectOpenfeed(authenticate: authenticate) })
         }
         .task {
             await model.load()
@@ -32,12 +35,26 @@ struct ConnectionsScreen: View {
             if phase == .active { Task { await model.completePendingConnection() } }
         }
     }
+
+    /// Shows `url` in the system's sign-in sheet and returns the URL it hands back,
+    /// throwing `CancellationError` when the member closes the sheet.
+    private func authenticate(_ url: URL) async throws -> URL {
+        do {
+            return try await webAuthenticationSession.authenticate(
+                using: url,
+                callback: .customScheme(ConnectionsViewModel.openfeedCallbackScheme),
+                additionalHeaderFields: [:])
+        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+            throw CancellationError()
+        }
+    }
 }
 
 private struct ConnectionsContentView: View {
     let rows: ConnectionsRows
     let model: ConnectionsViewModel
     let connectBank: () async -> Void
+    let connectOpenfeed: () async -> Void
 
     var body: some View {
         ScrollView {
@@ -48,6 +65,7 @@ private struct ConnectionsContentView: View {
                     .foregroundStyle(NestColor.text)
                     .accessibilityAddTraits(.isHeader)
                 UpCard(rows: rows, model: model)
+                OpenfeedCard(rows: rows, model: model, connect: connectOpenfeed)
                 BankCard(rows: rows, model: model, connect: connectBank)
                 FeedCard(rows: rows, model: model)
             }
@@ -145,6 +163,97 @@ private struct UpCard: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(ConnectionsPresentation.disconnectUpDescription)
+        }
+    }
+}
+
+private struct OpenfeedCard: View {
+    let rows: ConnectionsRows
+    let model: ConnectionsViewModel
+    let connect: () async -> Void
+
+    @State private var confirmingDisconnect = false
+
+    private var mine: OpenfeedConnection? {
+        let id = rows.member(userID: model.userID)?.id
+        return rows.openfeedConnections.first { $0.memberId == id }
+    }
+
+    var body: some View {
+        NestCard {
+            VStack(alignment: .leading, spacing: NestSpacing.md) {
+                CardTitle(ConnectionsPresentation.openfeedTitle)
+                if let result = model.openfeedResult {
+                    let banner = ConnectionsPresentation.openfeedBanner(for: result)
+                    ToneAlert(
+                        tone: tone(of: result), title: banner.title, message: banner.message,
+                        onClose: model.dismissOpenfeedResult)
+                    if result == .consentRemains {
+                        Link(
+                            ConnectionsPresentation.openfeedDashboardLabel,
+                            destination: ConnectionsPresentation.openfeedDashboardURL
+                        )
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(NestColor.navActiveText)
+                    }
+                }
+                if let mine, let notice = ConnectionsPresentation.openfeedNotice(mine) {
+                    ToneAlert(
+                        tone: mine.status == "needs_reconnect" ? .warning : .info,
+                        title: notice.title, message: notice.message)
+                }
+                Text(ConnectionsPresentation.openfeedIntro).dimmed()
+                ActionButton(
+                    label: ConnectionsPresentation.openfeedActionLabel(mine), tone: .brand,
+                    loading: model.openfeedBusy
+                ) { Task { await connect() } }
+                if !rows.openfeedConnections.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(rows.openfeedConnections) { connection in
+                            ListRowLine {
+                                Text(ConnectionsPresentation.openfeedBanks(connection))
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(NestColor.text).lineLimit(1)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Text(
+                                    ConnectionsPresentation.memberName(
+                                        rows.members, id: connection.memberId)
+                                )
+                                .font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
+                                .lineLimit(1).frame(width: 72, alignment: .leading)
+                                StatusBadge(
+                                    status: ConnectionsPresentation.openfeedStatus(connection),
+                                    list: rows.openfeedConnections.map(
+                                        ConnectionsPresentation.openfeedStatus))
+                                ZStack {
+                                    if connection.memberId == mine?.memberId {
+                                        DisconnectButton(
+                                            label: "Disconnect openfeed", busy: model.openfeedBusy
+                                        ) { confirmingDisconnect = true }
+                                    }
+                                }
+                                .frame(width: 28, height: 28)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .alert(
+            ConnectionsPresentation.disconnectOpenfeedTitle, isPresented: $confirmingDisconnect
+        ) {
+            Button("Disconnect", role: .destructive) { Task { await model.disconnectOpenfeed() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(ConnectionsPresentation.disconnectOpenfeedDescription)
+        }
+    }
+
+    private func tone(of result: OpenfeedResult) -> ToneAlert.Tone {
+        switch result {
+        case .connected: .positive
+        case .failed: .negative
+        case .declined, .consentRemains: .info
         }
     }
 }

@@ -64,6 +64,9 @@ same way `UpClient` does, so the Anthropic request is asserted against a stub.
 `redbark-disconnect/disconnect.ts` hold their flows with I/O injected on the
 same pattern as the Up connect/disconnect flows, and `redbark-sync/{map,sync}.ts`
 hold the account mapper and sync orchestration the way `up-sync/{map,sync}.ts` do.
+The `openfeed-*` functions are split the same way over `_shared/openfeed.ts`'s
+`OpenfeedClient`, whose tests verify its signed assertions and DPoP proofs against
+generated keys.
 
 ## Up Bank sync
 
@@ -181,11 +184,12 @@ The per-function JWT posture lives in `config.toml`, so the "deploy all" is safe
 `up-connect`, `up-disconnect`, `leave-household`, `up-sync`, `up-categorise`, `changelog`, `push-key`, `push-test`,
 `payslip-extract`, `deduction-extract`, `trade-extract`, `share-create`, `intent-summary`,
 `goal-progress`, `pay-split`, `notify-eval`, `exchange-rate-sync`, `redbark-connect`, `redbark-connect-complete`,
-`redbark-disconnect`, and `redbark-sync` are JWT-verified (the default, so they
+`redbark-disconnect`, `redbark-sync`, `openfeed-connect`, `openfeed-connect-complete`,
+`openfeed-disconnect`, and `openfeed-sync` are JWT-verified (the default, so they
 carry no `config.toml` entry) — the caller is resolved from their JWT, so a
 member can only touch their own token, their own devices, files in their own household,
 their own household's share, and their own household's buffer and goals;
-`up-sync`'s and `redbark-sync`'s PWA Refresh actions carry the member's JWT
+`up-sync`, `redbark-sync` and `openfeed-sync` calls from the apps carry the member's JWT
 while their hourly crons present the service-role key, and `notify-eval` and
 `exchange-rate-sync` are cron-only — the gateway verifies the
 bearer and the handler admits nothing but a `service_role` one. `up-webhook`,
@@ -223,6 +227,10 @@ supabase functions serve redbark-connect
 supabase functions serve redbark-connect-complete
 supabase functions serve redbark-disconnect
 supabase functions serve redbark-sync
+supabase functions serve openfeed-connect
+supabase functions serve openfeed-connect-complete
+supabase functions serve openfeed-disconnect
+supabase functions serve openfeed-sync
 supabase functions serve exchange-rate-sync
 
 supabase functions deploy up-connect --project-ref dgfeittjtxjtgbretdkj
@@ -357,6 +365,23 @@ select vault.create_secret('<service-role-key>', 'redbark_sync_cron_key');
 The job (`redbark-sync-hourly`) is idempotent across re-runs (it unschedules
 any prior job first) and is skipped when the secrets are absent. Verify with
 `select * from cron.job where jobname = 'redbark-sync-hourly';`.
+
+## openfeed bank sync
+
+The openfeed integration syncs bank **accounts and balances only**. The flow, statuses and
+failure handling are in [`docs/openfeed-ingestion.md`](../../docs/openfeed-ingestion.md);
+secrets and the cron are in [`docs/operations.md`](../../docs/operations.md#openfeed-setup).
+
+- **`_shared/openfeed.ts`** — the OAuth and API client.
+- **`_shared/openfeedFailure.ts`** — a failed call's stable `code` and fixed copy.
+- **`openfeed-connect`** — starts a connection, or a change to one, and returns the URL to
+  open.
+- **`openfeed-connect-complete`** — takes what openfeed returned the member with, and
+  connects them or answers with the consent page to open.
+- **`openfeed-disconnect`** — deletes the member's connection and openfeed data, then
+  revokes the grant where openfeed allows it.
+- **`openfeed-sync`** — reads each connection's accounts and balances: the caller's own, or
+  every one for the hourly cron.
 
 ## Payslip extraction
 

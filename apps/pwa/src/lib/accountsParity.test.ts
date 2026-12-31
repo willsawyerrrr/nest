@@ -59,7 +59,7 @@ const accounts = [
   account('a2', 'Credit card', 'credit', -1_820_55, 'm2', { source: 'redbark' }),
   account('a3', 'Emergency', 'savings', 8_000_00, 'm1', { exclude_from_net_worth: true }),
   account('a4', 'Home loan', 'home_loan', -512_400_00, null, { source: 'redbark' }),
-  account('a5', 'Offset', 'offset', 42_000_00, null, { source: 'redbark' }),
+  account('a5', 'Offset', 'offset', 42_000_00, null, { source: 'openfeed' }),
   account('a6', 'Old saver', 'savings', 0, 'gone', { deleted_from_source_at: STAMP }),
   account('a7', 'Shares', 'other', 15_000_00, 'm1', { source: 'manual' }),
   account('a8', '💳 Spending', 'transaction', 312_40, 'm1'),

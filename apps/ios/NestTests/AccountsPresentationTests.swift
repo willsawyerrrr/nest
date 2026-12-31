@@ -33,7 +33,7 @@ struct AccountsPresentationTests {
         #expect(
             AccountType.displayOrder.map(\.label)
                 == ["Spending", "Savings", "Offset", "Credit", "Home loan", "Other"])
-        #expect(LedgerSource.allCases.map(\.label) == ["Up", "Manual", "Redbark"])
+        #expect(LedgerSource.allCases.map(\.label) == ["Up", "Manual", "Redbark", "openfeed"])
     }
 
     @Test func groupsByTypeInDisplayOrderWithTotals() throws {

@@ -70,7 +70,7 @@
         "type": "offset",
         "balance_cents": 4200000,
         "owner_member_id": null,
-        "source": "redbark",
+        "source": "openfeed",
         "external_id": "ext-a5",
         "currency": "AUD",
         "exclude_from_net_worth": false,
@@ -240,7 +240,7 @@
           "emoji": null,
           "label": "Offset",
           "owner": "Joint",
-          "source": "Redbark",
+          "source": "openfeed",
           "balance": "$42,000.00",
           "deleted": false,
           "excluded": false

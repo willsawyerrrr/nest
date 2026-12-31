@@ -23,7 +23,7 @@ final class SummaryViewModel {
     /// How many transactions await the member's review, or nil while loading,
     /// while their transaction review prompt is off, or when the count fails.
     private(set) var toReview: Int?
-    /// Whether the household has a Redbark connection, read only while setting up.
+    /// Whether the household has a Redbark or openfeed connection, read only while setting up.
     private(set) var hasBankFeed = false
     var basis: IncomeBasis {
         didSet { defaults.set(basis.rawValue, forKey: Self.basisKey) }
@@ -62,15 +62,18 @@ final class SummaryViewModel {
     func load() async {
         async let review: Void = loadReviewCount()
         await loadSummary()
-        if state.value?.getStarted != nil { await loadBankFeed() }
+        if state.value?.getStarted != nil {
+            await loadBankFeed(RedbarkConnection.self)
+            if !hasBankFeed { await loadBankFeed(OpenfeedConnection.self) }
+        }
         await review
     }
 
-    /// Reads whether a bank is connected through Redbark; a failed read leaves the
+    /// Reads whether a bank is connected through `source`; a failed read leaves the
     /// checklist's optional bank step as it was.
-    private func loadBankFeed() async {
+    private func loadBankFeed<Source: NestRow>(_ source: Source.Type) async {
         do {
-            for try await snapshot in data.rows(RedbarkConnection.self) {
+            for try await snapshot in data.rows(source) {
                 hasBankFeed = !snapshot.rows.isEmpty
             }
         } catch {}

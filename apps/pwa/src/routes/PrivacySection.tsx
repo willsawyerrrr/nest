@@ -79,13 +79,24 @@ export function PrivacySection() {
             Up, you give Nest a personal access token, which it stores encrypted.
           </Text>
           <Text>
+            Other banks connect through <Anchor href="https://openfeed.au">openfeed</Anchor>, where
+            you choose which accounts to share. openfeed sends Nest those accounts’ names, types and
+            balances, but not their transactions, and handles your information under its own terms.
+            Nest stores the access openfeed gives it encrypted.
+          </Text>
+          <Text>
             Nest can’t move money. It uses bank information only to show your accounts, balances,
             spending, pay splits, goals and net worth, and to send alerts you turn on. With Up, it
             can also update a transaction’s category when you change it in Nest.
           </Text>
           <Text>
-            You can disconnect a bank at any time in Settings. Disconnecting stops new information
-            arriving, but doesn’t delete what Nest already holds. Email us to have that deleted.
+            You can disconnect a bank at any time in Settings, which stops new information arriving.
+            Disconnecting Up doesn’t delete what Nest already holds. Email us to have that deleted.
+          </Text>
+          <Text>
+            When you disconnect openfeed, or Nest finds you’ve stopped sharing there, Nest deletes
+            the balances it received and any accounts your plan doesn’t use. Accounts your plan uses
+            keep their name until you email us to delete them.
           </Text>
         </Section>
 

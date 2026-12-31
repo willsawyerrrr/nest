@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { makeBudgetLine, makeInflow, makeMember } from '../test/fixtures'
 import { getStartedSteps } from './getStarted'
 
-const nothing = { inflows: [], budgetLines: [], members: [makeMember()], redbarkConnections: [] }
+const nothing = {
+  inflows: [],
+  budgetLines: [],
+  members: [makeMember()],
+  redbarkConnections: [],
+  openfeedConnections: [],
+}
 const income = [makeInflow()]
 const budget = [makeBudgetLine({ amount_cents: 100_00 })]
 
@@ -44,10 +50,11 @@ describe('getStartedSteps', () => {
     expect(doneStates({ budgetLines: [unfunded, ...budget] })).toEqual([false, true, false])
   })
 
-  it('marks the bank done for any member’s Up connection or any Redbark connection', () => {
+  it('marks the bank done for any member’s Up, Redbark or openfeed connection', () => {
     const connected = makeMember({ id: 'm2', up_connected_at: '2027-01-01T00:00:00Z' })
     expect(doneStates({ members: [makeMember(), connected] })).toEqual([false, false, true])
     expect(doneStates({ redbarkConnections: [{ id: 'c1' }] })).toEqual([false, false, true])
+    expect(doneStates({ openfeedConnections: [{ member_id: 'm1' }] })).toEqual([false, false, true])
   })
 
   it('is null once income and a budget are in place, whether or not a bank is connected', () => {

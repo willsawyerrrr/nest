@@ -58,6 +58,7 @@ enum LedgerSource: String, Codable, CaseIterable, Sendable {
     case up
     case manual
     case redbark
+    case openfeed
 }
 
 /// Postgres enum `maybuy_status`.
@@ -1162,6 +1163,34 @@ struct RedbarkConnection: NestRow {
         case householdId = "household_id"
         case id
         case institutionName = "institution_name"
+        case memberId = "member_id"
+        case status
+        case updatedAt = "updated_at"
+    }
+}
+
+/// The readable columns of `openfeed_connection` (never the grant or the sync's lease:
+/// a `select *` fails because the role lacks privilege on them). One row per member.
+struct OpenfeedConnection: NestRow {
+    static let table = "openfeed_connection"
+    static let columns =
+        "member_id,status,institution_names,balances_unavailable,last_synced_at,created_at,updated_at"
+
+    let balancesUnavailable: Int
+    let createdAt: String
+    let institutionNames: [String]
+    let lastSyncedAt: String?
+    let memberId: String
+    let status: String
+    let updatedAt: String
+
+    var id: String { memberId }
+
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case balancesUnavailable = "balances_unavailable"
+        case createdAt = "created_at"
+        case institutionNames = "institution_names"
+        case lastSyncedAt = "last_synced_at"
         case memberId = "member_id"
         case status
         case updatedAt = "updated_at"

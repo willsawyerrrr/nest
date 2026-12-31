@@ -179,10 +179,10 @@ and tick from the household's own rows, never planning mode's, so nothing is sto
 | ----------------- | ----------- | -------------------------------------------------------------------------------------------- |
 | Add your income   | Inflows     | there is an inflow                                                                           |
 | Add your budget   | Budget      | a budget line has an amount above $0 (a breakdown's or gifts' line can sit at $0)          |
-| Connect your bank | Connections | a member has connected Up, or there is a Redbark connection; optional, so it never holds the card open |
+| Connect your bank | Connections | a member has connected Up, or there is a Redbark or openfeed connection; optional, so it never holds the card open |
 
-`redbark_connection` is read only while the card shows, and a failed read leaves its step
-unticked. The PWA shows the same card (`GetStartedCard`, `lib/getStarted.ts`).
+`redbark_connection` and `openfeed_connection` are read only while the card shows, and a
+failed read leaves the step unticked. The PWA shows the same card (`GetStartedCard`, `lib/getStarted.ts`).
 
 ### Cash-flow Sankey
 
@@ -1082,9 +1082,10 @@ shows (including the en-AU `Sept` abbreviation) into
 ## Connections
 
 `Route.connections` is native (`ConnectionsScreen`), laid out as the PWA's Connections
-page: three cards (Connect Up, Connect a bank, Calendar feed). It reads `members`,
-`redbark_connection` (newest first) and `calendar_feed` through `ConnectionsViewModel`.
-`calendar_feed` is read with the columns the role may select (`NestRow.columns`), never
+page: four cards (Connect Up, Connect a bank with openfeed, Connect a bank, Calendar
+feed). It reads `members`, `openfeed_connection`, `redbark_connection` (newest first) and
+`calendar_feed` through `ConnectionsViewModel`. `openfeed_connection` and `calendar_feed`
+are read with the columns the role may select (`NestRow.columns`), never the grant or
 `token_hash`.
 
 - **Up**: the signed-in member pastes a personal access token (a secure field, cleared on
@@ -1092,6 +1093,15 @@ page: three cards (Connect Up, Connect a bank, Calendar feed). It reads `members
   on Last financial year), both going to `up-connect`. Every member has one row whose status reads
   Connected, Needs reconnecting or Not connected; the signed-in member's own row carries
   an icon Disconnect action while connected (confirm alert, `up-disconnect`).
+- **openfeed**: `openfeed-connect` returns openfeed's sign-in page, shown in the system's
+  sign-in sheet (`webAuthenticationSession`). openfeed returns to the PWA's
+  `/openfeed/return`, which closes the sheet on the `dev.willsawyerrrr.nest` scheme; the
+  parameters go to `openfeed-connect-complete`, and a first-time member is shown the
+  consent page it answers with the same way. A connected result runs `openfeed-sync`.
+  Closing the sheet ends the attempt quietly. The card shows the member's own notice
+  (reconnect, updates paused, balances not updated), a row per connected member, and a
+  confirmed Disconnect on their own; when openfeed could not end the consent it links to
+  openfeed. See [`openfeed-ingestion.md`](openfeed-ingestion.md).
 - **Bank**: `redbark-connect` returns a link session id and Redbark's hosted consent URL,
   which opens in the system browser with the web Connections page as the return address.
   The session id is kept in `UserDefaults` (`redbark-link-session-id`); on opening the

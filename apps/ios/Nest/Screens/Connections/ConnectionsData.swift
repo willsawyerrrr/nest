@@ -4,16 +4,18 @@ import Foundation
 struct ConnectionsRows: Codable, Sendable, Equatable {
     var members: [Member] = []
     var redbarkConnections: [RedbarkConnection] = []
+    var openfeedConnections: [OpenfeedConnection] = []
     var calendarFeed: CalendarFeed?
 
     /// Members, the household's Redbark connections (newest first, as the PWA reads
-    /// them) and its calendar-feed row, when one was generated.
+    /// them), its openfeed connections, and its calendar-feed row, when one was generated.
     static var sources: [TableSource<ConnectionsRows>] {
         [
             .table(Member.self) { $0.members = $1 },
             .table(RedbarkConnection.self, order: [Order(column: "created_at", ascending: false)]) {
                 $0.redbarkConnections = $1
             },
+            .table(OpenfeedConnection.self) { $0.openfeedConnections = $1 },
             .table(CalendarFeed.self) { $0.calendarFeed = $1.first },
         ]
     }
@@ -67,6 +69,34 @@ struct RedbarkCompletion: Decodable, Sendable {
 /// The body of `redbark-disconnect`.
 struct RedbarkDisconnectBody: Encodable, Sendable {
     let connectionId: String
+}
+
+/// The body of `openfeed-connect`, whose platform sets where openfeed returns.
+struct OpenfeedConnectBody: Encodable, Sendable {
+    let platform = "native"
+}
+
+/// The response of `openfeed-connect`: openfeed's sign-in page.
+struct OpenfeedLink: Decodable, Sendable {
+    let url: URL
+}
+
+/// The response of `openfeed-connect-complete`. `url` is openfeed's consent page, sent
+/// with `consent_required`.
+struct OpenfeedCompletion: Decodable, Sendable {
+    enum Status: String, Decodable, Sendable {
+        case connected
+        case consentRequired = "consent_required"
+        case declined
+    }
+
+    let status: Status
+    let url: URL?
+}
+
+/// The response of `openfeed-disconnect`: whether openfeed ended the consent too.
+struct OpenfeedDisconnection: Decodable, Sendable {
+    let revoked: Bool
 }
 
 /// A response whose content is not read.

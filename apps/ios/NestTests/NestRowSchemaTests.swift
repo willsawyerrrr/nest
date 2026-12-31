@@ -116,6 +116,17 @@ import Testing
         #expect(Set(CalendarFeed.columns.split(separator: ",").map(String.init)) == modelled)
     }
 
+    /// The signed-in role reads every `openfeed_connection` column but the grant and lease.
+    @Test func openfeedConnectionModelsTheReadableColumns() {
+        let modelled = Set(OpenfeedConnection.CodingKeys.allCases.map(\.rawValue))
+        #expect(
+            modelled == columns(of: OpenfeedConnection.table).subtracting([
+                "grant_id", "lease_id", "lease_expires_at",
+            ]))
+        #expect(
+            Set(OpenfeedConnection.columns.split(separator: ",").map(String.init)) == modelled)
+    }
+
     @Test func enumsMatchThePostgresEnums() {
         func values<E: CaseIterable & RawRepresentable<String>>(_: E.Type) -> Set<String> {
             Set(E.allCases.map(\.rawValue))

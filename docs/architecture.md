@@ -41,7 +41,9 @@ Clients talk to the database in the way that fits each job:
   `redbark-disconnect` (start, resolve, and revoke a member's Redbark bank
   connection via its hosted Link Session flow), `redbark-sync` (poll every
   Redbark-connected bank account's balance — accounts and balances only, no
-  transactions), `changelog` (proxy GitHub for the in-app "What's
+  transactions), `openfeed-connect` / `openfeed-connect-complete` /
+  `openfeed-disconnect` / `openfeed-sync` (the same for banks shared through
+  openfeed; see *openfeed API* below), `changelog` (proxy GitHub for the in-app "What's
   new" feed; it accepts the client's build commit SHA and splits the raw commit
   list at it — that commit and older are `implemented` (so a stale/cached PWA
   never shows changes newer than its build), while the commits newer than it are
@@ -66,7 +68,8 @@ Clients talk to the database in the way that fits each job:
   The Up functions hold Up
   tokens server-side (via Vault); the Redbark functions share one
   platform-wide `REDBARK_API_KEY` (an edge function secret, not Vault —
-  see *Redbark API* below); `changelog` holds a GitHub PAT server-side; the
+  see *Redbark API* below); the openfeed functions hold each member's refresh token
+  (via Vault) and Nest's signing keys (edge function secrets); `changelog` holds a GitHub PAT server-side; the
   push functions hold the VAPID keypair; `payslip-extract`,
   `deduction-extract`, and `trade-extract` read the same Vault-held Anthropic key. All are
   JWT-verified except `up-webhook`
@@ -168,7 +171,8 @@ RLS.
   check, and shared parity fixtures, keep it honest. See
   [`ios.md`](ios.md#engines-in-javascriptcore).
 - **Import layer** — source-agnostic ingestion boundary; Up (transactions and
-  accounts/balances) and Redbark (accounts/balances only) are its two adapters.
+  accounts/balances), Redbark and openfeed (both accounts/balances only) are its
+  adapters.
 - **Storage** — private buckets for the documents the household attaches:
   `receipts` (deduction receipts and trade documents) and `payslips` (payslip documents). Any
   type of file up to 25 MiB is accepted; only PDFs and JPEG/PNG/GIF/WebP images are read
@@ -321,6 +325,16 @@ token.
   response samples.
 - Reference: <https://redbark.com>; the design lives in
   [`redbark-ingestion.md`](redbark-ingestion.md).
+
+### openfeed API
+
+openfeed ([openfeed.au](https://openfeed.au)) is a third ledger source, accounts and
+balances only, over the Consumer Data Right. A member consents once for every bank they
+share, through an OAuth flow held entirely in edge functions (PAR, PKCE,
+`private_key_jwt`, DPoP). `openfeed-sync` follows the same cron-vs-manual JWT pattern,
+under a per-connection lease because refresh tokens may rotate. When a member's consent
+ends, the data openfeed supplied is deleted. The design lives in
+[`openfeed-ingestion.md`](openfeed-ingestion.md).
 
 ### Push notifications
 

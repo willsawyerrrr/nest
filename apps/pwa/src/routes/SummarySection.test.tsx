@@ -32,6 +32,7 @@ const hooks = vi.hoisted(() => ({
   useNotificationPreferences: vi.fn(),
   useTransactionReviewCount: vi.fn(),
   useRedbarkConnectionList: vi.fn(),
+  useOpenfeedConnectionList: vi.fn(),
   planningActive: false,
   screenProps: null as Record<string, unknown> | null,
 }))
@@ -68,6 +69,9 @@ vi.mock('../hooks/useTransactionReviewCount', () => ({
 vi.mock('../hooks/useRedbarkConnections', () => ({
   useRedbarkConnectionList: hooks.useRedbarkConnectionList,
 }))
+vi.mock('../hooks/useOpenfeedConnections', () => ({
+  useOpenfeedConnectionList: hooks.useOpenfeedConnectionList,
+}))
 vi.mock('../components/SummaryView', () => ({
   SummaryView: (props: Record<string, unknown>) => {
     hooks.screenProps = props
@@ -84,6 +88,7 @@ describe('SummarySection', () => {
     hooks.useNotificationPreferences.mockReturnValue({ loading: false, enabled: () => false })
     hooks.useTransactionReviewCount.mockImplementation((enabled: boolean) => (enabled ? 3 : null))
     hooks.useRedbarkConnectionList.mockReturnValue({ loading: false, data: [] })
+    hooks.useOpenfeedConnectionList.mockReturnValue({ loading: false, data: [] })
   })
 
   function loaded() {
@@ -158,6 +163,7 @@ describe('SummarySection', () => {
     hooks.useInflows.mockReturnValue({ loading: false, inflows: [], baselineInflows: [] })
     hooks.useBudgetLines.mockReturnValue({ loading: false, lines: [], baselineLines: [] })
     hooks.useRedbarkConnectionList.mockReturnValue({ loading: true, data: undefined })
+    hooks.useOpenfeedConnectionList.mockReturnValue({ loading: true, data: undefined })
     render(<SummarySection />)
     expect(setupDone()).toEqual([false, false, false])
 

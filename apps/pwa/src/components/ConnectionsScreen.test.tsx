@@ -17,6 +17,14 @@ function renderConnections(overrides: Partial<Parameters<typeof ConnectionsScree
       onConnectUp={vi.fn()}
       onDisconnectUp={vi.fn()}
       upBusy={false}
+      openfeed={{
+        connections: [],
+        busy: false,
+        result: null,
+        onConnect: vi.fn(),
+        onDisconnect: vi.fn(),
+        onDismissResult: vi.fn(),
+      }}
       redbark={{
         connections: [],
         busy: false,

@@ -1,15 +1,5 @@
 import { useState } from 'react'
-import {
-  ActionIcon,
-  Alert,
-  Badge,
-  Button,
-  PasswordInput,
-  Select,
-  Stack,
-  Text,
-  Title,
-} from '@mantine/core'
+import { ActionIcon, Alert, Button, PasswordInput, Select, Stack, Text, Title } from '@mantine/core'
 import { IconPlugConnectedX } from '@tabler/icons-react'
 import type { CalendarFeedRow } from '../hooks/useCalendarFeed'
 import type { Member } from '../hooks/useMembers'
@@ -18,8 +8,10 @@ import { DEFAULT_UP_HISTORY, UP_HISTORY_OPTIONS, type UpHistoryRange } from '../
 import { AppCard } from './AppCard'
 import { CalendarFeedControl } from './CalendarFeedControl'
 import { ConfirmDeleteModal, type ConfirmDeleteTarget } from './ConfirmDeleteModal'
+import { ConnectOpenfeedCard, type ConnectOpenfeedCardProps } from './ConnectOpenfeedCard'
 import { ListRow } from './ListRow'
 import { PageSection } from './PageSection'
+import { StatusBadge, type StatusBadgeProps } from './StatusBadge'
 
 interface ConnectionsScreenProps {
   currentUserId: string
@@ -27,6 +19,7 @@ interface ConnectionsScreenProps {
   onConnectUp: (token: string, history: UpHistoryRange) => Promise<void>
   onDisconnectUp: () => Promise<void>
   upBusy: boolean
+  openfeed: ConnectOpenfeedCardProps['openfeed']
   redbark: {
     connections: RedbarkConnection[]
     busy: boolean
@@ -42,31 +35,8 @@ interface ConnectionsScreenProps {
   }
 }
 
-/**
- * A fixed-width status pill, so statuses align down a list of rows. `width` fits the
- * list's longest status.
- */
-function StatusBadge({
-  label,
-  color,
-  width = '5.5rem',
-}: {
-  label: string
-  color: 'green' | 'gray' | 'warning'
-  width?: string
-}) {
-  return (
-    <Badge size="xs" variant="light" color={color} style={{ width, flexShrink: 0 }}>
-      {label}
-    </Badge>
-  )
-}
-
 /** A member's Up-connection status: connected, needing reconnection, or not connected. */
-function upConnectionStatus(member: Member): {
-  label: string
-  color: 'green' | 'gray' | 'warning'
-} {
+function upConnectionStatus(member: Member): StatusBadgeProps {
   if (member.up_sync_failed_at != null) return { label: 'Needs reconnecting', color: 'warning' }
   if (member.up_connected_at != null) return { label: 'Connected', color: 'green' }
   return { label: 'Not connected', color: 'gray' }
@@ -358,13 +328,14 @@ function ConnectRedbarkCard({
   )
 }
 
-/** Presentational outside-source connections: Up, Redbark, and the calendar feed. */
+/** Presentational outside-source connections: Up, openfeed, Redbark, and the calendar feed. */
 export function ConnectionsScreen({
   currentUserId,
   members,
   onConnectUp,
   onDisconnectUp,
   upBusy,
+  openfeed,
   redbark,
   calendarFeed,
 }: ConnectionsScreenProps) {
@@ -377,6 +348,8 @@ export function ConnectionsScreen({
         onDisconnectUp={onDisconnectUp}
         upBusy={upBusy}
       />
+
+      <ConnectOpenfeedCard currentUserId={currentUserId} members={members} openfeed={openfeed} />
 
       <ConnectRedbarkCard currentUserId={currentUserId} members={members} redbark={redbark} />
 

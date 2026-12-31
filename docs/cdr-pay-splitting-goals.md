@@ -3,7 +3,8 @@
 The other half of [`redbark-ingestion.md`](redbark-ingestion.md): once a
 non-Up bank account exists in `accounts`/`account_balance` via Redbark, it is
 usable everywhere the **Splits** tab and **Savings goals** already read those
-tables — no schema change, and no accreditation or external API of its own.
+tables — no schema change, and no accreditation or external API of its own. The same holds for an account synced
+through [openfeed](openfeed-ingestion.md).
 
 ## The ledger is source-blind end to end
 

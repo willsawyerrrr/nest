@@ -130,11 +130,16 @@ const WishlistSection = lazy(() =>
   import('./routes/WishlistSection').then((m) => ({ default: m.WishlistSection })),
 )
 
+const OpenfeedReturnSection = lazy(() =>
+  import('./routes/OpenfeedReturnSection').then((m) => ({ default: m.OpenfeedReturnSection })),
+)
+
 /**
- * The public `/share/eofy/:token` and `/privacy` routes are matched before the
- * session gate below, so a tax agent opening a shared link or anyone reading
- * the privacy policy never touches `supabase.auth.getSession()` or waits on
- * it — every other path falls through to {@link AuthGate}.
+ * The public `/share/eofy/:token`, `/privacy` and `/openfeed/return` routes are
+ * matched before the session gate below, so a tax agent opening a shared link,
+ * anyone reading the privacy policy, or a native app's sign-in sheet returning from
+ * openfeed never touches `supabase.auth.getSession()` or waits on it — every
+ * other path falls through to {@link AuthGate}.
  */
 export default function App() {
   return (
@@ -152,6 +157,14 @@ export default function App() {
         element={
           <Suspense fallback={<LoadingScreen />}>
             <PrivacySection />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/openfeed/return"
+        element={
+          <Suspense fallback={<LoadingScreen />}>
+            <OpenfeedReturnSection />
           </Suspense>
         }
       />

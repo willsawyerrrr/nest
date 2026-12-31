@@ -3,7 +3,7 @@ import { Anchor, Container, List, Stack, Text, Title } from '@mantine/core'
 import { Logo } from '../components/Logo'
 
 const CONTACT_EMAIL = 'privacy@willsawyerrrr.dev'
-const EFFECTIVE_DATE = '31 December 2026'
+const EFFECTIVE_DATE = '1 January 2027'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -75,11 +75,8 @@ export function PrivacySection() {
 
         <Section title="Connecting a bank">
           <Text>
-            Connecting a bank is optional. You approve access with your bank or a data-sharing
-            provider, and Nest never sees your internet banking password. Nest uses Redbark, which
-            asks for your approval through Fiskil; each handles your information under its own
-            privacy policy. For Up, you give Nest a personal access token, which it stores
-            encrypted.
+            Connecting a bank is optional, and Nest never sees your internet banking password. For
+            Up, you give Nest a personal access token, which it stores encrypted.
           </Text>
           <Text>
             Nest can’t move money. It uses bank information only to show your accounts, balances,

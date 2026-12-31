@@ -13,11 +13,10 @@ import {
 import { IconPlugConnectedX } from '@tabler/icons-react'
 import type { CalendarFeedRow } from '../hooks/useCalendarFeed'
 import type { Member } from '../hooks/useMembers'
-import { type RedbarkCompleteResult, type RedbarkConnection } from '../hooks/useRedbarkConnections'
 import { DEFAULT_UP_HISTORY, UP_HISTORY_OPTIONS, type UpHistoryRange } from '../lib/upHistory'
 import { AppCard } from './AppCard'
 import { CalendarFeedControl } from './CalendarFeedControl'
-import { ConfirmDeleteModal, type ConfirmDeleteTarget } from './ConfirmDeleteModal'
+import { ConfirmDeleteModal } from './ConfirmDeleteModal'
 import { ListRow } from './ListRow'
 import { PageSection } from './PageSection'
 
@@ -27,14 +26,6 @@ interface ConnectionsScreenProps {
   onConnectUp: (token: string, history: UpHistoryRange) => Promise<void>
   onDisconnectUp: () => Promise<void>
   upBusy: boolean
-  redbark: {
-    connections: RedbarkConnection[]
-    busy: boolean
-    onConnect: () => Promise<void>
-    onDisconnect: (connectionId: string) => Promise<void>
-    completeResult: RedbarkCompleteResult | null
-    onDismissCompleteResult: () => void
-  }
   calendarFeed: {
     status: CalendarFeedRow | null
     onCreate: () => Promise<string>
@@ -195,177 +186,13 @@ function ConnectUpCard({
   )
 }
 
-/** Our own copy for a failed Redbark call, keyed on the edge function's stable error code. */
-function redbarkFailureMessage(code: string | null): string {
-  return code === 'bank_connections_unavailable'
-    ? 'Bank connections are unavailable right now. Try again later.'
-    : 'Redbark is unavailable right now. Try again shortly.'
-}
-
-/** The result banner shown once, after resolving a pending Redbark connection found on mount. */
-function RedbarkCompleteBanner({
-  result,
-  onDismiss,
-}: {
-  result: RedbarkCompleteResult
-  onDismiss: () => void
-}) {
-  if (result.status === 'connected') {
-    return (
-      <Alert
-        color="positive"
-        variant="light"
-        title="Bank connected"
-        onClose={onDismiss}
-        withCloseButton
-        closeButtonLabel="Dismiss"
-      >
-        Syncing its accounts now.
-      </Alert>
-    )
-  }
-  if (result.status === 'failed') {
-    return (
-      <Alert
-        color="negative"
-        variant="light"
-        title="Connection failed"
-        onClose={onDismiss}
-        withCloseButton
-        closeButtonLabel="Dismiss"
-      >
-        {redbarkFailureMessage(result.code)}
-      </Alert>
-    )
-  }
-  return (
-    <Alert
-      color="info"
-      variant="light"
-      title="Still connecting"
-      onClose={onDismiss}
-      withCloseButton
-      closeButtonLabel="Dismiss"
-    >
-      The connection hasn’t finished yet. Check back shortly, or try connecting again.
-    </Alert>
-  )
-}
-
-/** The Redbark-connection card: connect a bank, plus each household connection's status. */
-function ConnectRedbarkCard({
-  currentUserId,
-  members,
-  redbark,
-}: Pick<ConnectionsScreenProps, 'currentUserId' | 'members' | 'redbark'>) {
-  const { connections, busy, onConnect, onDisconnect, completeResult, onDismissCompleteResult } =
-    redbark
-  const [connectFailure, setConnectFailure] = useState<{ code: string | null }>()
-  const connect = async () => {
-    setConnectFailure(undefined)
-    try {
-      await onConnect()
-    } catch (error) {
-      setConnectFailure({ code: (error as { code?: string | null }).code ?? null })
-    }
-  }
-  const [disconnecting, setDisconnecting] = useState<ConfirmDeleteTarget | null>(null)
-  const currentMemberId = members.find((member) => member.user_id === currentUserId)?.id
-  const memberName = (memberId: string) =>
-    members.find((member) => member.id === memberId)?.name ?? 'Unknown'
-
-  return (
-    <AppCard>
-      <Stack gap="md">
-        <Title order={3} size="h5">
-          Connect a bank
-        </Title>
-
-        {completeResult && (
-          <RedbarkCompleteBanner result={completeResult} onDismiss={onDismissCompleteResult} />
-        )}
-
-        <Text size="sm" c="dimmed">
-          Connect a bank account via Redbark to fund budget items and pay splits, or link it as a
-          savings goal's saver. You'll be sent to a hosted consent screen to authorise access.
-        </Text>
-        <Button variant="light" loading={busy} onClick={() => void connect()}>
-          Connect a bank
-        </Button>
-        {connectFailure && (
-          <Alert
-            color="negative"
-            variant="light"
-            title="Couldn’t connect a bank"
-            onClose={() => setConnectFailure(undefined)}
-            withCloseButton
-            closeButtonLabel="Dismiss"
-          >
-            {redbarkFailureMessage(connectFailure.code)}
-          </Alert>
-        )}
-
-        {connections.length > 0 && (
-          <Stack gap={0}>
-            {connections.map((connection) => (
-              <ListRow key={connection.id} gap="sm">
-                <Text size="sm" fw={600} truncate style={{ flex: 1, minWidth: 0 }}>
-                  {connection.institution_name ?? 'Unknown institution'}
-                </Text>
-                <Text size="xs" c="dimmed" truncate style={{ width: '4.5rem', flexShrink: 0 }}>
-                  {memberName(connection.member_id)}
-                </Text>
-                <StatusBadge
-                  label={connection.status}
-                  color={connection.status === 'active' ? 'green' : 'gray'}
-                />
-                <div style={{ width: 28, flexShrink: 0 }}>
-                  {connection.member_id === currentMemberId && (
-                    <ActionIcon
-                      variant="subtle"
-                      color="red"
-                      aria-label={`Disconnect ${connection.institution_name ?? 'bank'}`}
-                      loading={busy}
-                      onClick={() =>
-                        setDisconnecting({
-                          title: 'Disconnect bank?',
-                          itemLabel: connection.institution_name ?? 'this bank',
-                          confirmLabel: 'Disconnect',
-                          description: 'Its accounts stop syncing.',
-                          onConfirm: () => onDisconnect(connection.id),
-                        })
-                      }
-                    >
-                      <IconPlugConnectedX size={16} />
-                    </ActionIcon>
-                  )}
-                </div>
-              </ListRow>
-            ))}
-          </Stack>
-        )}
-      </Stack>
-      <ConfirmDeleteModal
-        target={disconnecting}
-        deleting={busy}
-        onConfirm={() => {
-          void disconnecting?.onConfirm()
-          setDisconnecting(null)
-        }}
-        onCancel={() => setDisconnecting(null)}
-      />
-    </AppCard>
-  )
-}
-
-/** Presentational outside-source connections: Up, Redbark, and the calendar feed. */
+/** Presentational outside-source connections: Up and the calendar feed. */
 export function ConnectionsScreen({
   currentUserId,
   members,
   onConnectUp,
   onDisconnectUp,
   upBusy,
-  redbark,
   calendarFeed,
 }: ConnectionsScreenProps) {
   return (
@@ -377,8 +204,6 @@ export function ConnectionsScreen({
         onDisconnectUp={onDisconnectUp}
         upBusy={upBusy}
       />
-
-      <ConnectRedbarkCard currentUserId={currentUserId} members={members} redbark={redbark} />
 
       <CalendarFeedControl
         status={calendarFeed.status}

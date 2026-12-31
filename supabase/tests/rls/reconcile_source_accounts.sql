@@ -1,6 +1,6 @@
 -- Assertions for reconcile_source_accounts, the sync pass that removes or flags
 -- a member's individually-owned accounts from one source once that source
--- stops reporting them. up-sync and redbark-sync each call it, passing their
+-- stops reporting them. Each sync calls it, passing its
 -- own source, so an account's source scopes the reconcile to it alone.
 --
 -- The RPC is SECURITY DEFINER, granted to service_role alone (service_role holds
@@ -22,7 +22,7 @@ insert into auth.users (instance_id, id, aud, role, email) values
   ('00000000-0000-0000-0000-000000000000', '60000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'reconcile-alice@example.com'),
   ('00000000-0000-0000-0000-000000000000', '60000000-0000-0000-0000-000000000002', 'authenticated', 'authenticated', 'reconcile-bob@example.com');
 
--- ── Alice's household: four Up accounts, a Redbark account, and a manual one ─
+-- ── Alice's household: four Up accounts, an openfeed account, and a manual one ─
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"60000000-0000-0000-0000-000000000001","email":"reconcile-alice@example.com"}', true);
@@ -32,7 +32,7 @@ select id as mid from public.members where household_id = :'hid' \gset
 select set_config('test.mid', :'mid', false);
 
 -- An unreferenced saver, a referenced saver, a saver already flagged from a
--- prior run, and a joint account — all source = 'up' — plus a Redbark account
+-- prior run, and a joint account — all source = 'up' — plus an openfeed account
 -- for the same member, to prove p_source scopes the reconcile to one source.
 insert into public.accounts (household_id, owner_member_id, name, type, source, external_id) values
   (:'hid', :'mid', 'Unused saver', 'savings', 'up', 'up-s-unused'),
@@ -40,7 +40,7 @@ insert into public.accounts (household_id, owner_member_id, name, type, source, 
   (:'hid', :'mid', 'Reappearing saver', 'savings', 'up', 'up-s-reappear'),
   (:'hid', null, 'Joint spending', 'transaction', 'up', 'up-joint'),
   (:'hid', :'mid', 'Manual savings', 'savings', 'manual', null),
-  (:'hid', :'mid', 'Redbark everyday', 'transaction', 'redbark', 'rbk-a-everyday');
+  (:'hid', :'mid', 'openfeed everyday', 'transaction', 'openfeed', 'of-a-everyday');
 
 update public.accounts set deleted_from_source_at = now() - interval '1 day'
   where external_id = 'up-s-reappear';
@@ -66,7 +66,7 @@ insert into public.accounts (household_id, owner_member_id, name, type, source, 
   values (:'hid2', :'mid2', 'Bob saver', 'savings', 'up', 'up-b-saver');
 
 -- ── Reconcile Alice's member's Up accounts against a set holding only the
---    reappearing saver — the Redbark account is a different source entirely ──
+--    reappearing saver — the openfeed account is a different source entirely ──
 
 reset role;
 set local role service_role;
@@ -104,10 +104,10 @@ begin
   assert exists (select 1 from public.accounts where external_id = 'up-b-saver'),
     'another household''s Up account is out of scope';
 
-  assert exists (select 1 from public.accounts where external_id = 'rbk-a-everyday'),
-    'a Redbark account for the same member is a different source and out of scope';
-  assert (select deleted_from_source_at from public.accounts where external_id = 'rbk-a-everyday') is null,
-    'an Up-sourced reconcile never flags a Redbark account, even for the same member';
+  assert exists (select 1 from public.accounts where external_id = 'of-a-everyday'),
+    'an openfeed account for the same member is a different source and out of scope';
+  assert (select deleted_from_source_at from public.accounts where external_id = 'of-a-everyday') is null,
+    'an Up-sourced reconcile never flags an openfeed account, even for the same member';
 end $$;
 
 -- ── A later run reports the linked saver again: the flag clears ─────────────

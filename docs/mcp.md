@@ -247,7 +247,7 @@ and the database's constraints back them up.
 
 ### Not exposed
 
-Credentials and outward-facing surfaces are deliberately absent: Up and Redbark
+Credentials and outward-facing surfaces are deliberately absent: Up
 tokens and connect/disconnect, push subscriptions and VAPID keys, calendar feed
 tokens, EOFY share grants, invite codes, creating, joining or leaving a household, Vault
 RPCs, and any service-role-only function. There is no net-worth tool: the total

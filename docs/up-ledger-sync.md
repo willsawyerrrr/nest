@@ -750,7 +750,7 @@ Purely PostgREST + RLS (no new edge functions): the household already reads
   because RLS leaves a co-member's group holding only their super, while a
   per-type total (cash on hand, debt owed) is a figure worth reading; the owner
   is a per-row tag instead. Each account shows its Up icon and name, owner
-  (member or "Joint"), source (Up, Redbark or Manual), balance (red when
+  (member or "Joint"), source (Up, openfeed or Manual), balance (red when
   negative, as a credit card or home loan is) and badges for "Deleted at
   source" and "Not in net worth". Mobile cards, desktop dense rows. Read-only:
   net-worth inclusion is set on Net worth. Labels and grouping live in

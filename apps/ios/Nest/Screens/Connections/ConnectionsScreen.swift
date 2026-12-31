@@ -6,11 +6,9 @@ import SwiftUI
     import AppKit
 #endif
 
-/// The native Connections route: Up, Redbark and the calendar feed.
+/// The native Connections route: Up and the calendar feed.
 struct ConnectionsScreen: View {
     @State private var model: ConnectionsViewModel
-    @Environment(\.openURL) private var openURL
-    @Environment(\.scenePhase) private var scenePhase
 
     init(model: ConnectionsViewModel = ConnectionsViewModel()) {
         _model = State(initialValue: model)
@@ -18,26 +16,15 @@ struct ConnectionsScreen: View {
 
     var body: some View {
         ScreenStateView(state: model.state, retry: { Task { await model.retry() } }) { rows in
-            ConnectionsContentView(
-                rows: rows, model: model,
-                connectBank: {
-                    if let url = await model.startBankConnection() { openURL(url) }
-                })
+            ConnectionsContentView(rows: rows, model: model)
         }
-        .task {
-            await model.load()
-            await model.completePendingConnection()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.completePendingConnection() } }
-        }
+        .task { await model.load() }
     }
 }
 
 private struct ConnectionsContentView: View {
     let rows: ConnectionsRows
     let model: ConnectionsViewModel
-    let connectBank: () async -> Void
 
     var body: some View {
         ScrollView {
@@ -48,7 +35,6 @@ private struct ConnectionsContentView: View {
                     .foregroundStyle(NestColor.text)
                     .accessibilityAddTraits(.isHeader)
                 UpCard(rows: rows, model: model)
-                BankCard(rows: rows, model: model, connect: connectBank)
                 FeedCard(rows: rows, model: model)
             }
             .padding(NestSpacing.md)
@@ -75,8 +61,8 @@ private struct UpCard: View {
             VStack(alignment: .leading, spacing: NestSpacing.md) {
                 CardTitle(ConnectionsPresentation.upTitle)
                 if needsReconnecting {
-                    ToneAlert(
-                        tone: .warning, title: ConnectionsPresentation.reconnectTitle,
+                    WarningAlert(
+                        title: ConnectionsPresentation.reconnectTitle,
                         message: ConnectionsPresentation.reconnectMessage)
                 }
                 if !connected {
@@ -145,93 +131,6 @@ private struct UpCard: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(ConnectionsPresentation.disconnectUpDescription)
-        }
-    }
-}
-
-private struct BankCard: View {
-    let rows: ConnectionsRows
-    let model: ConnectionsViewModel
-    let connect: () async -> Void
-
-    @State private var disconnecting: RedbarkConnection?
-
-    private var currentMemberID: String? { rows.member(userID: model.userID)?.id }
-
-    var body: some View {
-        NestCard {
-            VStack(alignment: .leading, spacing: NestSpacing.md) {
-                CardTitle(ConnectionsPresentation.bankTitle)
-                if let result = model.completeResult {
-                    let banner = ConnectionsPresentation.banner(for: result)
-                    ToneAlert(
-                        tone: tone(of: result), title: banner.title, message: banner.message,
-                        onClose: model.dismissCompleteResult)
-                }
-                Text(ConnectionsPresentation.bankIntro).dimmed()
-                ActionButton(
-                    label: ConnectionsPresentation.bankTitle, tone: .brand, loading: model.bankBusy
-                ) { Task { await connect() } }
-                if let failure = model.bankFailure {
-                    ToneAlert(
-                        tone: .negative, title: ConnectionsPresentation.connectBankFailureTitle,
-                        message: ConnectionsPresentation.failureMessage(code: failure.code),
-                        onClose: model.dismissBankFailure)
-                }
-                if !rows.redbarkConnections.isEmpty {
-                    VStack(spacing: 0) {
-                        ForEach(rows.redbarkConnections) { connection in
-                            ListRowLine {
-                                Text(ConnectionsPresentation.institution(connection))
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(NestColor.text).lineLimit(1)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                Text(
-                                    ConnectionsPresentation.memberName(
-                                        rows.members, id: connection.memberId)
-                                )
-                                .font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
-                                .lineLimit(1).frame(width: 72, alignment: .leading)
-                                StatusBadge(
-                                    status: ConnectionsPresentation.bankStatus(connection),
-                                    list: rows.redbarkConnections.map(
-                                        ConnectionsPresentation.bankStatus))
-                                ZStack {
-                                    if connection.memberId == currentMemberID {
-                                        DisconnectButton(
-                                            label: "Disconnect \(connection.institutionName ?? "bank")",
-                                            busy: model.bankBusy
-                                        ) { disconnecting = connection }
-                                    }
-                                }
-                                .frame(width: 28, height: 28)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        .alert(
-            ConnectionsPresentation.disconnectBankTitle,
-            isPresented: Binding(get: { disconnecting != nil }, set: { if !$0 { disconnecting = nil } }),
-            presenting: disconnecting
-        ) { connection in
-            Button("Disconnect", role: .destructive) {
-                Task { await model.disconnectBank(id: connection.id) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { connection in
-            Text(
-                "Disconnect \(connection.institutionName ?? "this bank")? \(ConnectionsPresentation.disconnectBankDescription)"
-            )
-        }
-    }
-
-    private func tone(of result: RedbarkCompleteResult) -> ToneAlert.Tone {
-        switch result {
-        case .connected: .positive
-        case .failed: .negative
-        case .pending: .info
         }
     }
 }
@@ -391,44 +290,21 @@ private struct DisconnectButton: View {
     }
 }
 
-/// A tinted, titled message, as Mantine's light `Alert`.
-private struct ToneAlert: View {
-    enum Tone { case positive, negative, info, warning }
-
-    let tone: Tone
+/// A tinted, titled warning, as Mantine's light `Alert`.
+private struct WarningAlert: View {
     let title: String
     let message: String
-    var onClose: (() -> Void)?
-
-    private var color: Color {
-        switch tone {
-        case .positive: NestColor.positive
-        case .negative: NestColor.negative
-        case .info: NestColor.info
-        case .warning: NestColor.warning
-        }
-    }
 
     var body: some View {
-        HStack(alignment: .top, spacing: NestSpacing.xs) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.system(size: 14, weight: .bold)).foregroundStyle(color)
-                Text(message).font(.system(size: 14)).foregroundStyle(NestColor.text)
-            }
-            Spacer(minLength: 0)
-            if let onClose {
-                Button(action: onClose) {
-                    Image(systemName: "xmark").font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(color)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Dismiss")
-            }
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.system(size: 14, weight: .bold)).foregroundStyle(NestColor.warning)
+            Text(message).font(.system(size: 14)).foregroundStyle(NestColor.text)
         }
         .padding(NestSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            color.opacity(0.12), in: RoundedRectangle(cornerRadius: NestRadius.md, style: .continuous))
+            NestColor.warning.opacity(0.12),
+            in: RoundedRectangle(cornerRadius: NestRadius.md, style: .continuous))
     }
 }
 

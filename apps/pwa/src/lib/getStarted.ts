@@ -1,7 +1,6 @@
 import type { BudgetLine } from '../hooks/useBudgetLines'
 import type { Inflow } from '../hooks/useInflows'
 import type { Member } from '../hooks/useMembers'
-import type { RedbarkConnection } from '../hooks/useRedbarkConnections'
 
 /** One setup step: what to do, why, the route that does it, and whether it is done. */
 export interface GetStartedStep {
@@ -17,7 +16,6 @@ interface GetStartedInput {
   /** The household's real budget lines, or null when they could not be loaded. */
   budgetLines: Pick<BudgetLine, 'amount_cents'>[] | null
   members: Pick<Member, 'up_connected_at'>[]
-  redbarkConnections: Pick<RedbarkConnection, 'id'>[]
 }
 
 /**
@@ -31,7 +29,6 @@ export function getStartedSteps({
   inflows,
   budgetLines,
   members,
-  redbarkConnections,
 }: GetStartedInput): GetStartedStep[] | null {
   if (!inflows || !budgetLines) {
     return null
@@ -58,8 +55,7 @@ export function getStartedSteps({
       title: 'Connect your bank',
       description: 'Optional. Brings in your balances and transactions.',
       to: '/settings/connections',
-      done:
-        members.some((member) => member.up_connected_at !== null) || redbarkConnections.length > 0,
+      done: members.some((member) => member.up_connected_at !== null),
     },
   ]
 }

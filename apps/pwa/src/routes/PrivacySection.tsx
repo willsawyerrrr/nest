@@ -54,7 +54,7 @@ export function PrivacySection() {
               read from them. These can contain other information, such as your address, bank
               details or tax file number. Nest doesn’t ask for or use your tax file number; cover it
               before uploading a document that shows it. If you upload one by mistake, email us and
-              we’ll delete the file.
+              we’ll delete our copy of the file. Anthropic normally deletes its copy within 30 days.
             </List.Item>
             <List.Item>
               <b>Bank information:</b> accounts and balances from the banks you connect. If you
@@ -113,8 +113,8 @@ export function PrivacySection() {
             <List.Item>
               <b>Anyone with an end-of-financial-year link you create.</b> It gives access to your
               whole household’s tax information without signing in, including names, dates of birth,
-              payslips, receipts and account balances, and some records from other years. It expires
-              after 7 days, and you can revoke it sooner.
+              payslips, receipts and some savings balances, and some records from other years. It
+              expires after 7 days, and you can revoke it sooner.
             </List.Item>
             <List.Item>
               <b>Anyone with your calendar link.</b> It shows your household name and the names and

@@ -9,6 +9,8 @@ struct SummaryContent: Equatable, Sendable {
     var baseline: BudgetSummary?
     /// The cash-flow Sankey's graphs in each period, from the same rows as `summary`.
     var cashFlow: [PlanPeriod: CashFlowGraphs] = [:]
+    /// How far setting up has got, from the real rows; nil once it is finished.
+    var getStarted: GetStarted?
 }
 
 /// Loads the household's rows through the cache, runs the reconciliation in the
@@ -21,6 +23,8 @@ final class SummaryViewModel {
     /// How many transactions await the member's review, or nil while loading,
     /// while their transaction review prompt is off, or when the count fails.
     private(set) var toReview: Int?
+    /// Whether the household has a Redbark connection, read only while setting up.
+    private(set) var hasBankFeed = false
     var basis: IncomeBasis {
         didSet { defaults.set(basis.rawValue, forKey: Self.basisKey) }
     }
@@ -58,7 +62,18 @@ final class SummaryViewModel {
     func load() async {
         async let review: Void = loadReviewCount()
         await loadSummary()
+        if state.value?.getStarted != nil { await loadBankFeed() }
         await review
+    }
+
+    /// Reads whether a bank is connected through Redbark; a failed read leaves the
+    /// checklist's optional bank step as it was.
+    private func loadBankFeed() async {
+        do {
+            for try await snapshot in data.rows(RedbarkConnection.self) {
+                hasBankFeed = !snapshot.rows.isEmpty
+            }
+        } catch {}
     }
 
     private func loadSummary() async {
@@ -81,10 +96,11 @@ final class SummaryViewModel {
                 }
                 let baseline =
                     sandbox.active ? try await summarise(snapshot.rows.input(now: instant)) : nil
+                let progress = GetStarted(rows: snapshot.rows)
                 state = .loaded(
                     SummaryContent(
                         summary: summary, members: snapshot.rows.members, baseline: baseline,
-                        cashFlow: graphs),
+                        cashFlow: graphs, getStarted: progress.isNeeded ? progress : nil),
                     isRefreshing: snapshot.isCached, refreshError: nil)
             }
         } catch is CancellationError {
@@ -123,6 +139,13 @@ final class SummaryViewModel {
         } catch {
             toReview = nil
         }
+    }
+
+    /// The setup checklist to show, or nil once setting up is finished.
+    var getStarted: GetStarted? {
+        guard var progress = state.value?.getStarted else { return nil }
+        if hasBankFeed { progress.done.insert(.bank) }
+        return progress
     }
 
     /// Discards the shown state and loads again.

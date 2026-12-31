@@ -4,7 +4,11 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { HouseholdProvider } from '../components/HouseholdProvider'
 import { makeWrapper } from '../test/queryWrapper'
-import { RedbarkConnectError, useRedbarkConnections } from './useRedbarkConnections'
+import {
+  RedbarkConnectError,
+  useRedbarkConnectionList,
+  useRedbarkConnections,
+} from './useRedbarkConnections'
 
 const LINK_SESSION_STORAGE_KEY = 'redbark-link-session-id'
 
@@ -35,6 +39,16 @@ beforeEach(() => {
   sessionStorage.clear()
   builder.result = { data: [connection], error: null }
   invoke.mockResolvedValue({ data: null, error: null })
+})
+
+describe('useRedbarkConnectionList', () => {
+  it('reads the connections, leaving a pending link session for the Connections screen', async () => {
+    sessionStorage.setItem(LINK_SESSION_STORAGE_KEY, 'ls1')
+    const { result } = renderHook(() => useRedbarkConnectionList(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.data).toEqual([connection]))
+    expect(invoke).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem(LINK_SESSION_STORAGE_KEY)).toBe('ls1')
+  })
 })
 
 describe('useRedbarkConnections', () => {

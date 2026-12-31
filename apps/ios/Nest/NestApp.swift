@@ -19,7 +19,13 @@ struct NestApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-                if GoalsFixture.isRequested { GoalsFixture.screen() } else { content }
+                if GoalsFixture.isRequested {
+                    GoalsFixture.screen()
+                } else if OnboardingFixture.isRequested {
+                    OnboardingFixture.Screen()
+                } else {
+                    content
+                }
             #else
                 content
             #endif

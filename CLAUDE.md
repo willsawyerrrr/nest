@@ -121,6 +121,12 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   `delete_equity_exercise` / `delete_equity_sale`. Money is integer cents; failures are stable
   `code`s with fixed copy, never an upstream body. See
   [`docs/mcp.md`](docs/mcp.md).
+- Onboarding: a signed-in user with no household creates one or joins one by
+  invite code before the app opens (`HouseholdGate` natively, `OnboardingScreen`
+  in the PWA). Summary then shows a "Get started" checklist (income, budget, and
+  optionally a bank) until the household has income and a budget, derived from its
+  rows with nothing stored. See
+  [`docs/native-screens.md`](docs/native-screens.md#onboarding).
 - Backend: Supabase (Sydney, Pro) — Postgres, Auth, PostgREST, Edge Functions,
   Vault. Direct PostgREST + RLS for CRUD; edge functions for tax engine + Up sync.
   Schema migrations under `supabase/migrations/` auto-deploy to prod on merge to

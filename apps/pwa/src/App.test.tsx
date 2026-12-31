@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   onAuthStateChange: vi.fn(),
   signInWithOAuth: vi.fn(),
+  signOut: vi.fn(),
   useHousehold: vi.fn(),
   unsubscribe: vi.fn(),
   authCallback: { current: null as AuthCallback | null },
@@ -37,22 +38,26 @@ vi.mock('./lib/supabase', () => ({
   },
 }))
 
+vi.mock('./lib/nativeAuthBridge', () => ({ signOut: mocks.signOut }))
 vi.mock('./hooks/useHousehold', () => ({ useHousehold: mocks.useHousehold }))
 vi.mock('./hooks/usePayCycle', () => ({ useViewPeriodFollowsPayCycle: vi.fn() }))
 
-// Onboarding is mocked so its create/join callbacks can be invoked directly,
+// Onboarding is mocked so its callbacks can be invoked directly,
 // exercising both the success (reload) and error (throw) paths in AuthedApp.
 vi.mock('./components/OnboardingScreen', () => ({
   OnboardingScreen: ({
     onCreate,
     onJoin,
+    onSignOut,
   }: {
     onCreate: (name: string, memberName: string) => Promise<void>
     onJoin: (code: string, memberName: string) => Promise<void>
+    onSignOut: () => void
   }) => (
     <div>
       <button onClick={() => void onCreate('Home', 'Will').catch(() => {})}>create</button>
       <button onClick={() => void onJoin('CODE', 'Will').catch(() => {})}>join</button>
+      <button onClick={onSignOut}>sign out</button>
     </div>
   ),
 }))
@@ -245,6 +250,14 @@ describe('App', () => {
 
     await userEvent.click(join)
     expect(joinHousehold).toHaveBeenCalledWith('CODE', 'Will')
+  })
+
+  it('signs out from onboarding', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session } })
+    mocks.useHousehold.mockReturnValue(householdResult({ households: [] }))
+    renderApp()
+    await userEvent.click(await screen.findByRole('button', { name: 'sign out' }))
+    expect(mocks.signOut).toHaveBeenCalledOnce()
   })
 
   it('renders the routed shell with a household', async () => {

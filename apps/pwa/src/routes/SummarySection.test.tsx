@@ -5,6 +5,7 @@ import {
   makeGiftDiscretionaryBudget,
   makeGoal,
   makeInflow,
+  makeMember,
   makeMemberAllowance,
   makeSaver,
   makeTaxProfile,
@@ -30,6 +31,7 @@ const hooks = vi.hoisted(() => ({
   useCurrentMember: vi.fn(),
   useNotificationPreferences: vi.fn(),
   useTransactionReviewCount: vi.fn(),
+  useRedbarkConnectionList: vi.fn(),
   planningActive: false,
   screenProps: null as Record<string, unknown> | null,
 }))
@@ -63,6 +65,9 @@ vi.mock('../hooks/useNotificationPreferences', () => ({
 vi.mock('../hooks/useTransactionReviewCount', () => ({
   useTransactionReviewCount: hooks.useTransactionReviewCount,
 }))
+vi.mock('../hooks/useRedbarkConnections', () => ({
+  useRedbarkConnectionList: hooks.useRedbarkConnectionList,
+}))
 vi.mock('../components/SummaryView', () => ({
   SummaryView: (props: Record<string, unknown>) => {
     hooks.screenProps = props
@@ -78,6 +83,7 @@ describe('SummarySection', () => {
     hooks.useCurrentMember.mockReturnValue({ loading: false, member: { id: 'm1' } })
     hooks.useNotificationPreferences.mockReturnValue({ loading: false, enabled: () => false })
     hooks.useTransactionReviewCount.mockImplementation((enabled: boolean) => (enabled ? 3 : null))
+    hooks.useRedbarkConnectionList.mockReturnValue({ loading: false, data: [] })
   })
 
   function loaded() {
@@ -104,6 +110,60 @@ describe('SummarySection', () => {
     })
     render(<SummarySection />)
     expect(hooks.screenProps).toHaveProperty('toReview', 3)
+  })
+
+  /** The done state of each setup step passed to the Summary, or null when it is set up. */
+  const setupDone = () =>
+    (hooks.screenProps!.getStarted as { done: boolean }[] | null)?.map((step) => step.done) ?? null
+
+  it('guides setup until income and a budget are in place', () => {
+    loaded()
+    hooks.useInflows.mockReturnValue({ loading: false, inflows: [], baselineInflows: [] })
+    hooks.useBudgetLines.mockReturnValue({ loading: false, lines: [], baselineLines: [] })
+    hooks.useMembers.mockReturnValue({
+      loading: false,
+      members: [makeMember({ up_connected_at: '2027-01-01T00:00:00Z' })],
+    })
+    render(<SummarySection />)
+    expect(setupDone()).toEqual([false, false, true])
+
+    const inflows = [makeInflow()]
+    const lines = [makeBudgetLine({ amount_cents: 100_00 })]
+    hooks.useInflows.mockReturnValue({ loading: false, inflows, baselineInflows: inflows })
+    hooks.useBudgetLines.mockReturnValue({ loading: false, lines, baselineLines: lines })
+    render(<SummarySection />)
+    expect(setupDone()).toBeNull()
+  })
+
+  it('judges setup on the real rows, not planning-mode proposals', () => {
+    loaded()
+    hooks.planningActive = true
+    hooks.useInflows.mockReturnValue({
+      loading: false,
+      inflows: [makeInflow()],
+      baselineInflows: [],
+    })
+    hooks.useBudgetLines.mockReturnValue({
+      loading: false,
+      lines: [makeBudgetLine({ amount_cents: 100_00 })],
+      baselineLines: [],
+    })
+    render(<SummarySection />)
+    hooks.planningActive = false
+    expect(setupDone()).toEqual([false, false, false])
+  })
+
+  it('shows the Summary while bank connections load, ticking the step once one arrives', () => {
+    loaded()
+    hooks.useInflows.mockReturnValue({ loading: false, inflows: [], baselineInflows: [] })
+    hooks.useBudgetLines.mockReturnValue({ loading: false, lines: [], baselineLines: [] })
+    hooks.useRedbarkConnectionList.mockReturnValue({ loading: true, data: undefined })
+    render(<SummarySection />)
+    expect(setupDone()).toEqual([false, false, false])
+
+    hooks.useRedbarkConnectionList.mockReturnValue({ loading: false, data: [{ id: 'c1' }] })
+    render(<SummarySection />)
+    expect(setupDone()).toEqual([false, false, true])
   })
 
   it('shows the loading screen until data loads', () => {

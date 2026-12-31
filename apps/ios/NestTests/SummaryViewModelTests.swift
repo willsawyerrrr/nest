@@ -144,7 +144,60 @@ private enum Fixtures {
                 "inflows", "tax_profile", "super_contribution", "help_debt", "deduction", "members",
                 "budget_line", "member_allowance", "savings_goal",
                 "accounts_with_balance", "notification_preference", "households",
+                "redbark_connection",
             ])
+    }
+
+    private static func budgetLine(cents: Int) -> String {
+        #"""
+        [{"id":"b","household_id":"h","name":"Rent","amount_cents":\#(cents),"frequency":"annual",
+        "is_gift_line":false,"line_group":"needs","created_at":"t","updated_at":"t"}]
+        """#
+    }
+
+    private static let inflow = #"""
+        [{"id":"i1","household_id":"h","name":"Pay","type":"salary","taxable":true,
+        "attracts_super":true,"arrives_every_pay_period":true,"is_joint":false,
+        "schedule":"annual","amount_cents":100,"created_at":"t","updated_at":"t"}]
+        """#
+
+    @Test func aNewHouseholdGetsTheSetupChecklist() async {
+        let server = Server()
+        server.bodies["budget_line"] = Self.budgetLine(cents: 0)
+        let model = model(makeData(server, directory: directory()))
+        await model.load()
+        #expect(model.getStarted == GetStarted(done: []))
+    }
+
+    @Test func theChecklistTicksWhatIsSetUp() async {
+        let server = Server()
+        server.bodies["inflows"] = Self.inflow
+        server.bodies["redbark_connection"] = #"""
+            [{"id":"r","household_id":"h","member_id":"m","status":"active",
+            "created_at":"t","updated_at":"t"}]
+            """#
+        let model = model(makeData(server, directory: directory()))
+        await model.load()
+        #expect(model.getStarted == GetStarted(done: [.income, .bank]))
+    }
+
+    @Test func aFailedBankReadKeepsTheChecklist() async {
+        let server = Server()
+        server.failing = ["redbark_connection"]
+        let model = model(makeData(server, directory: directory()))
+        await model.load()
+        #expect(model.getStarted == GetStarted(done: []))
+    }
+
+    @Test func incomeAndABudgetFinishSetupWithoutABank() async {
+        let server = Server()
+        server.bodies["inflows"] = Self.inflow
+        server.bodies["budget_line"] = Self.budgetLine(cents: 100_00)
+        let model = model(makeData(server, directory: directory()))
+        await model.load()
+        #expect(model.state.value != nil)
+        #expect(model.getStarted == nil)
+        #expect(!server.paths.contains("redbark_connection"))
     }
 
     private static func preference(enabled: Bool) -> String {

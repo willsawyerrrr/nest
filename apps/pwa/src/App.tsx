@@ -12,6 +12,7 @@ import { SignInScreen } from './components/SignInScreen'
 import { navSections, TabBar } from './components/TabBar'
 import { useHousehold, type Household } from './hooks/useHousehold'
 import { useViewPeriodFollowsPayCycle } from './hooks/usePayCycle'
+import { signOut } from './lib/nativeAuthBridge'
 import { isNativeShell } from './lib/nativeShell'
 import { supabase } from './lib/supabase'
 import { viewPeriod } from './lib/viewPeriod'
@@ -225,7 +226,9 @@ function AuthedApp({ session }: { session: Session }) {
   const household = households?.[0]
 
   if (!household) {
-    return <OnboardingScreen onCreate={createHousehold} onJoin={joinHousehold} />
+    return (
+      <OnboardingScreen onCreate={createHousehold} onJoin={joinHousehold} onSignOut={signOut} />
+    )
   }
 
   return (

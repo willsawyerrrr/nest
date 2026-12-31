@@ -31,7 +31,8 @@ and Spotlight still work on both platforms.
   - `NestApp.swift` — SwiftUI entry point; injects `AuthModel`, starts its
     session observation, forwards `onOpenURL` to the Supabase client.
   - `ContentView.swift` — the sign-in gate: `SignInView` while signed out,
-    `NavigationShell` once signed in.
+    `NavigationShell` once signed in, behind `HouseholdGate`'s onboarding for
+    a user with no household.
   - `Navigation/` — `NavigationShell` (drawer on iPhone, sidebar on iPad and
     Mac), `NavMenu`, and `Route`, the route registry mapping each route to
     its native screen.

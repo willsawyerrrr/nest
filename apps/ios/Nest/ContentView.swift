@@ -7,8 +7,9 @@ enum WebApp {
 
 /// The app shell. The native app owns the one Supabase session, so this is a
 /// blocking sign-in gate: `SignInView` when signed out, the `NavigationShell` once
-/// signed in. The web view is handed the same session (see `WebView.swift`), so
-/// the member signs in exactly once.
+/// signed in with a household, and onboarding (`HouseholdGate`) before there is one.
+/// The web view is handed the same session (see `WebView.swift`), so the member
+/// signs in exactly once.
 struct ContentView: View {
     @Environment(AuthModel.self) private var auth
 
@@ -22,12 +23,15 @@ struct ContentView: View {
             case .signedOut:
                 SignInView()
             case .signedIn:
-                NavigationShell().sharedReceiptsHandoff().householdTimeZone()
-                    .id(auth.householdGeneration)
-                    .onChange(of: auth.householdGeneration) {
-                        PayCycleStore.shared.clear()
-                        Task { await PayCycleStore.shared.load() }
-                    }
+                HouseholdGate(onHousehold: { auth.householdChanged() }) {
+                    NavigationShell().sharedReceiptsHandoff().householdTimeZone()
+                }
+                .id(auth.householdGeneration)
+                .onChange(of: auth.householdGeneration) {
+                    PayCycleStore.shared.clear()
+                    Task { await PayCycleStore.shared.load() }
+                    Task { await PushRegistrar.shared.sync() }
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

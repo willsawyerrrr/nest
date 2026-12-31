@@ -14,12 +14,14 @@ import { useMemberAllowances } from '../hooks/useMemberAllowances'
 import { useMembers } from '../hooks/useMembers'
 import { useNotificationPreferences } from '../hooks/useNotificationPreferences'
 import { useNow } from '../hooks/useNow'
+import { useRedbarkConnectionList } from '../hooks/useRedbarkConnections'
 import { useSavers } from '../hooks/useSavers'
 import { useSuperContributions } from '../hooks/useSuperContributions'
 import { useTaxProfiles } from '../hooks/useTaxProfiles'
 import { useTransactionReviewCount } from '../hooks/useTransactionReviewCount'
 import { toAssignableAllowances } from '../lib/allowances'
 import { cashFlowLines, inflowSources } from '../lib/cashFlow'
+import { getStartedSteps } from '../lib/getStarted'
 import { summariseHousehold } from '../lib/summary'
 
 export function SummarySection() {
@@ -44,6 +46,8 @@ export function SummarySection() {
   const reviewOn =
     !notificationPreferences.loading && notificationPreferences.enabled('transaction_review')
   const toReview = useTransactionReviewCount(reviewOn)
+  // Only ticks an optional setup step, so the Summary never waits on it.
+  const { data: redbarkConnections = [] } = useRedbarkConnectionList()
 
   if (
     membersLoading ||
@@ -98,12 +102,21 @@ export function SummarySection() {
 
   const sources = inflowSources(inflows.inflows ?? [], localIsoDate(now, timeZone))
 
+  // Setup is judged on the real rows, so a planning-mode proposal never completes a step.
+  const getStarted = getStartedSteps({
+    inflows: inflows.baselineInflows,
+    budgetLines: budgetLines.baselineLines,
+    members,
+    redbarkConnections,
+  })
+
   return (
     <SummaryView
       summary={summary}
       lines={lines}
       sources={sources}
       toReview={toReview}
+      getStarted={getStarted}
       {...(baseline && { baseline })}
     />
   )

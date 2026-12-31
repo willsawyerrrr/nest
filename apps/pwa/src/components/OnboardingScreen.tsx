@@ -1,17 +1,22 @@
 import { useState, type FormEvent } from 'react'
 import { Button, Card, Center, Stack, Text, TextInput, Title } from '@mantine/core'
+import { HOUSEHOLD_NAME_LIMIT, validHouseholdName } from '../hooks/useHousehold'
 import { EnumSegmentedControl } from './EnumSelect'
 import { Logo } from './Logo'
 
 interface OnboardingScreenProps {
   onCreate: (name: string, memberName: string) => void | Promise<void>
   onJoin: (code: string, memberName: string) => void | Promise<void>
+  onSignOut: () => void
 }
 
 type Mode = 'create' | 'join'
 
-/** Presentational onboarding: create a household or join one by invite code. */
-export function OnboardingScreen({ onCreate, onJoin }: OnboardingScreenProps) {
+/**
+ * Presentational onboarding: create a household or join one by invite code, or
+ * sign out to use another account.
+ */
+export function OnboardingScreen({ onCreate, onJoin, onSignOut }: OnboardingScreenProps) {
   const [mode, setMode] = useState<Mode>('create')
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
@@ -19,8 +24,8 @@ export function OnboardingScreen({ onCreate, onJoin }: OnboardingScreenProps) {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const firstField = mode === 'create' ? name : code
-  const canSubmit = firstField.trim() !== '' && memberName.trim() !== '' && !submitting
+  const firstFieldValid = mode === 'create' ? validHouseholdName(name) !== null : code.trim() !== ''
+  const canSubmit = firstFieldValid && memberName.trim() !== '' && !submitting
 
   const switchMode = (next: Mode) => {
     setMode(next)
@@ -38,7 +43,8 @@ export function OnboardingScreen({ onCreate, onJoin }: OnboardingScreenProps) {
       if (mode === 'create') {
         await onCreate(name.trim(), memberName.trim())
       } else {
-        await onJoin(code.trim(), memberName.trim())
+        // Codes are lower-case hex, which a keyboard may capitalise.
+        await onJoin(code.trim().toLowerCase(), memberName.trim())
       }
     } catch {
       setError(
@@ -78,6 +84,7 @@ export function OnboardingScreen({ onCreate, onJoin }: OnboardingScreenProps) {
                 <TextInput
                   label="Household name"
                   value={name}
+                  maxLength={HOUSEHOLD_NAME_LIMIT}
                   onChange={(event) => setName(event.currentTarget.value)}
                   autoFocus
                 />
@@ -85,6 +92,8 @@ export function OnboardingScreen({ onCreate, onJoin }: OnboardingScreenProps) {
                 <TextInput
                   label="Invite code"
                   value={code}
+                  autoCapitalize="none"
+                  autoCorrect="off"
                   onChange={(event) => setCode(event.currentTarget.value)}
                   autoFocus
                 />
@@ -110,6 +119,9 @@ export function OnboardingScreen({ onCreate, onJoin }: OnboardingScreenProps) {
               </Button>
             </Stack>
           </form>
+          <Button variant="subtle" fullWidth onClick={onSignOut}>
+            Sign out
+          </Button>
         </Stack>
       </Card>
     </Center>

@@ -233,7 +233,8 @@ the backend.
 
 Signed out, `ContentView` shows `SignInView` — a Nest lockup and one "Continue
 with Google" button running `signIn()`, with the last error beneath it. Signed
-in, it shows `NavigationShell`. Signing out from the native Household screen
+in, it shows `NavigationShell`, behind [onboarding](native-screens.md#onboarding) for a user
+with no household. Signing out from the native Household screen
 clears the native session (as does the web app's sign-out, posted to the
 `nestAuth` handler); the gate then swaps back to `SignInView`.
 
@@ -769,7 +770,7 @@ the household clears it too, since every cached row belongs to the household lef
   drift guard), for `Engine` (the parity fixtures in `NestTests/Fixtures/`), and for
   every SF Symbol name in the sources existing on the platform.
 - `NestUITests/` — XCUITest gestures on the iOS app over a Debug-only in-memory
-  fixture (`GoalsFixture`), run by the `Nest` scheme.
+  fixture (`GoalsFixture`, `OnboardingFixture`), run by the `Nest` scheme.
 
 See [`apps/ios/README.md`](../apps/ios/README.md) for build and sign-in-flow
 instructions.

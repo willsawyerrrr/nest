@@ -909,8 +909,9 @@ is set, every Redbark function returns a `500` ("Redbark is not configured")
 rather than attempting a call with no key.
 
 The key's Redbark plan must be Developer or Professional: on a plan without API
-access, `redbark-connect` returns `503` with code `plan_upgrade_required` and the
-Connections card links to Redbark's billing page.
+access, `redbark-connect` returns `503` with code `bank_connections_unavailable`,
+and the function logs carry Redbark's `plan_upgrade_required`. Upgrade at
+<https://app.redbark.com/settings/billing>.
 
 ## Auth
 

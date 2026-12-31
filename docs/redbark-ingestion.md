@@ -173,14 +173,13 @@ connection the household makes, unlike Up's per-member Vault-held token. See
   A failed Redbark call returns our own stable `code` with fixed copy in
   `error` — never Redbark's response text, which is logged server-side only
   (`_shared/redbarkFailure.ts`, shared by `redbark-connect`,
-  `redbark-connect-complete`, and `redbark-disconnect`): `plan_upgrade_required`
-  (503) when the Redbark account's plan lacks API access — the API needs the
-  Developer or Professional plan, so connecting is unavailable until the plan
-  is upgraded at <https://app.redbark.com/settings/billing>;
-  `redbark_auth_failed` (500) when Redbark rejects `REDBARK_API_KEY`; and
-  `redbark_unavailable` (502) for anything else. The PWA keys off `code` and
-  renders its own copy on the Connections card, with an upgrade link for
-  `plan_upgrade_required`.
+  `redbark-connect-complete`, and `redbark-disconnect`):
+  `bank_connections_unavailable` (503) when Redbark refuses Nest's own account,
+  either rejecting `REDBARK_API_KEY` or because its plan lacks API access (see
+  [`operations.md`](operations.md)); and `redbark_unavailable` (502) for anything
+  else. Members can't act on the account's plan or key, so the cause appears only
+  in the function logs. The clients key off `code` and render their own copy on
+  the Connections card.
 - **`redbark-connect-complete`** — takes `{ linkSessionId }`, resolves the
   caller's own member and household, and resolves the session
   (`GET /link_sessions/{id}`). A `pending` session reports

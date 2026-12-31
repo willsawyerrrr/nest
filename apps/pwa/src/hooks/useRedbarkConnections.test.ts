@@ -98,8 +98,8 @@ describe('useRedbarkConnections', () => {
   it.each([
     [
       'its error body code',
-      new Response(JSON.stringify({ code: 'plan_upgrade_required' })),
-      'plan_upgrade_required',
+      new Response(JSON.stringify({ code: 'bank_connections_unavailable' })),
+      'bank_connections_unavailable',
     ],
     ['no code for a body without one', new Response('{}'), null],
     ['no code for a non-JSON body', new Response('<html>'), null],

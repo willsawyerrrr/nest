@@ -203,19 +203,17 @@ describe('ConnectionsScreen', () => {
     })
   }
 
-  it('explains a Redbark plan without API access, linking to billing', async () => {
+  it('says bank connections are unavailable when Redbark refuses Nest’s account', async () => {
     const user = userEvent.setup()
     renderWithConnect(() =>
-      Promise.reject(Object.assign(new Error('raw'), { code: 'plan_upgrade_required' })),
+      Promise.reject(Object.assign(new Error('raw'), { code: 'bank_connections_unavailable' })),
     )
 
     await user.click(screen.getByRole('button', { name: /^connect a bank$/i }))
 
-    expect(await screen.findByText(/Developer or Professional plan/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Upgrade your plan' })).toHaveAttribute(
-      'href',
-      'https://app.redbark.com/settings/billing',
-    )
+    expect(
+      await screen.findByText('Bank connections are unavailable right now. Try again later.'),
+    ).toBeInTheDocument()
   })
 
   it('shows generic copy for any other connect failure, which can be dismissed', async () => {
@@ -386,13 +384,13 @@ describe('ConnectionsScreen', () => {
         busy: false,
         onConnect: vi.fn(),
         onDisconnect: vi.fn(),
-        completeResult: { status: 'failed', code: 'redbark_auth_failed' },
+        completeResult: { status: 'failed', code: 'bank_connections_unavailable' },
         onDismissCompleteResult: vi.fn(),
       },
     })
 
     expect(screen.getByText('Connection failed')).toBeInTheDocument()
-    expect(screen.getByText(/misconfigured/)).toBeInTheDocument()
+    expect(screen.getByText(/Bank connections are unavailable/)).toBeInTheDocument()
   })
 
   it('shows a pending banner when the connection has not finished yet', () => {

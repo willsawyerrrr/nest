@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  nextPay,
   PAY_CYCLE_EPOCH,
   payCycleAnchor,
   payCycleOffer,
@@ -243,5 +244,42 @@ describe('payCycleOffer', () => {
     const oneOff = inflow({ paid_on: '2026-12-01', schedule: null })
     expect(payCycleOffer(oneOff, 'fortnightly')).toBeNull()
     expect(payCycleOffer(inflow({ schedule: null }), 'fortnightly')).toBeNull()
+  })
+})
+
+describe('nextPay', () => {
+  const fortnightly = [cycle('fortnightly', '2027-01-01')]
+
+  it('is the first payday after today', () => {
+    const next = { day: '2027-01-15', cadence: 'fortnightly', payday: '2027-01-15' }
+    expect(nextPay(fortnightly, [], '2027-01-02')).toEqual(next)
+    expect(nextPay(fortnightly, [], '2027-01-14')).toEqual(next)
+  })
+
+  it('is today on a payday', () => {
+    expect(nextPay(fortnightly, [], '2027-01-15').payday).toBe('2027-01-15')
+  })
+
+  it('reads the payday off a salary when the cycle has none', () => {
+    const salary = { type: 'salary', paid_on: null, pay_anchor_date: '2027-01-08' }
+    expect(nextPay([], [salary], '2027-01-09').payday).toBe('2027-01-22')
+  })
+
+  it('is today with no payday confirmed', () => {
+    expect(nextPay([cycle('monthly')], [], '2027-01-09')).toEqual({
+      day: '2027-01-09',
+      cadence: 'monthly',
+      payday: null,
+    })
+    expect(nextPay([], [], '2027-01-09').cadence).toBe('fortnightly')
+  })
+
+  it('takes the cadence of the cycle the pay falls in', () => {
+    const cycles = [...fortnightly, cycle('monthly', '2027-01-20', '2027-01-20')]
+    expect(nextPay(cycles, [], '2027-01-16')).toEqual({
+      day: '2027-01-20',
+      cadence: 'monthly',
+      payday: '2027-01-20',
+    })
   })
 })

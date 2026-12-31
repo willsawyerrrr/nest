@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { makeMemberAllowance } from '../test/fixtures'
+import { makeBudgetLine, makeMemberAllowance } from '../test/fixtures'
 import { render, screen } from '../test/render'
 import { SplitsSection } from './SplitsSection'
 
@@ -10,7 +10,7 @@ const hooks = vi.hoisted(() => ({
   useSuperProfiles: vi.fn(),
   usePaySplits: vi.fn(),
   usePayAccount: vi.fn(),
-  payCycle: { loaded: true, cadence: 'weekly' },
+  payCycle: { nextPay: { day: '2027-01-15', cadence: 'weekly', payday: '2027-01-15' } },
   useMembers: vi.fn(() => ({ loading: false, members: [] as unknown[] })),
   useMemberAllowances: vi.fn(() => ({ loading: false, allowances: [] as unknown[] })),
   screenProps: null as Record<string, unknown> | null,
@@ -54,7 +54,7 @@ describe('SplitsSection', () => {
   it('renders the splits screen and forwards confirmations and clears', () => {
     const confirm = vi.fn()
     const clear = vi.fn()
-    hooks.useBudgetLines.mockReturnValue({ loading: false, lines: [] })
+    hooks.useBudgetLines.mockReturnValue({ loading: false, allLines: [] })
     hooks.useGoals.mockReturnValue({ loading: false, goals: [] })
     hooks.useAccountDirectory.mockReturnValue({
       loading: false,
@@ -84,8 +84,22 @@ describe('SplitsSection', () => {
     expect(clear).toHaveBeenCalledWith('a1')
   })
 
+  it('lists the plan of the next payday', () => {
+    hooks.useBudgetLines.mockReturnValue({
+      loading: false,
+      allLines: [
+        makeBudgetLine({ id: 'old', starts_on: '2026-01-01', retired_on: '2027-01-10' }),
+        makeBudgetLine({ id: 'new', starts_on: '2027-01-10', retired_on: null }),
+        makeBudgetLine({ id: 'later', starts_on: '2027-01-16', retired_on: null }),
+      ],
+    })
+    render(<SplitsSection />)
+    expect(hooks.screenProps?.lines).toMatchObject([{ id: 'new' }])
+    expect(hooks.screenProps?.payday).toBe('2027-01-15')
+  })
+
   it('hands the screen each member’s allowance, named and routed', () => {
-    hooks.useBudgetLines.mockReturnValue({ loading: false, lines: [] })
+    hooks.useBudgetLines.mockReturnValue({ loading: false, allLines: [] })
     hooks.useGoals.mockReturnValue({ loading: false, goals: [] })
     hooks.useAccountDirectory.mockReturnValue({ loading: false, accounts: [] })
     hooks.useSuperProfiles.mockReturnValue({ loading: false, profiles: [] })

@@ -16,7 +16,7 @@
  *   is for the household's pay cycle, `cadence`, and the rest are fortnightly.
  */
 
-import { localIsoDate } from '@nest/plan'
+import { localIsoDate, type PayCycleInflow } from '@nest/plan'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { resolveCaller } from '../_shared/caller.ts'
 import { loadPayCycles, readHouseholdTable } from '../_shared/householdBuffer.ts'
@@ -64,7 +64,7 @@ Deno.serve(withTelemetry('pay-split', async (request) => {
       return { householdId: data.household_id as string }
     },
     loadRows: async (householdId) => {
-      const [budgetLines, goals, allowances, members, accounts, household, payCycles] =
+      const [budgetLines, goals, allowances, members, accounts, household, payCycles, inflows] =
         await Promise.all([
           readHouseholdTable(admin!, householdId, 'budget_line'),
           readHouseholdTable(admin!, householdId, 'savings_goal'),
@@ -74,6 +74,7 @@ Deno.serve(withTelemetry('pay-split', async (request) => {
           admin!.from('households').select('pay_account_id, timezone').eq('id', householdId)
             .maybeSingle(),
           loadPayCycles(admin!, householdId),
+          readHouseholdTable(admin!, householdId, 'inflows'),
         ])
       if (household.error) {
         throw new Error(`Failed to read households: ${household.error.message}`)
@@ -92,6 +93,7 @@ Deno.serve(withTelemetry('pay-split', async (request) => {
         payAccountId: (household.data.pay_account_id as string | null) ?? null,
         today: localIsoDate(new Date(), household.data.timezone as string),
         payCycles,
+        inflows: inflows as PayCycleInflow[],
       }
     },
   })

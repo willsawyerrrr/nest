@@ -288,3 +288,18 @@ Deno.test("shapePaySplit rounds each pay cycle's own amount, keeping the fortnig
     })
   }
 })
+
+Deno.test('shapePaySplit recommends for the next payday, not today', () => {
+  const body = (today: string) =>
+    shapePaySplit(rows({
+      budgetLines: [
+        line({ id: 'old', amount_cents: 300_00, retired_on: '2027-01-12' }),
+        line({ id: 'new', amount_cents: 400_00, starts_on: '2027-01-12' }),
+      ],
+      payCycles: [{ valid_from: '1970-01-01', cadence: 'fortnightly', payday_anchor: null }],
+      inflows: [{ type: 'salary', paid_on: null, pay_anchor_date: '2027-01-01' }],
+      today,
+    })).totalCents
+  assertEquals(body('2027-01-01'), 300_00)
+  assertEquals(body('2027-01-02'), 400_00)
+})

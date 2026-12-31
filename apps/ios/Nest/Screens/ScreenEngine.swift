@@ -36,6 +36,10 @@ enum ScreenEngine {
         do { return try await shared.value.payCyclePeriod(input) } catch { throw failed(error) }
     }
 
+    static func nextPay(_ input: NextPayInput) async throws -> NextPay {
+        do { return try await shared.value.nextPay(input) } catch { throw failed(error) }
+    }
+
     static func payCycleOffer(_ input: PayCycleOfferInput) async throws -> PayCycleOffer {
         do { return try await shared.value.payCycleOffer(input) } catch { throw failed(error) }
     }

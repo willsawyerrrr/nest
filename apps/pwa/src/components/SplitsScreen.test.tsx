@@ -30,6 +30,14 @@ function renderScreen(overrides: Partial<Parameters<typeof SplitsScreen>[0]> = {
 }
 
 describe('SplitsScreen', () => {
+  it('names the payday its amounts are for, when it is known', () => {
+    const { unmount } = renderScreen({ payday: '2027-01-15' })
+    expect(screen.getByText(/for your pay on 15 Jan 2027, rounded/)).toBeInTheDocument()
+    unmount()
+    renderScreen()
+    expect(screen.queryByText(/for your pay on/)).not.toBeInTheDocument()
+  })
+
   it('recommends a saver pay split from a goal-routed savings line', () => {
     const saver = account({ id: 's1', name: 'Emergency', source: 'up', type: 'savings' })
     renderScreen({

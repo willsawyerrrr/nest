@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from 'react'
-import { localIsoDate, type PayCycle, type PlanPeriod } from '@nest/plan'
+import { localIsoDate, nextPay, type NextPay, type PayCycle, type PlanPeriod } from '@nest/plan'
 import { useHouseholdId, useHouseholdTimeZone } from '../components/HouseholdProvider'
 import {
   cadenceOn,
@@ -39,6 +39,8 @@ export interface UsePayCycleResult {
   cadence: PlanPeriod
   /** The first payday after today; null while the household has confirmed none. */
   nextPayday: string | null
+  /** The next pay, today included, whose plan the pay splits are for; null until the cycle and inflows load. */
+  nextPay: NextPay | null
   /** The change still to come. */
   pending: PayCycle | null
   /** Moves the household to `cadence`, stepping from `payday`: from that day when it is still to come, else from today. */
@@ -81,6 +83,7 @@ export function usePayCycle(): UsePayCycleResult {
     today,
     cadence: cadenceOn(cycles, today),
     nextPayday: nextPayday(cycles, baselineInflows ?? [], today),
+    nextPay: data && baselineInflows ? nextPay(data, baselineInflows, today) : null,
     pending: pendingCycle(cycles, today),
     change: (cadence, payday) => set(cadence, payday, payday > today ? payday : null),
     cancelPending: () =>

@@ -20,6 +20,7 @@ actor Engine {
         case summariseBreakdowns
         case budgetOverview
         case payCyclePeriod
+        case nextPay
         case payCycleOffer
         case summariseSuper
         case projectSuper
@@ -130,6 +131,11 @@ actor Engine {
     /// The payday-to-payday period holding today, or stepped from it.
     func payCyclePeriod(_ input: PayCyclePeriodInput) throws -> PayCyclePeriod {
         try call(.payCyclePeriod, input)
+    }
+
+    /// The household's next pay, whose plan its pay splits are recommended for.
+    func nextPay(_ input: NextPayInput) throws -> NextPay {
+        try call(.nextPay, input)
     }
 
     /// The pay cycle to offer the household for a salary or wage.

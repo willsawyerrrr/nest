@@ -45,6 +45,9 @@ import {
   type UpHandleRow,
 } from '../_shared/transactionReview.ts'
 
+import { type ConfirmedSplitRow, paySplitChangeFirings } from './paySplitChange.ts'
+import type { AllowanceRow, BudgetLineRow as SplitLineRow } from '../pay-split/run.ts'
+
 export type {
   ApnsDeviceRow,
   Firing,
@@ -127,9 +130,12 @@ export interface TransactionRow {
   posted_at: string
 }
 
-/** The `accounts` columns the new-gift-candidate trigger reads, to resolve who can see a transaction. */
+/** The `accounts` columns the triggers read: whose an account is, and how pay routes to it. */
 export interface AccountOwnerRow {
   id: string
+  name: string
+  source: string
+  type: string
   owner_member_id: string | null
 }
 
@@ -173,6 +179,9 @@ export interface HouseholdBundle extends BudgetSummaryBundle {
   /** The categories the payees of `reviewTransactions` have had. */
   payeeCategories: readonly PayeeCategoryRow[]
   payCycles: readonly PayCycle[]
+  /** The account the household's pay lands in; null when none is chosen. */
+  payAccountId: string | null
+  paySplits: readonly ConfirmedSplitRow[]
 }
 
 export interface NotifyEvalDeps extends DeliveryDeps {
@@ -297,6 +306,21 @@ export function evaluateHousehold(bundle: HouseholdBundle, now: Date): Firing[] 
 
   const buffer = bufferFiring(bundle, now, today, financialYear)
   if (buffer) firings.push(buffer)
+
+  firings.push(
+    ...paySplitChangeFirings(
+      {
+        ...bundle,
+        budgetLines: bundle.budgetLines as readonly SplitLineRow[],
+        goals: bundle.savingsGoals,
+        allowances: bundle.memberAllowances as readonly AllowanceRow[],
+        members: bundle.memberConnections,
+      },
+      bundle.payCycles,
+      bundle.inflows,
+      today,
+    ),
+  )
 
   for (const goal of bundle.savingsGoals) {
     if (goalSlipped(goal, bundle, now)) {

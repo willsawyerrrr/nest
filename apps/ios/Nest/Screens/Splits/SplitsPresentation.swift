@@ -64,7 +64,10 @@ struct SplitsPresentation: Equatable, Sendable {
 
     static let title = "Pay splits"
     var intro: String {
-        "No bank exposes an API to read or set your pay split, so these are recommendations: set each account’s pay split with its own bank to match. Amounts are the \(cadence.adjective) total of the budget items routed to each account, rounded up to the nearest $5."
+        "No bank exposes an API to read or set your pay split, so these are recommendations: set each account’s pay split with its own bank to match. Amounts are the \(cadence.adjective) total of the budget items routed to each account\(forPayday), rounded up to the nearest $5."
+    }
+    private var forPayday: String {
+        payday.map { " for your pay on \(InflowsPresentation.formatIsoDate($0))" } ?? ""
     }
     static let paidIntoLabel = "Paid into"
     static let paidIntoDescription =
@@ -80,6 +83,8 @@ struct SplitsPresentation: Equatable, Sendable {
 
     /// The household's pay cycle, which every amount is for one of.
     let cadence: PlanPeriod
+    /// The payday the amounts are for, when it is known.
+    let payday: String?
     let payAccountId: String?
     let spendingAccounts: [PayAccountOption]
     let recommended: [SplitRow]
@@ -109,6 +114,7 @@ struct SplitsPresentation: Equatable, Sendable {
         let rows = content.rows
         let cadence = content.cadence
         self.cadence = cadence
+        payday = content.payday
         let accounts = rows.splittableAccounts
         let byID = Dictionary(
             accounts.compactMap { account in account.id.map { ($0, account) } },

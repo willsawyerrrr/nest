@@ -119,8 +119,10 @@ instead.
 
 - **Start date.** Defaults to today; it can be backdated (to count earlier
   spending toward the item) or set in the future. A future item shows as
-  "starts <date>" and stays out of today's plan, the fortnightly buffer, pay
-  splits, goal funding, the Summary, Siri and the calendar feed until then.
+  "starts <date>" and stays out of today's plan, the fortnightly buffer, goal
+  funding, the Summary, Siri and the calendar feed until then. Pay splits count it
+  from the first payday on or after its start, with a notification when a dated
+  change alters them.
 - **Stop budgeting.** An item spending has counted toward can only be retired,
   from a day that defaults to today. It leaves the plan from that day, rules
   targeting it stop there, existing member choices keep pointing at it, and its
@@ -155,8 +157,9 @@ instead.
   over its own window is likewise its share of that window. An item that started
   or stopped within that period says "Started <date>" or "Stopped <date>"; an
   item starting after it is not listed. Only items still live today offer their
-  spend rules. The current period reads today's plan as described above, and the buffer,
-  Summary and pay splits always do.
+  spend rules. The current period reads today's plan as described above, and the buffer
+  and Summary always do. Pay splits read the plan on the
+  [next payday](pay-splits.md#the-next-pay).
 - **Default item.** The household's default item is dated too: uncaught spend
   counts toward the default in force when it was posted. Retiring the default
   item asks for the item that takes over from the retirement day; changing it

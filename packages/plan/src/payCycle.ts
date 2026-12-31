@@ -21,14 +21,9 @@ export interface PayCycleInflow {
   readonly pay_anchor_date?: string | null
 }
 
-/**
- * The date a pay cycle with no payday of its own steps from: the earliest
- * confirmed payday (`pay_anchor_date`) among the household's recurring salary
- * and wage inflows, so a period opens on a payday; {@link PAY_CYCLE_EPOCH} where
- * none is confirmed. A field left out reads as null.
- */
-export function payCycleAnchor(inflows: readonly PayCycleInflow[]): string {
-  const anchors = inflows
+/** The confirmed paydays of the household's recurring salaries and wages, earliest first. */
+function confirmedPaydays(inflows: readonly PayCycleInflow[]): string[] {
+  return inflows
     .filter(
       (inflow) =>
         (inflow.type === 'salary' || inflow.type === 'wage') &&
@@ -37,7 +32,16 @@ export function payCycleAnchor(inflows: readonly PayCycleInflow[]): string {
     )
     .map((inflow) => inflow.pay_anchor_date as string)
     .sort()
-  return anchors[0] ?? PAY_CYCLE_EPOCH
+}
+
+/**
+ * The date a pay cycle with no payday of its own steps from: the earliest
+ * confirmed payday (`pay_anchor_date`) among the household's recurring salary
+ * and wage inflows, so a period opens on a payday; {@link PAY_CYCLE_EPOCH} where
+ * none is confirmed. A field left out reads as null.
+ */
+export function payCycleAnchor(inflows: readonly PayCycleInflow[]): string {
+  return confirmedPaydays(inflows)[0] ?? PAY_CYCLE_EPOCH
 }
 
 /** One row of the household's pay cycle history, in force from `valid_from` until the next. */
@@ -150,6 +154,39 @@ export function payCyclePeriod(
     cadence: span.cadence,
     turn: { periodStart: isoDate(span.turnStartMs), periodEnd: isoDate(span.turnEndMs) },
   }
+}
+
+/** The next pay the household can still set its pay splits for. */
+export interface NextPay {
+  /** The day whose plan the pay funds: its payday, or today where none is confirmed. */
+  readonly day: string
+  /** The cadence in force on `day`. */
+  readonly cadence: PlanPeriod
+  /** The payday, or null while neither the cycle nor a salary or wage confirms one. */
+  readonly payday: string | null
+}
+
+/**
+ * The household's next pay from `today`, a payday being its own next pay until
+ * the day is over. With no payday confirmed there is no telling when pay lands,
+ * so `day` is today.
+ */
+export function nextPay(
+  cycles: readonly PayCycle[],
+  inflows: readonly PayCycleInflow[],
+  today: string,
+): NextPay {
+  const current = payCyclePeriod(cycles, inflows, today)
+  const history = [...cycles].sort((a, b) => (a.valid_from < b.valid_from ? -1 : 1))
+  const inForce = history.findLast((cycle) => cycle.valid_from <= today) ?? history[0]
+  if (inForce?.payday_anchor == null && confirmedPaydays(inflows).length === 0) {
+    return { day: today, cadence: current.cadence, payday: null }
+  }
+  const { cadence, periodStart } =
+    current.turn.periodStart === today
+      ? { ...current, periodStart: today }
+      : payCyclePeriod(cycles, inflows, today, 1)
+  return { day: periodStart, cadence, payday: periodStart }
 }
 
 /** The inflow fields that say how often its money arrives. */

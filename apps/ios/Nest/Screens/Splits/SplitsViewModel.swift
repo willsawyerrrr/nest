@@ -5,12 +5,14 @@ import Observation
 struct SplitsContent: Equatable, Sendable {
     let rows: SplitsRows
     let routes: PaySplitRoutes
-    /// The household's pay cycle on the day the routes were read for.
+    /// The pay cycle in force for the pay the routes are for.
     var cadence = PlanPeriod.fortnightly
+    /// The payday the routes are for; nil while the household has confirmed none.
+    var payday: String?
 }
 
-/// Loads the household's routing rows through the cache, routes them in the
-/// engine and publishes the result. Also performs the screen's writes: setting
+/// Loads the household's routing rows through the cache, routes the plan its next
+/// pay funds in the engine and publishes the result. Also performs the screen's writes: setting
 /// the pay account, confirming a split and clearing one.
 @MainActor @Observable
 final class SplitsViewModel {
@@ -20,16 +22,19 @@ final class SplitsViewModel {
 
     private let data: NestData
     private let route: @Sendable (PaySplitRoutesInput) async throws -> PaySplitRoutes
+    private let nextPay: @Sendable (NextPayInput) async throws -> NextPay
     private let now: @Sendable () -> Date
 
     init(
         data: NestData = .live,
         route: @escaping @Sendable (PaySplitRoutesInput) async throws -> PaySplitRoutes =
             ScreenEngine.paySplitRoutes,
+        nextPay: @escaping @Sendable (NextPayInput) async throws -> NextPay = ScreenEngine.nextPay,
         now: @escaping @Sendable () -> Date = Date.init
     ) {
         self.data = data
         self.route = route
+        self.nextPay = nextPay
         self.now = now
     }
 
@@ -42,12 +47,14 @@ final class SplitsViewModel {
             data: data)
         do {
             for try await snapshot in stream {
-                let today = snapshot.rows.today(at: now())
-                let routes = try await route(snapshot.rows.input(today: today))
+                let rows = snapshot.rows
+                let pay = try await nextPay(
+                    NextPayInput(
+                        cycles: rows.payCycles, inflows: rows.inflows, today: rows.today(at: now())))
+                let routes = try await route(rows.input(on: pay.day))
                 state = .loaded(
                     SplitsContent(
-                        rows: snapshot.rows, routes: routes,
-                        cadence: snapshot.rows.payCycles.cadence(on: today)),
+                        rows: rows, routes: routes, cadence: pay.cadence, payday: pay.payday),
                     isRefreshing: snapshot.isCached, refreshError: nil)
             }
         } catch is CancellationError {

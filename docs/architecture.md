@@ -394,6 +394,12 @@ channel:
     days.
   - **goal_eta_slipped** — a dated goal's `projectGoal()` completion is past its
     `target_date` or unreachable. Dedupe: `<goal_id>:<target_date>`.
+  - **pay_split_change** — a budget line starting or stopping between the last pay
+    and the next changes an account's rounded split (`notify-eval/paySplitChange.ts`,
+    routing through `pay-split/run.ts`'s `paySplitOn`), and the account is not
+    confirmed at its new amount. Each member's firing names only accounts they see.
+    Dedupe: `<next payday>:<dated changes>`. See
+    [`pay-splits.md`](pay-splits.md#the-next-pay).
   - **temporary_item_expiring** — an active Temporary budget line whose last active
     day (the day before `retired_on`) is within 14 days of the household's local
     day. Dedupe: the line id.

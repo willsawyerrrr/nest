@@ -84,7 +84,7 @@ private enum SplitsFixtures {
                 == [
                     "budget_line", "savings_goal", "account_directory", "super_profile",
                     "pay_split", "households", "members", "member_allowance",
-                    "household_pay_cycle",
+                    "household_pay_cycle", "inflows",
                 ])
     }
 
@@ -115,7 +115,40 @@ private enum SplitsFixtures {
         #expect(error?.code == .server)
     }
 
-    @Test func readsTheCadenceInForceToday() async {
+    @Test func routesThePlanOfTheNextPayday() async throws {
+        let server = Server()
+        let line = { (id: String, starts: String, retired: String) in
+            """
+            {"id":"\(id)","household_id":"h","name":"Rent","line_group":"needs","amount_cents":10000,
+            "frequency":"fortnightly","starts_on":"\(starts)","retired_on":\(retired),
+            "is_gift_line":false,"created_at":"","updated_at":""}
+            """
+        }
+        server.bodies["budget_line"] =
+            "[\(line("old", "2026-01-01", "\"2026-12-05\"")),\(line("new", "2026-12-05", "null"))]"
+        let routed = Routed()
+        let model = SplitsViewModel(
+            data: makeData(server, directory: directory()),
+            route: {
+                routed.set($0.lines.map(\.id))
+                return SplitsFixtures.routes
+            },
+            nextPay: { _ in NextPay(day: "2026-12-10", cadence: .fortnightly, payday: "2026-12-10") },
+            now: { Date(timeIntervalSince1970: 1_796_083_200) })
+        await model.load()
+        #expect(routed.ids == ["new"])
+        let content = try #require(model.state.value)
+        #expect(SplitsPresentation(content: content).intro.contains("for your pay on 10 Dec 2026"))
+    }
+
+    private final class Routed: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stored: [String] = []
+        var ids: [String] { lock.withLock { stored } }
+        func set(_ ids: [String]) { lock.withLock { stored = ids } }
+    }
+
+    @Test func readsTheCadenceInForceForTheNextPay() async {
         let server = Server()
         server.bodies["household_pay_cycle"] = """
             [{"household_id":"h","valid_from":"1970-01-01","cadence":"fortnightly","payday_anchor":null,"created_at":""},

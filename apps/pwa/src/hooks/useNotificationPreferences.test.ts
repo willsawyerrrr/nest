@@ -26,6 +26,7 @@ describe('useNotificationPreferences', () => {
   it('names the triggers in list order', () => {
     expect(NOTIFICATION_TRIGGERS).toEqual([
       'buffer_negative',
+      'pay_split_change',
       'goal_eta_slipped',
       'temporary_item_expiring',
       'fy_boundary',

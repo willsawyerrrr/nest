@@ -1466,7 +1466,7 @@ ones count.
 ## Pay splits
 
 Each budget line routes to the Up account that funds it via
-`budget_line.destination_account_id`; the Pay splits tab sums those into a recommended pay split per account, on the household's pay cycle. Up exposes no pay-split API, so the household
+`budget_line.destination_account_id`; the Pay splits tab sums those into a recommended pay split per account for the household's next pay. Up exposes no pay-split API, so the household
 sets the split in Up by hand and confirms the amount app-side. See
 [`pay-splits.md`](pay-splits.md).
 
@@ -1483,7 +1483,8 @@ sets the split in Up by hand and confirms the amount app-side. See
     `confirmed_fortnightly_cents` directly makes the row a fortnightly confirmation
     (the `fortnightly_confirmation` trigger).
   - `unique (household_id, account_id)` keeps it one-per-account; composite FK
-    `(account_id, household_id)` → `accounts` `on delete cascade`. The Pay splits tab
+    `(account_id, household_id)` → `accounts` `on delete cascade`. `service_role` holds `select`,
+    for `notify-eval`. The Pay splits tab
     compares the recommendation against this to surface drift and offer a Confirm.
 
 ## Push notifications
@@ -1539,7 +1540,7 @@ sets the split in Up by hand and confirms the amount app-side. See
   - `trigger` is the `notification_trigger` enum: `buffer_negative`,
     `goal_eta_slipped`, `temporary_item_expiring`, `fy_boundary`,
     `gift_purchase_unassigned`, `gift_candidate_new`, `up_disconnected`,
-    `transaction_review`, `account_balance_low`. Each but `up_disconnected` is a
+    `transaction_review`, `account_balance_low`, `pay_split_change`. Each but `up_disconnected` is a
     per-trigger toggle on the Notifications settings page
     (`useNotificationPreferences`), shown once a device is subscribed or the page
     is running in the native app.
@@ -1564,7 +1565,8 @@ sets the split in Up by hand and confirms the amount app-side. See
     `goal_eta_slipped`, the budget line id for `temporary_item_expiring`, the purchase id for
     `gift_purchase_unassigned`, the transaction id for `gift_candidate_new` and
     `transaction_review`, `<member_id>:<failed_at>` for `up_disconnected`, and the account id for
-    `account_balance_low`, whose row is deleted once the balance recovers. A
+    `account_balance_low`, whose row is deleted once the balance recovers, and
+    `<next payday>:<dated changes>` for `pay_split_change`. A
     send logged twice by concurrent notifiers keeps the first row.
   - RLS is enabled with **no `authenticated` policy and no `authenticated`
     grant** — a member sees that a notification arrived, never the ledger.

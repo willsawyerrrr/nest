@@ -33,7 +33,7 @@ import { deductionFigures, financialYearOptions } from './deductions.ts'
 import { summariseEquity } from './equity.ts'
 import { projectEstimate, type EstimateInput } from './estimate.ts'
 import { previewInflowDraft, summariseInflows } from './inflows.ts'
-import { payCycleOfferOf, payCyclePeriodOf } from './payCycle.ts'
+import { nextPayOf, payCycleOfferOf, payCyclePeriodOf } from './payCycle.ts'
 import { payslipsOverview } from './payslips.ts'
 import { portfolioOf, tradeFigures } from './portfolio.ts'
 import { serialise } from './serialise.ts'
@@ -43,7 +43,7 @@ import { householdYear, mlsWhatIf, salarySacrifice, taxScreen } from './taxScree
 export type { EstimateInput, EstimateProjection } from './estimate.ts'
 export { projectEstimate } from './estimate.ts'
 export { serialise } from './serialise.ts'
-export { payCycleOfferOf, payCyclePeriodOf } from './payCycle.ts'
+export { nextPayOf, payCycleOfferOf, payCyclePeriodOf } from './payCycle.ts'
 export type { PayCycleOfferInput, PayCyclePeriodInput } from './payCycle.ts'
 export { summariseBreakdowns } from './breakdowns.ts'
 export { previewInflowDraft, summariseInflows } from './inflows.ts'
@@ -195,6 +195,7 @@ export const entryPoints = {
   summariseBreakdowns: entry(summariseBreakdowns),
   budgetOverview: entry(budgetOverviewOf),
   payCyclePeriod: entry(payCyclePeriodOf),
+  nextPay: entry(nextPayOf),
   payCycleOffer: entry(payCycleOfferOf),
   taxScreen: entry(taxScreen),
   salarySacrifice: entry(salarySacrifice),

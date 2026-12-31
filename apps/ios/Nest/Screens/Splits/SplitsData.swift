@@ -11,6 +11,7 @@ struct SplitsRows: Codable, Sendable, Equatable {
     var members: [Member] = []
     var memberAllowances: [MemberAllowance] = []
     var payCycles: [HouseholdPayCycle] = []
+    var inflows: [Inflow] = []
 
     /// The tables, with super profiles scoped to `financialYear` as the PWA reads them.
     static func sources(financialYear: Int) -> [TableSource<SplitsRows>] {
@@ -26,6 +27,7 @@ struct SplitsRows: Codable, Sendable, Equatable {
             .table(Member.self, order: [Order(column: "name")]) { $0.members = $1 },
             .table(MemberAllowance.self) { $0.memberAllowances = $1 },
             .table(HouseholdPayCycle.self) { $0.payCycles = $1 },
+            .table(Inflow.self) { $0.inflows = $1 },
         ]
     }
 
@@ -66,14 +68,14 @@ struct SplitsRows: Codable, Sendable, Equatable {
         return accounts.filter { $0.id.map { !superIDs.contains($0) } ?? false }
     }
 
-    /// The engine input: the lines active on the local day `today`, goals and
+    /// The engine input: the lines active on the local day `day`, goals and
     /// allowances in the shape `assignmentsByAccount` reads. An allowance whose
     /// member is unknown is dropped, as is every allowance of a household with
     /// one member, and every line managed in Up, which moves that money itself.
-    func input(today: String) -> PaySplitRoutesInput {
+    func input(on day: String) -> PaySplitRoutesInput {
         let names = Dictionary(members.map { ($0.id, $0.name) }, uniquingKeysWith: { $1 })
         return PaySplitRoutesInput(
-            lines: budgetLines.active(on: today).filter { !$0.isManagedInUp }.map(PaySplitRoutesInput.Line.init),
+            lines: budgetLines.active(on: day).filter { !$0.isManagedInUp }.map(PaySplitRoutesInput.Line.init),
             goals: savingsGoals.map(PaySplitRoutesInput.Goal.init),
             allowances: MemberAllowance.budgeted(memberAllowances, members: members).compactMap { allowance in
                 names[allowance.memberId].map {

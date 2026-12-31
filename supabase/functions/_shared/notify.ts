@@ -26,6 +26,7 @@ export type Trigger =
   | 'up_disconnected'
   | 'transaction_review'
   | 'account_balance_low'
+  | 'pay_split_change'
 
 /**
  * Whether a trigger is on for a member with no `notification_preference` row.
@@ -42,6 +43,7 @@ export const DEFAULT_ENABLED: Readonly<Record<Trigger, boolean>> = {
   up_disconnected: true,
   transaction_review: false,
   account_balance_low: true,
+  pay_split_change: true,
 }
 
 /** After this long a still-negative buffer is notified again. */

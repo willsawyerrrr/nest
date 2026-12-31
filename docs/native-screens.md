@@ -865,7 +865,9 @@ the rest of `SplitsScreen` in pure functions: rounding up to $5, drift,
 recommended-versus-stays, sorting, and the PWA's copy. Rows are `budget_line`,
 `savings_goal`, `account_directory`, `super_profile` (current financial year;
 super-linked accounts are not split targets), `pay_split`, `households`
-(`pay_account_id`), `members`, `member_allowance` and `household_pay_cycle`.
+(`pay_account_id`), `members`, `member_allowance`, `household_pay_cycle` and
+`inflows`. The budget lines routed are those active on the engine's `nextPay` day,
+and the intro names the payday ("for your pay on 15 Jan 2027") when one is confirmed.
 
 Confirm calls `confirm_pay_split` with the amount and the pay cycle's cadence, clear deletes by `account_id`, and the chooser calls
 `set_household_pay_account` (a cleared account is sent as `null`). Each
@@ -1078,7 +1080,7 @@ action's success and failure.
 `Route.notifications` is native (`NotificationsScreen`), laid out as the PWA's
 `PushNotificationsCard`: the device badge (`On`, since the native app registers its
 own APNs token and has no web opt-in) with its explanation, the "Send test
-notification" button, and a "Notify me about" list of switches for the eight
+notification" button, and a "Notify me about" list of switches for the nine
 triggers the PWA offers, each with its label and description, under the
 "These apply to every device you've turned on." note. While "An account balance is
 low" is on, an "Alert me below" dollars field sits under it, showing the stored

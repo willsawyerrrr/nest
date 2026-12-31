@@ -3965,6 +3965,7 @@ export type Database = {
         | 'up_disconnected'
         | 'transaction_review'
         | 'account_balance_low'
+        | 'pay_split_change'
       one_off_tax_treatment:
         'ordinary' | 'genuine_redundancy' | 'employment_termination' | 'unused_leave'
       payslip_line_kind: 'earning' | 'tax'
@@ -4132,6 +4133,7 @@ export const Constants = {
         'up_disconnected',
         'transaction_review',
         'account_balance_low',
+        'pay_split_change',
       ],
       one_off_tax_treatment: [
         'ordinary',

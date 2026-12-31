@@ -20,8 +20,9 @@ import {
   type Frequency,
   isBudgetLineActive,
   isRecommendedSplitAccount,
+  nextPay,
   type PayCycle,
-  payCyclePeriod,
+  type PayCycleInflow,
   type PlanPeriod,
   roundCentsUpToStep,
 } from '@nest/plan'
@@ -86,10 +87,12 @@ export interface PaySplitRows {
   accounts: readonly AccountRow[]
   /** The account the household's pay lands in, or `null` when none is designated. */
   payAccountId: string | null
-  /** The household's local day; only budget lines active on it route. Absent ⇒ every line. */
+  /** The household's local day; only budget lines active for its next pay route. Absent ⇒ every line. */
   today?: string
   /** The household's pay cycle history; none ⇒ fortnightly. */
   payCycles?: readonly PayCycle[]
+  /** The household's inflows, which an unanchored cycle takes its payday from. */
+  inflows?: readonly PayCycleInflow[]
 }
 
 /** One account's figures in the response. */
@@ -138,15 +141,25 @@ export function accountLabel(name: string): string {
   return label === '' ? trimmed : label
 }
 
-/** Shapes the household's rows into the recommended splits, mirroring the Splits tab. */
+/** Shapes the household's rows into the splits recommended for its next pay, mirroring the Splits tab. */
 export function shapePaySplit(rows: PaySplitRows): PaySplitBody {
-  const { today } = rows
-  const active = today === undefined
+  if (rows.today === undefined) return paySplitOn(rows, undefined, 'fortnightly')
+  const { day, cadence } = nextPay(rows.payCycles ?? [], rows.inflows ?? [], rows.today)
+  return paySplitOn(rows, day, cadence)
+}
+
+/** The splits the plan in force on local day `day` calls for, each `cycle` figure for one `cadence`. */
+export function paySplitOn(
+  rows: Omit<PaySplitRows, 'today' | 'payCycles' | 'inflows'>,
+  day: string | undefined,
+  cadence: PlanPeriod,
+): PaySplitBody {
+  const active = day === undefined
     ? rows.budgetLines
     : rows.budgetLines.filter((line) =>
       isBudgetLineActive(
         { startsOn: line.starts_on ?? null, retiredOn: line.retired_on ?? null },
-        today,
+        day,
       )
     )
   // Up moves a Maybuy's instalments itself, so no split funds them.
@@ -175,9 +188,6 @@ export function shapePaySplit(rows: PaySplitRows): PaySplitBody {
         }]
         : []
     })
-  const cadence = today === undefined
-    ? 'fortnightly'
-    : payCyclePeriod(rows.payCycles ?? [], [], today).cadence
   const { amountsByAccount, unassigned } = assignmentsByAccount(
     lines,
     rows.goals.map((goal) => ({ id: goal.id, linkedAccountId: goal.linked_account_id })),

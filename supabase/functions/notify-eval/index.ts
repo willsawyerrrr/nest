@@ -91,6 +91,20 @@ async function readReviewTransactions(
   return (data ?? []) as ReviewTransactionRow[]
 }
 
+/** The account the household's pay lands in; null when none is chosen. */
+async function readPayAccountId(
+  admin: SupabaseClient,
+  householdId: string,
+): Promise<string | null> {
+  const { data, error } = await admin
+    .from('households')
+    .select('pay_account_id')
+    .eq('id', householdId)
+    .maybeSingle()
+  if (error) throw new Error(`Failed to read households: ${error.message}`)
+  return (data?.pay_account_id as string | null | undefined) ?? null
+}
+
 Deno.serve(withTelemetry('notify-eval', async (request) => {
   const preflight = handlePreflight(request)
   if (preflight) return preflight
@@ -135,6 +149,8 @@ Deno.serve(withTelemetry('notify-eval', async (request) => {
         reviewTransactions,
         upHandles,
         payCycles,
+        paySplits,
+        payAccountId,
       ] = await Promise.all([
         loadBudgetSummaryBundle(admin, householdId, now),
         readHouseholdTable(admin, householdId, 'account_balance'),
@@ -147,6 +163,8 @@ Deno.serve(withTelemetry('notify-eval', async (request) => {
         readReviewTransactions(admin, householdId),
         readUpHandles(admin, householdId),
         loadPayCycles(admin, householdId),
+        readHouseholdTable(admin, householdId, 'pay_split'),
+        readPayAccountId(admin, householdId),
       ])
       return {
         ...base,
@@ -165,6 +183,8 @@ Deno.serve(withTelemetry('notify-eval', async (request) => {
         upCategories,
         payeeCategories: await readPayeeCategories(admin, householdId, reviewTransactions),
         payCycles,
+        paySplits,
+        payAccountId,
       }
     },
   })

@@ -20,6 +20,7 @@ vi.mock('../hooks/usePushNotifications', () => ({
 vi.mock('../hooks/useNotificationPreferences', () => ({
   NOTIFICATION_TRIGGERS: [
     'buffer_negative',
+    'pay_split_change',
     'goal_eta_slipped',
     'temporary_item_expiring',
     'fy_boundary',
@@ -85,6 +86,7 @@ describe('NotificationsSection', () => {
     }>
     expect(prefs).toEqual([
       { trigger: 'buffer_negative', enabled: true },
+      { trigger: 'pay_split_change', enabled: true },
       { trigger: 'goal_eta_slipped', enabled: true },
       { trigger: 'temporary_item_expiring', enabled: true },
       { trigger: 'fy_boundary', enabled: false },

@@ -4108,6 +4108,112 @@
     }
   },
   {
+    "name": "next pay: from 2027-01-07",
+    "entry": "nextPay",
+    "input": {
+      "cycles": [
+        {
+          "valid_from": "1970-01-01",
+          "cadence": "fortnightly",
+          "payday_anchor": null
+        },
+        {
+          "valid_from": "2027-01-08",
+          "cadence": "monthly",
+          "payday_anchor": "2027-01-31"
+        }
+      ],
+      "inflows": [
+        {
+          "type": "salary",
+          "paid_on": null,
+          "pay_anchor_date": "2026-07-09"
+        },
+        {
+          "type": "wage",
+          "paid_on": null,
+          "pay_anchor_date": "2026-07-16"
+        },
+        {
+          "type": "salary",
+          "paid_on": "2026-07-02",
+          "pay_anchor_date": "2026-07-02"
+        },
+        {
+          "type": "bonus",
+          "paid_on": null,
+          "pay_anchor_date": "2026-07-01"
+        }
+      ],
+      "today": "2027-01-07"
+    },
+    "expected": {
+      "day": "2027-01-07",
+      "cadence": "fortnightly",
+      "payday": "2027-01-07"
+    }
+  },
+  {
+    "name": "next pay: from 2027-01-31",
+    "entry": "nextPay",
+    "input": {
+      "cycles": [
+        {
+          "valid_from": "1970-01-01",
+          "cadence": "fortnightly",
+          "payday_anchor": null
+        },
+        {
+          "valid_from": "2027-01-08",
+          "cadence": "monthly",
+          "payday_anchor": "2027-01-31"
+        }
+      ],
+      "inflows": [
+        {
+          "type": "salary",
+          "paid_on": null,
+          "pay_anchor_date": "2026-07-09"
+        },
+        {
+          "type": "wage",
+          "paid_on": null,
+          "pay_anchor_date": "2026-07-16"
+        },
+        {
+          "type": "salary",
+          "paid_on": "2026-07-02",
+          "pay_anchor_date": "2026-07-02"
+        },
+        {
+          "type": "bonus",
+          "paid_on": null,
+          "pay_anchor_date": "2026-07-01"
+        }
+      ],
+      "today": "2027-01-31"
+    },
+    "expected": {
+      "day": "2027-01-31",
+      "cadence": "monthly",
+      "payday": "2027-01-31"
+    }
+  },
+  {
+    "name": "next pay: no confirmed payday",
+    "entry": "nextPay",
+    "input": {
+      "cycles": [],
+      "inflows": [],
+      "today": "2027-01-07"
+    },
+    "expected": {
+      "day": "2027-01-07",
+      "cadence": "fortnightly",
+      "payday": null
+    }
+  },
+  {
     "name": "pay cycle offer: a monthly salary on a fortnightly cycle",
     "entry": "payCycleOffer",
     "input": {

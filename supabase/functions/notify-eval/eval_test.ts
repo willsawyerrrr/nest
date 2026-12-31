@@ -38,6 +38,11 @@ const SALARY = {
   member_split_percent: null,
 } as const
 
+/** An Up spending account; no owner is a joint one. */
+function account(id: string, owner_member_id: string | null) {
+  return { id, name: 'Spending', source: 'up', type: 'transaction', owner_member_id }
+}
+
 /**
  * A household in the black by default — a salary and its tax profile, no plan —
  * so a test of one trigger is not tripped by the buffer going negative on the
@@ -65,6 +70,8 @@ function bundle(overrides: Partial<HouseholdBundle> = {}): HouseholdBundle {
     upCategories: [],
     payeeCategories: [],
     payCycles: [],
+    payAccountId: null,
+    paySplits: [],
     savers: [],
     timeZone: 'Australia/Sydney',
     ...overrides,
@@ -557,7 +564,7 @@ Deno.test('a split card payment notifies its unassigned portion and is no longer
         external_category_since: '2027-02-14T00:00:00Z',
         posted_at: '2027-02-13T00:00:00Z',
       }],
-      accounts: [{ id: 'a-1', owner_member_id: null }],
+      accounts: [account('a-1', null)],
     }),
     NOW,
   )
@@ -580,7 +587,7 @@ Deno.test('gift_candidate_new fires for a recent, unclaimed, undismissed transac
         external_category_since: '2027-02-14T00:00:00Z',
         posted_at: '2027-02-13T00:00:00Z',
       }],
-      accounts: [{ id: 'a-1', owner_member_id: null }],
+      accounts: [account('a-1', null)],
     }),
     NOW,
   )
@@ -604,7 +611,7 @@ Deno.test('gift_candidate_new restricts an individually-owned account to its own
         external_category_since: '2027-02-14T00:00:00Z',
         posted_at: '2027-02-13T00:00:00Z',
       }],
-      accounts: [{ id: 'a-1', owner_member_id: 'm-1' }],
+      accounts: [account('a-1', 'm-1')],
     }),
     NOW,
   )
@@ -746,7 +753,7 @@ function reviewTransaction(overrides: Partial<ReviewTransactionRow> = {}): Revie
 Deno.test('transaction_review fires for the owner of an individual account', () => {
   const firings = evaluateHousehold(
     bundle({
-      accounts: [{ id: 'a-1', owner_member_id: 'm-1' }],
+      accounts: [account('a-1', 'm-1')],
       reviewTransactions: [reviewTransaction()],
       upCategories: [{ id: 'clothing-and-accessories', name: 'Clothing & Accessories' }],
     }),
@@ -768,7 +775,7 @@ Deno.test('transaction_review fires for the owner of an individual account', () 
 Deno.test('transaction_review suggests the other categories its payee has had', () => {
   const [firing] = evaluateHousehold(
     bundle({
-      accounts: [{ id: 'a-1', owner_member_id: 'm-1' }],
+      accounts: [account('a-1', 'm-1')],
       reviewTransactions: [reviewTransaction()],
       upCategories: [
         { id: 'clothing-and-accessories', name: 'Clothing & Accessories' },
@@ -791,7 +798,7 @@ Deno.test('transaction_review suggests the other categories its payee has had', 
 Deno.test('transaction_review skips a transaction a gift purchase already links', () => {
   const firings = evaluateHousehold(
     bundle({
-      accounts: [{ id: 'a-1', owner_member_id: 'm-1' }],
+      accounts: [account('a-1', 'm-1')],
       reviewTransactions: [reviewTransaction()],
       giftPurchases: [{
         id: 'gp-1',
@@ -811,7 +818,7 @@ Deno.test('transaction_review skips a transaction a gift purchase already links'
 Deno.test('transaction_review on a joint account goes only to the matched purchaser', () => {
   const firings = evaluateHousehold(
     bundle({
-      accounts: [{ id: 'a-1', owner_member_id: null }],
+      accounts: [account('a-1', null)],
       memberConnections: [
         { id: 'm-1', name: 'Alex', up_sync_failed_at: null },
         { id: 'm-2', name: 'Sam', up_sync_failed_at: null },
@@ -944,7 +951,7 @@ Deno.test('runNotifyEval restricts a visibleToMemberId firing to its owner', asy
           external_category_since: '2027-02-14T00:00:00Z',
           posted_at: '2027-02-13T00:00:00Z',
         }],
-        accounts: [{ id: 'a-1', owner_member_id: 'm-1' }],
+        accounts: [account('a-1', 'm-1')],
       })),
     loadSubscriptions: () =>
       Promise.resolve([subscription('d-1', 'm-1'), subscription('d-2', 'm-2')]),

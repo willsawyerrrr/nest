@@ -8,6 +8,7 @@ export type NotificationPreference = Tables<'notification_preference'>
 /** The triggers, in the order the settings list shows them. */
 export const NOTIFICATION_TRIGGERS: readonly NotificationTrigger[] = [
   'buffer_negative',
+  'pay_split_change',
   'goal_eta_slipped',
   'temporary_item_expiring',
   'fy_boundary',

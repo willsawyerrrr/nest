@@ -923,8 +923,9 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   co-member as that member's allowance with nothing named; see
   [`docs/up-ledger-sync.md`](docs/up-ledger-sync.md#3-reconcile-actual-spend-vs-budget).
   Every item has a lifespan, `budget_line.starts_on` (default today, backdated
-  or future) to the optional `retired_on`: today's plan, the buffer, pay splits,
-  goal funding, Siri and the calendar feed count only the items active today, a
+  or future) to the optional `retired_on`: today's plan, the buffer,
+  goal funding, Siri and the calendar feed count only the items active today, pay
+  splits (Siri's included) those active on the next payday (`nextPay`), a
   future item shows as "starts <date>", the Spending screen stepped back to
   an earlier period lists and totals the items active in it (each prorated by
   its days there), and spend counts toward an item only
@@ -1133,7 +1134,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   A line can also be **routed** to the account that funds it via
   `budget_line.destination_account_id` (Savings/Investments route through their
   goal's linked saver instead); the Pay splits tab sums each account's routed lines
-  into a recommended Up pay split on the pay cycle. The household designates the single
+  into a recommended Up pay split for the next pay on the pay cycle. The household designates the single
   spending account its pay lands in (`households.pay_account_id`, set via the
   `set_household_pay_account` RPC); pay stays there and every other routed account
   — the other spending accounts and the savers — becomes a recommended split. Up
@@ -1385,7 +1386,10 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   the `notify-eval` edge function: a daily `pg_cron` POST evaluates
   today's-data triggers per household with the pure `@nest/plan` / `@nest/tax`
   engines — the fortnightly buffer going negative
-  (`summarise().afterSaving` < 0; the shortfall stated for the pay cycle), a dated goal's `projectGoal()` ETA past its
+  (`summarise().afterSaving` < 0; the shortfall stated for the pay cycle), a budget line starting or
+  stopping between the last pay and the next changing an account's pay split
+  (`pay_split_change`, `notify-eval/paySplitChange.ts`; skips accounts confirmed at
+  the new amount, each member told only of accounts they see), a dated goal's `projectGoal()` ETA past its
   `target_date`, a Temporary budget line within 14 days of its last active day,
   within 14 days of 30 June, a `gift_purchase` from the last 7 days that
   counts against no gift budget or discretionary buffer, and a `transactions`
@@ -1397,7 +1401,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   member with a device (Web Push or APNs) who has left that trigger on and
   has no matching `notification_log` row in the dedupe window
   (`notification_log` being a `service_role`-only ledger: buffer re-sends
-  after 14 days, the rest fire once per goal target / item / financial year /
+  after 14 days, the rest fire once per payday's dated changes / goal target / item / financial year /
   purchase / transaction / failure). The gift-candidate trigger alone is
   member-scoped rather than household-wide: a candidate's account may be
   individually owned, so it notifies only the member who can see it

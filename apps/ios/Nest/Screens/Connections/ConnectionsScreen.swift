@@ -7,12 +7,10 @@ import SwiftUI
     import AppKit
 #endif
 
-/// The native Connections route: Up, openfeed, Redbark and the calendar feed.
+/// The native Connections route: Up, openfeed and the calendar feed.
 struct ConnectionsScreen: View {
     @State private var model: ConnectionsViewModel
-    @Environment(\.openURL) private var openURL
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
-    @Environment(\.scenePhase) private var scenePhase
 
     init(model: ConnectionsViewModel = ConnectionsViewModel()) {
         _model = State(initialValue: model)
@@ -22,18 +20,9 @@ struct ConnectionsScreen: View {
         ScreenStateView(state: model.state, retry: { Task { await model.retry() } }) { rows in
             ConnectionsContentView(
                 rows: rows, model: model,
-                connectBank: {
-                    if let url = await model.startBankConnection() { openURL(url) }
-                },
                 connectOpenfeed: { await model.connectOpenfeed(authenticate: authenticate) })
         }
-        .task {
-            await model.load()
-            await model.completePendingConnection()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.completePendingConnection() } }
-        }
+        .task { await model.load() }
     }
 
     /// Shows `url` in the system's sign-in sheet and returns the URL it hands back,
@@ -53,7 +42,6 @@ struct ConnectionsScreen: View {
 private struct ConnectionsContentView: View {
     let rows: ConnectionsRows
     let model: ConnectionsViewModel
-    let connectBank: () async -> Void
     let connectOpenfeed: () async -> Void
 
     var body: some View {
@@ -66,7 +54,6 @@ private struct ConnectionsContentView: View {
                     .accessibilityAddTraits(.isHeader)
                 UpCard(rows: rows, model: model)
                 OpenfeedCard(rows: rows, model: model, connect: connectOpenfeed)
-                BankCard(rows: rows, model: model, connect: connectBank)
                 FeedCard(rows: rows, model: model)
             }
             .padding(NestSpacing.md)
@@ -94,7 +81,8 @@ private struct UpCard: View {
                 CardTitle(ConnectionsPresentation.upTitle)
                 if needsReconnecting {
                     ToneAlert(
-                        tone: .warning, title: ConnectionsPresentation.reconnectTitle,
+                        tone: .warning,
+                        title: ConnectionsPresentation.reconnectTitle,
                         message: ConnectionsPresentation.reconnectMessage)
                 }
                 if !connected {
@@ -254,93 +242,6 @@ private struct OpenfeedCard: View {
         case .connected: .positive
         case .failed: .negative
         case .declined, .consentRemains: .info
-        }
-    }
-}
-
-private struct BankCard: View {
-    let rows: ConnectionsRows
-    let model: ConnectionsViewModel
-    let connect: () async -> Void
-
-    @State private var disconnecting: RedbarkConnection?
-
-    private var currentMemberID: String? { rows.member(userID: model.userID)?.id }
-
-    var body: some View {
-        NestCard {
-            VStack(alignment: .leading, spacing: NestSpacing.md) {
-                CardTitle(ConnectionsPresentation.bankTitle)
-                if let result = model.completeResult {
-                    let banner = ConnectionsPresentation.banner(for: result)
-                    ToneAlert(
-                        tone: tone(of: result), title: banner.title, message: banner.message,
-                        onClose: model.dismissCompleteResult)
-                }
-                Text(ConnectionsPresentation.bankIntro).dimmed()
-                ActionButton(
-                    label: ConnectionsPresentation.bankTitle, tone: .brand, loading: model.bankBusy
-                ) { Task { await connect() } }
-                if let failure = model.bankFailure {
-                    ToneAlert(
-                        tone: .negative, title: ConnectionsPresentation.connectBankFailureTitle,
-                        message: ConnectionsPresentation.failureMessage(code: failure.code),
-                        onClose: model.dismissBankFailure)
-                }
-                if !rows.redbarkConnections.isEmpty {
-                    VStack(spacing: 0) {
-                        ForEach(rows.redbarkConnections) { connection in
-                            ListRowLine {
-                                Text(ConnectionsPresentation.institution(connection))
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(NestColor.text).lineLimit(1)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                Text(
-                                    ConnectionsPresentation.memberName(
-                                        rows.members, id: connection.memberId)
-                                )
-                                .font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
-                                .lineLimit(1).frame(width: 72, alignment: .leading)
-                                StatusBadge(
-                                    status: ConnectionsPresentation.bankStatus(connection),
-                                    list: rows.redbarkConnections.map(
-                                        ConnectionsPresentation.bankStatus))
-                                ZStack {
-                                    if connection.memberId == currentMemberID {
-                                        DisconnectButton(
-                                            label: "Disconnect \(connection.institutionName ?? "bank")",
-                                            busy: model.bankBusy
-                                        ) { disconnecting = connection }
-                                    }
-                                }
-                                .frame(width: 28, height: 28)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        .alert(
-            ConnectionsPresentation.disconnectBankTitle,
-            isPresented: Binding(get: { disconnecting != nil }, set: { if !$0 { disconnecting = nil } }),
-            presenting: disconnecting
-        ) { connection in
-            Button("Disconnect", role: .destructive) {
-                Task { await model.disconnectBank(id: connection.id) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { connection in
-            Text(
-                "Disconnect \(connection.institutionName ?? "this bank")? \(ConnectionsPresentation.disconnectBankDescription)"
-            )
-        }
-    }
-
-    private func tone(of result: RedbarkCompleteResult) -> ToneAlert.Tone {
-        switch result {
-        case .connected: .positive
-        case .failed: .negative
-        case .pending: .info
         }
     }
 }

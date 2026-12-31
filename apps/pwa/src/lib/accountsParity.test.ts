@@ -56,9 +56,9 @@ const account = (
 const members = [member('m1', 'Alex'), member('m2', 'Sam')]
 const accounts = [
   account('a1', '🏖️ Holiday', 'savings', 1_250_00, null),
-  account('a2', 'Credit card', 'credit', -1_820_55, 'm2', { source: 'redbark' }),
+  account('a2', 'Credit card', 'credit', -1_820_55, 'm2', { source: 'openfeed' }),
   account('a3', 'Emergency', 'savings', 8_000_00, 'm1', { exclude_from_net_worth: true }),
-  account('a4', 'Home loan', 'home_loan', -512_400_00, null, { source: 'redbark' }),
+  account('a4', 'Home loan', 'home_loan', -512_400_00, null, { source: 'openfeed' }),
   account('a5', 'Offset', 'offset', 42_000_00, null, { source: 'openfeed' }),
   account('a6', 'Old saver', 'savings', 0, 'gone', { deleted_from_source_at: STAMP }),
   account('a7', 'Shares', 'other', 15_000_00, 'm1', { source: 'manual' }),

@@ -2062,52 +2062,6 @@ export type Database = {
           },
         ]
       }
-      redbark_connection: {
-        Row: {
-          created_at: string
-          household_id: string
-          id: string
-          institution_name: string | null
-          member_id: string
-          status: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          household_id: string
-          id: string
-          institution_name?: string | null
-          member_id: string
-          status: string
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          household_id?: string
-          id?: string
-          institution_name?: string | null
-          member_id?: string
-          status?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: 'redbark_connection_household_id_fkey'
-            columns: ['household_id']
-            isOneToOne: false
-            referencedRelation: 'households'
-            referencedColumns: ['id']
-          },
-          {
-            foreignKeyName: 'redbark_connection_member_id_household_id_fkey'
-            columns: ['member_id', 'household_id']
-            isOneToOne: false
-            referencedRelation: 'members'
-            referencedColumns: ['id', 'household_id']
-          },
-        ]
-      }
       savings_goal: {
         Row: {
           annual_interest_bps: number | null
@@ -4102,7 +4056,7 @@ export type Database = {
         | 'every_n_weeks'
         | 'every_n_months'
       inflow_type: 'salary' | 'wage' | 'other' | 'reimbursement' | 'hobby' | 'gift'
-      ledger_source: 'up' | 'manual' | 'redbark' | 'openfeed'
+      ledger_source: 'up' | 'manual' | 'openfeed'
       maybuy_instalment_frequency: 'daily' | 'weekly' | 'fortnightly' | 'monthly'
       maybuy_status: 'active' | 'paused' | 'saved'
       notification_trigger:
@@ -4270,7 +4224,7 @@ export const Constants = {
         'every_n_months',
       ],
       inflow_type: ['salary', 'wage', 'other', 'reimbursement', 'hobby', 'gift'],
-      ledger_source: ['up', 'manual', 'redbark', 'openfeed'],
+      ledger_source: ['up', 'manual', 'openfeed'],
       maybuy_instalment_frequency: ['daily', 'weekly', 'fortnightly', 'monthly'],
       maybuy_status: ['active', 'paused', 'saved'],
       notification_trigger: [

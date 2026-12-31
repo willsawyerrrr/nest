@@ -1,5 +1,5 @@
--- Schedule the hourly openfeed bank sync, ten minutes after the Up and Redbark
--- syncs.
+-- Schedule the hourly openfeed bank sync, ten minutes after the Up
+-- sync.
 --
 -- It shares up-sync's Vault secrets: the same key, and the URL of its sibling.
 -- Until a member connects, a run reads one empty table and calls nothing.

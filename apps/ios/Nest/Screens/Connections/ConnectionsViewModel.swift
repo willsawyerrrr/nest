@@ -1,34 +1,21 @@
 import Foundation
-import OpenTelemetryApi
 import Observation
 
-/// Loads the household's members, bank connections and calendar feed through the cache,
-/// and drives connecting and disconnecting Up, Redbark and openfeed and minting the feed.
+/// Loads the household's members, openfeed connections and calendar feed through the
+/// cache, and drives connecting and disconnecting Up and openfeed and minting the feed.
 /// Secrets (the Up token, the feed token) are held only for the call that uses them
 /// and are never logged or cached.
 @MainActor @Observable
 final class ConnectionsViewModel {
-    /// A failed Redbark connect, carrying the edge function's stable error code.
-    struct BankFailure: Equatable {
-        let code: String?
-    }
-
     /// The subscription URLs of a feed minted this session, shown once.
     struct FeedLinks: Equatable {
         let https: String
         let webcal: String
     }
 
-    /// The `UserDefaults` key a pending Link Session id is kept under across the
-    /// trip to Redbark's hosted consent flow, so the result is resolved on return.
-    static let linkSessionKey = "redbark-link-session-id"
-
     private(set) var state: ScreenState<ConnectionsRows> = .loading
     private(set) var upBusy = false
     private(set) var upError: NestError?
-    private(set) var bankBusy = false
-    private(set) var bankFailure: BankFailure?
-    private(set) var completeResult: RedbarkCompleteResult?
     private(set) var openfeedBusy = false
     private(set) var openfeedResult: OpenfeedResult?
     private(set) var feedBusy = false
@@ -38,18 +25,11 @@ final class ConnectionsViewModel {
     private(set) var userID: String?
 
     private let data: NestData
-    private let defaults: UserDefaults
     private let feedBase: URL
-    private let returnURL: URL
 
-    init(
-        data: NestData = .live, defaults: UserDefaults = .standard,
-        feedBase: URL = SupabaseConfig.url, returnURL: URL = Route.connections.url
-    ) {
+    init(data: NestData = .live, feedBase: URL = SupabaseConfig.url) {
         self.data = data
-        self.defaults = defaults
         self.feedBase = feedBase
-        self.returnURL = returnURL
     }
 
     /// Streams the screen's rows until the fresh fetch lands. Call from `.task`.
@@ -111,85 +91,6 @@ final class ConnectionsViewModel {
             upError = Self.failure(error)
         }
     }
-
-    // MARK: Redbark
-
-    /// Calls `redbark-connect`, keeps the returned link session id for the return
-    /// trip, and returns Redbark's hosted consent URL to open. `nil` on failure,
-    /// which sets `bankFailure`.
-    func startBankConnection() async -> URL? {
-        bankBusy = true
-        bankFailure = nil
-        defer { bankBusy = false }
-        do {
-            let link: RedbarkLink = try await data.api.invoke(
-                "redbark-connect", body: RedbarkConnectBody(returnUrl: returnURL.absoluteString))
-            defaults.set(link.linkSessionId, forKey: Self.linkSessionKey)
-            Log.sync.info("Bank connection started")
-            return link.url
-        } catch {
-            Log.sync.failure("Bank connection failed to start", error)
-            bankFailure = BankFailure(code: (Self.failure(error)).upstreamCode)
-            return nil
-        }
-    }
-
-    /// Resolves a link session left behind by a trip to Redbark's consent flow via
-    /// `redbark-connect-complete`, clearing it whatever the outcome. A connected
-    /// result also runs `redbark-sync` so the new accounts appear at once.
-    func completePendingConnection() async {
-        guard let linkSessionId = defaults.string(forKey: Self.linkSessionKey) else { return }
-        defaults.removeObject(forKey: Self.linkSessionKey)
-        bankBusy = true
-        defer { bankBusy = false }
-        do {
-            let completion: RedbarkCompletion = try await data.api.invoke(
-                "redbark-connect-complete",
-                body: RedbarkCompleteBody(linkSessionId: linkSessionId))
-            Log.sync.info(
-                "Bank connection completed", attributes: ["status": .string(completion.status ?? "unknown")])
-            if completion.connected {
-                completeResult = .connected
-                do {
-                    let _: IgnoredResponse = try await Telemetry.withSpan("redbark-sync") { _ in
-                        try await data.api.invoke("redbark-sync")
-                    }
-                    Log.sync.info("Bank sync finished")
-                } catch {
-                    Log.sync.failure("Bank sync failed", error)
-                }
-                await refresh([
-                    RedbarkConnection.table, AccountWithBalance.table, Account.table,
-                ])
-            } else {
-                completeResult = completion.status == "failed" ? .failed(code: nil) : .pending
-            }
-        } catch {
-            Log.sync.failure("Bank connection failed to complete", error)
-            completeResult = .failed(code: Self.failure(error).upstreamCode)
-        }
-    }
-
-    /// Calls `redbark-disconnect` for `connectionId`, then reloads.
-    func disconnectBank(id connectionId: String) async {
-        bankBusy = true
-        bankFailure = nil
-        defer { bankBusy = false }
-        do {
-            let _: IgnoredResponse = try await data.api.invoke(
-                "redbark-disconnect", body: RedbarkDisconnectBody(connectionId: connectionId))
-            await refresh([
-                RedbarkConnection.table, AccountWithBalance.table, Account.table,
-            ])
-            Log.sync.info("Bank disconnected")
-        } catch {
-            Log.sync.failure("Bank disconnection failed", error)
-            bankFailure = BankFailure(code: Self.failure(error).upstreamCode)
-        }
-    }
-
-    func dismissCompleteResult() { completeResult = nil }
-    func dismissBankFailure() { bankFailure = nil }
 
     // MARK: openfeed
 

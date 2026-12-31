@@ -37,13 +37,9 @@ Clients talk to the database in the way that fits each job:
   transactions and the gift-category rescan window, and refresh Up's category
   taxonomy), `up-categorise` (write a transaction's category, or a batch's, back to Up
   with the caller's own token), `up-webhook`
-  (near-real-time receiver), `redbark-connect` / `redbark-connect-complete` /
-  `redbark-disconnect` (start, resolve, and revoke a member's Redbark bank
-  connection via its hosted Link Session flow), `redbark-sync` (poll every
-  Redbark-connected bank account's balance — accounts and balances only, no
-  transactions), `openfeed-connect` / `openfeed-connect-complete` /
-  `openfeed-disconnect` / `openfeed-sync` (the same for banks shared through
-  openfeed; see *openfeed API* below), `changelog` (proxy GitHub for the in-app "What's
+  (near-real-time receiver), `openfeed-connect` / `openfeed-connect-complete` /
+  `openfeed-disconnect` / `openfeed-sync` (connect, disconnect, and poll the accounts and
+  balances of banks shared through openfeed; see *openfeed API* below), `changelog` (proxy GitHub for the in-app "What's
   new" feed; it accepts the client's build commit SHA and splits the raw commit
   list at it — that commit and older are `implemented` (so a stale/cached PWA
   never shows changes newer than its build), while the commits newer than it are
@@ -66,9 +62,7 @@ Clients talk to the database in the way that fits each job:
   groups the receipt clearly belongs to, for which their group names and those
   groups' payment descriptions and dates are sent to Anthropic with the receipt).
   The Up functions hold Up
-  tokens server-side (via Vault); the Redbark functions share one
-  platform-wide `REDBARK_API_KEY` (an edge function secret, not Vault —
-  see *Redbark API* below); the openfeed functions hold each member's refresh token
+  tokens server-side (via Vault); the openfeed functions hold each member's refresh token
   (via Vault) and Nest's signing keys (edge function secrets); `changelog` holds a GitHub PAT server-side; the
   push functions hold the VAPID keypair; `payslip-extract`,
   `deduction-extract`, and `trade-extract` read the same Vault-held Anthropic key. All are
@@ -171,7 +165,7 @@ RLS.
   check, and shared parity fixtures, keep it honest. See
   [`ios.md`](ios.md#engines-in-javascriptcore).
 - **Import layer** — source-agnostic ingestion boundary; Up (transactions and
-  accounts/balances), Redbark and openfeed (both accounts/balances only) are its
+  accounts/balances) and openfeed (accounts/balances only) are its
   adapters.
 - **Storage** — private buckets for the documents the household attaches:
   `receipts` (deduction receipts and trade documents) and `payslips` (payslip documents). Any
@@ -216,7 +210,7 @@ RLS.
   backstop. The schedule reads its
   invocation URL/key from Vault at run time and is guarded on both extensions, so
   it no-ops where they are absent. Sync writes go through the
-  `upsert_accounts` RPC (shared with `redbark-sync`, source a field on each
+  `upsert_accounts` RPC (source a field on each
   row rather than hardcoded), which upserts each account's identity (dedupe on
   `(household_id, source, external_id)`) and its balance (on `account_id`) in one transaction.
   Up's three account types map to `account_type`: `TRANSACTIONAL → transaction`,
@@ -231,7 +225,7 @@ RLS.
 - **Account reconcile** — after the upsert, for a member whose token read
   succeeded, the ids that token returned are authoritative for that member's
   individually-owned `source = 'up'` accounts, and `reconcile_source_accounts`
-  (shared with `redbark-sync`, called with `p_source => 'up'`; SECURITY
+  (called with `p_source => 'up'`; SECURITY
   DEFINER, `service_role` only — `service_role` has no delete on
   `accounts`) settles the rest: an account the token no longer reports is
   deleted when nothing references it (its `account_balance` cascades) or kept
@@ -279,59 +273,12 @@ RLS.
   (joint accounts left owner-null) in the shared household ledger.
 - Reference: <https://developer.up.com.au/>
 
-### Redbark API
-
-Redbark ([redbark.com](https://redbark.com)) is a second ledger source,
-scoped to bank accounts and balances only — no transactions, no
-brokerage/holdings. It sits over the AU Consumer Data Right via Fiskil, so
-connecting a bank is a hosted redirect consent flow rather than a pasteable
-token.
-
-- **Platform-wide key.** One `REDBARK_API_KEY` (an edge function secret, not
-  Vault) covers every bank connection the household makes — unlike Up's
-  per-member token, there is no per-member Redbark credential.
-- **Connect** — `redbark-connect` starts a Redbark Link Session
-  (`POST /link_sessions`) and returns its id and consent `url`; the frontend
-  redirects the browser there and carries the link session id through the
-  round trip itself (there is no server-side pending-session table).
-  `redbark-connect-complete` resolves that session once the member returns: a
-  `pending` session is reported as such (not an error), and a `completed` one
-  is recorded as a `redbark_connection` row — id, household, member, the
-  connection's institution name and status — keyed to the caller's own member
-  and household from their JWT.
-- **`redbark_connection` ownership.** Redbark exposes no owner/customer field
-  on its own `Connection` or `AccountItem` objects, so ownership is tracked
-  entirely in this table: every connection belongs to exactly one member (the
-  one who completed its consent flow), and every account synced through it is
-  attributed to that member. There is no joint-Redbark concept the way Up has
-  joint accounts, and so no joint reconcile pass.
-- **Disconnect** — `redbark-disconnect` checks the caller owns the named
-  connection (404 if it does not exist, 403 if it belongs to a co-member),
-  revokes it with Redbark (`DELETE /connections/{id}`, treating an
-  already-gone connection as success), and deletes the local row. The
-  Connections card lists each connection as a `ListRow` (institution, member,
-  aligned status pill) with an icon Disconnect action, shown for the
-  caller's own connections only and guarded by a confirm dialog.
-- **Sync** — `redbark-sync` follows `up-sync`'s cron-vs-manual JWT pattern.
-  Per connection: lists its accounts, filters to `category = 'banking'`
-  (brokerage has no home in the schema), reads each account's balance, and
-  upserts the rows via `upsert_accounts` — the RPC `up-sync` also uses,
-  `source` a field on each row rather than hardcoded. Per member,
-  `reconcile_source_accounts` (also shared with `up-sync`, called with
-  `p_source => 'redbark'`) reconciles that member's Redbark accounts against
-  the union of ids present across every one of their connections.
-- **Account type** is a best-effort heuristic over Redbark's undocumented
-  `type` string and the account name (`redbark-sync/map.ts`), pending real
-  response samples.
-- Reference: <https://redbark.com>; the design lives in
-  [`redbark-ingestion.md`](redbark-ingestion.md).
-
 ### openfeed API
 
-openfeed ([openfeed.au](https://openfeed.au)) is a third ledger source, accounts and
+openfeed ([openfeed.au](https://openfeed.au)) is a second ledger source, accounts and
 balances only, over the Consumer Data Right. A member consents once for every bank they
 share, through an OAuth flow held entirely in edge functions (PAR, PKCE,
-`private_key_jwt`, DPoP). `openfeed-sync` follows the same cron-vs-manual JWT pattern,
+`private_key_jwt`, DPoP). `openfeed-sync` follows `up-sync`'s cron-vs-manual JWT pattern,
 under a per-connection lease because refresh tokens may rotate. When a member's consent
 ends, the data openfeed supplied is deleted. The design lives in
 [`openfeed-ingestion.md`](openfeed-ingestion.md).

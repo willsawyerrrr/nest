@@ -2,7 +2,7 @@
 
 [openfeed](https://openfeed.au) shares a member's bank accounts with Nest under the
 AU Consumer Data Right. Nest reads **accounts and balances only**, into the same
-`accounts` / `account_balance` tables Up and Redbark fill, so an openfeed account funds
+`accounts` / `account_balance` tables Up fills, so an openfeed account funds
 budget items, takes pay and backs a savings goal like any other (see
 [`cdr-pay-splitting-goals.md`](cdr-pay-splitting-goals.md)).
 

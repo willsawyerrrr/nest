@@ -93,7 +93,6 @@ import Testing
         check(LedgerTransaction.self)
         check(UpCategory.self)
         check(AccountDirectoryEntry.self)
-        check(RedbarkConnection.self)
         check(NotificationPreference.self)
     }
 

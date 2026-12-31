@@ -26,7 +26,7 @@ const accounts = [
     id: 'hl',
     name: 'Home loan',
     type: 'home_loan',
-    source: 'redbark',
+    source: 'openfeed',
     balance_cents: -400_000_00,
   }),
 ]
@@ -50,7 +50,7 @@ describe('AccountsScreen', () => {
     expect(screen.getAllByTestId('account-card')).toHaveLength(4)
     expect(screen.getByText("Alex's Spending")).toBeInTheDocument()
     expect(screen.getByText('Alex · Up')).toBeInTheDocument()
-    expect(screen.getByText('Joint · Redbark')).toBeInTheDocument()
+    expect(screen.getByText('Joint · openfeed')).toBeInTheDocument()
     expect(screen.getByText('Deleted at source')).toBeInTheDocument()
     expect(screen.getByText('Not in net worth')).toBeInTheDocument()
   })

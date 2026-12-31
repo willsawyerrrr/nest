@@ -481,7 +481,7 @@ do $$ begin
   assert (select count(*) from public.members) >= 1,
     'service_role should select from members';
 end $$;
--- up-sync (and redbark-sync) dual-write identity and balance through the
+-- up-sync dual-writes identity and balance through the
 -- upsert_accounts RPC (SECURITY DEFINER, service_role only); one call upserts
 -- both tables atomically, source as data on each row rather than hardcoded.
 select public.upsert_accounts(jsonb_build_array(jsonb_build_object(

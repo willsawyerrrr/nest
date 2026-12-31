@@ -8,13 +8,6 @@ struct ConnectionStatus: Equatable {
     let tone: Tone
 }
 
-/// Where a completed (or abandoned) Redbark Link Session round-trip landed.
-enum RedbarkCompleteResult: Equatable {
-    case connected
-    case pending
-    case failed(code: String?)
-}
-
 /// Where an attempt to connect through openfeed, or a disconnection, ended.
 enum OpenfeedResult: Equatable {
     case connected
@@ -34,21 +27,6 @@ enum ConnectionsPresentation {
         if member.upSyncFailedAt != nil { return .init(label: "Needs reconnecting", tone: .warning) }
         if member.upConnectedAt != nil { return .init(label: "Connected", tone: .positive) }
         return .init(label: "Not connected", tone: .neutral)
-    }
-
-    /// A Redbark connection's status pill: `active` is green, anything else grey.
-    static func bankStatus(_ connection: RedbarkConnection) -> ConnectionStatus {
-        .init(label: connection.status, tone: connection.status == "active" ? .positive : .neutral)
-    }
-
-    /// The institution's name, or fixed fallback copy.
-    static func institution(_ connection: RedbarkConnection) -> String {
-        connection.institutionName ?? "Unknown institution"
-    }
-
-    /// The name of the member `id`, or `Unknown`.
-    static func memberName(_ members: [Member], id: String) -> String {
-        members.first { $0.id == id }?.name ?? "Unknown"
     }
 
     static let upTitle = "Connect Up"
@@ -83,35 +61,6 @@ enum ConnectionsPresentation {
     static let disconnectUpTitle = "Disconnect Up?"
     static let disconnectUpDescription = "Your Up accounts stop syncing."
 
-    static let bankTitle = "Connect a bank"
-    static let bankIntro =
-        "Connect a bank account via Redbark to fund budget items and pay splits, or link it as a savings goal's saver. You'll be sent to a hosted consent screen to authorise access."
-    static let disconnectBankTitle = "Disconnect bank?"
-    static let disconnectBankDescription = "Its accounts stop syncing."
-    static let connectBankFailureTitle = "Couldn’t connect a bank"
-
-    /// Our own copy for a failed Redbark call, keyed on the edge function's stable error code.
-    static func failureMessage(code: String?) -> String {
-        code == "bank_connections_unavailable"
-            ? "Bank connections are unavailable right now. Try again later."
-            : "Redbark is unavailable right now. Try again shortly."
-    }
-
-    /// The banner title and message for a resolved Redbark round-trip.
-    static func banner(for result: RedbarkCompleteResult) -> (title: String, message: String) {
-        switch result {
-        case .connected:
-            ("Bank connected", "Syncing its accounts now.")
-        case .failed(let code):
-            ("Connection failed", failureMessage(code: code))
-        case .pending:
-            (
-                "Still connecting",
-                "The connection hasn’t finished yet. Check back shortly, or try connecting again."
-            )
-        }
-    }
-
     static let openfeedTitle = "Connect a bank with openfeed"
     static let openfeedIntro =
         "Choose accounts from your banks to share with Nest through openfeed. Nest collects each account’s name, type and balance every hour, to show your balances and fund budget items, pay splits and savings goals. It never sees your banking password, and doesn’t collect your transactions."
@@ -120,6 +69,11 @@ enum ConnectionsPresentation {
     static let disconnectOpenfeedTitle = "Disconnect openfeed?"
     static let disconnectOpenfeedDescription =
         "Nest stops collecting from every bank you shared and deletes their balances. Accounts your plan uses stay by name."
+
+    /// The name of the member `id`, or `Unknown`.
+    static func memberName(_ members: [Member], id: String) -> String {
+        members.first { $0.id == id }?.name ?? "Unknown"
+    }
 
     /// A member's openfeed connection: sharing, held up on Nest's side, or ended.
     static func openfeedStatus(_ connection: OpenfeedConnection) -> ConnectionStatus {

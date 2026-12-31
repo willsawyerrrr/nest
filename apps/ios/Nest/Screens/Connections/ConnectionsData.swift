@@ -3,18 +3,14 @@ import Foundation
 /// Every row the Connections screen reads.
 struct ConnectionsRows: Codable, Sendable, Equatable {
     var members: [Member] = []
-    var redbarkConnections: [RedbarkConnection] = []
     var openfeedConnections: [OpenfeedConnection] = []
     var calendarFeed: CalendarFeed?
 
-    /// Members, the household's Redbark connections (newest first, as the PWA reads
-    /// them), its openfeed connections, and its calendar-feed row, when one was generated.
+    /// Members, the household's openfeed connections, and its calendar-feed row, when one
+    /// was generated.
     static var sources: [TableSource<ConnectionsRows>] {
         [
             .table(Member.self) { $0.members = $1 },
-            .table(RedbarkConnection.self, order: [Order(column: "created_at", ascending: false)]) {
-                $0.redbarkConnections = $1
-            },
             .table(OpenfeedConnection.self) { $0.openfeedConnections = $1 },
             .table(CalendarFeed.self) { $0.calendarFeed = $1.first },
         ]
@@ -42,33 +38,6 @@ enum UpHistoryRange: String, Encodable, CaseIterable, Sendable {
     case thisFinancialYear = "this_financial_year"
     case lastFinancialYear = "last_financial_year"
     case allTime = "all_time"
-}
-
-/// The body of `redbark-connect`.
-struct RedbarkConnectBody: Encodable, Sendable {
-    let returnUrl: String
-}
-
-/// The response of `redbark-connect`.
-struct RedbarkLink: Decodable, Sendable {
-    let linkSessionId: String
-    let url: URL
-}
-
-/// The body of `redbark-connect-complete`.
-struct RedbarkCompleteBody: Encodable, Sendable {
-    let linkSessionId: String
-}
-
-/// The response of `redbark-connect-complete`.
-struct RedbarkCompletion: Decodable, Sendable {
-    let connected: Bool
-    let status: String?
-}
-
-/// The body of `redbark-disconnect`.
-struct RedbarkDisconnectBody: Encodable, Sendable {
-    let connectionId: String
 }
 
 /// The body of `openfeed-connect`, whose platform sets where openfeed returns.

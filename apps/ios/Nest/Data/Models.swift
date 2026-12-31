@@ -57,7 +57,6 @@ enum AccountType: String, Codable, CaseIterable, Sendable {
 enum LedgerSource: String, Codable, CaseIterable, Sendable {
     case up
     case manual
-    case redbark
     case openfeed
 }
 
@@ -1143,29 +1142,6 @@ struct UpCategory: NestRow {
         case id
         case name
         case parentId = "parent_id"
-    }
-}
-
-/// Row of `redbark_connection`.
-struct RedbarkConnection: NestRow {
-    static let table = "redbark_connection"
-
-    let createdAt: String
-    let householdId: String
-    let id: String
-    let institutionName: String?
-    let memberId: String
-    let status: String
-    let updatedAt: String
-
-    enum CodingKeys: String, CodingKey, CaseIterable {
-        case createdAt = "created_at"
-        case householdId = "household_id"
-        case id
-        case institutionName = "institution_name"
-        case memberId = "member_id"
-        case status
-        case updatedAt = "updated_at"
     }
 }
 

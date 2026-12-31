@@ -144,7 +144,7 @@ private enum Fixtures {
                 "inflows", "tax_profile", "super_contribution", "help_debt", "deduction", "members",
                 "budget_line", "member_allowance", "savings_goal",
                 "accounts_with_balance", "notification_preference", "households",
-                "redbark_connection", "openfeed_connection",
+                "openfeed_connection",
             ])
     }
 
@@ -172,8 +172,8 @@ private enum Fixtures {
     @Test func theChecklistTicksWhatIsSetUp() async {
         let server = Server()
         server.bodies["inflows"] = Self.inflow
-        server.bodies["redbark_connection"] = #"""
-            [{"id":"r","household_id":"h","member_id":"m","status":"active",
+        server.bodies["members"] = #"""
+            [{"id":"m","household_id":"h","name":"Ada","user_id":"u","up_connected_at":"t",
             "created_at":"t","updated_at":"t"}]
             """#
         let model = model(makeData(server, directory: directory()))
@@ -183,7 +183,6 @@ private enum Fixtures {
 
     @Test func anOpenfeedConnectionTicksTheBank() async {
         let server = Server()
-        server.failing = ["redbark_connection"]
         server.bodies["openfeed_connection"] = #"""
             [{"member_id":"m","status":"active","institution_names":["ANZ"],
             "balances_unavailable":0,"created_at":"t","updated_at":"t"}]
@@ -195,7 +194,7 @@ private enum Fixtures {
 
     @Test func aFailedBankReadKeepsTheChecklist() async {
         let server = Server()
-        server.failing = ["redbark_connection", "openfeed_connection"]
+        server.failing = ["openfeed_connection"]
         let model = model(makeData(server, directory: directory()))
         await model.load()
         #expect(model.getStarted == GetStarted(done: []))
@@ -209,7 +208,6 @@ private enum Fixtures {
         await model.load()
         #expect(model.state.value != nil)
         #expect(model.getStarted == nil)
-        #expect(!server.paths.contains("redbark_connection"))
         #expect(!server.paths.contains("openfeed_connection"))
     }
 

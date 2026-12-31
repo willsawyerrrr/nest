@@ -109,7 +109,7 @@ Deno.serve(withTelemetry('up-sync', async (request) => {
     // reconciles only this member's individually-owned Up accounts against the
     // ids the token returned — deleting the unreferenced ones Up dropped and
     // flagging the referenced ones. `p_source` is data, not hardcoded, so
-    // redbark-sync calls the same RPC for its own reconcile.
+    // the RPC serves any source.
     reconcileAccounts: async ({ memberId, householdId, presentExternalIds }) => {
       const { error } = await supabase.rpc('reconcile_source_accounts', {
         p_household_id: householdId,

@@ -115,8 +115,8 @@ describe('SplitsScreen', () => {
     expect(screen.getByText('Deleted at source')).toBeInTheDocument()
   })
 
-  it('recommends a Redbark-synced saver alongside an Up one', () => {
-    const saver = account({ id: 's1', name: 'Offset', source: 'redbark', type: 'savings' })
+  it('recommends an openfeed-synced saver alongside an Up one', () => {
+    const saver = account({ id: 's1', name: 'Offset', source: 'openfeed', type: 'savings' })
     renderScreen({
       accounts: [saver],
       goals: [goal({ id: 'g1', linked_account_id: 's1' })],

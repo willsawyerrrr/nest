@@ -100,12 +100,12 @@ end $$;
 -- An imported trade is keyed by (source, external_id): a repeat is refused, and
 -- an upsert on the key updates it in place.
 insert into public.trade (household_id, member_id, ticker, side, traded_on, units, price_per_unit_microdollars, source, external_id)
-  values (current_setting('tr.hid')::uuid, current_setting('tr.mid')::uuid, 'NDQ', 'buy', '2026-03-01', 2, 40_000_000, 'redbark', 'rb-1');
+  values (current_setting('tr.hid')::uuid, current_setting('tr.mid')::uuid, 'NDQ', 'buy', '2026-03-01', 2, 40_000_000, 'openfeed', 'of-1');
 
 do $$ begin
   begin
     insert into public.trade (household_id, member_id, ticker, side, traded_on, units, price_per_unit_microdollars, source, external_id)
-      values (current_setting('tr.hid')::uuid, current_setting('tr.mid')::uuid, 'NDQ', 'buy', '2026-03-01', 2, 40_000_000, 'redbark', 'rb-1');
+      values (current_setting('tr.hid')::uuid, current_setting('tr.mid')::uuid, 'NDQ', 'buy', '2026-03-01', 2, 40_000_000, 'openfeed', 'of-1');
     raise exception 'FAIL: a duplicate (source, external_id) was saved';
   exception when unique_violation then
     raise notice 'PASS: (source, external_id) is unique';
@@ -113,12 +113,12 @@ do $$ begin
 end $$;
 
 insert into public.trade (household_id, member_id, ticker, side, traded_on, units, price_per_unit_microdollars, source, external_id)
-  values (current_setting('tr.hid')::uuid, current_setting('tr.mid')::uuid, 'NDQ', 'buy', '2026-03-01', 3, 41_000_000, 'redbark', 'rb-1')
+  values (current_setting('tr.hid')::uuid, current_setting('tr.mid')::uuid, 'NDQ', 'buy', '2026-03-01', 3, 41_000_000, 'openfeed', 'of-1')
   on conflict (source, external_id) do update set units = excluded.units, price_per_unit_microdollars = excluded.price_per_unit_microdollars;
 
 do $$ begin
-  assert (select count(*) from public.trade where external_id = 'rb-1') = 1, 'an upsert on the key keeps one row';
-  assert (select units from public.trade where external_id = 'rb-1') = 3, 'an upsert on the key updates the row';
+  assert (select count(*) from public.trade where external_id = 'of-1') = 1, 'an upsert on the key keeps one row';
+  assert (select units from public.trade where external_id = 'of-1') = 3, 'an upsert on the key updates the row';
 end $$;
 
 reset role;

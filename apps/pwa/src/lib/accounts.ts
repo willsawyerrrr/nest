@@ -29,7 +29,6 @@ export function accountTypeLabel(type: AccountType): string {
 
 const LEDGER_SOURCE_LABELS: Record<LedgerSource, string> = {
   up: 'Up',
-  redbark: 'Redbark',
   openfeed: 'openfeed',
   manual: 'Manual',
 }

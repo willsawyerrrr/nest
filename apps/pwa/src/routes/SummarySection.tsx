@@ -15,7 +15,6 @@ import { useMembers } from '../hooks/useMembers'
 import { useNotificationPreferences } from '../hooks/useNotificationPreferences'
 import { useNow } from '../hooks/useNow'
 import { useOpenfeedConnectionList } from '../hooks/useOpenfeedConnections'
-import { useRedbarkConnectionList } from '../hooks/useRedbarkConnections'
 import { useSavers } from '../hooks/useSavers'
 import { useSuperContributions } from '../hooks/useSuperContributions'
 import { useTaxProfiles } from '../hooks/useTaxProfiles'
@@ -47,8 +46,7 @@ export function SummarySection() {
   const reviewOn =
     !notificationPreferences.loading && notificationPreferences.enabled('transaction_review')
   const toReview = useTransactionReviewCount(reviewOn)
-  // These only tick an optional setup step, so the Summary never waits on it.
-  const { data: redbarkConnections = [] } = useRedbarkConnectionList()
+  // Only ticks an optional setup step, so the Summary never waits on it.
   const { data: openfeedConnections = [] } = useOpenfeedConnectionList()
 
   if (
@@ -109,7 +107,6 @@ export function SummarySection() {
     inflows: inflows.baselineInflows,
     budgetLines: budgetLines.baselineLines,
     members,
-    redbarkConnections,
     openfeedConnections,
   })
 

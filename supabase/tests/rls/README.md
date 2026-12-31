@@ -296,14 +296,6 @@ instance and can also be run locally.
   household's cascade, leaving a co-member's, another household's, and
   non-member secrets untouched, and that a member with no secrets deletes
   cleanly.
-- `redbark_connection.sql` — the assertions that a Redbark bank connection is
-  readable by any member of its household (a co-member's connection included —
-  attribution, not privacy, same as `accounts.owner_member_id`) but never
-  isolated the way per-account balance privacy is, that no direct
-  insert/update/delete reaches the table as `authenticated` (every write goes
-  through `redbark-connect-complete`/`redbark-disconnect`/`redbark-sync`), that
-  a different household's connection is invisible, and that `service_role`
-  holds every grant.
 - `openfeed_connection.sql` — the assertions that household members read an
   openfeed connection's status but never its grant, lease, attempts or tokens,
   and no client can call its RPCs; that an attempt is single use, short-lived
@@ -387,7 +379,7 @@ instance and can also be run locally.
 `notification_preference.sql` → `apns_device.sql` → `notification_log.sql` →
 `reconcile_source_accounts.sql` → `reconcile_joint_up_accounts.sql` →
 `up_managed_goals.sql` →
-`member_vault_cleanup.sql` → `redbark_connection.sql` → `openfeed_connection.sql` → `wishlist_item.sql` → `calendar_feed.sql` →
+`member_vault_cleanup.sql` → `openfeed_connection.sql` → `wishlist_item.sql` → `calendar_feed.sql` →
 `inflow_joint_split.sql` → `trade.sql` → `trade_unit_price.sql` →
 `equity_exercise_sale.sql` → `leave_household.sql` → `household_name.sql` →
 `household_pay_cycle.sql` → `service_role_pay_split_grant.sql` →
@@ -427,7 +419,6 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/reconcile_source_accounts.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/reconcile_joint_up_accounts.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/up_managed_goals.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/member_vault_cleanup.sql
-psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/redbark_connection.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/openfeed_connection.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/wishlist_item.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/calendar_feed.sql

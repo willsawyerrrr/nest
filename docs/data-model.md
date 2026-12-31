@@ -1171,13 +1171,11 @@ balance-visible rule alone.
 
 `accounts` is populated by the `up-sync` edge function from every Up account the
 member can see — savers, spending accounts, and home loans alike — and by
-`redbark-sync` from every banking-category account under a member's Redbark
-connections and `openfeed-sync` from the accounts a member shares through openfeed
-(see the Up, Redbark and openfeed integrations in
-[`architecture.md`](architecture.md)); a savings goal links to one
+`openfeed-sync` from the accounts a member shares through openfeed (see the Up and
+openfeed integrations in [`architecture.md`](architecture.md)); a savings goal links to one
 via `savings_goal.linked_account_id`. `transactions` holds every Up transaction
 `up-sync` polls, which the Gifts screen links purchases from and members annotate
-and review — Redbark and openfeed sync accounts and balances only, never transactions. Manual
+and review — openfeed syncs accounts and balances only, never transactions. Manual
 entry and spending-plan reconciliation are a later phase, so `categories` — the
 household's own taxonomy — stays unpopulated and a synced row's `category_id` is
 null; Up's own taxonomy is mirrored in `up_category`.
@@ -1188,12 +1186,12 @@ null; Up's own taxonomy is mirrored in `up_category`.
     `type` (`transaction` | `savings` | `credit` | `offset` | `other` |
     `home_loan` — a home loan synced from Up; net worth reads its balance as a
     liability and the routing surface excludes it),
-    `source` (`up` | `manual` | `redbark` | `openfeed`), `external_id`,
+    `source` (`up` | `manual` | `openfeed`), `external_id`,
     `currency` (default `AUD`), `exclude_from_net_worth` (default `false` — a
     shared, household-wide flag that drops the account from net-worth totals
     only, leaving retirement projection and budgeting untouched),
-    `deleted_from_source_at` (nullable — set by `up-sync`, `redbark-sync` or
-    `openfeed-sync` when the source stops
+    `deleted_from_source_at` (nullable — set by `up-sync` or `openfeed-sync`
+    when the source stops
     reporting a still-referenced account, cleared if it reappears; the PWA shows
     such an account as "Deleted at source"), `ledger_resync_pending` (default
     `false` — when set, `up-sync`'s next ledger pass for the account re-reads
@@ -1252,22 +1250,6 @@ null; Up's own taxonomy is mirrored in `up_category`.
   apply, and the inner join yields a row only where identity and balance are both
   visible, so a co-member's spending or saver balance never appears. Net worth,
   goal balances, and super balances read from here.
-- **redbark_connection** — a member's bank connection via Redbark's hosted Link
-  Session flow.
-  - `id` (Redbark's own connection id, e.g. `conn_...`), `household_id`,
-    `member_id` (composite FK `(member_id, household_id)` →
-    `members (id, household_id)`), `institution_name`, `status`, `created_at`,
-    `updated_at`.
-  - Redbark exposes no owner field on its own `Connection` object, so
-    ownership is tracked here: a connection always belongs to the member who
-    completed its consent flow, and every account `redbark-sync` lands
-    through it takes `owner_member_id = member_id`. There is no joint-Redbark
-    row — Redbark has no way to tell Nest whether the underlying account is
-    legally joint.
-  - Household members can `select`; every write goes through
-    `redbark-connect-complete` / `redbark-disconnect` / `redbark-sync`, so
-    `insert`/`update`/`delete` are `service_role`-only with no `authenticated`
-    write grant.
 - **openfeed_connection** — a member's openfeed connection, covering every bank they
   share (see [`openfeed-ingestion.md`](openfeed-ingestion.md)).
   - `member_id` (primary key, `on delete cascade`), `status` (`active` | `paused` |
@@ -1648,7 +1630,7 @@ not-yet-member can act past RLS in the narrow ways allowed:
     `budget_line`s, and the `spend_rule`s (with versions) targeting either;
     `transaction_allocation` where the transaction and its target move
     together; `notification_preference`, `notification_log`,
-    `push_subscription`, `apns_device`, and `redbark_connection`. The Up token,
+    `push_subscription`, and `apns_device`. The Up token,
     webhook, `up_webhook` row, and `openfeed_connection` with its token are keyed by
     member and follow it. A
     household pay account that is theirs or joint becomes the new household's.
@@ -1819,12 +1801,12 @@ that live in Vault:
   secret (`up-webhook`'s signature check only).
 - `clear_up_webhook(member_id)` — delete the webhook secret and its
   `up_webhook` row.
-- `upsert_accounts(rows jsonb)` — the `up-sync` / `redbark-sync` dual-write:
+- `upsert_accounts(rows jsonb)` — the `up-sync` dual-write:
   for each row, upserts the account identity into `accounts` (on `(household_id,
   source, external_id)`) and its balance into `account_balance` (on `account_id`) in
   one transaction, so identity and balance never diverge. Each row carries its
-  own `source` (`'up'` or `'redbark'`) as data, so the one RPC serves both
-  syncs. Another household's copy of the same account is left untouched, so a
+  own `source` as data, so the one RPC serves any
+  source. Another household's copy of the same account is left untouched, so a
   member who has left a household gets their own copy of its joint Up account
   through their own token and never takes the one they left.
 - `sync_up_transactions(p_household_id, p_rows jsonb)` → `table(id, inserted)`
@@ -1994,7 +1976,7 @@ that live in Vault:
   nothing. It does nothing when no member in scope has Up connected. SECURITY
   DEFINER, `service_role` only.
 - `reconcile_source_accounts(household_id, owner_member_id, source, present_external_ids text[])`
-  — the `up-sync` / `redbark-sync` per-member account reconcile: over one
+  — the `up-sync` per-member account reconcile: over one
   member's individually-owned accounts of the given `source`, clears
   `deleted_from_source_at` on the ones in the list, deletes the absent ones
   nothing references (`account_balance` cascades), and stamps
@@ -2002,7 +1984,7 @@ that live in Vault:
   `households.pay_account_id`, or `super_profile` still holds. An empty list is
   a valid "this member has no accounts on this source" result. Joint accounts
   and other households' rows are out of scope. `up-sync` calls it with
-  `p_source => 'up'`, `redbark-sync` with `'redbark'`, and the openfeed RPCs with
+  `p_source => 'up'`, and the openfeed RPCs with
   `'openfeed'`.
 - `begin_openfeed_connection`, `take_openfeed_authorization`, `hold_openfeed_consent`,
   `take_openfeed_consent`, `clear_expired_openfeed_attempts`,
@@ -2026,8 +2008,7 @@ that live in Vault:
   member synced with a readable token, passing the union of the ids those
   tokens returned. An empty list is a valid "no member reported any Up account"
   result. Individually-owned accounts and other households' rows are out of
-  scope. Not generalised: a Redbark connection is never joint (Redbark exposes
-  no ownership field), so there is no joint half for `redbark-sync` to share.
+  scope.
 - `vapid_keys()` — the Web Push VAPID credential set (base64url public key,
   base64url private key, `mailto:` subject) as one row, nulls when unset. One
   function rather than three: the sender needs all of it in the same breath (the

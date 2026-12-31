@@ -160,6 +160,10 @@ instance and can also be run locally.
   allowance are refused), `commit_planning_changes` carrying the column, deleting
   a member releasing the lines drawn from their allowance, household isolation and co-member editing, and
   `service_role` holding `select` only.
+- `super_link_privacy.sql` — the assertions that a member can link only a joint
+  account or their own from a super profile, by insert, upsert, or update and from
+  either member's profile, so a co-member's private balance stays hidden, while a
+  co-member can still save a profile that keeps its existing link.
 - `allowance_privacy.sql` — the assertions that a budget line drawn from a member's
   allowance is readable and writable only by that member: a co-member sees,
   edits, and deletes none of them, cannot draw a line (or repoint one) at another's

@@ -1227,7 +1227,11 @@ null; Up's own taxonomy is mirrored in `up_category`.
     shared/joint accounts, the caller's own, and household super accounts (those
     linked from a `super_profile`), identical to the `transactions` gate
     (`visible_balance_account_ids()`); a co-member's spending and savers are
-    excluded, so their balance is never returned. `authenticated` holds
+    excluded, so their balance is never returned. Because linking an account as
+    super shows it to the household, the `guard_account_link` trigger on
+    `super_profile` refuses (`super_account_not_yours`) a member linking a
+    co-member's account; a link the household already has can be saved again, so
+    a co-member can edit the rest of the profile. `authenticated` holds
     `select`/`insert`/`update`/`delete`; `service_role` holds
     `select`/`insert`/`update` for the sync.
 - **account_directory** (view) — an identity-only surface over `accounts` for

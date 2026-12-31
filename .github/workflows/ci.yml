@@ -312,6 +312,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/budget_line_foreign_price.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/member_allowance.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/allowance_privacy.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/super_link_privacy.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/allowance_overdraw.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/leave_household.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/household_name.sql

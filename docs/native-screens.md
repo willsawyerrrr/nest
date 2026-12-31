@@ -179,10 +179,9 @@ and tick from the household's own rows, never planning mode's, so nothing is sto
 | ----------------- | ----------- | -------------------------------------------------------------------------------------------- |
 | Add your income   | Inflows     | there is an inflow                                                                           |
 | Add your budget   | Budget      | a budget line has an amount above $0 (a breakdown's or gifts' line can sit at $0)          |
-| Connect your bank | Connections | a member has connected Up, or there is a Redbark connection; optional, so it never holds the card open |
+| Connect your bank | Connections | a member has connected Up; optional, so it never holds the card open |
 
-`redbark_connection` is read only while the card shows, and a failed read leaves its step
-unticked. The PWA shows the same card (`GetStartedCard`, `lib/getStarted.ts`).
+The PWA shows the same card (`GetStartedCard`, `lib/getStarted.ts`).
 
 ### Cash-flow Sankey
 
@@ -1082,8 +1081,8 @@ shows (including the en-AU `Sept` abbreviation) into
 ## Connections
 
 `Route.connections` is native (`ConnectionsScreen`), laid out as the PWA's Connections
-page: three cards (Connect Up, Connect a bank, Calendar feed). It reads `members`,
-`redbark_connection` (newest first) and `calendar_feed` through `ConnectionsViewModel`.
+page: two cards (Connect Up, Calendar feed). It reads `members`
+and `calendar_feed` through `ConnectionsViewModel`.
 `calendar_feed` is read with the columns the role may select (`NestRow.columns`), never
 `token_hash`.
 
@@ -1092,14 +1091,6 @@ page: three cards (Connect Up, Connect a bank, Calendar feed). It reads `members
   on Last financial year), both going to `up-connect`. Every member has one row whose status reads
   Connected, Needs reconnecting or Not connected; the signed-in member's own row carries
   an icon Disconnect action while connected (confirm alert, `up-disconnect`).
-- **Bank**: `redbark-connect` returns a link session id and Redbark's hosted consent URL,
-  which opens in the system browser with the web Connections page as the return address.
-  The session id is kept in `UserDefaults` (`redbark-link-session-id`); on opening the
-  screen and whenever the app becomes active, a kept id is resolved through
-  `redbark-connect-complete` and cleared whatever the outcome. A connected result runs
-  `redbark-sync` and refreshes the connections and account rows. Failures show the PWA's
-  copy keyed on the edge function's `code` (`NestError.upstreamCode`). Only the signed-in
-  member can disconnect their own connection (confirm alert, `redbark-disconnect`).
 - **Calendar feed**: `create_calendar_feed_token` returns the plaintext token, shown once
   as `https` and `webcal` URLs with copy buttons; Regenerate and Revoke
   (`revoke_calendar_feed_token`).
@@ -1199,7 +1190,7 @@ It also reads `members`. While the household has another member, a "Leave househ
 card offers a red Leave household button; the household's only member has nothing to
 leave and sees no card. The button asks for confirmation in an alert naming what moves
 (their income, payslips, tax and super, HELP debt, deductions, equity, investments, own
-accounts and transactions, Up and bank connections, and their allowance's items, which
+accounts and transactions, Up connection, and their allowance's items, which
 become plain budget items) and what stays with
 the household (the budget, breakdowns, goals, gifts, wishlist and
 household settings), that joint accounts stay and are copied with their transactions, and that joint income is split by each person's share. Leave calls

@@ -24,7 +24,7 @@ describe('accountTypeLabel', () => {
 describe('ledgerSourceLabel', () => {
   it('labels every source', () => {
     expect(ledgerSourceLabel('up')).toBe('Up')
-    expect(ledgerSourceLabel('redbark')).toBe('Redbark')
+    expect(ledgerSourceLabel('openfeed')).toBe('openfeed')
     expect(ledgerSourceLabel('manual')).toBe('Manual')
   })
 })

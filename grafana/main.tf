@@ -40,7 +40,6 @@ locals {
   edge_function_latency = {
     "budget-line"  = { p95_threshold_seconds = 2 }
     "up-webhook"   = { p95_threshold_seconds = 4 }
-    "redbark-sync" = { p95_threshold_seconds = 5, window = "24h", min_requests = 10 }
     "up-sync"      = { p95_threshold_seconds = 30, window = "24h", min_requests = 10 }
   }
 }

@@ -61,9 +61,7 @@ with a **Document** link beside the ticker. Holdings and each financial year's
 gains read as a title, muted figures, and a right-aligned figure.
 
 Trades carry `source` (`manual` by default) and `external_id`, unique together
-exactly as `transactions` is, so a later brokerage import (the SnapTrade rail in
-[`redbark-ingestion.md`](redbark-ingestion.md#brokerage-rail-out-of-scope-unbuilt))
-can upsert its own trades without duplicating.
+exactly as `transactions` is, so a later brokerage import can upsert its own trades without duplicating.
 
 ## Adding trades from a document
 

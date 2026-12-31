@@ -93,6 +93,52 @@ describe('SummaryView', () => {
     expect(screen.queryByText(/to review/)).not.toBeInTheDocument()
   })
 
+  describe('getting started', () => {
+    const getStarted = [
+      { title: 'Add your income', description: 'Your pay.', to: '/inflows', done: false },
+    ]
+    const empty: BudgetSummary = {
+      ...summary,
+      available: ZERO_AMOUNTS,
+      outgoings: ZERO_AMOUNTS,
+      savingsBlock: ZERO_AMOUNTS,
+    }
+
+    it('guides setup in place of the empty message, after the to-review card', () => {
+      render(
+        <MemoryRouter>
+          <SummaryView summary={empty} toReview={2} getStarted={getStarted} />
+        </MemoryRouter>,
+      )
+      const card = screen.getByRole('heading', { name: 'Get started' })
+      expect(
+        screen.getByText('2 to review').compareDocumentPosition(card) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(screen.queryByText(/nothing to reconcile yet/i)).not.toBeInTheDocument()
+    })
+
+    it('leads the figures while setup is part done', () => {
+      render(
+        <MemoryRouter>
+          <SummaryView summary={summary} getStarted={getStarted} />
+        </MemoryRouter>,
+      )
+      expect(
+        screen
+          .getByRole('heading', { name: 'Get started' })
+          .compareDocumentPosition(screen.getByRole('region', { name: 'Allocation' })) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    })
+
+    it('leaves the empty message once there is nothing to set up', () => {
+      render(<SummaryView summary={empty} />)
+      expect(screen.queryByText('Get started')).not.toBeInTheDocument()
+      expect(screen.getByText(/nothing to reconcile yet/i)).toBeInTheDocument()
+    })
+  })
+
   it('renders available fortnightly and portion, omitting annual on the narrow ledger', () => {
     render(<SummaryView summary={summary} />)
 

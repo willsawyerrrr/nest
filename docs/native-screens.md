@@ -133,6 +133,26 @@ what-if and the planning baseline, and snapshots
 `apps/ios/NestTests/Fixtures/tax-parity.json`. `TaxParityTests` runs
 `TaxRows.input` through the bundled engine and asserts identical figures.
 
+## Onboarding
+
+`HouseholdGate` (`Screens/Onboarding/`) sits between the sign-in gate and the
+`NavigationShell`. It is not a route: until the signed-in user has a household, nothing
+else can be saved. `HouseholdGateModel` reads `households` cache-first: a cached household
+opens the app at once, even when the refresh fails; a fresh, empty read shows
+`OnboardingView`; a failed first read shows `ErrorView` with a retry.
+
+`OnboardingView` mirrors the PWA's `OnboardingScreen`: Create (household name of at most
+100 characters, and your name) or Join (invite code, lower-cased as codes are issued, and
+your name), calling `create_household` or `join_household`, and Sign out for the wrong
+Google account. A call that fails is checked against `households`, so one that took effect
+but lost its response counts as a success and never makes a second household. Success
+empties the row cache and bumps `AuthModel.householdGeneration`, which reloads the gate,
+the pay cycle and the push registration.
+
+The new household then lands on the Summary's [Get started](#get-started) checklist.
+`OnboardingTests` cover the gate, the calls and the form's validity; `OnboardingUITests`
+run both forms over `OnboardingFixture` (`-onboarding-fixture`, Debug only).
+
 ## Summary
 
 `Route.summary` is native (`SummaryScreen`): the "N to review" card
@@ -148,6 +168,21 @@ the reconciliation ledger; and the one-off money note, all in the
 While planning mode is on, the figures are computed from the sandboxed rows and
 the ledger reads `was → now (±change)` against the real rows' figures (see
 [Planning mode](#planning-mode)).
+
+### Get started
+
+While the household has no income or no budget, a "Get started" card (`GetStartedCard`)
+sits below the review card in place of the empty message. Its steps link to their screens
+and tick from the household's own rows, never planning mode's, so nothing is stored:
+
+| Step              | Links to    | Done when                                                                                    |
+| ----------------- | ----------- | -------------------------------------------------------------------------------------------- |
+| Add your income   | Inflows     | there is an inflow                                                                           |
+| Add your budget   | Budget      | a budget line has an amount above $0 (a breakdown's or gifts' line can sit at $0)          |
+| Connect your bank | Connections | a member has connected Up, or there is a Redbark connection; optional, so it never holds the card open |
+
+`redbark_connection` is read only while the card shows, and a failed read leaves its step
+unticked. The PWA shows the same card (`GetStartedCard`, `lib/getStarted.ts`).
 
 ### Cash-flow Sankey
 

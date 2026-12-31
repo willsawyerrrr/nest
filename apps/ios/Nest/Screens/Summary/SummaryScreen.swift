@@ -1,8 +1,9 @@
 import Charts
 import SwiftUI
 
-/// The native Summary route: the prompt to review new Up transactions, the reconciliation ledger, allocation donut,
-/// allowance progress, cash-flow Sankey and one-off money, computed by the shared engine.
+/// The native Summary route: the prompt to review new Up transactions, the setup
+/// checklist, the reconciliation ledger, allocation donut, allowance progress, cash-flow
+/// Sankey and one-off money, computed by the shared engine.
 struct SummaryScreen: View {
     @State private var model: SummaryViewModel
     private let planning = PlanningStore.shared
@@ -14,7 +15,9 @@ struct SummaryScreen: View {
 
     var body: some View {
         ScreenStateView(state: model.state, retry: { Task { await model.retry() } }) { content in
-            SummaryContentView(content: content, basis: $model.basis, toReview: model.toReview)
+            SummaryContentView(
+                content: content, basis: $model.basis, toReview: model.toReview,
+                getStarted: model.getStarted)
         }
         .task(id: planning.revision) { await model.load() }
         .onChange(of: reviews.value) { Task { await model.loadReviewCount() } }
@@ -26,6 +29,8 @@ struct SummaryContentView: View {
     @Binding var basis: IncomeBasis
     /// How many transactions await the member's review; nil hides the prompt.
     var toReview: Int?
+    /// The setup checklist; nil hides it.
+    var getStarted: GetStarted?
 
     private let periods = ViewPeriodStore.shared
 
@@ -35,6 +40,7 @@ struct SummaryContentView: View {
     var body: some View {
         NestPageSection(title: "Summary") {
             if let toReview { TransactionReviewCard(count: toReview) }
+            if let getStarted { GetStartedCard(progress: getStarted) }
             PlanningBanner()
             if presentation.hasData {
                 PeriodSwitch()
@@ -56,7 +62,7 @@ struct SummaryContentView: View {
                     .foregroundStyle(NestColor.dimmedText)
                     .accessibilityIdentifier("one-off-note")
                 }
-            } else {
+            } else if getStarted == nil {
                 NestEmptyState(
                     text:
                         "Nothing to reconcile yet. Add inflows and budget items to see how your money is allocated."

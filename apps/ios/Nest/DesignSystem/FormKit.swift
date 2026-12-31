@@ -165,6 +165,7 @@ struct SegmentedInput<Value: Hashable>: View {
                         .background(
                             selection == option.value ? NestColor.brand : Color.clear,
                             in: RoundedRectangle(cornerRadius: NestRadius.sm, style: .continuous))
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selection == option.value ? .isSelected : [])

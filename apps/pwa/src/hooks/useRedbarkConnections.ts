@@ -4,7 +4,7 @@ import { useHouseholdId } from '../components/HouseholdProvider'
 import type { Tables } from '../lib/database.types'
 import { functionFailureCode } from '../lib/functionFailure'
 import { supabase } from '../lib/supabase'
-import { useHouseholdQuery } from './useCollection'
+import { useHouseholdQuery, type HouseholdQuery } from './useCollection'
 
 export type RedbarkConnection = Tables<'redbark_connection'>
 
@@ -55,6 +55,24 @@ export interface UseRedbarkConnectionsResult {
 }
 
 /**
+ * Reads the household's Redbark bank connections, newest first, without
+ * resolving a pending link session as {@link useRedbarkConnections} does.
+ */
+export function useRedbarkConnectionList(): HouseholdQuery<RedbarkConnection[]> {
+  const householdId = useHouseholdId()
+  return useHouseholdQuery(['redbark_connection', householdId], async () => {
+    const { data, error } = await supabase
+      .from('redbark_connection')
+      .select('*')
+      .order('created_at', { ascending: false })
+    if (error) {
+      throw error
+    }
+    return data
+  })
+}
+
+/**
  * Loads the household's Redbark bank connections and drives the connect/
  * disconnect flow. Connecting is a full-page redirect to a Redbark-hosted CDR
  * consent screen rather than a token paste, so it round-trips through
@@ -77,19 +95,7 @@ export function useRedbarkConnections(): UseRedbarkConnectionsResult {
   // twice before the first call clears it from `sessionStorage`.
   const completionChecked = useRef(false)
 
-  const { data, loading, reload } = useHouseholdQuery(
-    ['redbark_connection', householdId],
-    async () => {
-      const { data, error } = await supabase
-        .from('redbark_connection')
-        .select('*')
-        .order('created_at', { ascending: false })
-      if (error) {
-        throw error
-      }
-      return data
-    },
-  )
+  const { data, loading, reload } = useRedbarkConnectionList()
 
   const refreshAccounts = useCallback(async () => {
     await Promise.all([

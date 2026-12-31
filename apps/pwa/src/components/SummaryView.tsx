@@ -21,6 +21,7 @@ import {
   type IncomeBasis,
   type InflowSource,
 } from '../lib/cashFlow'
+import type { GetStartedStep } from '../lib/getStarted'
 import { formatCents } from '../lib/money'
 import { chartColors } from '../lib/tokens'
 import { PERIOD_COPY } from '../lib/viewPeriod'
@@ -28,6 +29,7 @@ import { CashFlowSankey } from './CashFlowSankey'
 import { ComparedAmount } from './ComparedAmount'
 import { DataTable } from './DataTable'
 import { EmptyState } from './EmptyState'
+import { GetStartedCard } from './GetStartedCard'
 import { MoneyText } from './MoneyText'
 import { PageSection } from './PageSection'
 import { PeriodSwitch } from './PeriodSwitch'
@@ -67,6 +69,8 @@ interface SummaryViewProps {
    * to the review screen; null when the member has the review prompt off.
    */
   toReview?: number | null
+  /** The setup steps to guide a new household through; null once it is set up. */
+  getStarted?: GetStartedStep[] | null
 }
 
 const percent = new Intl.NumberFormat('en-AU', {
@@ -478,6 +482,7 @@ export function SummaryView({
   lines = [],
   sources = [],
   toReview = null,
+  getStarted = null,
 }: SummaryViewProps) {
   const wide = useIsWide()
   const period = useViewPeriod()
@@ -508,10 +513,14 @@ export function SummaryView({
   return (
     <PageSection title="Summary">
       {toReview !== null && <TransactionReviewCard count={toReview} />}
+      {getStarted && <GetStartedCard steps={getStarted} />}
       {!hasData ? (
-        <EmptyState>
-          Nothing to reconcile yet. Add inflows and budget items to see how your money is allocated.
-        </EmptyState>
+        !getStarted && (
+          <EmptyState>
+            Nothing to reconcile yet. Add inflows and budget items to see how your money is
+            allocated.
+          </EmptyState>
+        )
       ) : (
         <>
           <PeriodSwitch />

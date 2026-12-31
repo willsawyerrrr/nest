@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, Button, Code, CopyButton, Group, Stack, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Button, Code, CopyButton, Group, Stack, Text, Title } from '@mantine/core'
 import type { UsePayCycleResult } from '../hooks/usePayCycle'
 import { AppCard } from './AppCard'
 import { ConfirmDeleteModal } from './ConfirmDeleteModal'
@@ -102,6 +102,9 @@ export function HouseholdScreen({
           <Button variant="default" fullWidth onClick={onSignOut}>
             Sign out
           </Button>
+          <Anchor href="/privacy" size="sm" c="dimmed">
+            Privacy policy
+          </Anchor>
         </Stack>
       </AppCard>
 

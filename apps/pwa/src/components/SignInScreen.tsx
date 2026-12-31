@@ -1,4 +1,4 @@
-import { Button, Center, Stack, Text } from '@mantine/core'
+import { Anchor, Button, Center, Stack, Text } from '@mantine/core'
 import { Logo } from './Logo'
 
 interface SignInScreenProps {
@@ -17,6 +17,9 @@ export function SignInScreen({ onSignIn }: SignInScreenProps) {
         <Button size="md" fullWidth onClick={onSignIn}>
           Continue with Google
         </Button>
+        <Anchor href="/privacy" size="sm" c="dimmed">
+          Privacy policy
+        </Anchor>
       </Stack>
     </Center>
   )

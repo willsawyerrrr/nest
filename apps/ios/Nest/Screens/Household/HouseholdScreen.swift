@@ -164,6 +164,7 @@ struct HouseholdContentView: View {
                     .font(.system(size: 16)).foregroundStyle(NestColor.dimmedText)
                 Button(HouseholdPresentation.signOutLabel) { Task { await signOut() } }
                     .buttonStyle(HouseholdButtonStyle(kind: .standard))
+                PrivacyPolicyLink()
             }
             .frame(maxWidth: .infinity)
         }

@@ -7,7 +7,7 @@ import Testing
 @Suite struct SoleMemberAllowanceTests {
     private static func member(_ id: String, _ name: String, user: String) -> Member {
         Member(
-            createdAt: "", dateOfBirth: nil, email: nil, householdId: "h", id: id, name: name,
+            backfillReviewAnsweredAt: nil, createdAt: "", dateOfBirth: nil, email: nil, householdId: "h", id: id, name: name,
             upConnectedAt: nil, upHistoryStart: nil, upSyncFailedAt: nil, updatedAt: "", userId: user)
     }
 

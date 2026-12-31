@@ -210,7 +210,7 @@ instance and can also be run locally.
   reason; and a co-member reads an allowance-drawn item's catch as that
   member's allowance, unnamed, with its rule unlisted in `item_spend_rules`.
 - `transaction_review.sql` — the assertions that `review_transaction` and
-  `flag_transaction_category` are the only client write paths to
+  `flag_transaction_category` are, with `answer_backfill_review`, the only client write paths to
   `transactions`: members hold no update grant, a note is stored trimmed (blank
   clears, null leaves) and a review stamps the caller's member (false clears,
   null leaves), a joint-account row's note and review are shared with last write
@@ -218,6 +218,12 @@ instance and can also be run locally.
   the row to unreviewed leaving its category and note, marking it reviewed or
   changing its category clears the flag (writing the same category does not),
   and a co-member's individual account and another household are out of reach.
+- `backfill_review.sql` — the assertions that `backfill_review_offer` counts only
+  the backfilled, unreviewed, unflagged transactions the caller can see, within an
+  inclusive range on the household's calendar, and nothing while a connected
+  account still has history to read; and that `answer_backfill_review` marks only
+  that range, keeps notes, closes the offer for the caller alone and reopens it
+  for what lands later.
 - `up_history_start.sql` — the assertions that `store_up_token` stores where a
   member's Up history starts and flags for a resync only the accounts already read
   that no start reaching as far back covers (a joint account counting its

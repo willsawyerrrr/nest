@@ -1421,6 +1421,12 @@ at a time) and a category menu with Apply, which sends the selection to
 `up-categorise`'s batch form (100 per request) and marks reviewed only those Up
 and Nest both took. A transaction either step refuses stays selected and
 unreviewed, and an alert names each one with its `ReviewFailure` copy.
+Above the list, `BackfillReviewOffer` offers to mark a synced history reviewed
+(All, Up to a day, or Since one), as on the PWA; see
+[Marking a synced history reviewed](up-ledger-sync.md#marking-a-synced-history-reviewed).
+`BackfillReviewModel` reads it fresh from `backfill_review_offer` whenever the
+listed transactions change or the app becomes active, and answers through
+`answer_backfill_review`, reloading the list.
 Changing a flagged transaction's category clears the flag (a database trigger on
 the category), as does Looks right. `UpCategories` (labels) and
 `ReviewWrites.swift`'s request bodies are shared with the review notification:

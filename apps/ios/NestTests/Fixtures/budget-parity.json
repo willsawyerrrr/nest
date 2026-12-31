@@ -15,6 +15,7 @@
           "date_of_birth": null,
           "email": null,
           "up_connected_at": null,
+          "backfill_review_answered_at": null,
           "up_history_start": null,
           "up_sync_failed_at": null,
           "user_id": "u-m1"
@@ -28,6 +29,7 @@
           "date_of_birth": null,
           "email": null,
           "up_connected_at": null,
+          "backfill_review_answered_at": null,
           "up_history_start": null,
           "up_sync_failed_at": null,
           "user_id": "u-m2"
@@ -45,6 +47,7 @@
           "exclude_from_net_worth": false,
           "external_id": null,
           "ledger_read_through": null,
+          "ledger_caught_up": true,
           "ledger_resync_pending": false,
           "owner_member_id": null,
           "source": "manual",
@@ -61,6 +64,7 @@
           "exclude_from_net_worth": false,
           "external_id": null,
           "ledger_read_through": null,
+          "ledger_caught_up": true,
           "ledger_resync_pending": false,
           "owner_member_id": null,
           "source": "manual",

@@ -1,5 +1,5 @@
--- Assertions for review_transaction and flag_transaction_category, the only
--- client write paths to `transactions`.
+-- Assertions for review_transaction and flag_transaction_category, with
+-- answer_backfill_review the only client write paths to `transactions`.
 --
 -- Members hold no table `update` grant, so a synced row's amounts and ids are
 -- out of their reach. The function sets the note (trimmed, blank clears, null

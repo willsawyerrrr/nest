@@ -97,6 +97,7 @@ export type Database = {
           external_id: string | null
           household_id: string
           id: string
+          ledger_caught_up: boolean
           ledger_read_through: string | null
           ledger_resync_pending: boolean
           name: string
@@ -114,6 +115,7 @@ export type Database = {
           external_id?: string | null
           household_id: string
           id?: string
+          ledger_caught_up?: boolean
           ledger_read_through?: string | null
           ledger_resync_pending?: boolean
           name: string
@@ -130,6 +132,7 @@ export type Database = {
           external_id?: string | null
           household_id?: string
           id?: string
+          ledger_caught_up?: boolean
           ledger_read_through?: string | null
           ledger_resync_pending?: boolean
           name?: string
@@ -1566,6 +1569,7 @@ export type Database = {
       }
       members: {
         Row: {
+          backfill_review_answered_at: string | null
           created_at: string
           date_of_birth: string | null
           email: string | null
@@ -1580,6 +1584,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          backfill_review_answered_at?: string | null
           created_at?: string
           date_of_birth?: string | null
           email?: string | null
@@ -1593,6 +1598,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          backfill_review_answered_at?: string | null
           created_at?: string
           date_of_birth?: string | null
           email?: string | null
@@ -3310,6 +3316,10 @@ export type Database = {
           transaction_count: number
         }[]
       }
+      answer_backfill_review: {
+        Args: { p_from?: string; p_mark_reviewed: boolean; p_to?: string }
+        Returns: number
+      }
       anthropic_api_key: { Args: Record<PropertyKey, never>; Returns: string }
       apns_keys: {
         Args: Record<PropertyKey, never>
@@ -3333,6 +3343,22 @@ export type Database = {
           p_target_kind: Database['public']['Enums']['spend_target_kind']
         }
         Returns: undefined
+      }
+      backfill_review_offer: {
+        Args: { p_from?: string; p_to?: string }
+        Returns: {
+          first_on: string
+          last_on: string
+          transactions: number
+        }[]
+      }
+      backfilled_transactions_to_review: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          member_id: string
+          posted_on: string
+          transaction_id: string
+        }[]
       }
       budget_line_derived_fields: {
         Args: {

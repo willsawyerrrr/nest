@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { BackfillReviewOffer } from '../components/BackfillReviewOffer'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { TransactionReviewScreen } from '../components/TransactionReviewScreen'
 import { useAccountDirectory } from '../hooks/useAccountDirectory'
@@ -44,6 +45,7 @@ export function TransactionReviewSection() {
       onSpendChoice={counts.perform}
       onReviewMany={review.reviewMany}
       onCategoriseMany={review.categoriseMany}
+      notice={<BackfillReviewOffer />}
     />
   )
 }

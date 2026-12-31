@@ -140,6 +140,8 @@ export interface LedgerAccount extends SyncedAccount {
    * window; null until it has read anything.
    */
   ledger_read_through: string | null
+  /** Whether the ledger pass has read the account up to the present. */
+  ledger_caught_up: boolean
 }
 
 /** A connected member and the household its accounts belong to. */
@@ -250,14 +252,15 @@ export interface SyncDeps {
   listSyncedAccounts: (householdId: string, externalIds: string[]) => Promise<LedgerAccount[]>
   /**
    * Records how far a ledger pass has read one account once its rows have
-   * landed: sets `ledger_read_through` to `readThrough`, and clears
-   * `ledger_resync_pending` only when the pass is a resync (`resynced`), so one
-   * asked for while an ordinary pass runs is kept.
+   * landed: sets `ledger_read_through` to `readThrough` and `ledger_caught_up`
+   * to `caughtUp`, and clears `ledger_resync_pending` only when the pass is a
+   * resync (`resynced`), so one asked for while an ordinary pass runs is kept.
    */
   recordLedgerPass: (
     accountId: string,
     readThrough: string | null,
     resynced: boolean,
+    caughtUp: boolean,
   ) => Promise<void>
   /** Lists one Up account's transactions created since `since`, up to `until` when given. */
   listAccountTransactions: (
@@ -475,7 +478,8 @@ function mapTransactions(
  * resolved, and only then does the mark move: to the window's end, or in the
  * last window to the newest transaction read, automatic transfers included. A run
  * that fails part-way re-reads that window next time. The resync flag clears with
- * the first window, whose mark carries the rest. Past `outOfTime`, an account
+ * the first window, whose mark carries the rest. An account counts as caught up
+ * once its last window lands. Past `outOfTime`, an account
  * with more than one window left waits for the next run.
  *
  * An account already settled this run (`settled`, a joint account seen through a
@@ -505,6 +509,7 @@ async function syncLedger(
     )
     let resync = account.ledger_resync_pending
     let mark = account.ledger_read_through
+    let caughtUp = account.ledger_caught_up
     let since = resync ? start : ledgerSince(mark, start)
     while (true) {
       const windowEnd = new Date(since.getTime() + HISTORY_WINDOW_DAYS * MILLISECONDS_PER_DAY)
@@ -525,8 +530,9 @@ async function syncLedger(
       await deps.recordCovers(member.householdId, account.id, covers)
 
       const readThrough = until ? until.toISOString() : newestCreatedAt(transactions, mark)
-      if (resync || readThrough !== mark) {
-        await deps.recordLedgerPass(account.id, readThrough, resync)
+      const isLast = until === undefined
+      if (resync || readThrough !== mark || isLast !== caughtUp) {
+        await deps.recordLedgerPass(account.id, readThrough, resync, isLast)
       }
       if (!until) {
         settled.add(account.id)
@@ -534,6 +540,7 @@ async function syncLedger(
       }
       resync = false
       mark = readThrough
+      caughtUp = false
       since = until
     }
   }

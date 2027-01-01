@@ -38,6 +38,7 @@ const account = (id: string, name: string): Tables<'accounts'> => ({
   currency: 'AUD',
   deleted_from_source_at: null,
   source_name: null,
+  institution_name: null,
   exclude_from_net_worth: false,
   external_id: null,
   ledger_read_through: null,

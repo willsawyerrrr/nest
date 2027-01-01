@@ -47,6 +47,7 @@ Deno.test('mapAccount keeps an unread, missing or foreign balance null', () => {
   assertEquals(row({ accountId: 'a=', currency: 'AUD', currentBalance: '-5.25' }), {
     external_id: 'a=',
     name: "Alex's ANZ Everyday",
+    institution_name: 'ANZ',
     type: 'transaction',
     currency: 'AUD',
     balance_cents: -5_25,

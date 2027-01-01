@@ -17,13 +17,15 @@ extension AccountType {
     static let displayOrder: [AccountType] = [.transaction, .savings, .offset, .credit, .homeLoan, .other]
 }
 
-extension LedgerSource {
-    /// The human label, as the PWA's `ledgerSourceLabel`.
-    var label: String {
-        switch self {
+extension AccountWithBalance {
+    /// Where the account comes from, as the PWA's `accountSourceLabel`: its bank, or
+    /// `Manual` for one entered by hand.
+    var sourceLabel: String? {
+        switch source {
         case .up: "Up"
-        case .openfeed: "openfeed"
+        case .openfeed: institutionName ?? "Bank"
         case .manual: "Manual"
+        case nil: nil
         }
     }
 }
@@ -65,6 +67,7 @@ struct AccountListRow: Equatable, Identifiable, Sendable {
     let emoji: String?
     /// The owner's name, or `Joint`.
     let owner: String
+    /// The bank the account comes from, or `Manual`.
     let source: String
     let balanceCents: Int
     let isDeleted: Bool
@@ -102,7 +105,7 @@ struct AccountsPresentation: Equatable, Sendable {
         let currentMemberID = rows.members.first { $0.userId == userID }?.id
         let listed = rows.accounts.compactMap { account -> (AccountType, AccountListRow)? in
             guard let id = account.id, let name = account.name, let type = account.type,
-                let source = account.source
+                let source = account.source, let sourceLabel = account.sourceLabel
             else { return nil }
             let owner = account.ownerMemberId.map { id in
                 rows.members.first { $0.id == id }?.name ?? "Unknown"
@@ -115,7 +118,7 @@ struct AccountsPresentation: Equatable, Sendable {
                 type,
                 AccountListRow(
                     id: id, label: accountLabel(name), emoji: SplitsPresentation.emoji(of: name),
-                    owner: owner ?? "Joint", source: source.label,
+                    owner: owner ?? "Joint", source: sourceLabel,
                     balanceCents: account.balanceCents ?? 0,
                     isDeleted: account.deletedFromSourceAt != nil,
                     isExcluded: account.excludeFromNetWorth ?? false,

@@ -13,6 +13,7 @@
         "source": "up",
         "external_id": "ext-a1",
         "source_name": null,
+        "institution_name": null,
         "currency": "AUD",
         "exclude_from_net_worth": false,
         "deleted_from_source_at": null
@@ -29,6 +30,7 @@
         "source": "openfeed",
         "external_id": "ext-a2",
         "source_name": "Credit card",
+        "institution_name": "ANZ",
         "currency": "AUD",
         "exclude_from_net_worth": false,
         "deleted_from_source_at": null
@@ -45,6 +47,7 @@
         "source": "up",
         "external_id": "ext-a3",
         "source_name": null,
+        "institution_name": null,
         "currency": "AUD",
         "exclude_from_net_worth": true,
         "deleted_from_source_at": null
@@ -61,6 +64,7 @@
         "source": "openfeed",
         "external_id": "ext-a4",
         "source_name": "Home loan",
+        "institution_name": "CommBank",
         "currency": "AUD",
         "exclude_from_net_worth": false,
         "deleted_from_source_at": null
@@ -77,6 +81,7 @@
         "source": "openfeed",
         "external_id": "ext-a5",
         "source_name": "Offset",
+        "institution_name": null,
         "currency": "AUD",
         "exclude_from_net_worth": false,
         "deleted_from_source_at": null
@@ -93,6 +98,7 @@
         "source": "up",
         "external_id": "ext-a6",
         "source_name": null,
+        "institution_name": null,
         "currency": "AUD",
         "exclude_from_net_worth": false,
         "deleted_from_source_at": "2026-01-01T00:00:00Z"
@@ -109,6 +115,7 @@
         "source": "manual",
         "external_id": "ext-a7",
         "source_name": null,
+        "institution_name": null,
         "currency": "AUD",
         "exclude_from_net_worth": false,
         "deleted_from_source_at": null
@@ -125,6 +132,7 @@
         "source": "up",
         "external_id": "ext-a8",
         "source_name": null,
+        "institution_name": null,
         "currency": "AUD",
         "exclude_from_net_worth": false,
         "deleted_from_source_at": null
@@ -141,6 +149,7 @@
         "source": "up",
         "external_id": "ext-a9",
         "source_name": null,
+        "institution_name": null,
         "currency": "AUD",
         "exclude_from_net_worth": false,
         "deleted_from_source_at": null
@@ -249,7 +258,7 @@
           "emoji": null,
           "label": "Offset",
           "owner": "Joint",
-          "source": "openfeed",
+          "source": "Bank",
           "balance": "$42,000.00",
           "deleted": false,
           "excluded": false
@@ -265,7 +274,7 @@
           "emoji": null,
           "label": "Credit card",
           "owner": "Sam",
-          "source": "openfeed",
+          "source": "ANZ",
           "balance": "-$1,820.55",
           "deleted": false,
           "excluded": false
@@ -281,7 +290,7 @@
           "emoji": null,
           "label": "Home loan",
           "owner": "Joint",
-          "source": "openfeed",
+          "source": "CommBank",
           "balance": "-$512,400.00",
           "deleted": false,
           "excluded": false

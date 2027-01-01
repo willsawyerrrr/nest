@@ -37,6 +37,7 @@ const account: Account = {
   exclude_from_net_worth: false,
   deleted_from_source_at: null,
   source_name: null,
+  institution_name: null,
   owner_member_id: 'm1',
   created_at: '',
   updated_at: '',

@@ -97,6 +97,7 @@ export type Database = {
           external_id: string | null
           household_id: string
           id: string
+          institution_name: string | null
           ledger_caught_up: boolean
           ledger_read_through: string | null
           ledger_resync_pending: boolean
@@ -116,6 +117,7 @@ export type Database = {
           external_id?: string | null
           household_id: string
           id?: string
+          institution_name?: string | null
           ledger_caught_up?: boolean
           ledger_read_through?: string | null
           ledger_resync_pending?: boolean
@@ -134,6 +136,7 @@ export type Database = {
           external_id?: string | null
           household_id?: string
           id?: string
+          institution_name?: string | null
           ledger_caught_up?: boolean
           ledger_read_through?: string | null
           ledger_resync_pending?: boolean
@@ -3148,6 +3151,7 @@ export type Database = {
           external_id: string | null
           household_id: string | null
           id: string | null
+          institution_name: string | null
           name: string | null
           owner_member_id: string | null
           source: Database['public']['Enums']['ledger_source'] | null

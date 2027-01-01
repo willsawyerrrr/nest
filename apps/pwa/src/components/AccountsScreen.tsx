@@ -7,9 +7,9 @@ import type { Member } from '../hooks/useMembers'
 import { accountLabel } from '../lib/accountName'
 import {
   accountOwnerLabel,
+  accountSourceLabel,
   canRenameAccount,
   groupAccountsByType,
-  ledgerSourceLabel,
 } from '../lib/accounts'
 import { AccountIcon } from './AccountIcon'
 import { AppCard } from './AppCard'
@@ -86,8 +86,8 @@ function AccountRow({ account, owner, onRename }: AccountItemProps) {
       <Text size="xs" c="dimmed" truncate style={{ width: '9rem', flexShrink: 0 }}>
         {owner}
       </Text>
-      <Text size="xs" c="dimmed" style={{ width: '4rem', flexShrink: 0 }}>
-        {ledgerSourceLabel(account.source)}
+      <Text size="xs" c="dimmed" truncate style={{ width: '8rem', flexShrink: 0 }}>
+        {accountSourceLabel(account)}
       </Text>
       <Group justify="flex-end" style={{ width: '8rem', flexShrink: 0 }}>
         <Balance cents={account.balance_cents} />
@@ -104,7 +104,7 @@ function AccountCard({ account, owner, onRename }: AccountItemProps) {
         <Stack gap={2} style={{ minWidth: 0 }}>
           <AccountName account={account} onRename={onRename} />
           <Text size="xs" c="dimmed" truncate>
-            {owner} · {ledgerSourceLabel(account.source)}
+            {owner} · {accountSourceLabel(account)}
           </Text>
         </Stack>
         <Balance cents={account.balance_cents} />
@@ -115,8 +115,8 @@ function AccountCard({ account, owner, onRename }: AccountItemProps) {
 
 /**
  * Every account the signed-in member can see, grouped by type with each group's
- * total. Each account shows its owner (a member, or Joint), where its data comes
- * from and its balance, rendered as dense rows from the wide breakpoint up and as
+ * total. Each account shows its owner (a member, or Joint), its bank and its
+ * balance, rendered as dense rows from the wide breakpoint up and as
  * compact cards below it. The member can rename their own openfeed accounts in a
  * form under the account; net-worth inclusion is set on Net worth.
  */

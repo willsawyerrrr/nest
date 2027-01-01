@@ -17,6 +17,8 @@ export type AccountType =
 export interface AccountRow {
   external_id: string
   name: string
+  /** The bank the account is held with. */
+  institution_name: string
   type: AccountType
   currency: string
   /** Null when no balance could be read, which leaves any known balance as it is. */
@@ -95,6 +97,7 @@ export function mapAccount(
   return {
     external_id: account.accountId,
     name: accountName(account, memberName, type),
+    institution_name: account.providerName.trim(),
     type,
     currency,
     balance_cents: balance && currency === 'AUD' ? amountCents(balance.currentBalance) : null,

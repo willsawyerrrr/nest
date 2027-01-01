@@ -665,7 +665,8 @@ account the member can see grouped by type (Spending, Savings, Offset, Credit, H
 Other; empty types omitted), each group headed by its label and summed balance. An
 account is a dense ruled row on iPad and Mac (icon and name, owner, source, balance) and a
 bordered card on iPhone (name over `owner · source`, balance beside); the icon is the
-name's leading Up emoji or a wallet glyph, the owner a member's name or Joint, and
+name's leading Up emoji or a wallet glyph, the owner a member's name or Joint, the
+source its bank (`Up`, or an openfeed account's `institution_name`) or Manual, and
 "Deleted at source" and "Not in net worth" pills qualify the name. Balances are neutral
 unless negative. With no accounts it shows the PWA's empty state, pointing at
 Connections. Net-worth inclusion is set on Net worth.
@@ -676,7 +677,7 @@ under the account, and a blank name restores the bank's (`source_name`). The wri
 
 It reads `accounts_with_balance` and `members`, each ordered by name, through
 `AccountsViewModel`. There is no engine figure: `AccountsPresentation` groups and labels
-the rows as the PWA's `groupAccountsByType`, `accountOwnerLabel` and `ledgerSourceLabel`.
+the rows as the PWA's `groupAccountsByType`, `accountOwnerLabel` and `accountSourceLabel`.
 `apps/pwa/src/lib/accountsParity.test.ts` snapshots rows and the groups the PWA lists
 into `apps/ios/NestTests/Fixtures/accounts-parity.json`; `AccountsParityTests` asserts
 `AccountsPresentation` lists the same.

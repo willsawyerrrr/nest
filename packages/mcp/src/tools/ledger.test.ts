@@ -62,6 +62,20 @@ describe('listAccounts', () => {
       owner: 'Sam',
     })
   })
+
+  it('names the bank an openfeed account comes from', async () => {
+    const offset = {
+      ...own,
+      source: 'openfeed',
+      source_name: 'CommBank Everyday Offset',
+      institution_name: 'CommBank',
+      balance_cents: 1_00,
+      exclude_from_net_worth: false,
+    }
+    const { ctx } = fakeContext({ tables: { ...tables, accounts_with_balance: [offset] } })
+    const { accounts } = await listAccounts(ctx)
+    expect(accounts.map((a) => a.institution)).toEqual(['CommBank', null, null])
+  })
 })
 
 describe('setAccountNetWorthExclusion', () => {

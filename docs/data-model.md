@@ -1185,6 +1185,8 @@ null; Up's own taxonomy is mirrored in `up_category`.
   - `id`, `household_id`, `owner_member_id` (nullable = joint), `name`,
     `source_name` (nullable — the bank's name for an openfeed account; `name`
     differs from it only when the member has renamed the account),
+    `institution_name` (nullable — the bank an openfeed account comes from, shown as its
+    source),
     `type` (`transaction` | `savings` | `credit` | `offset` | `other` |
     `home_loan` — a home loan synced from Up; net worth reads its balance as a
     liability and the routing surface excludes it),

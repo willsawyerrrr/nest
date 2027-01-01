@@ -160,6 +160,13 @@ describe('renaming an account', () => {
     expect(onRename).toHaveBeenCalledWith('mine', 'Holiday')
   })
 
+  it('closes without saving on Cancel', () => {
+    const { onRename, field } = open()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(field).not.toBeInTheDocument()
+    expect(onRename).not.toHaveBeenCalled()
+  })
+
   it('restores the bank’s name when left blank', async () => {
     const { onRename, field } = open()
     fireEvent.change(field, { target: { value: ' ' } })

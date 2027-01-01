@@ -369,6 +369,11 @@ instance and can also be run locally.
   planning mode and `temporary_item` included, as is any rule, choice, default or
   second funding line; a co-member sees the line unnamed and never the goal; and
   a request that does not read Maybuys sees no Maybuy goal.
+- `trigger_function_execute.sql` — the assertions that no `SECURITY DEFINER`
+  trigger or event trigger function in the schema is executable by `public`,
+  `anon` or `authenticated`, and that the triggers still fire on a signed-in
+  member's writes. It reruns the migration from its own file against a stand-in
+  for `rls_auto_enable`, which only the hosted project has.
 
 ## What runs
 
@@ -385,17 +390,18 @@ instance and can also be run locally.
 `equity_exercise_sale.sql` → `leave_household.sql` → `household_name.sql` →
 `household_pay_cycle.sql` → `service_role_pay_split_grant.sql` →
 `pay_split_cadence.sql` →
-`sole_member_allowance.sql` → `temporary_budget_lines.sql` → `up_maybuys.sql`.
+`sole_member_allowance.sql` → `temporary_budget_lines.sql` → `up_maybuys.sql` →
+`trigger_function_execute.sql`.
 Because the real migrations and policies are applied, the assertions test the
 actual security boundary and trigger behaviour, not a reimplementation.
 
 ## Run locally
 
 `payslip_financial_year.sql`, `payslip_lines.sql`,
-`deduction_donation_group.sql`, `trade_unit_price.sql`, and
-`temporary_budget_lines.sql` include a migration by a path relative to their
-own location, so run the scripts by path with a client on the
-host rather than piping them into the container on stdin.
+`deduction_donation_group.sql`, `trade_unit_price.sql`,
+`temporary_budget_lines.sql`, and `trigger_function_execute.sql` include a
+migration by a path relative to their own location, so run the scripts by path
+with a client on the host rather than piping them into the container on stdin.
 
 ```sh
 docker run -d --rm --name pba-rls -e POSTGRES_PASSWORD=postgres -p 55432:5432 postgres:17
@@ -427,5 +433,6 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/inflow_joint_split.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/trade.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/trade_unit_price.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/equity_exercise_sale.sql
+psql -v ON_ERROR_STOP=1 -f supabase/tests/rls/trigger_function_execute.sql
 docker rm -f pba-rls
 ```

@@ -52,7 +52,7 @@ create trigger guard_budget_line_replaces
 
 -- ── The change coming to an item ─────────────────────────────────────────────
 
-create function public.upcoming_budget_line_change(p_line public.budget_line)
+create function public.upcoming_budget_line_change(p_budget_line_id uuid)
 returns public.budget_line
 language sql
 stable
@@ -61,13 +61,13 @@ set search_path = ''
 as $$
   select b.*
   from public.budget_line b
-  where b.replaces_id = p_line.id and b.household_id = p_line.household_id
-    and b.starts_on > public.household_today(p_line.household_id)
+  where b.replaces_id = p_budget_line_id
+    and b.starts_on > public.household_today(b.household_id)
   order by b.starts_on, b.id
   limit 1;
 $$;
-comment on function public.upcoming_budget_line_change(public.budget_line) is 'The version due to take over from a budget line on a day still to come, null with none.';
-revoke execute on function public.upcoming_budget_line_change(public.budget_line) from public, anon, authenticated;
+comment on function public.upcoming_budget_line_change(uuid) is 'The version due to take over from a budget line on a day still to come, null with none.';
+revoke execute on function public.upcoming_budget_line_change(uuid) from public, anon, authenticated;
 
 -- Removes the change coming to `p_line`, with any change to that change, and
 -- reopens the rules the line's coming end closed. A Temporary line gets back the end
@@ -81,7 +81,7 @@ language plpgsql
 set search_path = ''
 as $$
 declare
-  v_change public.budget_line := public.upcoming_budget_line_change(p_line);
+  v_change public.budget_line := public.upcoming_budget_line_change(p_line.id);
   v_versions uuid[];
   v_at timestamptz := public.household_day_start(p_line.household_id, p_line.retired_on);
 begin
@@ -143,7 +143,7 @@ begin
     -- While a change is coming, the line ends where that change starts.
     if new.retired_on is distinct from old.retired_on
        and coalesce(current_setting('nest.retiring_budget_line', true), '') <> new.id::text
-       and (public.upcoming_budget_line_change(old)).id is not null
+       and (public.upcoming_budget_line_change(old.id)).id is not null
     then
       raise exception 'budget_line_retired_on_immutable' using errcode = 'check_violation';
     end if;
@@ -516,7 +516,7 @@ begin
     raise exception 'budget_line_retired' using errcode = 'check_violation';
   end if;
   if v_line.retired_on is null
-     or (v_line.line_group = 'temporary' and (public.upcoming_budget_line_change(v_line)).id is null) then
+     or (v_line.line_group = 'temporary' and (public.upcoming_budget_line_change(v_line.id)).id is null) then
     raise exception 'budget_line_not_ending' using errcode = 'check_violation';
   end if;
 
@@ -544,7 +544,7 @@ begin
     return old;
   end if;
 
-  if (public.upcoming_budget_line_change(old)).id is not null then
+  if (public.upcoming_budget_line_change(old.id)).id is not null then
     perform public.write_budget_line_withdrawal(old, true, old.id);
   end if;
 

@@ -2042,6 +2042,13 @@ or operator planted in a schema earlier on the caller's path. The RLS suite
 asserts the invariant over the whole of `pg_proc`, so a function that omits the
 setting fails CI.
 
+No `SECURITY DEFINER` trigger function is executable by `public`, `anon` or
+`authenticated`, including `rls_auto_enable`, the event trigger function Supabase
+creates on the hosted project that turns RLS on for every new table. Postgres
+grants `EXECUTE` to `PUBLIC` by default, so the migration that creates such a
+function revokes it; triggers fire without it. The RLS suite asserts this over
+`pg_proc` too.
+
 ## Reconcile
 
 The derived budget lines — the breakdown roll-ups and the gift lines — are

@@ -1,5 +1,5 @@
 import type { Member } from '../hooks/useMembers'
-import type { Account, AccountType, LedgerSource } from './domain'
+import type { Account, AccountType } from './domain'
 import { memberName } from './members'
 
 /** The human label for every account type; `transaction` is Up's Spending account. */
@@ -27,15 +27,16 @@ export function accountTypeLabel(type: AccountType): string {
   return ACCOUNT_TYPE_LABELS[type]
 }
 
-const LEDGER_SOURCE_LABELS: Record<LedgerSource, string> = {
-  up: 'Up',
-  openfeed: 'openfeed',
-  manual: 'Manual',
-}
-
-/** The human label for where an account's data comes from. */
-export function ledgerSourceLabel(source: LedgerSource): string {
-  return LEDGER_SOURCE_LABELS[source]
+/** Where an account comes from: its bank, or `Manual` for one entered by hand. */
+export function accountSourceLabel(account: Pick<Account, 'source' | 'institution_name'>): string {
+  switch (account.source) {
+    case 'up':
+      return 'Up'
+    case 'openfeed':
+      return account.institution_name ?? 'Bank'
+    case 'manual':
+      return 'Manual'
+  }
 }
 
 /** Who an account belongs to: its owner's name, or `Joint` for a shared account. */

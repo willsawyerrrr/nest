@@ -3,9 +3,9 @@ import { makeAccount, makeMember } from '../test/fixtures'
 import {
   ACCOUNT_TYPE_ORDER,
   accountOwnerLabel,
+  accountSourceLabel,
   accountTypeLabel,
   groupAccountsByType,
-  ledgerSourceLabel,
 } from './accounts'
 
 describe('accountTypeLabel', () => {
@@ -21,11 +21,18 @@ describe('accountTypeLabel', () => {
   })
 })
 
-describe('ledgerSourceLabel', () => {
-  it('labels every source', () => {
-    expect(ledgerSourceLabel('up')).toBe('Up')
-    expect(ledgerSourceLabel('openfeed')).toBe('openfeed')
-    expect(ledgerSourceLabel('manual')).toBe('Manual')
+describe('accountSourceLabel', () => {
+  const label = (source: 'up' | 'openfeed' | 'manual', institution_name: string | null = null) =>
+    accountSourceLabel({ source, institution_name })
+
+  it('names the bank an account comes from', () => {
+    expect(label('up')).toBe('Up')
+    expect(label('openfeed', 'CommBank')).toBe('CommBank')
+    expect(label('manual')).toBe('Manual')
+  })
+
+  it('reads Bank until a sync has named it', () => {
+    expect(label('openfeed')).toBe('Bank')
   })
 })
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { splitLeadingEmoji } from './accountName'
-import { accountOwnerLabel, groupAccountsByType, ledgerSourceLabel } from './accounts'
+import { accountOwnerLabel, accountSourceLabel, groupAccountsByType } from './accounts'
 import type { Tables } from './database.types'
 import type { Account } from './domain'
 import { formatCents } from './money'
@@ -10,7 +10,7 @@ import { formatCents } from './money'
  * as PostgREST returns them (each table ordered by name); the figures are what
  * `AccountsScreen` shows: each type group (`groupAccountsByType`) with its total,
  * and each account's emoji and label (`splitLeadingEmoji`), owner
- * (`accountOwnerLabel`), source (`ledgerSourceLabel`), balance and badges. The
+ * (`accountOwnerLabel`), source (`accountSourceLabel`), balance and badges. The
  * fixture is committed beside the iOS tests (`vitest -u` rewrites it);
  * `AccountsParityTests` decodes the same rows and must list identical groups.
  */
@@ -48,6 +48,7 @@ const account = (
   source: 'up',
   external_id: `ext-${id}`,
   source_name: extra.source === 'openfeed' ? name : null,
+  institution_name: null,
   currency: 'AUD',
   exclude_from_net_worth: false,
   deleted_from_source_at: null,
@@ -57,9 +58,15 @@ const account = (
 const members = [member('m1', 'Alex'), member('m2', 'Sam')]
 const accounts = [
   account('a1', '🏖️ Holiday', 'savings', 1_250_00, null),
-  account('a2', 'Credit card', 'credit', -1_820_55, 'm2', { source: 'openfeed' }),
+  account('a2', 'Credit card', 'credit', -1_820_55, 'm2', {
+    source: 'openfeed',
+    institution_name: 'ANZ',
+  }),
   account('a3', 'Emergency', 'savings', 8_000_00, 'm1', { exclude_from_net_worth: true }),
-  account('a4', 'Home loan', 'home_loan', -512_400_00, null, { source: 'openfeed' }),
+  account('a4', 'Home loan', 'home_loan', -512_400_00, null, {
+    source: 'openfeed',
+    institution_name: 'CommBank',
+  }),
   account('a5', 'Offset', 'offset', 42_000_00, null, { source: 'openfeed' }),
   account('a6', 'Old saver', 'savings', 0, 'gone', { deleted_from_source_at: STAMP }),
   account('a7', 'Shares', 'other', 15_000_00, 'm1', { source: 'manual' }),
@@ -77,7 +84,7 @@ const expected = groupAccountsByType(accounts).map((group) => ({
       emoji,
       label,
       owner: accountOwnerLabel(row, members),
-      source: ledgerSourceLabel(row.source),
+      source: accountSourceLabel(row),
       balance: formatCents(row.balance_cents),
       deleted: row.deleted_from_source_at !== null,
       excluded: row.exclude_from_net_worth,

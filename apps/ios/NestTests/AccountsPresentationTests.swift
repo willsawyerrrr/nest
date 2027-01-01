@@ -7,13 +7,14 @@ struct AccountsPresentationTests {
     private func account(
         _ id: String, _ name: String, _ type: String, cents: Int, owner: String? = nil,
         source: String = "up", deleted: Bool = false, excluded: Bool = false,
-        bankName: String? = nil
+        bankName: String? = nil, institution: String? = nil
     ) -> String {
         """
         {"id":"\(id)","household_id":"h","name":"\(name)","type":"\(type)","source":"\(source)",\
         "balance_cents":\(cents),"owner_member_id":\(owner.map { "\"\($0)\"" } ?? "null"),\
         "exclude_from_net_worth":\(excluded),"deleted_from_source_at":\(deleted ? "\"2026-10-01\"" : "null"),\
-        "source_name":\(bankName.map { "\"\($0)\"" } ?? "null"),"external_id":null,"currency":"AUD","created_at":"","updated_at":""}
+        "source_name":\(bankName.map { "\"\($0)\"" } ?? "null"),"institution_name":\(institution.map { "\"\($0)\"" } ?? "null"),\
+        "external_id":null,"currency":"AUD","created_at":"","updated_at":""}
         """
     }
 
@@ -30,11 +31,10 @@ struct AccountsPresentationTests {
             members: try decoder.decode([Member].self, from: Data(members.utf8)))
     }
 
-    @Test func labelsEveryTypeAndSource() {
+    @Test func labelsEveryType() {
         #expect(
             AccountType.displayOrder.map(\.label)
                 == ["Spending", "Savings", "Offset", "Credit", "Home loan", "Other"])
-        #expect(LedgerSource.allCases.map(\.label) == ["Up", "Manual", "openfeed"])
     }
 
     @Test func groupsByTypeInDisplayOrderWithTotals() throws {
@@ -58,6 +58,9 @@ struct AccountsPresentationTests {
                     "o", "Old", "other", cents: 0, owner: "gone", source: "manual", deleted: true,
                     excluded: true),
                 account("j", "Joint", "savings", cents: 0),
+                account(
+                    "c", "Offset", "offset", cents: 0, source: "openfeed", institution: "CommBank"),
+                account("n", "New", "savings", cents: 0, source: "openfeed"),
             ]))
         let byID = Dictionary(
             uniqueKeysWithValues: presentation.groups.flatMap(\.rows).map { ($0.id, $0) })
@@ -66,6 +69,8 @@ struct AccountsPresentationTests {
         #expect(byID["s"]?.owner == "Alex")
         #expect(byID["s"]?.source == "Up")
         #expect(byID["j"]?.owner == "Joint")
+        #expect(byID["c"]?.source == "CommBank")
+        #expect(byID["n"]?.source == "Bank")
         #expect(byID["o"]?.owner == "Unknown")
         #expect(byID["o"]?.source == "Manual")
         #expect(byID["o"]?.isDeleted == true && byID["o"]?.isExcluded == true)

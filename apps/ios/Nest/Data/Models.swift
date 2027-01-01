@@ -232,6 +232,8 @@ struct Account: NestRow {
     let externalId: String?
     let householdId: String
     let id: String
+    /// The bank an openfeed account comes from; `nil` for other sources, and until a sync has read it.
+    let institutionName: String?
     let ledgerCaughtUp: Bool
     let ledgerReadThrough: String?
     let ledgerResyncPending: Bool
@@ -251,6 +253,7 @@ struct Account: NestRow {
         case externalId = "external_id"
         case householdId = "household_id"
         case id
+        case institutionName = "institution_name"
         case ledgerCaughtUp = "ledger_caught_up"
         case ledgerReadThrough = "ledger_read_through"
         case ledgerResyncPending = "ledger_resync_pending"
@@ -809,6 +812,8 @@ struct AccountWithBalance: NestRow {
     let externalId: String?
     let householdId: String?
     let id: String?
+    /// The bank an openfeed account comes from; `nil` for other sources, and until a sync has read it.
+    var institutionName: String? = nil
     let name: String?
     let ownerMemberId: String?
     let source: LedgerSource?
@@ -826,6 +831,7 @@ struct AccountWithBalance: NestRow {
         case externalId = "external_id"
         case householdId = "household_id"
         case id
+        case institutionName = "institution_name"
         case name
         case ownerMemberId = "owner_member_id"
         case source

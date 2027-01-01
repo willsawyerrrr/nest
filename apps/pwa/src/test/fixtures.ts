@@ -242,6 +242,7 @@ export function makeAccount(overrides: Partial<Account> = {}): Account {
     source: 'up',
     external_id: 'up-a1',
     source_name: null,
+    institution_name: null,
     balance_cents: 0,
     currency: 'AUD',
     exclude_from_net_worth: false,

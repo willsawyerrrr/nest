@@ -167,7 +167,7 @@ update public.accounts set name = 'Not yours' where external_id = 'a' and source
 reset role;
 select lease_id as lease from public.claim_openfeed_connection(:'alice') \gset
 select public.save_openfeed_accounts(:'alice', :'lease', '[
-  {"external_id": "a", "name": "Alice''s ANZ Plus", "type": "transaction", "currency": "AUD", "balance_cents": null},
+  {"external_id": "a", "name": "Alice''s ANZ Plus", "institution_name": "ANZ", "type": "transaction", "currency": "AUD", "balance_cents": null},
   {"external_id": "b", "name": "ANZ Plus Saver", "type": "savings", "currency": "AUD", "balance_cents": null}
 ]', '{ANZ}');
 do $$ begin
@@ -177,6 +177,8 @@ do $$ begin
   assert (select (name, source_name) = ('ANZ Plus Saver', 'ANZ Plus Saver') from public.accounts
       where external_id = 'b' and source = 'openfeed'),
     'an account not renamed should follow the bank''s name';
+  assert (select institution_name from public.accounts where external_id = 'a' and source = 'openfeed') = 'ANZ',
+    'a sync should record the bank an account comes from';
 end $$;
 
 -- Restoring the bank's name follows it again.
@@ -189,6 +191,8 @@ select public.save_openfeed_accounts(:'alice', :'lease', '[
 do $$ begin
   assert (select name from public.accounts where external_id = 'a' and source = 'openfeed') = 'Alice''s ANZ Everyday',
     'an account given back the bank''s name should follow it';
+  assert (select institution_name from public.accounts_with_balance where external_id = 'a' and source = 'openfeed') = 'ANZ',
+    'a read naming no bank should keep the known one';
 end $$;
 
 -- ── Ending a sync that landed nothing ────────────────────────────────────────

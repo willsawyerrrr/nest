@@ -134,7 +134,7 @@ private struct AccountItemView: View {
                 Text(row.owner).font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
                     .lineLimit(1).frame(width: 144, alignment: .leading)
                 Text(row.source).font(NestFont.caption).foregroundStyle(NestColor.dimmedText)
-                    .frame(width: 64, alignment: .leading)
+                    .lineLimit(1).frame(width: 128, alignment: .leading)
                 Balance(cents: row.balanceCents).font(.system(size: 14))
                     .frame(width: 128, alignment: .trailing)
             }

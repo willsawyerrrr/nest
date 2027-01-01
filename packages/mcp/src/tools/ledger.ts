@@ -18,6 +18,7 @@ interface BalanceRow extends DirectoryRow {
   balance_cents: number
   exclude_from_net_worth: boolean
   source_name: string | null
+  institution_name: string | null
 }
 
 interface MemberRow {
@@ -53,6 +54,7 @@ export async function listAccounts(ctx: NestContext) {
     balance_cents: balance?.balance_cents ?? null,
     exclude_from_net_worth: balance?.exclude_from_net_worth ?? null,
     bank_name: balance?.source_name ?? null,
+    institution: balance?.institution_name ?? null,
   })
   const accounts = withBalance.map((row) => shape(row, row))
   const seen = new Set(withBalance.map((row) => row.id))

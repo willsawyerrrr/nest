@@ -48,7 +48,10 @@ ids.
 ## The connection
 
 `openfeed_connection` holds one row per member, covering every bank they share. Accounts
-always belong to that member, never joint, and are named by bank (`ANZ Everyday`). The
+always belong to that member, never joint, and are named by bank (`ANZ Everyday`).
+openfeed passes on no nickname, and its name is often only the bank's product name, so
+accounts that would share a name each end with the last digits of their number
+(`CommBank Everyday Offset 1234`). The
 refresh token is in Vault as `openfeed_token:<member_id>`, reachable only through
 `service_role` RPCs (see [`data-model.md`](data-model.md#rpcs)).
 

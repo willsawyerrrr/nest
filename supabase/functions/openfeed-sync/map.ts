@@ -100,3 +100,29 @@ export function mapAccount(
     balance_cents: balance && currency === 'AUD' ? amountCents(balance.currentBalance) : null,
   }
 }
+
+/** Up to the last four digits of a masked account number; `null` when it ends in none. */
+function lastDigits(maskedNumber: string | undefined): string | null {
+  return /\d{1,4}$/.exec(maskedNumber?.trim() ?? '')?.[0] ?? null
+}
+
+/**
+ * Maps every account a member shares, with the balances read by account id.
+ * Accounts that would share a name, as two of one bank product do, each end
+ * with the last digits of their number (`CommBank Everyday Offset 1234`).
+ */
+export function mapAccounts(
+  accounts: readonly OpenfeedAccount[],
+  balances: ReadonlyMap<string, OpenfeedBalance>,
+  memberName: string,
+): AccountRow[] {
+  const rows = accounts.map((account) =>
+    mapAccount(account, balances.get(account.accountId) ?? null, memberName)
+  )
+  const uses = new Map<string, number>()
+  for (const { name } of rows) uses.set(name, (uses.get(name) ?? 0) + 1)
+  return rows.map((row, index) => {
+    const digits = lastDigits(accounts[index].maskedNumber)
+    return digits && uses.get(row.name)! > 1 ? { ...row, name: `${row.name} ${digits}` } : row
+  })
+}

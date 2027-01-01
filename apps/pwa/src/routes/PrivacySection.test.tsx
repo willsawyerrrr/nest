@@ -19,7 +19,7 @@ describe('PrivacySection', () => {
   it('says what openfeed shares and what disconnecting it deletes', () => {
     render(<PrivacySection />)
 
-    expect(screen.getByText(/names, types and balances, but not their transactions/)).toBeVisible()
+    expect(screen.getByText(/account numbers, but not their transactions/)).toBeVisible()
     expect(screen.getByText(/deletes the balances it received/)).toBeVisible()
   })
 })

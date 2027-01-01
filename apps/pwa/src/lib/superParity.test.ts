@@ -103,6 +103,7 @@ const account = (id: string, balance_cents: number): Tables<'accounts_with_balan
   name: `${id} fund`,
   currency: 'AUD',
   deleted_from_source_at: null,
+  source_name: null,
   exclude_from_net_worth: false,
   external_id: null,
   owner_member_id: null,

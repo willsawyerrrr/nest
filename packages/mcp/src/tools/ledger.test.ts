@@ -7,6 +7,8 @@ import {
   listCategories,
   listMembers,
   listTransactions,
+  renameAccount,
+  renameAccountInput,
   renameHousehold,
   renameHouseholdInput,
   setAccountNetWorthExclusion,
@@ -99,6 +101,65 @@ describe('setAccountNetWorthExclusion', () => {
       setAccountNetWorthExclusion(failing.ctx, { account: 'a-own', excluded: true }),
     )
     expect(error).toMatchObject({ code: 'save_failed', message: 'The record could not be saved.' })
+  })
+})
+
+describe('renameAccount', () => {
+  const offset = {
+    ...base,
+    id: 'a-offset',
+    household_id: 'h-1',
+    name: 'CommBank Everyday Offset',
+    source: 'openfeed',
+    source_name: 'CommBank Everyday Offset',
+    owner_member_id: 'm-self',
+  }
+  const withOffset = (extra: Partial<typeof offset> = {}) => {
+    const row = { ...offset, ...extra }
+    return fakeContext({
+      tables: {
+        ...tables,
+        accounts: [...tables.accounts, row],
+        account_directory: [own, row],
+      },
+    })
+  }
+
+  it('names the account, and restores the bank name for null', async () => {
+    const { ctx, state } = withOffset({ name: 'Bills' })
+    expect(await renameAccount(ctx, { account: 'bills', name: 'Holiday' })).toEqual({
+      id: 'a-offset',
+      name: 'Holiday',
+      bank_name: 'CommBank Everyday Offset',
+    })
+    await renameAccount(ctx, { account: 'a-offset', name: null })
+    expect(state.updates.map((update) => update.row)).toEqual([
+      { name: 'Holiday' },
+      { name: 'CommBank Everyday Offset' },
+    ])
+  })
+
+  it('refuses an Up account and a co-member account', async () => {
+    const up = withOffset()
+    expect((await failure(renameAccount(up.ctx, { account: 'a-own', name: 'X' }))).code).toBe(
+      'invalid_details',
+    )
+    const theirs = withOffset({ owner_member_id: 'm-other' })
+    expect(
+      (await failure(renameAccount(theirs.ctx, { account: 'a-offset', name: 'X' }))).code,
+    ).toBe('invalid_details')
+    expect([...up.state.updates, ...theirs.state.updates]).toEqual([])
+  })
+
+  it('holds the name to 1 to 60 characters', () => {
+    const valid = (name: string | null) =>
+      renameAccountInput.safeParse({ account: 'a', name }).success
+    expect([valid(null), valid('Bills'), valid(' '), valid('x'.repeat(61))]).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ])
   })
 })
 

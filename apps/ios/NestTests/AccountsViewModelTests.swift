@@ -10,6 +10,14 @@ private enum Fixture {
         "deleted_from_source_at":null,"external_id":"up-a1","currency":"AUD",\
         "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}]
         """
+    /// The updated `accounts` row a write returns.
+    static let savedJSON = """
+        [{"id":"a1","household_id":"h","name":"Holiday","type":"savings","source":"openfeed",\
+        "owner_member_id":"m1","exclude_from_net_worth":false,"deleted_from_source_at":null,\
+        "external_id":"of-a1","currency":"AUD","ledger_caught_up":false,\
+        "ledger_read_through":null,"ledger_resync_pending":false,\
+        "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}]
+        """
     static let memberJSON = """
         [{"id":"m1","household_id":"h","user_id":"u","name":"Alex","email":null,\
         "date_of_birth":null,"up_connected_at":null,"up_sync_failed_at":null,\
@@ -94,5 +102,30 @@ private enum Fixture {
         }
         #expect(rows.accounts.map(\.name) == ["Bills"])
         #expect(error?.code == .server)
+    }
+
+    @Test func renamingSavesTheNameAndReloads() async throws {
+        let server = Server()
+        server.bodies["accounts"] = Fixture.savedJSON
+        let model = model(makeData(server, directory: directory()))
+        await model.load()
+        #expect(model.userID == "u")
+        server.bodies["accounts_with_balance"] = Fixture.accountJSON.replacingOccurrences(
+            of: "Bills", with: "Holiday")
+        try await model.rename(accountID: "a1", to: "Holiday")
+        let writes = server.requests.filter { $0.method == "PATCH" }
+        #expect(writes.map(\.table) == ["accounts"])
+        #expect(writes.map(\.body) == [#"{"name":"Holiday"}"#])
+        #expect(model.state.value?.accounts.map(\.name) == ["Holiday"])
+    }
+
+    @Test func aFailedOrUnmatchedRenameThrowsAndKeepsTheRows() async {
+        let server = Server()
+        let model = model(makeData(server, directory: directory()))
+        await model.load()
+        await #expect(throws: NestError.self) { try await model.rename(accountID: "a1", to: "X") }
+        server.failing = ["accounts"]
+        await #expect(throws: NestError.self) { try await model.rename(accountID: "a1", to: "X") }
+        #expect(model.state.value?.accounts.map(\.name) == ["Bills"])
     }
 }

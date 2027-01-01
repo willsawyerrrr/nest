@@ -668,7 +668,11 @@ bordered card on iPhone (name over `owner · source`, balance beside); the icon 
 name's leading Up emoji or a wallet glyph, the owner a member's name or Joint, and
 "Deleted at source" and "Not in net worth" pills qualify the name. Balances are neutral
 unless negative. With no accounts it shows the PWA's empty state, pointing at
-Connections. Read-only: net-worth inclusion is set on Net worth.
+Connections. Net-worth inclusion is set on Net worth.
+
+A member can rename their own openfeed accounts: a pencil beside the name opens a form
+under the account, and a blank name restores the bank's (`source_name`). The write updates
+`accounts.name`, which every screen reads. Up accounts take their names from Up.
 
 It reads `accounts_with_balance` and `members`, each ordered by name, through
 `AccountsViewModel`. There is no engine figure: `AccountsPresentation` groups and labels

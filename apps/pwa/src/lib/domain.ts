@@ -41,10 +41,12 @@ type NonNullableExcept<T, K extends PropertyKey> = {
 
 /**
  * The columns of the account views that are genuinely nullable: a manual account
- * has no `external_id`, a joint account no `owner_member_id`, and an account
- * still present in Up no `deleted_from_source_at`.
+ * has no `external_id`, a joint account no `owner_member_id`, an account still
+ * present at its source no `deleted_from_source_at`, and only an openfeed account
+ * a `source_name`.
  */
-type NullableAccountColumn = 'external_id' | 'owner_member_id' | 'deleted_from_source_at'
+type NullableAccountColumn =
+  'external_id' | 'owner_member_id' | 'deleted_from_source_at' | 'source_name'
 
 /**
  * An account's identity joined to its balance, from the `accounts_with_balance`

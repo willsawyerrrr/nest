@@ -238,6 +238,8 @@ struct Account: NestRow {
     let name: String
     let ownerMemberId: String?
     let source: LedgerSource
+    /// The bank's name for an openfeed account, which `name` may replace; `nil` for other sources.
+    let sourceName: String?
     let type: AccountType
     let updatedAt: String
 
@@ -255,6 +257,7 @@ struct Account: NestRow {
         case name
         case ownerMemberId = "owner_member_id"
         case source
+        case sourceName = "source_name"
         case type
         case updatedAt = "updated_at"
     }
@@ -809,6 +812,8 @@ struct AccountWithBalance: NestRow {
     let name: String?
     let ownerMemberId: String?
     let source: LedgerSource?
+    /// The bank's name for an openfeed account, which `name` may replace; `nil` for other sources.
+    var sourceName: String? = nil
     let type: AccountType?
     let updatedAt: String?
 
@@ -824,6 +829,7 @@ struct AccountWithBalance: NestRow {
         case name
         case ownerMemberId = "owner_member_id"
         case source
+        case sourceName = "source_name"
         case type
         case updatedAt = "updated_at"
     }

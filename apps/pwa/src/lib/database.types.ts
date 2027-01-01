@@ -103,6 +103,7 @@ export type Database = {
           name: string
           owner_member_id: string | null
           source: Database['public']['Enums']['ledger_source']
+          source_name: string | null
           type: Database['public']['Enums']['account_type']
           updated_at: string
         }
@@ -121,6 +122,7 @@ export type Database = {
           name: string
           owner_member_id?: string | null
           source?: Database['public']['Enums']['ledger_source']
+          source_name?: string | null
           type?: Database['public']['Enums']['account_type']
           updated_at?: string
         }
@@ -138,6 +140,7 @@ export type Database = {
           name?: string
           owner_member_id?: string | null
           source?: Database['public']['Enums']['ledger_source']
+          source_name?: string | null
           type?: Database['public']['Enums']['account_type']
           updated_at?: string
         }
@@ -3148,6 +3151,7 @@ export type Database = {
           name: string | null
           owner_member_id: string | null
           source: Database['public']['Enums']['ledger_source'] | null
+          source_name: string | null
           type: Database['public']['Enums']['account_type'] | null
           updated_at: string | null
         }

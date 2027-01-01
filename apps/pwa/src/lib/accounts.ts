@@ -72,3 +72,19 @@ export function groupAccountsByType(accounts: Account[]): AccountTypeGroup[] {
     ]
   })
 }
+
+/** The longest name a member can give an account. */
+export const ACCOUNT_NAME_LIMIT = 60
+
+/**
+ * Whether `memberId` can rename an account: only their own openfeed accounts. An
+ * Up account takes its name from Up.
+ */
+export function canRenameAccount(account: Account, memberId: string | null): boolean {
+  return (
+    account.source === 'openfeed' &&
+    account.source_name !== null &&
+    memberId !== null &&
+    account.owner_member_id === memberId
+  )
+}

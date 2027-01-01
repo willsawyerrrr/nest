@@ -17,6 +17,7 @@ interface DirectoryRow {
 interface BalanceRow extends DirectoryRow {
   balance_cents: number
   exclude_from_net_worth: boolean
+  source_name: string | null
 }
 
 interface MemberRow {
@@ -51,6 +52,7 @@ export async function listAccounts(ctx: NestContext) {
     balance_visible: balance !== undefined,
     balance_cents: balance?.balance_cents ?? null,
     exclude_from_net_worth: balance?.exclude_from_net_worth ?? null,
+    bank_name: balance?.source_name ?? null,
   })
   const accounts = withBalance.map((row) => shape(row, row))
   const seen = new Set(withBalance.map((row) => row.id))
@@ -107,6 +109,46 @@ export async function setAccountNetWorthExclusion(
     throw fixedError('save_failed')
   }
   return { id: account.id, name: account.name, exclude_from_net_worth: input.excluded }
+}
+
+export const renameAccountInput = z.object({
+  account: z.string().trim().min(1),
+  name: z.string().trim().min(1).max(60).nullable(),
+})
+
+/**
+ * Names one of the member's own openfeed accounts, as every screen then shows
+ * it; null restores the bank's name. Any other account is refused: Up names its
+ * own, and a co-member's is theirs to name.
+ */
+export async function renameAccount(ctx: NestContext, input: z.infer<typeof renameAccountInput>) {
+  const { id } = await findAccount(ctx, input.account)
+  const { data: account, error: readError } = await ctx.supabase
+    .from('accounts')
+    .select('source, source_name, owner_member_id')
+    .eq('id', id)
+    .eq('household_id', ctx.householdId)
+    .maybeSingle()
+  if (readError) throw fixedError('query_failed')
+  if (
+    account?.source !== 'openfeed' ||
+    account.source_name === null ||
+    account.owner_member_id !== ctx.memberId
+  ) {
+    throw new ToolError(
+      'invalid_details',
+      "Only the member's own openfeed accounts can be renamed; an Up account is renamed in Up.",
+    )
+  }
+  const name = input.name ?? account.source_name
+  const { data, error } = await ctx.supabase
+    .from('accounts')
+    .update({ name })
+    .eq('id', id)
+    .eq('household_id', ctx.householdId)
+    .select('id')
+  if (error || !data || data.length === 0) throw fixedError('save_failed')
+  return { id, name, bank_name: account.source_name }
 }
 
 /** The household's members: id, name, and date of birth where one is recorded. */

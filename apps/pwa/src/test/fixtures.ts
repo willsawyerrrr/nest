@@ -229,9 +229,7 @@ export function makeInstalmentLine(overrides: Partial<BudgetLine> = {}): BudgetL
 }
 
 /** Builds an accounts row for a synced Up saver. */
-export function makeSaver(overrides: Partial<Saver> = {}): Saver {
-  return makeAccount(overrides)
-}
+export const makeSaver = (overrides: Partial<Saver> = {}): Saver => makeAccount(overrides)
 
 /** Builds an `accounts_with_balance` row, defaulting to a joint Up saver. */
 export function makeAccount(overrides: Partial<Account> = {}): Account {
@@ -243,6 +241,7 @@ export function makeAccount(overrides: Partial<Account> = {}): Account {
     type: 'savings',
     source: 'up',
     external_id: 'up-a1',
+    source_name: null,
     balance_cents: 0,
     currency: 'AUD',
     exclude_from_net_worth: false,

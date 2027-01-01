@@ -1183,6 +1183,8 @@ null; Up's own taxonomy is mirrored in `up_category`.
 - **accounts** — an identity-only bank or savings account; its balance lives in
   `account_balance`.
   - `id`, `household_id`, `owner_member_id` (nullable = joint), `name`,
+    `source_name` (nullable — the bank's name for an openfeed account; `name`
+    differs from it only when the member has renamed the account),
     `type` (`transaction` | `savings` | `credit` | `offset` | `other` |
     `home_loan` — a home loan synced from Up; net worth reads its balance as a
     liability and the routing surface excludes it),
@@ -1993,8 +1995,8 @@ that live in Vault:
 - `claim_openfeed_connection(p_member_id)` — leases a connection to one sync for five
   minutes and returns its refresh token, or nothing while another sync holds it.
   `rotate_openfeed_token`, `save_openfeed_accounts` and `end_openfeed_sync` name that
-  lease and write nothing once it is lost. `save_openfeed_accounts` keeps the balance of an
-  account read without one, and reconciles through `reconcile_source_accounts`.
+  lease and write nothing once it is lost. `save_openfeed_accounts` keeps the name of an
+  account its member renamed and the balance of one read without a balance, and reconciles through `reconcile_source_accounts`.
 - `clear_openfeed_connection(p_member_id)` — disconnects a member, deleting their token,
   balances and unused accounts, and returns the token and grant to revoke.
 - `reconcile_joint_up_accounts(household_id, present_external_ids text[])` — the

@@ -12,6 +12,7 @@
         "owner_member_id": null,
         "source": "up",
         "external_id": "ext-a1",
+        "source_name": null,
         "currency": "AUD",
         "exclude_from_net_worth": false,
         "deleted_from_source_at": null
@@ -27,6 +28,7 @@
         "owner_member_id": "m2",
         "source": "openfeed",
         "external_id": "ext-a2",
+        "source_name": "Credit card",
         "currency": "AUD",
         "exclude_from_net_worth": false,
         "deleted_from_source_at": null
@@ -42,6 +44,7 @@
         "owner_member_id": "m1",
         "source": "up",
         "external_id": "ext-a3",
+        "source_name": null,
         "currency": "AUD",
         "exclude_from_net_worth": true,
         "deleted_from_source_at": null
@@ -57,6 +60,7 @@
         "owner_member_id": null,
         "source": "openfeed",
         "external_id": "ext-a4",
+        "source_name": "Home loan",
         "currency": "AUD",
         "exclude_from_net_worth": false,
         "deleted_from_source_at": null
@@ -72,6 +76,7 @@
         "owner_member_id": null,
         "source": "openfeed",
         "external_id": "ext-a5",
+        "source_name": "Offset",
         "currency": "AUD",
         "exclude_from_net_worth": false,
         "deleted_from_source_at": null
@@ -87,6 +92,7 @@
         "owner_member_id": "gone",
         "source": "up",
         "external_id": "ext-a6",
+        "source_name": null,
         "currency": "AUD",
         "exclude_from_net_worth": false,
         "deleted_from_source_at": "2026-01-01T00:00:00Z"
@@ -102,6 +108,7 @@
         "owner_member_id": "m1",
         "source": "manual",
         "external_id": "ext-a7",
+        "source_name": null,
         "currency": "AUD",
         "exclude_from_net_worth": false,
         "deleted_from_source_at": null
@@ -117,6 +124,7 @@
         "owner_member_id": "m1",
         "source": "up",
         "external_id": "ext-a8",
+        "source_name": null,
         "currency": "AUD",
         "exclude_from_net_worth": false,
         "deleted_from_source_at": null
@@ -132,6 +140,7 @@
         "owner_member_id": "m2",
         "source": "up",
         "external_id": "ext-a9",
+        "source_name": null,
         "currency": "AUD",
         "exclude_from_net_worth": false,
         "deleted_from_source_at": null

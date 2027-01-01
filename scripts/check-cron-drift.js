@@ -20,7 +20,8 @@
 // authorization path `migration list --linked` uses. The repo side scans every
 // migration file for `cron.schedule(` calls and reads the job name each
 // schedules, so adding a new scheduled job to a migration extends the expected
-// set with no change needed here.
+// set with no change needed here. A job whose last call is `cron.unschedule(` is
+// retired and not expected.
 //
 // Usage:
 //   node scripts/check-cron-drift.js [--db-url=<url>]
@@ -43,9 +44,10 @@ import {
 const SUPABASE_BIN = join(REPO_ROOT, 'node_modules', '.bin', 'supabase')
 
 // Matches `cron.schedule(` followed by the job name as the first argument,
-// however the call wraps across lines — every call in the repo opens with the
-// name as a quoted string literal on its own line.
-const SCHEDULE_CALL = /cron\.schedule\(\s*\n?\s*'([a-z0-9-]+)'/g
+// however the call wraps across lines, or `cron.unschedule(` followed by the
+// first quoted name in its statement, which covers both `cron.unschedule('name')`
+// and `cron.unschedule(jobid) from cron.job where jobname = 'name'`.
+const CRON_CALL = /cron\.(?:schedule\(\s*'([a-z0-9-]+)'|unschedule\([^;']*'([a-z0-9-]+)')/g
 
 function die(message) {
   console.error(message)
@@ -81,7 +83,10 @@ function readExpectedJobs() {
   const expected = new Map()
   for (const file of listMigrationFiles()) {
     const contents = readFileSync(join(MIGRATIONS_DIR, file), 'utf8')
-    for (const [, jobname] of contents.matchAll(SCHEDULE_CALL)) expected.set(jobname, file)
+    for (const [, scheduled, unscheduled] of contents.matchAll(CRON_CALL)) {
+      if (scheduled) expected.set(scheduled, file)
+      else expected.delete(unscheduled)
+    }
     for (const jobname of expected.keys()) {
       if (contents.includes(`'${jobname}'`)) expected.set(jobname, file)
     }

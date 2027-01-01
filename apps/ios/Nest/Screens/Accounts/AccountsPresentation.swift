@@ -28,6 +28,34 @@ extension LedgerSource {
     }
 }
 
+/// What renaming an account starts from, and what an entry saves.
+struct AccountNaming: Equatable, Sendable {
+    /// The longest name an account takes, in Unicode scalars, as Postgres counts characters.
+    static let nameLimit = 60
+
+    let current: String
+    /// The bank's name, which a blank entry restores.
+    let bankName: String
+
+    var description: String {
+        "Shown everywhere in Nest. Leave blank to use the bank's name, \(bankName)."
+    }
+
+    /// The name `entry` saves: trimmed, or the bank's name when it is blank.
+    func name(from entry: String) -> String {
+        let trimmed = entry.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty || trimmed == bankName { return bankName }
+        return Self.limited(trimmed)
+    }
+
+    /// `entry` cut to `nameLimit`, never through the middle of an emoji.
+    static func limited(_ entry: String) -> String {
+        var kept = entry
+        while kept.unicodeScalars.count > nameLimit { kept.removeLast() }
+        return kept
+    }
+}
+
 /// One account as listed.
 struct AccountListRow: Equatable, Identifiable, Sendable {
     let id: String
@@ -41,6 +69,8 @@ struct AccountListRow: Equatable, Identifiable, Sendable {
     let balanceCents: Int
     let isDeleted: Bool
     let isExcluded: Bool
+    /// Set when the signed-in member may rename the account.
+    var rename: AccountNaming?
 }
 
 /// A run of accounts of one type, with the sum of their balances.
@@ -57,14 +87,19 @@ struct AccountTypeGroup: Equatable, Identifiable, Sendable {
 struct AccountsPresentation: Equatable, Sendable {
     static let title = "Accounts"
     static let intro =
-        "Every account you can see, with its owner and balance. Choose which count toward net worth on the Net worth tab."
+        "Every account you can see, with its owner and balance. You can rename your own openfeed accounts. Choose which count toward net worth on the Net worth tab."
     static let emptyMessage = "No accounts yet. Connect a bank on the Connections tab."
+    static let renameField = "Name"
+    static let renameError = "Could not rename this account. Please try again."
 
     /// The accounts grouped by type in display order, keeping name order within a
     /// group and omitting empty types; each total counts every balance in it.
     let groups: [AccountTypeGroup]
 
-    init(rows: AccountsRows) {
+    /// The rows as the member signed in as `userID` sees them, who may rename
+    /// the openfeed accounts they own.
+    init(rows: AccountsRows, userID: String? = nil) {
+        let currentMemberID = rows.members.first { $0.userId == userID }?.id
         let listed = rows.accounts.compactMap { account -> (AccountType, AccountListRow)? in
             guard let id = account.id, let name = account.name, let type = account.type,
                 let source = account.source
@@ -72,6 +107,10 @@ struct AccountsPresentation: Equatable, Sendable {
             let owner = account.ownerMemberId.map { id in
                 rows.members.first { $0.id == id }?.name ?? "Unknown"
             }
+            let isOwn = account.ownerMemberId != nil && account.ownerMemberId == currentMemberID
+            let rename =
+                isOwn && source == .openfeed
+                ? account.sourceName.map { AccountNaming(current: name, bankName: $0) } : nil
             return (
                 type,
                 AccountListRow(
@@ -79,7 +118,8 @@ struct AccountsPresentation: Equatable, Sendable {
                     owner: owner ?? "Joint", source: source.label,
                     balanceCents: account.balanceCents ?? 0,
                     isDeleted: account.deletedFromSourceAt != nil,
-                    isExcluded: account.excludeFromNetWorth ?? false))
+                    isExcluded: account.excludeFromNetWorth ?? false,
+                    rename: rename))
         }
         groups = AccountType.displayOrder.compactMap { type in
             let inType = listed.filter { $0.0 == type }.map(\.1)

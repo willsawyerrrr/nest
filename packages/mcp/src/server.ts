@@ -57,6 +57,8 @@ import {
   listMembers,
   listTransactions,
   listTransactionsInput,
+  renameAccount,
+  renameAccountInput,
   renameHousehold,
   renameHouseholdInput,
   setAccountNetWorthExclusion,
@@ -375,7 +377,7 @@ export function createServer(ctx: NestContext, transport: 'stdio' | 'http' = 'st
     'list_accounts',
     {
       description:
-        "List the accounts the member can see with balance_cents, type, owner (null for a joint account), and whether each is excluded from net worth. A co-member's spending account shows by name only (balance_visible false, null balance); their savers are not listed.",
+        "List the accounts the member can see with balance_cents, type, owner (null for a joint account), whether each is excluded from net worth, and bank_name, the bank's own name for an openfeed account (name differs when the member renamed it). A co-member's spending account shows by name only (balance_visible false, null balance); their savers are not listed.",
       annotations: { readOnlyHint: true },
     },
     () => respond(() => listAccounts(ctx)),
@@ -389,6 +391,16 @@ export function createServer(ctx: NestContext, transport: 'stdio' | 'http' = 'st
       inputSchema: setNetWorthExclusionInput.shape,
     },
     (input) => respond(() => setAccountNetWorthExclusion(ctx, input)),
+  )
+
+  server.registerTool(
+    'rename_account',
+    {
+      description:
+        "Name one of the member's own openfeed accounts (by id or current name), up to 60 characters, as every screen then shows it; null restores the bank's name. Up accounts take their names from Up.",
+      inputSchema: renameAccountInput.shape,
+    },
+    (input) => respond(() => renameAccount(ctx, input)),
   )
 
   server.registerTool(

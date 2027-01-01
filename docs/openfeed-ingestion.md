@@ -51,7 +51,9 @@ ids.
 always belong to that member, never joint, and are named by bank (`ANZ Everyday`).
 openfeed passes on no nickname, and its name is often only the bank's product name, so
 accounts that would share a name each end with the last digits of their number
-(`CommBank Everyday Offset 1234`). The
+(`CommBank Everyday Offset 1234`). A member can rename their own on the Accounts screen:
+`accounts.source_name` keeps the bank's name, and a sync leaves a renamed account's `name`
+alone. Clearing the name restores the bank's. The
 refresh token is in Vault as `openfeed_token:<member_id>`, reachable only through
 `service_role` RPCs (see [`data-model.md`](data-model.md#rpcs)).
 

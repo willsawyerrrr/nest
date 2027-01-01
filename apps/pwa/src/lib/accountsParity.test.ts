@@ -47,6 +47,7 @@ const account = (
   owner_member_id,
   source: 'up',
   external_id: `ext-${id}`,
+  source_name: extra.source === 'openfeed' ? name : null,
   currency: 'AUD',
   exclude_from_net_worth: false,
   deleted_from_source_at: null,

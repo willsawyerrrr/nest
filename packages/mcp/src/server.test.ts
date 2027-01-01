@@ -60,6 +60,7 @@ describe('the server', () => {
         'update_budget_line',
         'list_accounts',
         'set_account_net_worth_exclusion',
+        'rename_account',
         'list_members',
         'set_member_date_of_birth',
         'get_household',

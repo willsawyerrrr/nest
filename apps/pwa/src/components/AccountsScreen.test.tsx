@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { makeAccount, makeMember } from '../test/fixtures'
-import { render, screen, setWideViewport, within } from '../test/render'
+import { fireEvent, render, screen, setWideViewport, waitFor, within } from '../test/render'
 import { AccountsScreen } from './AccountsScreen'
 
 const members = [makeMember({ id: 'm1', name: 'Alex' })]
@@ -33,7 +33,14 @@ const accounts = [
 
 describe('AccountsScreen', () => {
   it('groups accounts by type with each group total', () => {
-    render(<AccountsScreen accounts={accounts} members={members} />)
+    render(
+      <AccountsScreen
+        accounts={accounts}
+        members={members}
+        currentMemberId="m1"
+        onRename={vi.fn()}
+      />,
+    )
 
     const sections = screen
       .getAllByRole('region')
@@ -45,7 +52,14 @@ describe('AccountsScreen', () => {
   })
 
   it('shows each account with its owner, source and status badges on mobile cards', () => {
-    render(<AccountsScreen accounts={accounts} members={members} />)
+    render(
+      <AccountsScreen
+        accounts={accounts}
+        members={members}
+        currentMemberId="m1"
+        onRename={vi.fn()}
+      />,
+    )
 
     expect(screen.getAllByTestId('account-card')).toHaveLength(4)
     expect(screen.getByText("Alex's Spending")).toBeInTheDocument()
@@ -57,7 +71,14 @@ describe('AccountsScreen', () => {
 
   it('renders dense rows on a wide viewport', () => {
     setWideViewport()
-    render(<AccountsScreen accounts={accounts} members={members} />)
+    render(
+      <AccountsScreen
+        accounts={accounts}
+        members={members}
+        currentMemberId="m1"
+        onRename={vi.fn()}
+      />,
+    )
 
     expect(screen.getAllByTestId('account-row')).toHaveLength(4)
     const row = screen.getAllByTestId('account-row')[0]!
@@ -67,7 +88,14 @@ describe('AccountsScreen', () => {
   })
 
   it('tints negative balances only', () => {
-    render(<AccountsScreen accounts={accounts} members={members} />)
+    render(
+      <AccountsScreen
+        accounts={accounts}
+        members={members}
+        currentMemberId="m1"
+        onRename={vi.fn()}
+      />,
+    )
 
     const loan = within(screen.getByRole('region', { name: 'Home loan' }))
     expect(loan.getAllByText('-$400,000.00')[0]).toHaveStyle({
@@ -77,7 +105,89 @@ describe('AccountsScreen', () => {
   })
 
   it('says so when there are no accounts', () => {
-    render(<AccountsScreen accounts={[]} members={members} />)
+    render(
+      <AccountsScreen accounts={[]} members={members} currentMemberId="m1" onRename={vi.fn()} />,
+    )
     expect(screen.getByText(/No accounts yet/)).toBeInTheDocument()
+  })
+})
+
+describe('renaming an account', () => {
+  const mine = makeAccount({
+    id: 'mine',
+    name: 'Bills',
+    source: 'openfeed',
+    source_name: 'CommBank Everyday Offset 1234',
+    owner_member_id: 'm1',
+  })
+
+  function open(onRename = vi.fn<(id: string, name: string) => Promise<void>>()) {
+    onRename.mockResolvedValue()
+    render(
+      <AccountsScreen
+        accounts={[mine]}
+        members={members}
+        currentMemberId="m1"
+        onRename={onRename}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Rename Bills' }))
+    return { onRename, field: screen.getByRole('textbox', { name: 'Name' }) }
+  }
+
+  it('offers it only for the member’s own openfeed accounts', () => {
+    const others = [
+      { ...mine, id: 'theirs', name: 'Theirs', owner_member_id: 'm2' },
+      { ...mine, id: 'up', name: 'Up saver', source: 'up' as const, source_name: null },
+    ]
+    render(
+      <AccountsScreen
+        accounts={[mine, ...others]}
+        members={members}
+        currentMemberId="m1"
+        onRename={vi.fn()}
+      />,
+    )
+    expect(screen.getAllByRole('button', { name: /^Rename/ })).toHaveLength(1)
+  })
+
+  it('saves the trimmed name and closes', async () => {
+    const { onRename, field } = open()
+    expect(field).toHaveValue('Bills')
+    fireEvent.change(field, { target: { value: '  Holiday ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(field).not.toBeInTheDocument())
+    expect(onRename).toHaveBeenCalledWith('mine', 'Holiday')
+  })
+
+  it('closes without saving on Cancel', () => {
+    const { onRename, field } = open()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(field).not.toBeInTheDocument()
+    expect(onRename).not.toHaveBeenCalled()
+  })
+
+  it('restores the bank’s name when left blank', async () => {
+    const { onRename, field } = open()
+    fireEvent.change(field, { target: { value: ' ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(onRename).toHaveBeenCalledWith('mine', 'CommBank Everyday Offset 1234'),
+    )
+  })
+
+  it('refuses a name that is too long', () => {
+    const { field } = open()
+    fireEvent.change(field, { target: { value: 'x'.repeat(61) } })
+    expect(screen.getByText('Use up to 60 characters.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+
+  it('keeps the form open when the save fails', async () => {
+    const { onRename, field } = open()
+    onRename.mockRejectedValue(new Error('offline'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(/Could not rename this account/)).toBeInTheDocument()
+    expect(field).toBeInTheDocument()
   })
 })

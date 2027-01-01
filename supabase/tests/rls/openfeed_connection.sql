@@ -157,6 +157,40 @@ do $$ begin
     'an empty read must not delete accounts';
 end $$;
 
+-- ── A member's own name for an account outlasts a sync ──────────────────────
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"71000000-0000-0000-0000-000000000001"}', true);
+update public.accounts set name = 'Bills' where external_id = 'a' and source = 'openfeed';
+select set_config('request.jwt.claims', '{"sub":"71000000-0000-0000-0000-000000000002"}', true);
+update public.accounts set name = 'Not yours' where external_id = 'a' and source = 'openfeed';
+reset role;
+select lease_id as lease from public.claim_openfeed_connection(:'alice') \gset
+select public.save_openfeed_accounts(:'alice', :'lease', '[
+  {"external_id": "a", "name": "Alice''s ANZ Plus", "type": "transaction", "currency": "AUD", "balance_cents": null},
+  {"external_id": "b", "name": "ANZ Plus Saver", "type": "savings", "currency": "AUD", "balance_cents": null}
+]', '{ANZ}');
+do $$ begin
+  assert (select (name, source_name) = ('Bills', 'Alice''s ANZ Plus') from public.accounts
+      where external_id = 'a' and source = 'openfeed'),
+    'a renamed account should keep its name, which a co-member cannot change, and take the bank''s new one aside';
+  assert (select (name, source_name) = ('ANZ Plus Saver', 'ANZ Plus Saver') from public.accounts
+      where external_id = 'b' and source = 'openfeed'),
+    'an account not renamed should follow the bank''s name';
+end $$;
+
+-- Restoring the bank's name follows it again.
+update public.accounts set name = source_name where external_id = 'a' and source = 'openfeed';
+select lease_id as lease from public.claim_openfeed_connection(:'alice') \gset
+select public.save_openfeed_accounts(:'alice', :'lease', '[
+  {"external_id": "a", "name": "Alice''s ANZ Everyday", "type": "transaction", "currency": "AUD", "balance_cents": null},
+  {"external_id": "b", "name": "ANZ Saver", "type": "savings", "currency": "AUD", "balance_cents": null}
+]', '{ANZ}');
+do $$ begin
+  assert (select name from public.accounts where external_id = 'a' and source = 'openfeed') = 'Alice''s ANZ Everyday',
+    'an account given back the bank''s name should follow it';
+end $$;
+
 -- ── Ending a sync that landed nothing ────────────────────────────────────────
 
 update public.households set pay_account_id =

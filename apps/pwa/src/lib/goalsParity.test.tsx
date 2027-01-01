@@ -75,6 +75,7 @@ const saver = (overrides: Partial<Saver>): Saver => ({
   balance_cents: 0,
   currency: 'AUD',
   deleted_from_source_at: null,
+  source_name: null,
   exclude_from_net_worth: false,
   external_id: null,
   owner_member_id: null,

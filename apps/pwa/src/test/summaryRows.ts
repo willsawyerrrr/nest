@@ -109,6 +109,7 @@ const saver: Tables<'accounts_with_balance'> = {
   name: 'Saver',
   currency: 'AUD',
   deleted_from_source_at: null,
+  source_name: null,
   exclude_from_net_worth: false,
   external_id: 'up-1',
   owner_member_id: 'm1',

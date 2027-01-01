@@ -16,6 +16,7 @@ function account(
     currency: 'AUD',
     exclude_from_net_worth: false,
     deleted_from_source_at: null,
+    source_name: null,
     external_id: null,
     owner_member_id: null,
     source: 'manual',

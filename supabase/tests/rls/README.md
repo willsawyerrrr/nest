@@ -300,8 +300,9 @@ instance and can also be run locally.
   openfeed connection's status but never its grant, lease, attempts or tokens,
   and no client can call its RPCs; that an attempt is single use, short-lived
   and bound to its member; that a sync writes only under its lease; that a
-  missing balance keeps the known one, an empty read deletes nothing, and a
-  co-member's account is left alone; and that revocation and disconnecting
+  missing balance keeps the known one, an empty read deletes nothing, a
+  co-member's account is left alone, and a member's own name for an account
+  outlasts a sync; and that revocation and disconnecting
   delete balances and unused accounts, reconnecting restoring the rest.
 - `leave_household.sql` — the assertions that a member leaving takes their own
   data into a new household (same member id, the old timezone, their pay

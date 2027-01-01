@@ -94,6 +94,27 @@ describe('BudgetLineList', () => {
     expect(screen.queryByRole('button', { name: /stop budgeting/i })).not.toBeInTheDocument()
   })
 
+  it.each([false, true])(
+    'shows when any item ends, and offers no second stop (wide: %s)',
+    (wide) => {
+      if (wide) setWideViewport()
+      render(
+        <BudgetLineList
+          today="2027-01-02"
+          lines={[line({ id: 'storage', name: 'Storage', retired_on: '2027-01-10' })]}
+          goals={[]}
+          countedSpendIds={new Set(['storage'])}
+          onCreate={vi.fn()}
+          onUpdate={vi.fn()}
+          onDelete={vi.fn()}
+          onRetire={vi.fn()}
+        />,
+      )
+      expect(screen.getByText('Ends 9 Jan 2027')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /stop budgeting/i })).not.toBeInTheDocument()
+    },
+  )
+
   it('shows an empty hint for a group with no lines', () => {
     render(
       <BudgetLineList

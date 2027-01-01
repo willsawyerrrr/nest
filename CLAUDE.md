@@ -932,7 +932,8 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   or future) to the optional `retired_on`: today's plan, the buffer,
   goal funding, Siri and the calendar feed count only the items active today, pay
   splits (Siri's included) those active on the next payday (`nextPay`), a
-  future item shows as "starts <date>", the Spending screen stepped back to
+  future item shows as "starts <date>" and one due to end as "Ends <date>", Pay
+  splits names the items ending before the next payday, the Spending screen stepped back to
   an earlier period lists and totals the items active in it (each prorated by
   its days there), and spend counts toward an item only
   within its lifespan (choices outside it refused). An item spending has

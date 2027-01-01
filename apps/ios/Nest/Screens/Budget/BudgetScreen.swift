@@ -158,7 +158,7 @@ struct BudgetContentView: View {
             BudgetLineRowView(
                 row: row, onEdit: { editing = .line(row.id) },
                 onDelete: row.hasCountedSpend ? nil : { deleting = row },
-                onRetire: row.hasCountedSpend && !model.isPlanning
+                onRetire: row.hasCountedSpend && row.canStop && !model.isPlanning
                     ? { editing = .retire(row.id) } : nil)
         }
     }

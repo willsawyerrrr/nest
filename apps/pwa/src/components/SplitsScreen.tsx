@@ -15,6 +15,7 @@ import {
   amountIn,
   assignmentsByAccount,
   isRecommendedSplitAccount,
+  lastActiveDay,
   paySplitNeedsUpdate,
   roundCentsUpToStep,
   type AssignableAllowance,
@@ -83,6 +84,8 @@ function compareRows(key: SortKey): (a: SplitRowData, b: SplitRowData) => number
 interface SplitsScreenProps {
   accounts: AccountDirectoryEntry[]
   lines: BudgetLine[]
+  /** The lines in today's plan that end before the pay, so no split covers them. */
+  ending?: BudgetLine[]
   goals: Goal[]
   /** Members' spending allowances; each routes as one line for what it covers, with the lines drawn from it. */
   allowances?: AssignableAllowance[]
@@ -427,6 +430,7 @@ function RecommendedSplitItem(props: RecommendedSplitProps) {
 export function SplitsScreen({
   accounts,
   lines,
+  ending = [],
   goals,
   allowances = [],
   configuredByAccount,
@@ -531,6 +535,18 @@ export function SplitsScreen({
         <Alert color="info" variant="light" title="Choose the account you’re paid into">
           Pick the spending account your pay lands in above. Once set, your other spending accounts
           join the recommended pay splits alongside your savers.
+        </Alert>
+      )}
+
+      {ending.length > 0 && (
+        <Alert color="warning" variant="light" title="Ending before this pay">
+          {`These splits leave out ${ending
+            .map((line) =>
+              line.retired_on === null
+                ? line.name
+                : `${line.name} (ends ${formatIsoDate(lastActiveDay(line.retired_on))})`,
+            )
+            .join(', ')}.`}
         </Alert>
       )}
 

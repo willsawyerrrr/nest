@@ -162,6 +162,15 @@ import Testing
         #expect(current.defaultCandidates(replacing: "b2", on: "2026-11-30").map(\.id) == ["b1"])
         #expect(current.defaultCandidates(replacing: "b2", on: "2026-12-01").isEmpty)
 
+        #expect(temporary.canStop)
+        rows.budgetLines[1] = try line(id: "b2", startsOn: "2026-01-01", retiredOn: "2026-12-01")
+        let ending = BudgetPresentation(
+            content: BudgetContent(
+                rows: rows, overview: overview, currentMemberID: nil, now: instant))
+        let needs = try #require(ending.groups.first { $0.group == .needs }?.lines.first)
+        #expect(needs.subtitle.hasSuffix("Ends 30 Nov 2026"))
+        #expect(!needs.canStop)
+
         let earlier = BudgetPresentation(
             content: content,
             viewing: SpendPeriod(periodStart: "2026-11-19", periodEnd: "2026-12-02"))

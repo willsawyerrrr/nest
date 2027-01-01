@@ -10,6 +10,7 @@ import { BUDGET_GROUPS } from '../lib/budgetGroups'
 import {
   activeBudgetLines,
   defaultCandidates,
+  isBudgetLineOpen,
   upcomingStart,
   type BudgetLineRetirement,
 } from '../lib/budgetLineLifespan'
@@ -266,7 +267,7 @@ export function BudgetLineList({
         line={line}
         route={resolveRoute(line, goals, accountNames, allowanceNames)}
         startsOn={upcomingStart(line, today)}
-        retiredOn={line.line_group === 'temporary' ? (line.retired_on ?? undefined) : undefined}
+        retiredOn={line.retired_on ?? undefined}
         onEdit={() => startEditing(line.id)}
         onDelete={
           hasCountedSpend
@@ -278,7 +279,11 @@ export function BudgetLineList({
                   onConfirm: () => onDelete(line.id),
                 })
         }
-        onRetire={hasCountedSpend && onRetire ? () => startRetiring(line.id) : undefined}
+        onRetire={
+          hasCountedSpend && onRetire && isBudgetLineOpen(line, today)
+            ? () => startRetiring(line.id)
+            : undefined
+        }
       />
     )
   }

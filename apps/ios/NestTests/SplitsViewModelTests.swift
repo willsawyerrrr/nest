@@ -117,15 +117,15 @@ private enum SplitsFixtures {
 
     @Test func routesThePlanOfTheNextPayday() async throws {
         let server = Server()
-        let line = { (id: String, starts: String, retired: String) in
+        let line = { (id: String, name: String, starts: String, retired: String) in
             """
-            {"id":"\(id)","household_id":"h","name":"Rent","line_group":"needs","amount_cents":10000,
+            {"id":"\(id)","household_id":"h","name":"\(name)","line_group":"needs","amount_cents":10000,
             "frequency":"fortnightly","starts_on":"\(starts)","retired_on":\(retired),
             "is_gift_line":false,"created_at":"","updated_at":""}
             """
         }
         server.bodies["budget_line"] =
-            "[\(line("old", "2026-01-01", "\"2026-12-05\"")),\(line("new", "2026-12-05", "null"))]"
+            "[\(line("old", "Rent", "2026-01-01", "\"2026-12-05\"")),\(line("new", "Rent", "2026-12-05", "null")),\(line("ending", "Storage", "2026-01-01", "\"2026-12-08\""))]"
         let routed = Routed()
         let model = SplitsViewModel(
             data: makeData(server, directory: directory()),
@@ -138,7 +138,10 @@ private enum SplitsFixtures {
         await model.load()
         #expect(routed.ids == ["new"])
         let content = try #require(model.state.value)
-        #expect(SplitsPresentation(content: content).intro.contains("for your pay on 10 Dec 2026"))
+        let presentation = SplitsPresentation(content: content)
+        #expect(presentation.intro.contains("for your pay on 10 Dec 2026"))
+        #expect(
+            presentation.endingMessage == "These splits leave out Storage (ends 7 Dec 2026).")
     }
 
     private final class Routed: @unchecked Sendable {

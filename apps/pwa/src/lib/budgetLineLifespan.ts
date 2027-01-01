@@ -103,6 +103,32 @@ export function activeBudgetLines<Line extends Pick<BudgetLine, 'starts_on' | 'r
   )
 }
 
+/**
+ * The lines in the plan on `today` that end before the pay on `day`, so its pay
+ * splits leave them out, soonest first. One whose namesake is in the plan that day
+ * (as a change from a date leaves) carries on, and one drawn from an allowance or
+ * managed in Up is never routed itself.
+ */
+export function linesEndingBefore(
+  lines: readonly BudgetLine[],
+  day: string,
+  today: string,
+): BudgetLine[] {
+  const carriedOn = new Set(activeBudgetLines(lines, day).map((line) => line.name))
+  return activeBudgetLines(lines, today)
+    .filter(
+      (line) =>
+        isBudgetLineRetired({ retiredOn: line.retired_on }, day) &&
+        !carriedOn.has(line.name) &&
+        line.allowance_member_id == null &&
+        !isManagedInUp(line),
+    )
+    .sort(
+      (a, b) =>
+        (a.retired_on ?? '').localeCompare(b.retired_on ?? '') || a.name.localeCompare(b.name),
+    )
+}
+
 /** Whether a line can still be stopped or changed from a date: open-ended, or a Temporary one yet to end. */
 export function isBudgetLineOpen(
   line: Pick<BudgetLine, 'line_group' | 'retired_on'>,

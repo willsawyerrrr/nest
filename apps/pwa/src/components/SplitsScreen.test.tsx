@@ -38,6 +38,18 @@ describe('SplitsScreen', () => {
     expect(screen.queryByText(/for your pay on/)).not.toBeInTheDocument()
   })
 
+  it('names the items that end before the pay, with their last day', () => {
+    const { unmount } = renderScreen({
+      ending: [line({ id: 'l1', name: 'Storage', retired_on: '2027-01-10' })],
+    })
+    expect(
+      screen.getByText('These splits leave out Storage (ends 9 Jan 2027).'),
+    ).toBeInTheDocument()
+    unmount()
+    renderScreen()
+    expect(screen.queryByText('Ending before this pay')).not.toBeInTheDocument()
+  })
+
   it('recommends a saver pay split from a goal-routed savings line', () => {
     const saver = account({ id: 's1', name: 'Emergency', source: 'up', type: 'savings' })
     renderScreen({

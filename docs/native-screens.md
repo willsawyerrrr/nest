@@ -344,7 +344,7 @@ Both screens edit as the PWA does, inline in place of the row
   applies to them. In that group the form adds a required **Ends**, the last day the
   item counts, on or after its first day; it writes `retired_on`, the day after.
   Moving an item out of Temporary clears the end, and moving one in asks for it.
-  The row reads "Ends <date>", and an ended item is hidden from Budget. The end
+  The row reads "Ends <date>", as any item due to end does, and an ended item is hidden from Budget. The end
   can be edited, and an item that has not ended can still be stopped or
   changed from a date before it does (`BudgetLine.isOpen`).
 - **Maybuy instalments** (`BudgetLine.isManagedInUp`) are a Temporary item with no

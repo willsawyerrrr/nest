@@ -24,6 +24,8 @@ import {
 import {
   deleteBudgetLine,
   deleteBudgetLineInput,
+  keepBudgetLine,
+  keepBudgetLineInput,
   retireBudgetLine,
   retireBudgetLineInput,
 } from './budgetLines.ts'
@@ -82,11 +84,21 @@ export function registerPlanningTools(server: McpServer, ctx: NestContext, respo
     'retire_budget_line',
     {
       description:
-        'Stop budgeting for a manual budget line from retire_on (YYYY-MM-DD, default today, after the day it starts): it leaves the plan and the fortnightly buffer from that day and its rules stop there, while the spending already counted toward it stays on it. A retired line never returns; add a new one instead. Retiring the household default item needs new_default_line_id, the default from that day (default_replacement_required otherwise). Lines derived from a breakdown or gifts cannot be retired.',
+        'Stop budgeting for a manual budget line from retire_on (YYYY-MM-DD, default today, after the day it starts): it leaves the plan and the fortnightly buffer from that day and its rules stop there, while the spending already counted toward it stays on it. It replaces any end or change still to come. Until that day comes, keep_budget_line undoes it; a line that has retired never returns. Retiring the household default item needs new_default_line_id, the default from that day (default_replacement_required otherwise). Lines derived from a breakdown or gifts cannot be retired.',
       inputSchema: retireBudgetLineInput.shape,
       annotations: { destructiveHint: true },
     },
     (input) => respond(() => retireBudgetLine(ctx, input)),
+  )
+
+  server.registerTool(
+    'keep_budget_line',
+    {
+      description:
+        'Keep a manual budget line as it is when something is coming to it (retired_on still to come in list_budget_lines): cancels a change from a date, removing the upcoming version that names this line in replaces, or clears an end set by retire_budget_line, and its spend rules carry on. To replace a coming change with another, call update_budget_line with change_from on this line instead. not_ending when nothing is coming, or for a temporary line with no change coming, whose ends_on is moved with update_budget_line; retired_line once the end has passed.',
+      inputSchema: keepBudgetLineInput.shape,
+    },
+    (input) => respond(() => keepBudgetLine(ctx, input)),
   )
 
   server.registerTool(

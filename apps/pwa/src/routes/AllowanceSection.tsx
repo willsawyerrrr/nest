@@ -73,6 +73,7 @@ export function AllowanceSection() {
         onUpdate={budgetLines.update}
         onDelete={budgetLines.remove}
         onRetire={planning ? undefined : lifespans.retire}
+        onKeep={planning ? undefined : lifespans.keep}
         onChangeFrom={planning ? undefined : lifespans.changeFrom}
         actual={actual}
         allLines={budgetLines.allLines ?? []}

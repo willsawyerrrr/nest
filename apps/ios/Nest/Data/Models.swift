@@ -291,6 +291,10 @@ struct BudgetLine: NestRow {
     var managedBy: LedgerSource?
     let managementUrl: String?
     let name: String
+    /// The line this one took over from on its start day; until then it is that line's coming change.
+    var replacesId: String?
+    /// The end the replaced line had before this one took over, given back if the change is cancelled.
+    var replacedRetiredOn: String?
     /// The first local day the line no longer applies (exclusive); `nil` while live.
     let retiredOn: String?
     /// The first local day the line applies; `nil` reads as always started.
@@ -316,6 +320,8 @@ struct BudgetLine: NestRow {
         case managedBy = "managed_by"
         case managementUrl = "management_url"
         case name
+        case replacedRetiredOn = "replaced_retired_on"
+        case replacesId = "replaces_id"
         case retiredOn = "retired_on"
         case startsOn = "starts_on"
         case updatedAt = "updated_at"

@@ -91,6 +91,7 @@ export function BudgetSection() {
       onUpdateDerivedLine={planning ? undefined : handleUpdateDerivedLine}
       onDeleteLine={budgetLines.remove}
       onRetireLine={planning ? undefined : lifespans.retire}
+      onKeepLine={planning ? undefined : lifespans.keep}
       onChangeLineFrom={planning ? undefined : lifespans.changeFrom}
       promoteDraft={promoteDraft}
       onPromoteConsumed={() => setPromoteDraft(null)}

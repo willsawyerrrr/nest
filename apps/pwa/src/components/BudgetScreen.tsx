@@ -46,6 +46,8 @@ interface BudgetScreenProps {
   onDeleteLine: (id: string) => Promise<void>
   /** Stops budgeting for a line from a date. Omitted in planning mode. */
   onRetireLine?: ((id: string, retirement: BudgetLineRetirement) => Promise<void>) | undefined
+  /** Clears a line's coming end. Omitted in planning mode. */
+  onKeepLine?: ((id: string) => Promise<void>) | undefined
   /** Changes a line from a date. Omitted in planning mode. */
   onChangeLineFrom?:
     ((id: string, day: string, input: BudgetLineInput) => Promise<void>) | undefined
@@ -77,6 +79,7 @@ export function BudgetScreen({
   onUpdateDerivedLine,
   onDeleteLine,
   onRetireLine,
+  onKeepLine,
   onChangeLineFrom,
   promoteDraft,
   onPromoteConsumed,
@@ -141,6 +144,7 @@ export function BudgetScreen({
         onUpdateDerivedLine={onUpdateDerivedLine}
         onDelete={(id) => void onDeleteLine(id)}
         onRetire={onRetireLine}
+        onKeep={onKeepLine}
         onChangeFrom={onChangeLineFrom}
       />
     </PageSection>

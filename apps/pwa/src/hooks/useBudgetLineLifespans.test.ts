@@ -65,6 +65,15 @@ describe('useBudgetLineLifespans', () => {
     })
   })
 
+  it('keeps a line due to end, throwing a refusal', async () => {
+    const { result } = renderHook(() => useBudgetLineLifespans(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    await act(() => result.current.keep('l1'))
+    expect(rpcMock).toHaveBeenCalledWith('keep_budget_line', { p_budget_line_id: 'l1' })
+    rpcMock.mockResolvedValueOnce({ data: null, error: { message: 'budget_line_retired' } })
+    await expect(result.current.keep('l1')).rejects.toEqual({ message: 'budget_line_retired' })
+  })
+
   it('changes a line from a date, stating every detail', async () => {
     const { result } = renderHook(() => useBudgetLineLifespans(), { wrapper: makeWrapper() })
     await waitFor(() => expect(result.current.loading).toBe(false))

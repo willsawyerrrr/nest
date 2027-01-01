@@ -7,16 +7,18 @@ import Testing
 /// form writes for a start date, and the "Stop budgeting" form's rules.
 @Suite struct BudgetLifespanTests {
     private func line(
-        id: String = "b1", group: String = "needs", startsOn: String?, retiredOn: String? = nil
+        id: String = "b1", group: String = "needs", startsOn: String?, retiredOn: String? = nil,
+        replacesId: String? = nil, amountCents: Int = 100_00
     ) throws -> BudgetLine
     {
         var row: [String: Any] = [
-            "allowance_member_id": NSNull(), "amount_cents": 100_00, "breakdown_id": NSNull(),
+            "allowance_member_id": NSNull(), "amount_cents": amountCents, "breakdown_id": NSNull(),
             "created_at": "2026-01-01T00:00:00Z", "destination_account_id": NSNull(),
             "frequency": "fortnightly", "gift_recipient_member_id": NSNull(), "goal_id": NSNull(),
             "household_id": "h1", "id": id, "interval_count": NSNull(), "is_gift_line": false,
             "line_group": group, "management_url": NSNull(), "name": "Rent",
-            "retired_on": retiredOn ?? NSNull(), "updated_at": "2026-01-01T00:00:00Z",
+            "replaces_id": replacesId ?? NSNull(), "retired_on": retiredOn ?? NSNull(),
+            "updated_at": "2026-01-01T00:00:00Z",
         ]
         row["starts_on"] = startsOn ?? NSNull()
         return try JSONDecoder().decode(
@@ -169,7 +171,22 @@ import Testing
                 rows: rows, overview: overview, currentMemberID: nil, now: instant))
         let needs = try #require(ending.groups.first { $0.group == .needs }?.lines.first)
         #expect(needs.subtitle.hasSuffix("Ends 30 Nov 2026"))
-        #expect(!needs.canStop)
+        #expect(!needs.canStop && needs.canKeep)
+        rows.budgetLines[0] = try line(
+            id: "next", startsOn: "2026-12-01", replacesId: "b2", amountCents: 120_00)
+        let replaced = BudgetPresentation(
+            content: BudgetContent(
+                rows: rows, overview: overview, currentMemberID: nil, now: instant))
+        let changing = replaced.groups.flatMap(\.lines)
+        #expect(changing.map(\.id) == ["b2"])
+        #expect(changing.first?.subtitle == "Fortnightly · From 1 Dec 2026: $120.00 fortnightly")
+        #expect(changing.first?.canKeep == true && changing.first?.canStop == false)
+        var form = BudgetLineFormState(
+            initial: replaced.upcomingChange(to: "b2"), changing: replaced.line(id: "b2"),
+            today: "2026-11-25")
+        #expect(form.changeFrom == "2026-12-01" && form.canSubmit && !form.canChangeFrom)
+        form.changeFrom = "2026-01-01"
+        #expect(form.changeFromError == BudgetLifespanCopy.changeBeforeStart)
 
         let earlier = BudgetPresentation(
             content: content,

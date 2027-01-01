@@ -1,6 +1,7 @@
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { BudgetLine } from '../hooks/useBudgetLines'
 import { LIFESPAN_COPY } from '../lib/budgetLineLifespan'
 import { makeBudgetLine as line, makeInstalmentLine } from '../test/fixtures'
 import { render, screen, setWideViewport, waitFor, within } from '../test/render'
@@ -114,6 +115,94 @@ describe('BudgetLineList', () => {
       expect(screen.queryByRole('button', { name: /stop budgeting/i })).not.toBeInTheDocument()
     },
   )
+
+  describe('an item with something coming', () => {
+    const ending = line({
+      id: 'runna',
+      line_group: 'wants',
+      name: 'Runna',
+      amount_cents: 29_99,
+      frequency: 'monthly',
+      retired_on: '2027-01-10',
+    })
+    const next = line({
+      id: 'runna-annual',
+      line_group: 'wants',
+      name: 'Runna',
+      amount_cents: 199_99,
+      frequency: 'annual',
+      starts_on: '2027-01-10',
+      replaces_id: 'runna',
+    })
+    function setup(lines: BudgetLine[]) {
+      const handlers = {
+        onKeep: vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined),
+        onChangeFrom: vi.fn().mockResolvedValue(undefined),
+      }
+      render(
+        <BudgetLineList
+          today="2027-01-02"
+          lines={lines}
+          goals={[]}
+          countedSpendIds={new Set(['runna'])}
+          onCreate={vi.fn()}
+          onUpdate={vi.fn()}
+          onDelete={vi.fn()}
+          onRetire={vi.fn()}
+          {...handlers}
+        />,
+      )
+      return handlers
+    }
+
+    it.each([false, true])('shows once, naming its coming change (wide: %s)', (wide) => {
+      if (wide) setWideViewport()
+      setup([ending, next])
+      expect(screen.getAllByText('Runna')).toHaveLength(1)
+      expect(screen.getByText('From 10 Jan 2027: $199.99 annually')).toBeInTheDocument()
+      expect(screen.queryByText(/^(Ends|Starts) /)).not.toBeInTheDocument()
+    })
+
+    it('cancels the coming change', async () => {
+      const user = userEvent.setup()
+      const { onKeep } = setup([ending, next])
+      await user.click(screen.getByRole('button', { name: 'Upcoming change to Runna' }))
+      await user.click(screen.getByRole('button', { name: 'Cancel change' }))
+      expect(await screen.findByText(/^Could not keep budgeting/)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Cancel change' }))
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Cancel change' })).toBeNull(),
+      )
+      expect(onKeep).toHaveBeenCalledWith('runna')
+    })
+
+    it('replaces the coming change, starting from its details and day', async () => {
+      const user = userEvent.setup()
+      const { onChangeFrom } = setup([ending, next])
+      await user.click(screen.getByRole('button', { name: 'Upcoming change to Runna' }))
+      await user.click(screen.getByRole('button', { name: 'Edit change' }))
+      expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+      const amount = screen.getByRole('textbox', { name: 'Amount' })
+      await user.clear(amount)
+      await user.type(amount, '180')
+      await user.click(screen.getByRole('button', { name: 'Save change' }))
+      await waitFor(() =>
+        expect(onChangeFrom).toHaveBeenCalledWith(
+          'runna',
+          '2027-01-10',
+          expect.objectContaining({ amount_cents: 180_00, frequency: 'annual' }),
+        ),
+      )
+    })
+
+    it('clears a coming end', async () => {
+      const user = userEvent.setup()
+      const { onKeep } = setup([ending])
+      await user.click(screen.getByRole('button', { name: 'Keep budgeting for Runna' }))
+      await user.click(screen.getByRole('button', { name: 'Keep budgeting' }))
+      await waitFor(() => expect(onKeep).toHaveBeenCalledWith('runna'))
+    })
+  })
 
   it('shows an empty hint for a group with no lines', () => {
     render(
@@ -1204,7 +1293,7 @@ describe('BudgetLineList', () => {
       await user.clear(amount)
       await user.type(amount, '120')
       await user.click(screen.getByRole('switch', { name: /change from a date/i }))
-      await user.click(screen.getByRole('button', { name: 'Save from that day' }))
+      await user.click(screen.getByRole('button', { name: 'Save change' }))
 
       await waitFor(() =>
         expect(onChangeFrom).toHaveBeenCalledWith(

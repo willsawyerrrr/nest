@@ -86,7 +86,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   `list_gift_candidates` (a budget for the member's own gift reports no spend, as
   RLS hides its purchases), and `list_up_categories` (Up's taxonomy). Write
   tools: `set_account_net_worth_exclusion`, `rename_account` (the member's own openfeed accounts only), `set_member_date_of_birth`, `rename_household`, `set_pay_account`, `set_pay_cycle` (only when the member asks or accepts the `pay_cycle_offer` an inflow save returns), `set_transaction_note` (also marks the transaction reviewed, via `review_transaction`), `add_budget_line` and `update_budget_line` (manual lines only; derived
-  lines are refused; they also set a line's goal, funding account, own-allowance draw, foreign price, start date, and a Temporary line's end (`ends_on`), and `update_budget_line`'s `change_from` changes a line from a date through `change_budget_line_from`), `delete_budget_line` (only a line no spending has counted toward; `has_counted_spend` otherwise), `retire_budget_line`,
+  lines are refused; they also set a line's goal, funding account, own-allowance draw, foreign price, start date, and a Temporary line's end (`ends_on`), and `update_budget_line`'s `change_from` changes a line from a date through `change_budget_line_from`), `delete_budget_line` (only a line no spending has counted toward; `has_counted_spend` otherwise), `retire_budget_line`, `keep_budget_line`,
   `add_spend_rule` / `update_spend_rule` / `delete_spend_rule` / `reorder_spend_rules` (from now or a backdated day), `set_transaction_spend_target` / `clear_transaction_spend_target` (a budget item, the member's own allowance, or Not budgeted; a co-member's allowance rules and choices stay private to them), `set_default_budget_line`,
   breakdown and breakdown-item CRUD (generic only), `update_member_allowance`
   (an overdraw surfaces as `allowance_overdrawn`), savings-goal CRUD and queue
@@ -937,7 +937,7 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   an earlier period lists and totals the items active in it (each prorated by
   its days there), and spend counts toward an item only
   within its lifespan (choices outside it refused). An item spending has
-  counted toward is retired (`retire_budget_line`, never un-retired; retiring
+  counted toward is retired (`retire_budget_line`, undone by Keep budgeting, `keep_budget_line`, only until that day; retiring
   the default names its successor), not deleted (`budget_line_has_spend`), so
   its history stays. A **Temporary** item is a budget line with a required end
   date, its last active day in the household's timezone (`retired_on` is the day
@@ -946,7 +946,9 @@ AU income-tax modelling, spending plans, and savings goals. See [`README.md`](RE
   returns them only to a request whose `X-Client-Info` contains
   `temporary-lines` (as `savings_goal` returns Maybuys only to `maybuy-goals`). "Change from a date" (`change_budget_line_from`) retires it
   and starts a replacement carrying its rules, with every field set anew
-  (funding account, goal, allowance and link included). See
+  (funding account, goal, allowance and link included). Until that day the item lists
+  once, naming the coming change (`replaces_id`), which can be cancelled
+  (`keep_budget_line`) or replaced. See
   [`docs/budget-and-savings.md`](docs/budget-and-savings.md#item-lifespan).
   Each line carries an
   amount on a frequency (weekly through annual, or an arbitrary every-N-weeks or

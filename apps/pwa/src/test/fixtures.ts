@@ -29,6 +29,9 @@ import {
 import { allPeriods, budgetSpendPeriods, periodKey, targetSpend } from '../lib/spend'
 import type { ReviewTransaction } from '../lib/transactionReview'
 
+/** The timestamps no test reads. */
+const TIMESTAMPS = { created_at: '', updated_at: '' }
+
 /** Builds a household member row, overriding any field a test cares about. */
 export function makeMember(overrides: Partial<Member> = {}): Member {
   return {
@@ -42,8 +45,7 @@ export function makeMember(overrides: Partial<Member> = {}): Member {
     backfill_review_answered_at: null,
     up_history_start: null,
     up_sync_failed_at: null,
-    created_at: '',
-    updated_at: '',
+    ...TIMESTAMPS,
     ...overrides,
   }
 }
@@ -74,8 +76,7 @@ export function makeInflow(overrides: Partial<Inflow> = {}): Inflow {
     years_of_service: null,
     is_joint: false,
     member_split_percent: null,
-    created_at: '',
-    updated_at: '',
+    ...TIMESTAMPS,
     ...overrides,
   }
 }
@@ -117,8 +118,7 @@ export function makePayslip(overrides: Partial<PayslipRow> = {}): PayslipRow {
     ytd_super_cents: null,
     file_path: null,
     note: null,
-    created_at: '',
-    updated_at: '',
+    ...TIMESTAMPS,
     ...overrides,
   }
 }
@@ -135,8 +135,7 @@ export function makePayslipLine(overrides: Partial<PayslipLineRow> = {}): Paysli
     label: 'Ordinary Hours',
     amount_cents: 5_000_00,
     attracts_super: true,
-    created_at: '',
-    updated_at: '',
+    ...TIMESTAMPS,
     ...overrides,
   }
 }
@@ -168,8 +167,7 @@ export function makeTaxProfile(overrides: Partial<TaxProfile> = {}): TaxProfile 
     financial_year: 2027,
     residency: 'resident',
     has_private_hospital_cover: false,
-    created_at: '',
-    updated_at: '',
+    ...TIMESTAMPS,
     ...overrides,
   }
 }
@@ -192,8 +190,7 @@ export function makeGoal(overrides: Partial<Goal> = {}): Goal {
     instalment_cents: null,
     instalment_frequency: null,
     owner_member_id: null,
-    created_at: '',
-    updated_at: '',
+    ...TIMESTAMPS,
     ...overrides,
   }
 }
@@ -247,8 +244,7 @@ export function makeAccount(overrides: Partial<Account> = {}): Account {
     currency: 'AUD',
     exclude_from_net_worth: false,
     deleted_from_source_at: null,
-    created_at: '',
-    updated_at: '',
+    ...TIMESTAMPS,
     ...overrides,
   }
 }
@@ -279,8 +275,7 @@ export function makeMemberAllowance(overrides: Partial<MemberAllowance> = {}): M
     interval_count: null,
     destination_account_id: null,
     remainder_budget_line_id: null,
-    created_at: '',
-    updated_at: '',
+    ...TIMESTAMPS,
     ...overrides,
   }
 }
@@ -291,6 +286,8 @@ export function makeBudgetLine(overrides: Partial<BudgetLine> = {}): BudgetLine 
     id: Math.random().toString(),
     starts_on: '2026-01-01',
     retired_on: null,
+    replaces_id: null,
+    replaced_retired_on: null,
     household_id: 'h1',
     line_group: 'savings',
     name: 'Line',
@@ -307,8 +304,7 @@ export function makeBudgetLine(overrides: Partial<BudgetLine> = {}): BudgetLine 
     foreign_currency: null,
     foreign_amount_cents: null,
     allowance_member_id: null,
-    created_at: '',
-    updated_at: '',
+    ...TIMESTAMPS,
     ...overrides,
   }
 }
@@ -325,8 +321,7 @@ export function makeGiftPurchase(overrides: Partial<GiftPurchase> = {}): GiftPur
     description: 'Book',
     purchased_on: '2026-11-01',
     transaction_id: null,
-    created_at: '',
-    updated_at: '',
+    ...TIMESTAMPS,
     ...overrides,
   }
 }
@@ -352,8 +347,7 @@ export function makeGiftDiscretionaryBudget(
     id: 'gdb1',
     household_id: 'h1',
     budgeted_amount_cents: 100_00,
-    created_at: '',
-    updated_at: '',
+    ...TIMESTAMPS,
     ...overrides,
   }
 }
@@ -388,8 +382,7 @@ export function makeGiftTransaction(overrides: Partial<GiftTransaction> = {}): G
     category_flagged_wrong_at: null,
     category_flagged_wrong_by_member_id: null,
     covered_from_account_id: null,
-    created_at: '',
-    updated_at: '',
+    ...TIMESTAMPS,
     ...overrides,
   }
 }
@@ -402,8 +395,7 @@ export function makeGiftTransactionDismissal(
     id: 'd1',
     household_id: 'h1',
     transaction_id: 't1',
-    created_at: '',
-    updated_at: '',
+    ...TIMESTAMPS,
     ...overrides,
   }
 }
@@ -417,8 +409,7 @@ export function makeWishlistItem(overrides: Partial<WishlistItem> = {}): Wishlis
     amount_cents: 1_200_00,
     member_id: null,
     note: null,
-    created_at: '',
-    updated_at: '',
+    ...TIMESTAMPS,
     ...overrides,
   }
 }

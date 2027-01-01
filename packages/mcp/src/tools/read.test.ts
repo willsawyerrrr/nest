@@ -179,6 +179,7 @@ describe('listBudgetLines lifespans', () => {
     })
     expect((await listBudgetLines(ctx, {})).lines[0]).toMatchObject({
       status: 'active',
+      replaces: null,
       ends_on: '2026-12-31',
     })
   })

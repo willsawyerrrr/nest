@@ -4,6 +4,7 @@ import { fakeContext } from '../test/fakeContext.ts'
 import {
   addBudgetLine,
   deleteBudgetLine,
+  keepBudgetLine,
   retireBudgetLine,
   updateBudgetLine,
 } from './budgetLines.ts'
@@ -303,6 +304,12 @@ describe('budget line lifespan', () => {
     const { ctx, state } = fakeContext({ tables: { budget_line: [line] } })
     await expect(deleteBudgetLine(ctx, { id: ID })).resolves.toEqual({ id: ID })
     expect(state.deletes).toHaveLength(1)
+  })
+
+  it('keeps a line due to end', async () => {
+    const { ctx, state } = fakeContext({ tables: { budget_line: [line] } })
+    await expect(keepBudgetLine(ctx, { id: ID })).resolves.toEqual({ id: ID, retired_on: null })
+    expect(state.rpcCalls).toEqual([{ fn: 'keep_budget_line', args: { p_budget_line_id: ID } }])
   })
 
   it('retires a line from today by default', async () => {

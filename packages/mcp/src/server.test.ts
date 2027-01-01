@@ -157,6 +157,7 @@ describe('the server', () => {
         'list_temporary_items',
         'reorder_savings_goal_queue',
         'retire_budget_line',
+        'keep_budget_line',
         'update_breakdown',
         'update_breakdown_item',
         'update_member_allowance',

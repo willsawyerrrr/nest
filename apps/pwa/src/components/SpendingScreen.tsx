@@ -7,7 +7,7 @@ import type { BudgetLine } from '../hooks/useBudgetLines'
 import type { MemberAllowance } from '../hooks/useMemberAllowances'
 import { allowanceName, toPlanAllowance, toPlanBudgetLine } from '../lib/allowances'
 import { BUDGET_GROUPS } from '../lib/budgetGroups'
-import { lifespanNote } from '../lib/budgetLineLifespan'
+import { lifespanNote, withoutUpcomingChanges } from '../lib/budgetLineLifespan'
 import { visibleBudgetLines } from '../lib/budgetLineSort'
 import { isManagedInUp } from '../lib/managedInUp'
 import {
@@ -80,7 +80,9 @@ export function SpendingScreen({
     today: actual.today,
   }
   const viewing = context && !context.isCurrent ? context.periods.shown : null
-  const listed = viewing ? allLines.filter((line) => overlaps(line, viewing)) : lines
+  const listed = viewing
+    ? allLines.filter((line) => overlaps(line, viewing))
+    : withoutUpcomingChanges(lines, today)
   const planOf = (rows: BudgetLine[]) => {
     const { groupAmounts } = budgetOverview(
       rows.map(toPlanBudgetLine),

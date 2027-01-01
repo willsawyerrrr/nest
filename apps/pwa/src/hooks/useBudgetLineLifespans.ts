@@ -14,6 +14,8 @@ export interface UseBudgetLineLifespansResult {
   loading: boolean
   /** Stops budgeting for the line `id` from `retirement.retireOn`, handing the default on where it is it. */
   retire: (id: string, retirement: BudgetLineRetirement) => Promise<void>
+  /** Clears the end still to come of the line `id`, so it carries on. */
+  keep: (id: string) => Promise<void>
   /** Stops the line `id` on `day` and starts a replacement with `input`'s fields and its rules. */
   changeFrom: (id: string, day: string, input: BudgetLineInput) => Promise<void>
 }
@@ -22,8 +24,8 @@ export interface UseBudgetLineLifespansResult {
  * The budget item lifespan reads and writes the Budget and Allowance screens
  * share: which lines spending has counted toward (`budget_lines_with_counted_spend`,
  * cached under the `budget_line` prefix so every line write refetches it), the
- * dated default item, and the real, dated `retire_budget_line` and
- * `change_budget_line_from` writes, which planning mode never sandboxes.
+ * dated default item, and the real, dated `retire_budget_line`,
+ * `keep_budget_line` and `change_budget_line_from` writes, which planning mode never sandboxes.
  */
 export function useBudgetLineLifespans(): UseBudgetLineLifespansResult {
   const householdId = useHouseholdId()
@@ -70,6 +72,17 @@ export function useBudgetLineLifespans(): UseBudgetLineLifespansResult {
     [invalidate],
   )
 
+  const keep = useCallback(
+    async (id: string) => {
+      const { error } = await supabase.rpc('keep_budget_line', { p_budget_line_id: id })
+      if (error) {
+        throw error
+      }
+      await invalidate()
+    },
+    [invalidate],
+  )
+
   const changeFrom = useCallback(
     async (id: string, day: string, input: BudgetLineInput) => {
       const { error } = await supabase.rpc('change_budget_line_from', {
@@ -107,6 +120,7 @@ export function useBudgetLineLifespans(): UseBudgetLineLifespansResult {
     defaultHistory: history.data ?? [],
     loading: counted.loading || history.loading,
     retire,
+    keep,
     changeFrom,
   }
 }

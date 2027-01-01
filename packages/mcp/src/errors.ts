@@ -22,6 +22,7 @@ export const ERROR_CODES = [
   'derived_line',
   'has_counted_spend',
   'retired_line',
+  'not_ending',
   'default_replacement_required',
   'retired_rule',
   'invalid_target',
@@ -95,7 +96,11 @@ const LINE_REFUSALS: Record<string, ToolError> = {
   budget_line_retired: new ToolError('retired_line', 'This budget line is already retired.'),
   budget_line_retired_on_immutable: new ToolError(
     'retired_line',
-    'A budget line is retired only with retire_budget_line, and never un-retired.',
+    'A budget line is retired only with retire_budget_line, and kept only with keep_budget_line before its end.',
+  ),
+  budget_line_not_ending: new ToolError(
+    'not_ending',
+    'This budget line has no end to clear; change a temporary line with ends_on in update_budget_line.',
   ),
   budget_line_retire_before_start: new ToolError(
     'invalid_details',

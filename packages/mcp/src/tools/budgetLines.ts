@@ -90,6 +90,8 @@ export const updateBudgetLineInput = z.object({
 
 export const deleteBudgetLineInput = z.object({ id: z.uuid() })
 
+export const keepBudgetLineInput = z.object({ id: z.uuid() })
+
 export const retireBudgetLineInput = z.object({
   id: z.uuid(),
   retire_on: isoDateSchema.optional(),
@@ -539,8 +541,8 @@ export async function deleteBudgetLine(
  * Stops budgeting for a manual line from `retire_on` (default today): it leaves
  * the plan from that day, its rules stop there, and the spending already
  * counted toward it stays. Retiring the household default needs
- * `new_default_line_id`, the default from that day. A retired line never
- * returns.
+ * `new_default_line_id`, the default from that day.
+ * `keepBudgetLine` undoes it until that day comes.
  */
 export async function retireBudgetLine(
   ctx: NestContext,
@@ -559,4 +561,14 @@ export async function retireBudgetLine(
     throw writeError(error)
   }
   return { id: input.id, retired_on: retiredOn }
+}
+
+/** Cancels the change, or clears the end, still to come of a manual line, so it and its rules carry on. */
+export async function keepBudgetLine(ctx: NestContext, input: z.infer<typeof keepBudgetLineInput>) {
+  await manualLine(ctx, input.id, 'change')
+  const { error } = await ctx.supabase.rpc('keep_budget_line', { p_budget_line_id: input.id })
+  if (error) {
+    throw writeError(error)
+  }
+  return { id: input.id, retired_on: null }
 }

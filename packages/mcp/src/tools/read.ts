@@ -41,6 +41,7 @@ interface BudgetLineRecord {
   allowance_member_id: string | null
   starts_on: string
   retired_on: string | null
+  replaces_id?: string | null
 }
 
 /** Where a line's lifespan stands on `today`: in the plan, starting later, or retired. */
@@ -100,6 +101,7 @@ export async function listBudgetLines(
             ? lastActiveDay(row.retired_on)
             : null,
         status: lifespanStatus(row, today),
+        replaces: row.replaces_id ?? null,
         has_counted_spend: withSpend.has(row.id),
       }
     })

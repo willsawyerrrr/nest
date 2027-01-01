@@ -1,7 +1,7 @@
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { makeActualSpend, makeBudgetLine, makeMemberAllowance } from '../test/fixtures'
+import { makeAccount, makeActualSpend, makeBudgetLine, makeMemberAllowance } from '../test/fixtures'
 import { render, screen, waitFor, within } from '../test/render'
 import { AllowanceScreen } from './AllowanceScreen'
 
@@ -177,7 +177,7 @@ describe('AllowanceScreen', () => {
     })
     await user.click(screen.getByRole('button', { name: /edit/i }))
     await user.click(screen.getByRole('switch', { name: /change from a date/i }))
-    await user.click(screen.getByRole('button', { name: 'Save from that day' }))
+    await user.click(screen.getByRole('button', { name: 'Save change' }))
 
     await waitFor(() =>
       expect(onChangeFrom).toHaveBeenCalledWith(
@@ -187,9 +187,63 @@ describe('AllowanceScreen', () => {
       ),
     )
     expect(onUpdate).not.toHaveBeenCalled()
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Save from that day' })).toBeNull(),
-    )
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save change' })).toBeNull())
+  })
+
+  describe('with a change coming', () => {
+    const gym = makeBudgetLine({
+      id: 'gym',
+      name: 'Gym',
+      line_group: 'discretionary',
+      amount_cents: 10_00,
+      allowance_member_id: 'm1',
+      retired_on: '2026-06-10',
+    })
+    const next = makeBudgetLine({
+      ...gym,
+      id: 'next',
+      amount_cents: 12_00,
+      starts_on: '2026-06-10',
+      retired_on: null,
+      replaces_id: 'gym',
+    })
+    const handlers = () => ({
+      lines: [gym, next],
+      accounts: [makeAccount()],
+      onKeep: vi.fn().mockResolvedValue(undefined),
+      onChangeFrom: vi.fn().mockResolvedValue(undefined),
+    })
+    const open = (user: ReturnType<typeof userEvent.setup>) =>
+      user.click(screen.getByRole('button', { name: 'Upcoming change to Gym' }))
+
+    it('lists the item once and cancels the change', async () => {
+      const user = userEvent.setup()
+      const { onKeep } = renderScreen(handlers())
+      expect(screen.getAllByText('Gym')).toHaveLength(1)
+      expect(screen.getByText('From 10 June 2026: $12.00 fortnightly')).toBeInTheDocument()
+      await open(user)
+      await user.click(screen.getByRole('button', { name: 'Cancel change' }))
+      await waitFor(() => expect(onKeep).toHaveBeenCalledWith('gym'))
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Cancel change' })).toBeNull(),
+      )
+    })
+
+    it('replaces the change with another', async () => {
+      const user = userEvent.setup()
+      const { onChangeFrom } = renderScreen(handlers())
+      await open(user)
+      await user.click(screen.getByRole('button', { name: 'Edit change' }))
+      await user.click(screen.getByRole('button', { name: 'Save change' }))
+      await waitFor(() =>
+        expect(onChangeFrom).toHaveBeenCalledWith(
+          'gym',
+          '2026-06-10',
+          expect.objectContaining({ amount_cents: 12_00, allowance_member_id: 'm1' }),
+        ),
+      )
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Save change' })).toBeNull())
+    })
   })
 
   it('shows the plan in the period picked, the drawn share unchanged', async () => {

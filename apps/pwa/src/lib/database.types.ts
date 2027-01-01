@@ -321,6 +321,8 @@ export type Database = {
           managed_by: Database['public']['Enums']['ledger_source'] | null
           management_url: string | null
           name: string
+          replaced_retired_on: string | null
+          replaces_id: string | null
           retired_on: string | null
           starts_on: string
           updated_at: string
@@ -345,6 +347,8 @@ export type Database = {
           managed_by?: Database['public']['Enums']['ledger_source'] | null
           management_url?: string | null
           name: string
+          replaced_retired_on?: string | null
+          replaces_id?: string | null
           retired_on?: string | null
           starts_on?: string
           updated_at?: string
@@ -368,6 +372,8 @@ export type Database = {
           managed_by?: Database['public']['Enums']['ledger_source'] | null
           management_url?: string | null
           name?: string
+          replaced_retired_on?: string | null
+          replaces_id?: string | null
           retired_on?: string | null
           starts_on?: string
           updated_at?: string
@@ -434,6 +440,27 @@ export type Database = {
             columns: ['household_id']
             isOneToOne: false
             referencedRelation: 'households'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'budget_line_replaces_id_fkey'
+            columns: ['replaces_id']
+            isOneToOne: false
+            referencedRelation: 'budget_line'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'budget_line_replaces_id_fkey'
+            columns: ['replaces_id']
+            isOneToOne: false
+            referencedRelation: 'item_spend_rules'
+            referencedColumns: ['budget_line_id']
+          },
+          {
+            foreignKeyName: 'budget_line_replaces_id_fkey'
+            columns: ['replaces_id']
+            isOneToOne: false
+            referencedRelation: 'temporary_item'
             referencedColumns: ['id']
           },
         ]
@@ -3651,6 +3678,7 @@ export type Database = {
         Returns: boolean
       }
       join_household: { Args: { p_code: string; p_member_name: string }; Returns: string }
+      keep_budget_line: { Args: { p_budget_line_id: string }; Returns: undefined }
       last_instalment_on: {
         Args: {
           p_created_at: string
@@ -3792,6 +3820,8 @@ export type Database = {
           managed_by: Database['public']['Enums']['ledger_source'] | null
           management_url: string | null
           name: string
+          replaced_retired_on: string | null
+          replaces_id: string | null
           retired_on: string | null
           starts_on: string
           updated_at: string
@@ -3987,6 +4017,40 @@ export type Database = {
       }
       up_token_for_member: { Args: { p_member_id: string }; Returns: string }
       up_webhook_secret_for_member: { Args: { p_member_id: string }; Returns: string }
+      upcoming_budget_line_change: {
+        Args: { p_budget_line_id: string }
+        Returns: {
+          allowance_member_id: string | null
+          amount_cents: number
+          breakdown_id: string | null
+          created_at: string
+          destination_account_id: string | null
+          foreign_amount_cents: number | null
+          foreign_currency: string | null
+          frequency: Database['public']['Enums']['frequency']
+          gift_recipient_member_id: string | null
+          goal_id: string | null
+          household_id: string
+          id: string
+          interval_count: number | null
+          is_gift_line: boolean
+          line_group: Database['public']['Enums']['budget_group']
+          managed_by: Database['public']['Enums']['ledger_source'] | null
+          management_url: string | null
+          name: string
+          replaced_retired_on: string | null
+          replaces_id: string | null
+          retired_on: string | null
+          starts_on: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: '*'
+          to: 'budget_line'
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       update_spend_rule: {
         Args: {
           p_account_ids?: string[]
@@ -4014,6 +4078,7 @@ export type Database = {
       }
       visible_balance_account_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       visible_spend_rule_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      withdraw_budget_line_end: { Args: { p_budget_line_id: string }; Returns: undefined }
       write_budget_line_retirement: {
         Args: {
           p_line: Omit<
@@ -4021,6 +4086,17 @@ export type Database = {
             Database['public']['Tables']['budget_line']['ComputedFields']
           >
           p_on: string
+        }
+        Returns: undefined
+      }
+      write_budget_line_withdrawal: {
+        Args: {
+          p_deleting?: string
+          p_keep_end: boolean
+          p_line: Omit<
+            Database['public']['Tables']['budget_line']['Row'],
+            Database['public']['Tables']['budget_line']['ComputedFields']
+          >
         }
         Returns: undefined
       }

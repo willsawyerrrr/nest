@@ -114,8 +114,8 @@ frequency.
 
 Every item has a start date and an optional retirement date, and is active on
 the household's local days from its start up to, not including, its
-retirement. Retiring is one-way: a retired item never returns; add a new one
-instead.
+retirement. An end still to come can be cleared; once an item has retired it
+never returns, so add a new one instead.
 
 - **Start date.** Defaults to today; it can be backdated (to count earlier
   spending toward the item) or set in the future. A future item shows as
@@ -135,6 +135,14 @@ instead.
 - **A coming end shows.** Any item due to end, by Stop budgeting, a change from a
   date or a Temporary end, says "Ends <date>", its last active day, on the Budget
   and Allowance screens. One already due to stop offers no second Stop budgeting.
+  Until a change from a date takes effect, the item lists once, naming what is
+  coming ("From 10 Jan 2027: $199.99 annually"); the version that takes over
+  (`budget_line.replaces_id`) is never listed beside it. **Cancel change**
+  (`keep_budget_line`) removes that version and leaves the item as it was, its
+  rules and default place included, and **Edit change** puts another in its
+  place. Deleting the item takes its coming change along. An end still to come is
+  cleared the same way with **Keep budgeting**; a default item handed to another on
+  stopping stays there, and a Temporary item's own end is edited.
   Pay splits [name the items](pay-splits.md#the-next-pay) that end before the next pay.
 - **Temporary items end.** An item in the Temporary group must have an end date,
   its last active day in the household's timezone, stored as `retired_on`, the day

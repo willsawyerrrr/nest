@@ -144,6 +144,14 @@ final class BudgetViewModel {
         await load()
     }
 
+    /// Clears the coming end of the line `id`, so it carries on, then reloads.
+    /// Never sandboxed.
+    func keepLine(id: String) async throws {
+        try await data.call(
+            "keep_budget_line", params: KeepParams(budgetLineID: id), invalidating: Self.lifespanTables)
+        await load()
+    }
+
     /// Changes the line `id` from `day`: it stops that day and a replacement
     /// with `input`'s fields starts, carrying its rules. Never sandboxed.
     func changeLine(id: String, from day: String, _ input: BudgetLineInput) async throws {
@@ -198,6 +206,12 @@ final class BudgetViewModel {
         row["updated_at"] = .string(stamp)
         return row
     }
+}
+
+private struct KeepParams: Encodable, Sendable {
+    let budgetLineID: String
+
+    enum CodingKeys: String, CodingKey { case budgetLineID = "p_budget_line_id" }
 }
 
 private struct RetireParams: Encodable, Sendable {

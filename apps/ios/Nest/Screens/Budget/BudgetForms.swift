@@ -6,6 +6,7 @@ private struct BudgetFormShell<Fields: View>: View {
     let canSubmit: Bool
     let submitting: Bool
     let error: String?
+    var cancelLabel = "Cancel"
     let onSubmit: () -> Void
     let onCancel: () -> Void
     @ViewBuilder var fields: Fields
@@ -23,7 +24,7 @@ private struct BudgetFormShell<Fields: View>: View {
                     .disabled(!canSubmit || submitting)
                     .opacity(canSubmit && !submitting ? 1 : 0.5)
                     .accessibilityIdentifier("budget-form-submit")
-                Button("Cancel", action: onCancel).buttonStyle(InflowSecondaryButtonStyle())
+                Button(cancelLabel, action: onCancel).buttonStyle(InflowSecondaryButtonStyle())
             }
         }
         .padding(NestSpacing.sm)
@@ -143,7 +144,7 @@ struct BudgetLineFormView: View {
     var body: some View {
         BudgetFormShell(
             submitLabel: form.initial == nil
-                ? "Add item" : changesFromADate ? "Save from that day" : "Save changes",
+                ? "Add item" : changesFromADate ? "Save change" : "Save changes",
             canSubmit: form.canSubmit, submitting: submitting, error: error,
             onSubmit: submit, onCancel: onCancel
         ) {
@@ -320,6 +321,49 @@ struct BudgetLineRetireFormView: View {
         guard let retirement = form.retirement else { return }
         save(submitting: $submitting, error: $error, message: BudgetLineRetireFormState.failureMessage) {
             try await onSubmit(retirement)
+        }
+    }
+}
+
+/// What is coming to a line, a change or an end, to cancel or, for a change, replace.
+struct BudgetLineKeepFormView: View {
+    let line: BudgetLine
+    /// The change coming to the line; without one, only its end is coming.
+    var change: String?
+    /// Keeps the line as it is: cancels the change, or clears the end.
+    let onSubmit: () async throws -> Void
+    /// Opens the change to replace it with another.
+    var onEditChange: (() -> Void)?
+    let onCancel: () -> Void
+
+    @State private var submitting = false
+    @State private var error: String?
+
+    var body: some View {
+        BudgetFormShell(
+            submitLabel: change == nil ? "Keep budgeting" : "Cancel change", canSubmit: true,
+            submitting: submitting, error: error, cancelLabel: "Close", onSubmit: submit, onCancel: onCancel
+        ) {
+            Text(change == nil ? "Keep budgeting for \(line.name)" : "Upcoming change to \(line.name)")
+                .font(.system(size: 14, weight: .semibold)).foregroundStyle(NestColor.text)
+            Text(detail).font(.system(size: 14)).foregroundStyle(NestColor.dimmedText)
+                .fixedSize(horizontal: false, vertical: true)
+            if change != nil, let onEditChange {
+                Button("Edit change", action: onEditChange).buttonStyle(InflowSecondaryButtonStyle())
+            }
+        }
+        .accessibilityIdentifier("budget-line-keep-form")
+    }
+
+    private var detail: String {
+        if let change { return "\(change). \(BudgetLifespanCopy.cancelChangeDescription)" }
+        return [line.lastActiveDay.map { "\(BudgetLifespanCopy.ends($0))." }, BudgetLifespanCopy.keepDescription]
+            .compactMap { $0 }.joined(separator: " ")
+    }
+
+    private func submit() {
+        save(submitting: $submitting, error: $error, message: BudgetLifespanCopy.keepFailureMessage) {
+            try await onSubmit()
         }
     }
 }

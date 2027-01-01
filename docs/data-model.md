@@ -751,9 +751,12 @@ Discretionary lines may be drawn from.
     `created_at` day and the household's earliest transaction, so every synced
     transaction sits inside the lifespan of the lines it counted toward.
     Outside Temporary, `retired_on` is written only by `retire_budget_line` (and
-    `change_budget_line_from`) and never cleared or changed
-    (`guard_budget_line_retired_on`, `budget_line_retired_on_immutable`): a
-    retired line never returns. Today's plan, the fortnightly buffer, pay
+    `change_budget_line_from`) and moved by them or cleared by `keep_budget_line` only
+    while still to come (`guard_budget_line_retired_on`, `budget_line_retired_on_immutable`): a
+    line that has retired never returns. `replaces_id` names the line a
+    version took over from, written only by `change_budget_line_from`
+    (`guard_budget_line_replaces`); until its start day it is that line's coming
+    change, not an item of its own. Today's plan, the fortnightly buffer, pay
     splits, goal funding and the Budget screen's totals count only the lines
     active today; a line not yet started is listed as "starts <date>". The
     Spending screen viewing an earlier period lists and totals the
@@ -1864,6 +1867,16 @@ that live in Vault:
   `budget_line_not_found`, `budget_line_derived`, `budget_line_retired`,
   `budget_line_retire_before_start`, `budget_line_default_replacement_required`,
   `default_budget_line_invalid`.
+- `keep_budget_line(p_budget_line_id)` — keeps a manual line as it is: removes the
+  change coming to it (the version whose `replaces_id` names it), or clears an end
+  still to come, and reopens the rule versions that end closed. A Temporary line
+  gets back the end it had (`replaced_retired_on`); a default handed to another line
+  stays there. `retire_budget_line` and `change_budget_line_from` withdraw what was
+  coming in the same way before writing their own, and deleting the coming version
+  (`settle_deleted_budget_line`) has the same effect, while deleting a line takes the
+  change coming to it along. Errors: `budget_line_not_found`, `budget_line_managed`,
+  `budget_line_derived`, `budget_line_not_ending` (nothing is coming),
+  `budget_line_retired` (already ended), `allowance_overdrawn`.
 - `change_budget_line_from(p_budget_line_id, p_change_on, p_line_group, p_name, p_amount_cents, p_frequency, p_interval_count default null, p_details jsonb default '{}')`
   → `uuid` — changes a manual line from local day `p_change_on` (today when
   null): retires it that day and inserts its replacement starting that day with

@@ -34,6 +34,10 @@ enum BudgetEditing: Equatable {
     case line(String)
     /// The "Stop budgeting" form of a line spending has counted toward.
     case retire(String)
+    /// What is coming to a line, to undo it.
+    case keep(String)
+    /// The form replacing the change coming to a line.
+    case change(String)
     case allowance(String)
 }
 
@@ -147,6 +151,24 @@ struct BudgetContentView: View {
                     editing = nil
                 },
                 onCancel: { editing = nil })
+        } else if editing == .keep(row.id), let line = presentation.line(id: row.id) {
+            BudgetLineKeepFormView(
+                line: line, change: row.change,
+                onSubmit: {
+                    try await model.keepLine(id: row.id)
+                    editing = nil
+                },
+                onEditChange: { editing = .change(row.id) },
+                onCancel: { editing = nil })
+        } else if editing == .change(row.id), let line = presentation.line(id: row.id),
+            let change = presentation.upcomingChange(to: row.id)
+        {
+            lineForm(
+                BudgetLineFormState(
+                    initial: change, changing: line, allowances: presentation.allowanceChoices,
+                    today: model.today, rates: presentation.exchangeRates),
+                onChangeFrom: { try await model.changeLine(id: row.id, from: $0, $1) }
+            ) { _ in }
         } else if row.isManagedInUp {
             BudgetLineRowView(row: row)
         } else if row.source != nil {
@@ -159,7 +181,8 @@ struct BudgetContentView: View {
                 row: row, onEdit: { editing = .line(row.id) },
                 onDelete: row.hasCountedSpend ? nil : { deleting = row },
                 onRetire: row.hasCountedSpend && row.canStop && !model.isPlanning
-                    ? { editing = .retire(row.id) } : nil)
+                    ? { editing = .retire(row.id) } : nil,
+                onKeep: row.canKeep && !model.isPlanning ? { editing = .keep(row.id) } : nil)
         }
     }
 
@@ -287,6 +310,7 @@ struct BudgetLineRowView: View {
     var onRules: (() -> Void)?
     var onDelete: (() -> Void)?
     var onRetire: (() -> Void)?
+    var onKeep: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -330,6 +354,16 @@ struct BudgetLineRowView: View {
             }
             if let onEdit {
                 EditDeleteActions(onEdit: onEdit, onDelete: row.source == nil ? onDelete : nil)
+            }
+            if let onKeep, row.source == nil {
+                Button(action: onKeep) {
+                    Image(systemName: row.change == nil ? "calendar.badge.plus" : "calendar.badge.clock").font(.system(size: 14))
+                        .foregroundStyle(NestColor.brand).frame(width: 28, height: 28)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(
+                    row.change == nil
+                        ? "Keep budgeting for \(row.name)" : "Upcoming change to \(row.name)")
             }
             if let onRetire, row.source == nil {
                 Button(action: onRetire) {

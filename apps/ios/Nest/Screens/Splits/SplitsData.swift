@@ -69,14 +69,15 @@ struct SplitsRows: Codable, Sendable, Equatable {
     }
 
     /// The lines in the plan on `today` that end before the pay on `day`, so its
-    /// splits leave them out, soonest first. One whose namesake is in the plan that
-    /// day (as a change from a date leaves) carries on, and one drawn from an
+    /// splits leave them out, soonest first. One whose next version, or a
+    /// namesake, is in the plan that day carries on, and one drawn from an
     /// allowance or managed in Up is never routed itself.
     func ending(before day: String, today: String) -> [BudgetLine] {
-        let carriedOn = Set(budgetLines.active(on: day).map(\.name))
+        let active = budgetLines.active(on: day)
+        let carriedOn = Set(active.map(\.name) + active.compactMap(\.replacesId))
         return budgetLines.active(on: today)
             .filter {
-                $0.isRetired(on: day) && !carriedOn.contains($0.name)
+                $0.isRetired(on: day) && !carriedOn.contains($0.name) && !carriedOn.contains($0.id)
                     && $0.allowanceMemberId == nil && !$0.isManagedInUp
             }
             .sorted { ($0.retiredOn ?? "", $0.name) < ($1.retiredOn ?? "", $1.name) }

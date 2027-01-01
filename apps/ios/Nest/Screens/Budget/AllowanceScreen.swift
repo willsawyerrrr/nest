@@ -37,6 +37,7 @@ struct AllowanceContentView: View {
 
     @State private var editingID: String?
     @State private var retiringID: String?
+    @State private var changingID: String?
     @State private var adding = false
     @State private var deleting: BudgetLineRow?
     @State private var rules: SpendRulesTarget?
@@ -91,6 +92,29 @@ struct AllowanceContentView: View {
                                     onChangeFrom: model.isPlanning
                                         ? nil : { try await model.changeLine(id: row.id, from: $0, $1) }
                                 ) { try await model.updateLine(id: row.id, $0) }
+                            } else if changingID == row.id, let line = presentation.line(id: row.id),
+                                let change = presentation.upcomingChange(to: row.id)
+                            {
+                                form(
+                                    BudgetLineFormState(
+                                        initial: change, changing: line, allowances: choices,
+                                        today: model.today, rates: presentation.exchangeRates),
+                                    onChangeFrom: { try await model.changeLine(id: row.id, from: $0, $1) }
+                                ) { _ in }
+                            } else if retiringID == row.id, row.canKeep,
+                                let line = presentation.line(id: row.id)
+                            {
+                                BudgetLineKeepFormView(
+                                    line: line, change: row.change,
+                                    onSubmit: {
+                                        try await model.keepLine(id: row.id)
+                                        retiringID = nil
+                                    },
+                                    onEditChange: {
+                                        retiringID = nil
+                                        changingID = row.id
+                                    },
+                                    onCancel: { retiringID = nil })
                             } else if retiringID == row.id, let line = presentation.line(id: row.id) {
                                 BudgetLineRetireFormView(
                                     form: BudgetLineRetireFormState(
@@ -120,6 +144,14 @@ struct AllowanceContentView: View {
                                         ? {
                                             adding = false
                                             editingID = nil
+                                            changingID = nil
+                                            retiringID = row.id
+                                        } : nil,
+                                    onKeep: row.canKeep && !model.isPlanning
+                                        ? {
+                                            adding = false
+                                            editingID = nil
+                                            changingID = nil
                                             retiringID = row.id
                                         } : nil)
                             }
@@ -135,6 +167,7 @@ struct AllowanceContentView: View {
                         } else {
                             InflowAddButton(label: "Add allowance item") {
                                 editingID = nil
+                                changingID = nil
                                 adding = true
                             }
                             .accessibilityIdentifier("add-allowance-item")
@@ -170,16 +203,19 @@ struct AllowanceContentView: View {
             onSubmit: { input in
                 try await submit(input)
                 editingID = nil
+                changingID = nil
                 adding = false
             },
             onChangeFrom: onChangeFrom.map { change in
                 { day, input in
                     try await change(day, input)
                     editingID = nil
+                    changingID = nil
                 }
             },
             onCancel: {
                 editingID = nil
+                changingID = nil
                 adding = false
             })
     }

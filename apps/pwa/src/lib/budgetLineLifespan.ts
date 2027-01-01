@@ -1,7 +1,11 @@
 import { isBudgetLineActive, isBudgetLineRetired, lastActiveDay, type PayPeriod } from '@nest/plan'
 import type { BudgetLine } from '../hooks/useBudgetLines'
+import { BUDGET_GROUPS } from './budgetGroups'
 import { formatIsoDate } from './dates'
+import { foreignPriceLabel } from './foreignPrice'
+import { formatFrequency } from './frequency'
 import { isManagedInUp } from './managedInUp'
+import { formatCents } from './money'
 
 /** A `household_default_budget_line` row: the default item from `valid_from` until the next row. */
 export interface DefaultBudgetLineRow {
@@ -31,6 +35,8 @@ export const LIFESPAN_COPY = {
   alreadyRetired: 'This item has already stopped.',
   stopDescription:
     'It leaves the plan from that day and its rules stop there. Spending already counted toward it stays.',
+  cancelChangeDescription: 'Cancelling it keeps the item as it is, with its rules.',
+  keepDescription: 'It stays in the plan with no end date, and its rules carry on.',
   newDefaultDescription:
     'This is the item uncaught spending counts toward. Pick the one that takes over from that day.',
   newDefaultInvalid: 'Pick an item that is live that day to take over as the default.',
@@ -105,8 +111,8 @@ export function activeBudgetLines<Line extends Pick<BudgetLine, 'starts_on' | 'r
 
 /**
  * The lines in the plan on `today` that end before the pay on `day`, so its pay
- * splits leave them out, soonest first. One whose namesake is in the plan that day
- * (as a change from a date leaves) carries on, and one drawn from an allowance or
+ * splits leave them out, soonest first. One whose next version, or a namesake,
+ * is in the plan that day carries on, and one drawn from an allowance or
  * managed in Up is never routed itself.
  */
 export function linesEndingBefore(
@@ -114,12 +120,15 @@ export function linesEndingBefore(
   day: string,
   today: string,
 ): BudgetLine[] {
-  const carriedOn = new Set(activeBudgetLines(lines, day).map((line) => line.name))
+  const carriedOn = new Set(
+    activeBudgetLines(lines, day).flatMap((line) => [line.name, line.replaces_id]),
+  )
   return activeBudgetLines(lines, today)
     .filter(
       (line) =>
         isBudgetLineRetired({ retiredOn: line.retired_on }, day) &&
         !carriedOn.has(line.name) &&
+        !carriedOn.has(line.id) &&
         line.allowance_member_id == null &&
         !isManagedInUp(line),
     )
@@ -132,6 +141,63 @@ export function isBudgetLineOpen(
   today: string,
 ): boolean {
   return line.retired_on == null || (line.line_group === 'temporary' && today < line.retired_on)
+}
+
+/** The version due to take over from `line` on a day still to come, or undefined with none. */
+export function upcomingChange(
+  line: Pick<BudgetLine, 'id'>,
+  lines: readonly BudgetLine[],
+  today: string,
+): BudgetLine | undefined {
+  return lines
+    .filter((other) => other.replaces_id === line.id && other.starts_on > today)
+    .sort((a, b) => a.starts_on.localeCompare(b.starts_on))[0]
+}
+
+/**
+ * `lines` without the versions still to take over from one of them: each is its
+ * item's coming change, shown on that item's row, never an item of its own.
+ */
+export function withoutUpcomingChanges(lines: readonly BudgetLine[], today: string): BudgetLine[] {
+  const live = new Set(liveBudgetLines(lines, today).map((line) => line.id))
+  return lines.filter(
+    (line) => !(line.starts_on > today && line.replaces_id !== null && live.has(line.replaces_id)),
+  )
+}
+
+/** Whether a line's coming end can be cleared. A Temporary line's is edited instead. */
+export function canKeepBudgetLine(line: BudgetLine, today: string): boolean {
+  return (
+    line.retired_on !== null &&
+    line.line_group !== 'temporary' &&
+    !isManagedInUp(line) &&
+    today < line.retired_on
+  )
+}
+
+/**
+ * What `change` makes of `line` and from when, naming only what differs:
+ * `From 10 Jan 2027: $149.99 annually`. `routeOf` labels where a line sends its money.
+ */
+export function changeLabel(
+  line: BudgetLine,
+  change: BudgetLine,
+  routeOf: (line: BudgetLine) => string | undefined,
+): string {
+  const price = (of: BudgetLine) =>
+    `${foreignPriceLabel(of) ?? formatCents(of.amount_cents)} ${formatFrequency(of.frequency, of.interval_count).toLowerCase()}`
+  const group = BUDGET_GROUPS.find(({ value }) => value === change.line_group)?.label
+  const differences = [
+    change.name !== line.name ? change.name : null,
+    price(change) !== price(line) ? price(change) : null,
+    change.line_group !== line.line_group ? `in ${group}` : null,
+    routeOf(change) !== routeOf(line)
+      ? routeOf(change)
+        ? `from ${routeOf(change)}`
+        : 'not routed'
+      : null,
+  ].filter((difference) => difference !== null)
+  return `From ${formatIsoDate(change.starts_on)}: ${differences.join(', ') || 'new details'}`
 }
 
 /** The day a line not yet started starts, or undefined once it is in the plan. */
@@ -183,6 +249,18 @@ export function refusal(error: unknown): string | undefined {
   return typeof error === 'object' && error !== null && 'message' in error
     ? String(error.message)
     : undefined
+}
+
+/** The copy a failed Keep budgeting shows. */
+export function keepFailureMessage(error: unknown): string {
+  switch (refusal(error)) {
+    case 'budget_line_retired':
+      return LIFESPAN_COPY.alreadyRetired
+    case 'allowance_overdrawn':
+      return 'Your allowance no longer has room for this item.'
+    default:
+      return 'Could not keep budgeting for this item. Please try again.'
+  }
 }
 
 /** The copy a failed Stop budgeting shows. */

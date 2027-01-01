@@ -56,6 +56,8 @@ interface BudgetLineFormProps {
    * day and starts a replacement with the form's fields. Omitted in planning mode.
    */
   onChangeFrom?: ((day: string, input: BudgetLineInput) => Promise<void>) | undefined
+  /** The line whose coming change `initial` is: the save replaces that change, from its day by default. */
+  changing?: BudgetLine | undefined
   onCancel?: () => void
 }
 
@@ -103,6 +105,7 @@ export function BudgetLineForm({
   today,
   onSubmit,
   onChangeFrom,
+  changing,
   onCancel,
 }: BudgetLineFormProps) {
   const [group, setGroup] = useState<BudgetGroup>(initial?.line_group ?? defaultGroup ?? 'needs')
@@ -124,7 +127,9 @@ export function BudgetLineForm({
   const [managementUrl, setManagementUrl] = useState(initial?.management_url ?? '')
   const [startsOn, setStartsOn] = useState<string | null>(initial?.starts_on ?? today)
   // The day an edit applies from, or null to edit in place (correcting the line for every period).
-  const [changeFrom, setChangeFrom] = useState<string | null>(null)
+  const [changeFrom, setChangeFrom] = useState<string | null>(
+    changing && initial ? initial.starts_on : null,
+  )
   // A Temporary item's last active day; every other group is open-ended.
   const [endsOn, setEndsOn] = useState<string | null>(
     initial?.line_group === 'temporary' && initial.retired_on
@@ -134,7 +139,7 @@ export function BudgetLineForm({
   const isTemporary = group === 'temporary'
   const changingFromADate = onChangeFrom !== undefined && changeFrom !== null
   const canChangeFrom =
-    onChangeFrom !== undefined && initial != null && isBudgetLineOpen(initial, today)
+    onChangeFrom !== undefined && initial != null && !changing && isBudgetLineOpen(initial, today)
   // A start before the line's retirement, where it has one the form does not set.
   const startValid =
     !startsOn ||
@@ -145,7 +150,7 @@ export function BudgetLineForm({
   const changeFromError =
     !changeFrom || !initial
       ? undefined
-      : changeFrom <= initial.starts_on
+      : changeFrom <= (changing ?? initial).starts_on
         ? LIFESPAN_COPY.changeBeforeStart
         : initial.retired_on && changeFrom >= initial.retired_on
           ? LIFESPAN_COPY.changeAfterEnd
@@ -202,9 +207,10 @@ export function BudgetLineForm({
     frequency,
     isEveryN && intervalValid ? Number(interval) : undefined,
   )
+  const drawing = changing ?? initial
   const alreadyDrawnCents =
-    initial?.allowance_member_id && initial.allowance_member_id === drawnFrom?.memberId
-      ? annualCents(initial.amount_cents, initial.frequency, initial.interval_count ?? undefined)
+    drawing?.allowance_member_id && drawing.allowance_member_id === drawnFrom?.memberId
+      ? annualCents(drawing.amount_cents, drawing.frequency, drawing.interval_count ?? undefined)
       : 0
   const overdraws =
     drawnFrom !== undefined && itemAnnualCents > drawnFrom.remainingAnnualCents + alreadyDrawnCents
@@ -254,7 +260,7 @@ export function BudgetLineForm({
       submitting={submitting}
       canSubmit={canSubmit}
       editing={Boolean(initial)}
-      submitLabel={changingFromADate ? 'Save from that day' : undefined}
+      submitLabel={changingFromADate ? 'Save change' : undefined}
       addLabel="item"
       onCancel={onCancel}
     >

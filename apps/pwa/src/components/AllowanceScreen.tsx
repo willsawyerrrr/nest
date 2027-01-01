@@ -10,8 +10,12 @@ import { useViewPeriod } from '../hooks/useViewPeriod'
 import { allowanceChoices, allowanceName, toPlanAllowance } from '../lib/allowances'
 import {
   activeBudgetLines,
+  canKeepBudgetLine,
+  changeLabel,
   isBudgetLineOpen,
+  upcomingChange,
   upcomingStart,
+  withoutUpcomingChanges,
   type BudgetLineRetirement,
 } from '../lib/budgetLineLifespan'
 import { resolveRoute, type LinkableGoal } from '../lib/budgetLineRoute'
@@ -24,6 +28,7 @@ import { AddButton } from './AddButton'
 import { BreakdownPageLayout } from './BreakdownPageLayout'
 import { BudgetLineForm } from './BudgetLineForm'
 import { BudgetLineItem } from './BudgetLineItem'
+import { BudgetLineKeepForm } from './BudgetLineKeepForm'
 import { BudgetLineRetireForm } from './BudgetLineRetireForm'
 import { EmptyState } from './EmptyState'
 import { GroupSection } from './GroupSection'
@@ -53,6 +58,8 @@ interface AllowanceScreenProps {
   onDelete: (id: string) => Promise<void>
   /** Stops budgeting for a line from a date. Omitted in planning mode. */
   onRetire?: ((id: string, retirement: BudgetLineRetirement) => Promise<void>) | undefined
+  /** Clears a line's coming end. Omitted in planning mode. */
+  onKeep?: ((id: string) => Promise<void>) | undefined
   /** Changes a line from a date. Omitted in planning mode. */
   onChangeFrom?: ((id: string, day: string, input: BudgetLineInput) => Promise<void>) | undefined
   /** The actual spend over the current span of Spending's range; omitted shows the plan alone. */
@@ -85,6 +92,7 @@ export function AllowanceScreen({
   onUpdate,
   onDelete,
   onRetire,
+  onKeep,
   onChangeFrom,
   actual,
   allLines = lines,
@@ -109,7 +117,12 @@ export function AllowanceScreen({
     allowance.member_id,
   )
   const allowanceNames = new Map([[allowance.member_id, name]])
-  const drawnLines = lines.filter((line) => line.allowance_member_id === allowance.member_id)
+  const accountNames = new Map(accounts.map((account) => [account.id, account.name]))
+  const routeOf = (line: BudgetLine) =>
+    resolveRoute(line, goals, accountNames, allowanceNames)?.label
+  const drawnLines = withoutUpcomingChanges(lines, today).filter(
+    (line) => line.allowance_member_id === allowance.member_id,
+  )
   const period = useViewPeriod()
   const share = amountsOf(
     allowance.amount_cents,
@@ -118,18 +131,23 @@ export function AllowanceScreen({
   )
   const inline = useInlineEditing<true>()
   const { editingId, adding } = inline
-  // The line whose Stop budgeting form is open, exclusive with the add and edit forms.
+  // The line whose coming change is being replaced, exclusive with the others.
+  const [changingId, setChangingId] = useState<string | null>(null)
+  // The line whose Stop or Keep budgeting form is open, exclusive with the add and edit forms.
   const [retiringId, setRetiringId] = useState<string | null>(null)
   const startAdding = () => {
     setRetiringId(null)
+    setChangingId(null)
     inline.startAdding(true)
   }
   const startEditing = (id: string) => {
     setRetiringId(null)
+    setChangingId(null)
     inline.startEditing(id)
   }
   const close = () => {
     setRetiringId(null)
+    setChangingId(null)
     inline.close()
   }
   const { confirm, modal } = useConfirmDelete()
@@ -190,6 +208,28 @@ export function AllowanceScreen({
           <EmptyState>Nothing drawn from your allowance yet.</EmptyState>
         )}
         {drawnLines.map((line) => {
+          const change = upcomingChange(line, lines, today)
+          const changeText = change && changeLabel(line, change, routeOf)
+          if (changingId === line.id && change && onChangeFrom) {
+            return (
+              <BudgetLineForm
+                key={line.id}
+                initial={change}
+                changing={line}
+                goals={goals}
+                accounts={accounts}
+                allowances={choices}
+                exchangeRates={exchangeRates}
+                today={today}
+                onSubmit={close}
+                onChangeFrom={async (day, input) => {
+                  await onChangeFrom(line.id, day, input)
+                  close()
+                }}
+                onCancel={close}
+              />
+            )
+          }
           if (editingId === line.id) {
             return (
               <BudgetLineForm
@@ -215,7 +255,29 @@ export function AllowanceScreen({
               />
             )
           }
-          if (retiringId === line.id && onRetire) {
+          const canKeep = change !== undefined || canKeepBudgetLine(line, today)
+          if (retiringId === line.id && onKeep && canKeep) {
+            return (
+              <BudgetLineKeepForm
+                key={line.id}
+                line={line}
+                change={changeText}
+                onEditChange={
+                  onChangeFrom &&
+                  (() => {
+                    setRetiringId(null)
+                    setChangingId(line.id)
+                  })
+                }
+                onSubmit={async () => {
+                  await onKeep(line.id)
+                  close()
+                }}
+                onCancel={close}
+              />
+            )
+          }
+          if (retiringId === line.id && onRetire && !change && isBudgetLineOpen(line, today)) {
             // An allowance item is never the household default.
             return (
               <BudgetLineRetireForm
@@ -260,10 +322,21 @@ export function AllowanceScreen({
                         onConfirm: () => void onDelete(line.id),
                       })
               }
-              onRetire={
-                hasCountedSpend && onRetire && isBudgetLineOpen(line, today)
+              onKeep={
+                onKeep && canKeep
                   ? () => {
                       inline.close()
+                      setChangingId(null)
+                      setRetiringId(line.id)
+                    }
+                  : undefined
+              }
+              change={changeText}
+              onRetire={
+                hasCountedSpend && onRetire && !change && isBudgetLineOpen(line, today)
+                  ? () => {
+                      inline.close()
+                      setChangingId(null)
                       setRetiringId(line.id)
                     }
                   : undefined

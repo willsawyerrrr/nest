@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { makeBudgetLine, makeInstalmentLine } from '../test/fixtures'
 import {
   activeBudgetLines,
+  canKeepBudgetLine,
+  changeLabel,
   defaultCandidates,
   isDefaultBudgetLineFrom,
+  keepFailureMessage,
   LIFESPAN_COPY,
   lifespanNote,
   linesEndingBefore,
@@ -11,7 +14,9 @@ import {
   refusal,
   retireFailureMessage,
   startsLabel,
+  upcomingChange,
   upcomingStart,
+  withoutUpcomingChanges,
 } from './budgetLineLifespan'
 
 const TODAY = '2026-06-01'
@@ -145,5 +150,63 @@ describe('budget line lifespans', () => {
     expect(refusal({})).toBeUndefined()
     expect(refusal(null)).toBeUndefined()
     expect(refusal('budget_line_retired')).toBeUndefined()
+  })
+})
+
+describe('a change coming to a line', () => {
+  const gym = makeBudgetLine({
+    id: 'gym',
+    name: 'Gym',
+    line_group: 'wants',
+    amount_cents: 25_00,
+    retired_on: '2026-07-01',
+  })
+  const next = (overrides: Partial<Parameters<typeof makeBudgetLine>[0]> = {}) =>
+    makeBudgetLine({
+      ...gym,
+      id: 'next',
+      starts_on: '2026-07-01',
+      retired_on: null,
+      replaces_id: 'gym',
+      ...overrides,
+    })
+  const routeOf = (line: { destination_account_id: string | null }) =>
+    line.destination_account_id ?? undefined
+
+  it('belongs to its line until its day, the soonest first', () => {
+    const later = next({ id: 'later', starts_on: '2026-08-01' })
+    expect(upcomingChange(gym, [gym, later, next()], TODAY)?.id).toBe('next')
+    expect(upcomingChange(gym, [gym, next()], '2026-07-01')).toBeUndefined()
+    const ids = (today: string) => withoutUpcomingChanges([gym, next()], today).map(({ id }) => id)
+    expect(ids(TODAY)).toEqual(['gym'])
+    expect(ids('2026-07-01')).toEqual(['gym', 'next'])
+    expect(withoutUpcomingChanges([next()], TODAY)).toHaveLength(1)
+  })
+
+  it('names only what differs', () => {
+    const label = (overrides: Parameters<typeof next>[0]) =>
+      changeLabel(gym, next(overrides), routeOf)
+    expect(label({})).toBe('From 1 July 2026: new details')
+    expect(
+      label({ name: 'Pool', amount_cents: 300_00, frequency: 'annual', line_group: 'needs' }),
+    ).toBe('From 1 July 2026: Pool, $300.00 annually, in Needs')
+    expect(label({ destination_account_id: 'Bills' })).toBe('From 1 July 2026: from Bills')
+    expect(changeLabel({ ...gym, destination_account_id: 'Bills' }, next(), routeOf)).toBe(
+      'From 1 July 2026: not routed',
+    )
+  })
+
+  it('lets a coming end be cleared, but not a Temporary line’s, Up’s or one passed', () => {
+    expect(canKeepBudgetLine(gym, TODAY)).toBe(true)
+    expect(canKeepBudgetLine(gym, '2026-07-01')).toBe(false)
+    expect(canKeepBudgetLine({ ...gym, retired_on: null }, TODAY)).toBe(false)
+    expect(canKeepBudgetLine({ ...gym, line_group: 'temporary' }, TODAY)).toBe(false)
+    expect(canKeepBudgetLine({ ...gym, managed_by: 'up' }, TODAY)).toBe(false)
+  })
+
+  it('explains a refused Keep budgeting', () => {
+    expect(keepFailureMessage(new Error('budget_line_retired'))).toBe(LIFESPAN_COPY.alreadyRetired)
+    expect(keepFailureMessage(new Error('allowance_overdrawn'))).toMatch(/no longer has room/)
+    expect(keepFailureMessage(new Error('offline'))).toMatch(/^Could not keep budgeting/)
   })
 })

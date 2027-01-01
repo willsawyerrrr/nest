@@ -31,6 +31,8 @@ const line = (overrides: Partial<BudgetLine>): BudgetLine => ({
   id: 'b',
   starts_on: '2026-01-01',
   retired_on: null,
+  replaces_id: null,
+  replaced_retired_on: null,
   name: 'Line',
   line_group: 'savings',
   amount_cents: 0,

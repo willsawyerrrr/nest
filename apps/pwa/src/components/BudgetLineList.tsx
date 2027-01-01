@@ -9,9 +9,13 @@ import { allowanceChoices, toPlanBudgetLine } from '../lib/allowances'
 import { BUDGET_GROUPS } from '../lib/budgetGroups'
 import {
   activeBudgetLines,
+  canKeepBudgetLine,
+  changeLabel,
   defaultCandidates,
   isBudgetLineOpen,
+  upcomingChange,
   upcomingStart,
+  withoutUpcomingChanges,
   type BudgetLineRetirement,
 } from '../lib/budgetLineLifespan'
 import { resolveRoute, type LinkableGoal } from '../lib/budgetLineRoute'
@@ -23,6 +27,7 @@ import { AddButton } from './AddButton'
 import { BudgetLineFilters, useBudgetLineFilters } from './BudgetLineFilters'
 import { BudgetLineForm } from './BudgetLineForm'
 import { BudgetLineItem, type DerivedSource } from './BudgetLineItem'
+import { BudgetLineKeepForm } from './BudgetLineKeepForm'
 import { BudgetLineRetireForm } from './BudgetLineRetireForm'
 import { DerivedBudgetLineForm, type DerivedLineValues } from './DerivedBudgetLineForm'
 import { EmptyState } from './EmptyState'
@@ -69,6 +74,8 @@ interface BudgetLineListProps {
   onDelete: (id: string) => void
   /** Stops budgeting for a line spending has counted toward. Omitted in planning mode. */
   onRetire?: ((id: string, retirement: BudgetLineRetirement) => Promise<void>) | undefined
+  /** Clears a line's coming end. Omitted in planning mode. */
+  onKeep?: ((id: string) => Promise<void>) | undefined
   /** Changes a line from a date. Omitted in planning mode. */
   onChangeFrom?: ((id: string, day: string, input: BudgetLineInput) => Promise<void>) | undefined
 }
@@ -104,6 +111,7 @@ export function BudgetLineList({
   onUpdateDerivedLine,
   onDelete,
   onRetire,
+  onKeep,
   onChangeFrom,
 }: BudgetLineListProps) {
   const period = useViewPeriod()
@@ -125,22 +133,28 @@ export function BudgetLineList({
   const breakdownsById = new Map(breakdowns.map((breakdown) => [breakdown.id, breakdown]))
   const inline = useInlineEditing<AddContext>()
   const { editingId, adding } = inline
-  // The line whose Stop budgeting form is open, exclusive with the add and edit forms.
+  // The line whose coming change is being replaced, exclusive with the others.
+  const [changingId, setChangingId] = useState<string | null>(null)
+  // The line whose Stop or Keep budgeting form is open, exclusive with the add and edit forms.
   const [retiringId, setRetiringId] = useState<string | null>(null)
   const startAddingContext = (context: AddContext) => {
     setRetiringId(null)
+    setChangingId(null)
     inline.startAdding(context)
   }
   const startEditing = (id: string) => {
     setRetiringId(null)
+    setChangingId(null)
     inline.startEditing(id)
   }
   const startRetiring = (id: string) => {
     inline.close()
+    setChangingId(null)
     setRetiringId(id)
   }
   const closeForms = () => {
     setRetiringId(null)
+    setChangingId(null)
     inline.close()
   }
   const { confirm, modal } = useConfirmDelete()
@@ -156,7 +170,12 @@ export function BudgetLineList({
   const isOwnAllowanceLine = (line: BudgetLine) =>
     ownAllowance != null && line.allowance_member_id === ownAllowanceMemberId
 
+  const routeOf = (line: BudgetLine) =>
+    resolveRoute(line, goals, accountNames, allowanceNames)?.label
+
   const renderLine = (line: BudgetLine) => {
+    const change = upcomingChange(line, lines, today)
+    const changeText = change && changeLabel(line, change, routeOf)
     const breakdown = line.breakdown_id ? breakdownsById.get(line.breakdown_id) : undefined
     // A gift line is derived off `is_gift_line` (no breakdown); a generic
     // line is derived off its owning breakdown. Either edits inline: a
@@ -242,7 +261,27 @@ export function BudgetLineList({
         />
       )
     }
-    if (retiringId === line.id && onRetire) {
+    if (changingId === line.id && change && onChangeFrom) {
+      return (
+        <BudgetLineForm
+          key={line.id}
+          initial={change}
+          changing={line}
+          goals={goals}
+          accounts={accounts}
+          allowances={drawChoices}
+          exchangeRates={exchangeRates}
+          today={today}
+          onSubmit={closeForms}
+          onChangeFrom={async (day, input) => {
+            await onChangeFrom(line.id, day, input)
+            closeForms()
+          }}
+          onCancel={closeForms}
+        />
+      )
+    }
+    if (retiringId === line.id && onRetire && !change && isBudgetLineOpen(line, today)) {
       return (
         <BudgetLineRetireForm
           key={line.id}
@@ -252,6 +291,28 @@ export function BudgetLineList({
           defaultCandidates={(day) => defaultCandidates(lines, line.id, day)}
           onSubmit={async (retirement) => {
             await onRetire(line.id, retirement)
+            closeForms()
+          }}
+          onCancel={closeForms}
+        />
+      )
+    }
+    const canKeep = change !== undefined || canKeepBudgetLine(line, today)
+    if (retiringId === line.id && onKeep && canKeep) {
+      return (
+        <BudgetLineKeepForm
+          key={line.id}
+          line={line}
+          change={changeText}
+          onEditChange={
+            onChangeFrom &&
+            (() => {
+              setRetiringId(null)
+              setChangingId(line.id)
+            })
+          }
+          onSubmit={async () => {
+            await onKeep(line.id)
             closeForms()
           }}
           onCancel={closeForms}
@@ -280,10 +341,12 @@ export function BudgetLineList({
                 })
         }
         onRetire={
-          hasCountedSpend && onRetire && isBudgetLineOpen(line, today)
+          hasCountedSpend && onRetire && !change && isBudgetLineOpen(line, today)
             ? () => startRetiring(line.id)
             : undefined
         }
+        onKeep={onKeep && canKeep ? () => startRetiring(line.id) : undefined}
+        change={changeText}
       />
     )
   }
@@ -309,7 +372,7 @@ export function BudgetLineList({
       )}
 
       {BUDGET_GROUPS.map(({ value: group, label }) => {
-        const groupLines = lines.filter(
+        const groupLines = withoutUpcomingChanges(lines, today).filter(
           (line) => line.line_group === group && !isOwnAllowanceLine(line),
         )
         const visibleLines = visibleBudgetLines(groupLines, search, filters.key, filters.direction)

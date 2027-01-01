@@ -201,6 +201,8 @@ describe('cashFlowLines', () => {
     id: 'l1',
     starts_on: '2026-01-01',
     retired_on: null,
+    replaces_id: null,
+    replaced_retired_on: null,
     household_id: 'h',
     line_group: 'wants',
     name: 'Coffee',

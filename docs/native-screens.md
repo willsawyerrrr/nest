@@ -325,8 +325,11 @@ Both screens edit as the PWA does, inline in place of the row
   `BudgetLineRetireFormView` takes the stop day (default today, after the start)
   and, when the line is the household default then
   (`household_default_budget_line`), the item that takes over, and calls
-  `retire_budget_line`. A future item lists as "Starts <date>" and stays out of
-  the subtotals (`budgetOverview` reads `today`); a retired item is hidden. Both
+  `retire_budget_line`. A line due to end has **Keep budgeting**
+  in its place, and one with a change coming lists once, its subtitle naming the
+  change, with **Upcoming change** opening `BudgetLineKeepFormView` to cancel it
+  (`keep_budget_line`) or edit it. A future item lists as "Starts <date>" and stays out of
+  the subtotals (`budgetOverview` reads `today`); a retired item is hidden. All
   are real, dated writes, withheld in planning mode.
 - **Derived lines** (a gift line or a generic breakdown's) carry an edit pencil and
   a chevron to Gifts or Breakdowns instead of delete. `DerivedLineFormView`

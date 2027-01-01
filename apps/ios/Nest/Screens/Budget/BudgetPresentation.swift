@@ -76,6 +76,10 @@ struct BudgetLineRow: Equatable, Identifiable, Sendable {
     var endsOn: String?
     /// Whether the line can still be stopped: one already due to end cannot, unless it is Temporary.
     var canStop = true
+    /// Whether what is coming to the line, a change or an end, can be undone.
+    var canKeep = false
+    /// What the line changes to and when: `From 10 Jan 2027: $149.99 annually`.
+    var change: String?
     /// Whether the line is still live today, so its spend rules can be edited.
     var isLive = true
 
@@ -86,7 +90,7 @@ struct BudgetLineRow: Equatable, Identifiable, Sendable {
     /// as the row's subtitle reads them.
     var subtitle: String {
         [
-            cadence, route, foreignPrice, lifespanNote, endsOn.map(BudgetLifespanCopy.ends),
+            cadence, route, foreignPrice, lifespanNote, change, endsOn.map(BudgetLifespanCopy.ends),
             isManagedInUp ? GoalsPresentation.managedLabel : nil,
         ]
             .compactMap { $0 }.joined(separator: " · ")
@@ -200,6 +204,7 @@ struct BudgetPresentation: Sendable {
     static func allowanceName(_ memberName: String) -> String { "\(memberName)’s allowance" }
 
     private func row(_ line: BudgetLine, at index: Int) -> BudgetLineRow {
+        let change = viewing == nil ? upcomingChange(to: line.id) : nil
         let stopped = viewing.flatMap { period in
             line.retiredOn.flatMap { $0 <= period.periodEnd ? $0 : nil }
         }
@@ -219,11 +224,55 @@ struct BudgetPresentation: Sendable {
             },
             stoppedOn: line.lineGroup == .temporary ? nil : stopped,
             endedOn: stopped == nil ? nil : line.endsOn,
-            endsOn: viewing == nil ? line.lastActiveDay : nil, canStop: line.isOpen(on: today),
+            endsOn: viewing == nil && change == nil ? line.lastActiveDay : nil,
+            canStop: change == nil && line.isOpen(on: today),
+            canKeep: viewing == nil && (change != nil || canKeep(line)),
+            change: change.map { changeLabel(from: line, to: $0) },
             isLive: !line.isRetired(on: today),
             foreignPrice: line.foreignCurrency.flatMap { currency in
                 line.foreignAmountCents.map { MoneyFormat.foreign($0, currency: currency) }
             })
+    }
+
+    /// Whether the line's coming end can be cleared. A Temporary line's is edited instead.
+    private func canKeep(_ line: BudgetLine) -> Bool {
+        line.retiredOn != nil && line.lineGroup != .temporary && !line.isManagedInUp
+            && !line.isRetired(on: today)
+    }
+
+    /// The version due to take over from the line `id` on a day still to come.
+    func upcomingChange(to id: String) -> BudgetLine? {
+        rows.budgetLines.filter { $0.replacesId == id && $0.isUpcoming(on: today) }
+            .min { ($0.startsOn ?? "") < ($1.startsOn ?? "") }
+    }
+
+    /// Whether `line` is the change coming to another live line, shown on that
+    /// line's row and never as an item of its own.
+    private func isUpcomingChange(_ line: BudgetLine) -> Bool {
+        guard line.isUpcoming(on: today), let replaced = line.replacesId.flatMap(self.line(id:))
+        else { return false }
+        return !replaced.isRetired(on: today)
+    }
+
+    /// What `change` makes of `line` and from when, naming only what differs.
+    private func changeLabel(from line: BudgetLine, to change: BudgetLine) -> String {
+        func price(_ of: BudgetLine) -> String {
+            let foreign = of.foreignCurrency.flatMap { currency in
+                of.foreignAmountCents.map { MoneyFormat.foreign($0, currency: currency) }
+            }
+            let cadence = of.frequency.label(interval: of.intervalCount).lowercased()
+            return "\(foreign ?? MoneyFormat.cents(of.amountCents)) \(cadence)"
+        }
+        let differences = [
+            change.name == line.name ? nil : change.name,
+            price(change) == price(line) ? nil : price(change),
+            change.lineGroup == line.lineGroup ? nil : "in \(change.lineGroup.title)",
+            route(of: change) == route(of: line)
+                ? nil : route(of: change).map { "from \($0)" } ?? "not routed",
+        ]
+        .compactMap { $0 }
+        let detail = differences.isEmpty ? "new details" : differences.joined(separator: ", ")
+        return "From \(Self.date(change.startsOn ?? today)): \(detail)"
     }
 
     /// Whether the line `id` is the household default on `day` or later.
@@ -343,7 +392,7 @@ struct BudgetPresentation: Sendable {
     /// Whether `line` is listed: in the plan during the span viewed, or for
     /// today's, not yet retired.
     private func isListed(_ line: BudgetLine) -> Bool {
-        viewing.map(line.overlaps) ?? !line.isRetired(on: today)
+        viewing.map(line.overlaps) ?? (!line.isRetired(on: today) && !isUpcomingChange(line))
     }
 
     /// `group`'s subtotal over `span`, as the engine totals it: each

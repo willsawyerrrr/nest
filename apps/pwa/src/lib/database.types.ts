@@ -321,6 +321,8 @@ export type Database = {
           managed_by: Database['public']['Enums']['ledger_source'] | null
           management_url: string | null
           name: string
+          replaced_retired_on: string | null
+          replaces_id: string | null
           retired_on: string | null
           starts_on: string
           updated_at: string
@@ -345,6 +347,8 @@ export type Database = {
           managed_by?: Database['public']['Enums']['ledger_source'] | null
           management_url?: string | null
           name: string
+          replaced_retired_on?: string | null
+          replaces_id?: string | null
           retired_on?: string | null
           starts_on?: string
           updated_at?: string
@@ -368,6 +372,8 @@ export type Database = {
           managed_by?: Database['public']['Enums']['ledger_source'] | null
           management_url?: string | null
           name?: string
+          replaced_retired_on?: string | null
+          replaces_id?: string | null
           retired_on?: string | null
           starts_on?: string
           updated_at?: string
@@ -3651,6 +3657,10 @@ export type Database = {
         Returns: boolean
       }
       join_household: { Args: { p_code: string; p_member_name: string }; Returns: string }
+      keep_budget_line: {
+        Args: { p_budget_line_id: string }
+        Returns: undefined
+      }
       last_instalment_on: {
         Args: {
           p_created_at: string

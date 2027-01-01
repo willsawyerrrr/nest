@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom'
 import { ActionIcon, Badge, Box, Group, Stack, Text } from '@mantine/core'
 import {
   IconCalendarMinus,
+  IconCalendarPlus,
+  IconCalendarTime,
   IconChevronRight,
   IconExternalLink,
   IconWallet,
@@ -103,24 +105,45 @@ function ManagementLink({ line }: { line: DisplayedBudgetLine }) {
   )
 }
 
-/** The controls a manual line carries: edit, then delete or, once spending has counted toward it, stop budgeting. */
+/** The controls a manual line carries: edit, then delete or, once spending has counted toward it, stop budgeting, or keep budgeting once it is due to end. */
 function ManualLineControls({
   name,
   onEdit,
   onDelete,
   onRetire,
+  onKeep,
+  change,
 }: {
   name: string
   onEdit: () => void
   onDelete?: (() => void) | undefined
   onRetire?: (() => void) | undefined
+  /** Opens what is coming to the line, a change or an end, to undo it. */
+  onKeep?: (() => void) | undefined
+  /** What the line changes to and when, as `changeLabel` names it. */
+  change?: string | undefined
 }) {
+  const keep = onKeep && (
+    <ActionIcon
+      variant="subtle"
+      aria-label={change ? `Upcoming change to ${name}` : `Keep budgeting for ${name}`}
+      onClick={onKeep}
+    >
+      {change ? <IconCalendarTime size={16} /> : <IconCalendarPlus size={16} />}
+    </ActionIcon>
+  )
   if (onDelete) {
-    return <EditDeleteActions onEdit={onEdit} onDelete={onDelete} />
+    return (
+      <>
+        {keep}
+        <EditDeleteActions onEdit={onEdit} onDelete={onDelete} />
+      </>
+    )
   }
   return (
     <>
       <EditAction onClick={onEdit} />
+      {keep}
       {onRetire && (
         <ActionIcon
           variant="subtle"
@@ -151,6 +174,23 @@ function EndsBadge({ retiredOn }: { retiredOn?: string | undefined }) {
       {endsLabel(retiredOn)}
     </Badge>
   ) : null
+}
+
+/** What is coming to a line, or the day it ends where that is all. */
+function ComingBadge({
+  change,
+  retiredOn,
+}: {
+  change?: string | undefined
+  retiredOn?: string | undefined
+}) {
+  return change ? (
+    <Badge size="xs" variant="light" color="orange" title={change} style={{ maxWidth: '16rem' }}>
+      {change}
+    </Badge>
+  ) : (
+    <EndsBadge retiredOn={retiredOn} />
+  )
 }
 
 /** A subtle badge naming where a line routes: its linked goal or its funding account. */
@@ -187,6 +227,8 @@ function BudgetLineRow({
   onEdit,
   onDelete,
   onRetire,
+  onKeep,
+  change,
   startsOn,
   retiredOn,
   onRules,
@@ -197,6 +239,10 @@ function BudgetLineRow({
   onEdit?: (() => void) | undefined
   onDelete?: (() => void) | undefined
   onRetire?: (() => void) | undefined
+  /** Opens what is coming to the line, a change or an end, to undo it. */
+  onKeep?: (() => void) | undefined
+  /** What the line changes to and when, as `changeLabel` names it. */
+  change?: string | undefined
   /** The day a line not yet started starts; listed but not yet in the plan. */
   startsOn?: string | undefined
   /** The day a line due to end leaves the plan. */
@@ -213,7 +259,7 @@ function BudgetLineRow({
         </Text>
         <ManagementLink line={line} />
         <StartsBadge startsOn={startsOn} />
-        <EndsBadge retiredOn={retiredOn} />
+        <ComingBadge change={change} retiredOn={retiredOn} />
         {isManagedInUp(line) && <ManagedInUpBadge />}
         {route && <RouteBadge route={route} />}
         <ForeignPrice line={line} />
@@ -247,6 +293,8 @@ function BudgetLineRow({
               onEdit={onEdit}
               onDelete={onDelete}
               onRetire={onRetire}
+              onKeep={onKeep}
+              change={change}
             />
           )
         )}
@@ -259,7 +307,8 @@ function BudgetLineRow({
  * One budget line as a compact bordered card for mobile: name (with its route
  * badge alongside) stacked over amount, frequency, and controls. A derived line
  * shows an edit pencil and its breakdown chevron in place of the edit/delete
- * controls.
+ * controls. What is coming to the line, a change or its end, takes a line of its
+ * own beneath, in full.
  */
 function BudgetLineCard({
   line,
@@ -268,6 +317,8 @@ function BudgetLineCard({
   onEdit,
   onDelete,
   onRetire,
+  onKeep,
+  change,
   startsOn,
   retiredOn,
   onRules,
@@ -278,12 +329,17 @@ function BudgetLineCard({
   onEdit?: (() => void) | undefined
   onDelete?: (() => void) | undefined
   onRetire?: (() => void) | undefined
+  /** Opens what is coming to the line, a change or an end, to undo it. */
+  onKeep?: (() => void) | undefined
+  /** What the line changes to and when, as `changeLabel` names it. */
+  change?: string | undefined
   /** The day a line not yet started starts; listed but not yet in the plan. */
   startsOn?: string | undefined
   /** The day a line due to end leaves the plan. */
   retiredOn?: string | undefined
   onRules?: (() => void) | undefined
 }) {
+  const coming = change ?? (retiredOn && endsLabel(retiredOn))
   const period = useViewPeriod()
   const amounts = amountsOf(line.amount_cents, line.frequency, line.interval_count ?? undefined)
   return (
@@ -304,7 +360,6 @@ function BudgetLineCard({
             </Badge>
             <ForeignPrice line={line} />
             <StartsBadge startsOn={startsOn} />
-            <EndsBadge retiredOn={retiredOn} />
             {isManagedInUp(line) && <ManagedInUpBadge />}
           </Group>
         </Stack>
@@ -320,11 +375,18 @@ function BudgetLineCard({
                 onEdit={onEdit}
                 onDelete={onDelete}
                 onRetire={onRetire}
+                onKeep={onKeep}
+                change={change}
               />
             )
           )}
         </Group>
       </Group>
+      {coming && (
+        <Text size="xs" c="orange" mt={2}>
+          {coming}
+        </Text>
+      )}
     </AppCard>
   )
 }
@@ -333,7 +395,7 @@ function BudgetLineCard({
  * A single budget line, rendered as a dense table-like row from the `sm`
  * breakpoint up and as a compact bordered card below it, with its actual spend
  * beneath when given. One Up manages is marked so. A line not yet started carries a "Starts <date>" badge, one
- * due to end an "Ends <date>" one; a manual line spending has counted toward offers Stop budgeting in place of
+ * due to end names "Ends <date>" and one with a change coming names that change; a manual line spending has counted toward offers Stop budgeting in place of
  * delete.
  */
 export function BudgetLineItem({
@@ -346,6 +408,10 @@ export function BudgetLineItem({
   onEdit?: (() => void) | undefined
   onDelete?: (() => void) | undefined
   onRetire?: (() => void) | undefined
+  /** Opens what is coming to the line, a change or an end, to undo it. */
+  onKeep?: (() => void) | undefined
+  /** What the line changes to and when, as `changeLabel` names it. */
+  change?: string | undefined
   /** The day a line not yet started starts; listed but not yet in the plan. */
   startsOn?: string | undefined
   /** The day a line due to end leaves the plan. */

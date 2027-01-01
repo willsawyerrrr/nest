@@ -445,6 +445,118 @@ begin
   end;
 end $$;
 
+-- ── Keeping an item due to end ────────────────────────────────────────────────
+
+do $$
+declare
+  v_today date := (now() at time zone 'Australia/Sydney')::date;
+  v_line uuid;
+  v_rule uuid;
+  v_new uuid;
+begin
+  insert into public.budget_line (household_id, line_group, name, amount_cents, frequency, starts_on)
+    values (current_setting('bl.hid')::uuid, 'needs', 'Storage', 127_00, 'monthly', '2026-01-01') returning id into v_line;
+  v_rule := public.create_spend_rule('budget_line', v_line, p_description_pattern => 'Storage Co', p_apply_from => '2026-02-01');
+
+  begin
+    perform public.keep_budget_line(v_line);
+    raise exception 'an open-ended item has no end to clear';
+  exception when check_violation then assert sqlerrm = 'budget_line_not_ending', sqlerrm;
+  end;
+
+  -- A change coming, replaced by another, then cancelled.
+  v_new := public.change_budget_line_from(v_line, v_today + 8, 'needs', 'Storage', 130_00, 'monthly');
+  assert (select replaces_id = v_line from public.budget_line where id = v_new), 'the version names the item it replaces';
+  v_new := public.change_budget_line_from(v_line, v_today + 9, 'wants', 'Storage unit', 1_300_00, 'annual');
+  assert (select count(*) = 1 and bool_and(id = v_new) from public.budget_line where replaces_id = v_line),
+    'another change takes the place of the first';
+  assert (select retired_on = v_today + 9 from public.budget_line where id = v_line), 'the item runs to the new day';
+  assert exists (select 1 from public.spend_rule where budget_line_id = v_new), 'the new version carries the rule';
+  begin
+    update public.budget_line set replaces_id = v_new where id = v_line;
+    raise exception 'members cannot link items themselves';
+  exception when check_violation then assert sqlerrm = 'budget_line_replaces_immutable', sqlerrm;
+  end;
+  perform public.keep_budget_line(v_line);
+  assert not exists (select 1 from public.budget_line where id = v_new), 'the cancelled version goes';
+  assert (select retired_on is null from public.budget_line where id = v_line), 'the item carries on';
+
+  -- Deleting the coming version leaves the item as it was too.
+  v_new := public.change_budget_line_from(v_line, v_today + 8, 'needs', 'Storage', 130_00, 'monthly');
+  delete from public.budget_line where id = v_new;
+  assert (select retired_on is null from public.budget_line where id = v_line), 'deleting the change cancels it';
+
+  -- An end still to come moves, and clears.
+  perform public.retire_budget_line(v_line, v_today + 8);
+  perform public.retire_budget_line(v_line, v_today + 5);
+  assert (select retired_on = v_today + 5 from public.budget_line where id = v_line), 'the end moves';
+  assert not exists (select 1 from public.spend_rule_version where rule_id = v_rule and valid_until is null),
+    'its rule stops with it';
+
+  perform public.keep_budget_line(v_line);
+  assert (select retired_on is null from public.budget_line where id = v_line), 'the item carries on';
+  assert (select count(*) = 1 and bool_and(valid_until is null) from public.spend_rule_version where rule_id = v_rule),
+    'its rule carries on';
+  begin
+    update public.budget_line set retired_on = v_today + 9 where id = v_line;
+    raise exception 'an end is still set only through retire_budget_line';
+  exception when check_violation then assert sqlerrm = 'budget_line_retired_on_immutable', sqlerrm;
+  end;
+
+  perform public.retire_budget_line(v_line, v_today + 8);
+  begin
+    update public.budget_line set retired_on = null where id = v_line;
+    raise exception 'an end is cleared only through keep_budget_line';
+  exception when check_violation then assert sqlerrm = 'budget_line_retired_on_immutable', sqlerrm;
+  end;
+  perform set_config('request.jwt.claims', '{"sub":"87600000-0000-0000-0000-000000000002","email":"life-carol@example.com"}', true);
+  begin
+    perform public.keep_budget_line(v_line);
+    raise exception 'another household''s item is out of reach';
+  exception when no_data_found then assert sqlerrm = 'budget_line_not_found', sqlerrm;
+  end;
+  perform set_config('request.jwt.claims', '{"sub":"87600000-0000-0000-0000-000000000001","email":"life-alice@example.com"}', true);
+  perform public.keep_budget_line(v_line);
+
+  perform public.retire_budget_line(v_line, v_today);
+  begin
+    perform public.keep_budget_line(v_line);
+    raise exception 'an ended item never returns';
+  exception when check_violation then assert sqlerrm = 'budget_line_retired', sqlerrm;
+  end;
+
+  perform set_config('request.headers', '{"x-client-info":"nest temporary-lines"}', true);
+  -- A Temporary item gets back the end it had, and deleting an item takes its change along.
+  insert into public.budget_line (household_id, line_group, name, amount_cents, frequency, starts_on, retired_on)
+    values (current_setting('bl.hid')::uuid, 'temporary', 'Course', 50_00, 'monthly', '2026-01-01', v_today + 60) returning id into v_line;
+  v_new := public.change_budget_line_from(v_line, v_today + 8, 'temporary', 'Course', 60_00, 'monthly');
+  begin
+    update public.budget_line set retired_on = v_today + 30 where id = v_line;
+    raise exception 'the item ends where its change starts';
+  exception when check_violation then assert sqlerrm = 'budget_line_retired_on_immutable', sqlerrm;
+  end;
+  perform public.keep_budget_line(v_line);
+  assert (select retired_on = v_today + 60 from public.budget_line where id = v_line), 'the end it had';
+  v_new := public.change_budget_line_from(v_line, v_today + 8, 'needs', 'Course', 60_00, 'monthly');
+  delete from public.budget_line where id = v_line;
+  assert not exists (select 1 from public.budget_line where id in (v_line, v_new)), 'an item goes with its change';
+
+  -- The room an ending item left on the allowance may have been taken.
+  update public.member_allowance set amount_cents = 1_000_00, frequency = 'monthly'
+    where member_id = current_setting('bl.amid')::uuid;
+  insert into public.budget_line (household_id, line_group, name, amount_cents, frequency, starts_on, allowance_member_id)
+    values (current_setting('bl.hid')::uuid, 'discretionary', 'Lessons', 600_00, 'monthly', '2026-01-01', current_setting('bl.amid')::uuid)
+    returning id into v_line;
+  perform public.retire_budget_line(v_line, v_today + 8);
+  insert into public.budget_line (household_id, line_group, name, amount_cents, frequency, starts_on, allowance_member_id)
+    values (current_setting('bl.hid')::uuid, 'discretionary', 'Golf', 600_00, 'monthly', '2026-01-01', current_setting('bl.amid')::uuid);
+  begin
+    perform public.keep_budget_line(v_line);
+    raise exception 'a kept item cannot overdraw the allowance';
+  exception when check_violation then assert sqlerrm = 'allowance_overdrawn', sqlerrm;
+  end;
+end $$;
+
 -- ── The counted lines match the check the delete guard makes ─────────────────
 
 reset role;
@@ -473,6 +585,9 @@ end $$;
 do $$ begin
   assert has_function_privilege('authenticated', 'public.retire_budget_line(uuid, date, uuid)', 'execute'),
     'members retire items';
+  assert has_function_privilege('authenticated', 'public.keep_budget_line(uuid)', 'execute')
+      and not has_function_privilege('anon', 'public.keep_budget_line(uuid)', 'execute'),
+    'members keep items';
   assert has_function_privilege('authenticated', 'public.change_budget_line_from(uuid, date, public.budget_group, text, bigint, public.frequency, integer, jsonb)', 'execute'),
     'members change items from a date';
   assert not has_function_privilege('authenticated', 'public.household_spend_resolution(uuid, boolean, date, date, uuid[])', 'execute'),

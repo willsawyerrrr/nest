@@ -721,7 +721,7 @@ describe('BudgetLineForm', () => {
       await user.click(screen.getByRole('switch', { name: /change from a date/i }))
 
       expect(screen.getByText('Pick a day after this item starts.')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Save from that day' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Save change' })).toBeDisabled()
     })
 
     it.each([
@@ -778,7 +778,7 @@ describe('BudgetLineForm', () => {
       await user.clear(from)
       await enter(user, from, '1 July 2026')
       await user.tab()
-      const save = screen.getByRole('button', { name: 'Save from that day' })
+      const save = screen.getByRole('button', { name: 'Save change' })
 
       await user.click(save)
       expect(await screen.findByRole('alert')).toHaveTextContent(LIFESPAN_COPY.alreadyRetired)
@@ -890,7 +890,7 @@ describe('BudgetLineForm', () => {
         />,
       )
       await user.click(screen.getByRole('switch', { name: /change from a date/i }))
-      const save = screen.getByRole('button', { name: 'Save from that day' })
+      const save = screen.getByRole('button', { name: 'Save change' })
       await pickDay(user, /from/i, '4 August 2026')
       expect(screen.getByText(LIFESPAN_COPY.changeAfterEnd)).toBeInTheDocument()
       expect(save).toBeDisabled()

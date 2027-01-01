@@ -251,6 +251,8 @@ struct BudgetLineFormState: Codable, Equatable, Sendable {
     var today: String?
     /// The line under edit, for what it already draws from its allowance.
     var initial: BudgetLine?
+    /// The line whose coming change `initial` is: the save replaces that change.
+    var changing: BudgetLine?
     /// The allowances a Discretionary line may draw from: the member's own.
     var allowances: [AllowanceChoice]
     /// The currency the amount is typed in, or `nil` for Australian dollars.
@@ -261,11 +263,13 @@ struct BudgetLineFormState: Codable, Equatable, Sendable {
     /// A new line (seeded from `draft`, in `defaultGroup`, drawn from
     /// `defaultAllowanceMemberId`), or the form for `initial`.
     init(
-        initial: BudgetLine? = nil, draft: PromoteDraft? = nil,
+        initial: BudgetLine? = nil, changing: BudgetLine? = nil, draft: PromoteDraft? = nil,
         defaultGroup: BudgetGroup? = nil, defaultAllowanceMemberId: String? = nil,
         allowances: [AllowanceChoice] = [], today: String? = nil, rates: [ExchangeRate] = []
     ) {
         self.initial = initial
+        self.changing = changing
+        changeFrom = changing == nil ? nil : initial?.startsOn
         self.allowances = allowances
         self.rates = rates
         currency = initial?.foreignCurrency
@@ -317,7 +321,7 @@ struct BudgetLineFormState: Codable, Equatable, Sendable {
 
     /// Whether the line can change from a date: an existing line still open.
     var canChangeFrom: Bool {
-        guard let initial else { return false }
+        guard let initial, changing == nil else { return false }
         return today.map(initial.isOpen(on:)) ?? (initial.retiredOn == nil)
     }
 
@@ -333,6 +337,10 @@ struct BudgetLineFormState: Codable, Equatable, Sendable {
     /// Why the change day is refused: it falls outside the line's own run; `nil` when it is not.
     var changeFromError: String? {
         guard let changeFrom, let initial else { return nil }
+        if let changing {
+            return changing.startsOn.map { changeFrom <= $0 } ?? false
+                ? BudgetLifespanCopy.changeBeforeStart : nil
+        }
         return BudgetLifespanCopy.outsideRun(changeFrom, of: initial)
     }
 
@@ -393,8 +401,8 @@ struct BudgetLineFormState: Codable, Equatable, Sendable {
         guard let drawnFrom else { return false }
         let itemAnnual = frequency.annualCents(amountCents, interval: intervalCount)
         let already: Int
-        if let initial, let member = initial.allowanceMemberId, member == drawnFrom.memberId {
-            already = initial.frequency.annualCents(initial.amountCents, interval: initial.intervalCount)
+        if let drawing = changing ?? initial, drawing.allowanceMemberId == drawnFrom.memberId {
+            already = drawing.frequency.annualCents(drawing.amountCents, interval: drawing.intervalCount)
         } else {
             already = 0
         }
@@ -466,6 +474,8 @@ enum BudgetLifespanCopy {
     static let alreadyRetired = "This item has already stopped."
     static let stopDescription =
         "It leaves the plan from that day and its rules stop there. Spending already counted toward it stays."
+    static let cancelChangeDescription = "Cancelling it keeps the item as it is, with its rules."
+    static let keepDescription = "It stays in the plan with no end date, and its rules carry on."
     static let newDefaultDescription =
         "This is the item uncaught spending counts toward. Pick the one that takes over from that day."
 
@@ -483,6 +493,15 @@ enum BudgetLifespanCopy {
 
     /// `Ended 31 Jan 2027`.
     static func ended(_ iso: String) -> String { "Ended \(BudgetPresentation.date(iso))" }
+
+    /// The copy a failed Keep budgeting shows.
+    static func keepFailureMessage(_ error: Error) -> String {
+        switch (error as? NestError)?.refusal {
+        case "budget_line_retired": alreadyRetired
+        case AllowanceCopy.refusal: "Your allowance no longer has room for this item."
+        default: "Could not keep budgeting for this item. Please try again."
+        }
+    }
 
     /// Why `line` cannot stop or change on `day`: it is not after the line's start,
     /// or is past its last day; `nil` when it can.

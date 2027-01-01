@@ -123,10 +123,7 @@ export function linesEndingBefore(
         line.allowance_member_id == null &&
         !isManagedInUp(line),
     )
-    .sort(
-      (a, b) =>
-        (a.retired_on ?? '').localeCompare(b.retired_on ?? '') || a.name.localeCompare(b.name),
-    )
+    .sort((a, b) => `${a.retired_on} ${a.name}`.localeCompare(`${b.retired_on} ${b.name}`))
 }
 
 /** Whether a line can still be stopped or changed from a date: open-ended, or a Temporary one yet to end. */

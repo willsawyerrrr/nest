@@ -6,6 +6,7 @@ import {
   isDefaultBudgetLineFrom,
   LIFESPAN_COPY,
   lifespanNote,
+  linesEndingBefore,
   liveBudgetLines,
   refusal,
   retireFailureMessage,
@@ -23,6 +24,26 @@ describe('budget line lifespans', () => {
     id: 'stopping',
     starts_on: '2026-01-01',
     retired_on: '2026-06-02',
+  })
+
+  it('names the lines ending before a pay, soonest first then by name', () => {
+    const ending = (id: string, overrides: Partial<Parameters<typeof makeBudgetLine>[0]>) =>
+      makeBudgetLine({ id, name: id, retired_on: '2026-06-10', ...overrides })
+    const lines = [
+      ending('Storage', {}),
+      ending('Gym', {}),
+      ending('Parking', { retired_on: '2026-06-05' }),
+      ending('Later', { retired_on: '2026-08-01' }),
+      ending('Runna', {}),
+      makeBudgetLine({ id: 'next', name: 'Runna', starts_on: '2026-06-10' }),
+      ending('Coffee', { allowance_member_id: 'm1' }),
+      makeInstalmentLine({ retired_on: '2026-06-10' }),
+    ]
+    expect(linesEndingBefore(lines, '2026-07-01', TODAY).map((line) => line.id)).toEqual([
+      'Parking',
+      'Gym',
+      'Storage',
+    ])
   })
 
   it('lists every line not yet retired, and plans only those started', () => {

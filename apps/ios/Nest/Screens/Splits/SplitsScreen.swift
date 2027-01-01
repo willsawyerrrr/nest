@@ -68,6 +68,10 @@ struct SplitsContentView: View {
                         title: SplitsPresentation.choosePayAccountTitle,
                         message: SplitsPresentation.choosePayAccountMessage, tone: .info)
                 }
+                if let message = presentation.endingMessage {
+                    SplitsAlert(
+                        title: SplitsPresentation.endingTitle, message: message, tone: .warning)
+                }
                 if presentation.nothingRoutedYet {
                     Text(SplitsPresentation.nothingRouted)
                         .font(.system(size: 14)).foregroundStyle(NestColor.dimmedText)

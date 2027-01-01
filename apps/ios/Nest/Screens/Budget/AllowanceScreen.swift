@@ -116,7 +116,7 @@ struct AllowanceContentView: View {
                                                 target: .budgetLine(row.id), title: "Rules for \(row.name)")
                                         },
                                     onDelete: row.hasCountedSpend ? nil : { deleting = row },
-                                    onRetire: row.hasCountedSpend && !model.isPlanning
+                                    onRetire: row.hasCountedSpend && row.canStop && !model.isPlanning
                                         ? {
                                             adding = false
                                             editingID = nil

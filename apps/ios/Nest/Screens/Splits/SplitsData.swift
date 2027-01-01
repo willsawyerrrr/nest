@@ -68,6 +68,20 @@ struct SplitsRows: Codable, Sendable, Equatable {
         return accounts.filter { $0.id.map { !superIDs.contains($0) } ?? false }
     }
 
+    /// The lines in the plan on `today` that end before the pay on `day`, so its
+    /// splits leave them out, soonest first. One whose namesake is in the plan that
+    /// day (as a change from a date leaves) carries on, and one drawn from an
+    /// allowance or managed in Up is never routed itself.
+    func ending(before day: String, today: String) -> [BudgetLine] {
+        let carriedOn = Set(budgetLines.active(on: day).map(\.name))
+        return budgetLines.active(on: today)
+            .filter {
+                $0.isRetired(on: day) && !carriedOn.contains($0.name)
+                    && $0.allowanceMemberId == nil && !$0.isManagedInUp
+            }
+            .sorted { ($0.retiredOn ?? "", $0.name) < ($1.retiredOn ?? "", $1.name) }
+    }
+
     /// The engine input: the lines active on the local day `day`, goals and
     /// allowances in the shape `assignmentsByAccount` reads. An allowance whose
     /// member is unknown is dropped, as is every allowance of a household with

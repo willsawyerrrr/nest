@@ -11,6 +11,7 @@ import { usePayCycle } from '../hooks/usePayCycle'
 import { usePaySplits } from '../hooks/usePaySplits'
 import { useSuperProfiles } from '../hooks/useSuperProfiles'
 import { toAssignableAllowances } from '../lib/allowances'
+import { linesEndingBefore } from '../lib/budgetLineLifespan'
 import { superAccountIds } from '../lib/super'
 
 export function SplitsSection() {
@@ -44,6 +45,7 @@ export function SplitsSection() {
     <SplitsScreen
       accounts={(accounts.accounts ?? []).filter((account) => !superIds.has(account.id))}
       lines={activeBudgetLineRows(budgetLines.allLines ?? [], nextPay.day)}
+      ending={linesEndingBefore(budgetLines.allLines ?? [], nextPay.day, budgetLines.today)}
       allowances={toAssignableAllowances(memberAllowances.allowances ?? [], members.members ?? [])}
       goals={goals.goals ?? []}
       configuredByAccount={paySplits.configuredByAccount}

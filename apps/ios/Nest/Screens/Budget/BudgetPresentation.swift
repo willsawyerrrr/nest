@@ -72,8 +72,10 @@ struct BudgetLineRow: Equatable, Identifiable, Sendable {
     var stoppedOn: String?
     /// A Temporary line's last active day, when that falls inside an earlier span being viewed.
     var endedOn: String?
-    /// The last day a Temporary line in today's plan applies.
+    /// The last day a line listed for today applies, when it has an end.
     var endsOn: String?
+    /// Whether the line can still be stopped: one already due to end cannot, unless it is Temporary.
+    var canStop = true
     /// Whether the line is still live today, so its spend rules can be edited.
     var isLive = true
 
@@ -217,7 +219,7 @@ struct BudgetPresentation: Sendable {
             },
             stoppedOn: line.lineGroup == .temporary ? nil : stopped,
             endedOn: stopped == nil ? nil : line.endsOn,
-            endsOn: viewing == nil ? line.endsOn : nil,
+            endsOn: viewing == nil ? line.lastActiveDay : nil, canStop: line.isOpen(on: today),
             isLive: !line.isRetired(on: today),
             foreignPrice: line.foreignCurrency.flatMap { currency in
                 line.foreignAmountCents.map { MoneyFormat.foreign($0, currency: currency) }

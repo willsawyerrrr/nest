@@ -87,7 +87,14 @@ describe('SplitsSection', () => {
   it('lists the plan of the next payday', () => {
     hooks.useBudgetLines.mockReturnValue({
       loading: false,
+      today: '2027-01-02',
       allLines: [
+        makeBudgetLine({
+          id: 'ending',
+          name: 'Storage',
+          starts_on: '2026-01-01',
+          retired_on: '2027-01-10',
+        }),
         makeBudgetLine({ id: 'old', starts_on: '2026-01-01', retired_on: '2027-01-10' }),
         makeBudgetLine({ id: 'new', starts_on: '2027-01-10', retired_on: null }),
         makeBudgetLine({ id: 'later', starts_on: '2027-01-16', retired_on: null }),
@@ -95,6 +102,7 @@ describe('SplitsSection', () => {
     })
     render(<SplitsSection />)
     expect(hooks.screenProps?.lines).toMatchObject([{ id: 'new' }])
+    expect(hooks.screenProps?.ending).toMatchObject([{ id: 'ending' }])
     expect(hooks.screenProps?.payday).toBe('2027-01-15')
   })
 

@@ -144,7 +144,7 @@ function StartsBadge({ startsOn }: { startsOn?: string | undefined }) {
   ) : null
 }
 
-/** A badge naming a Temporary line's last active day. */
+/** A badge naming the last active day of a line due to end. */
 function EndsBadge({ retiredOn }: { retiredOn?: string | undefined }) {
   return retiredOn ? (
     <Badge size="xs" variant="light" color="orange">
@@ -199,7 +199,7 @@ function BudgetLineRow({
   onRetire?: (() => void) | undefined
   /** The day a line not yet started starts; listed but not yet in the plan. */
   startsOn?: string | undefined
-  /** The day a Temporary line leaves the plan. */
+  /** The day a line due to end leaves the plan. */
   retiredOn?: string | undefined
   onRules?: (() => void) | undefined
 }) {
@@ -280,7 +280,7 @@ function BudgetLineCard({
   onRetire?: (() => void) | undefined
   /** The day a line not yet started starts; listed but not yet in the plan. */
   startsOn?: string | undefined
-  /** The day a Temporary line leaves the plan. */
+  /** The day a line due to end leaves the plan. */
   retiredOn?: string | undefined
   onRules?: (() => void) | undefined
 }) {
@@ -332,8 +332,8 @@ function BudgetLineCard({
 /**
  * A single budget line, rendered as a dense table-like row from the `sm`
  * breakpoint up and as a compact bordered card below it, with its actual spend
- * beneath when given. One Up manages is marked so. A line not yet started carries a "Starts <date>" badge, a
- * Temporary line an "Ends <date>" one; a manual line spending has counted toward offers Stop budgeting in place of
+ * beneath when given. One Up manages is marked so. A line not yet started carries a "Starts <date>" badge, one
+ * due to end an "Ends <date>" one; a manual line spending has counted toward offers Stop budgeting in place of
  * delete.
  */
 export function BudgetLineItem({
@@ -348,7 +348,7 @@ export function BudgetLineItem({
   onRetire?: (() => void) | undefined
   /** The day a line not yet started starts; listed but not yet in the plan. */
   startsOn?: string | undefined
-  /** The day a Temporary line leaves the plan. */
+  /** The day a line due to end leaves the plan. */
   retiredOn?: string | undefined
   /** Opens the line's spend rules; omitted shows no rules control. */
   onRules?: (() => void) | undefined

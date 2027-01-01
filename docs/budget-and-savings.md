@@ -132,6 +132,10 @@ instead.
   Spending screen's current period (an earlier period still lists it; see
   below). An item no
   spending has counted toward can still be deleted.
+- **A coming end shows.** Any item due to end, by Stop budgeting, a change from a
+  date or a Temporary end, says "Ends <date>", its last active day, on the Budget
+  and Allowance screens. One already due to stop offers no second Stop budgeting.
+  Pay splits [name the items](pay-splits.md#the-next-pay) that end before the next pay.
 - **Temporary items end.** An item in the Temporary group must have an end date,
   its last active day in the household's timezone, stored as `retired_on`, the day
   after. The end is stated when the item is added, can be moved later, and needs

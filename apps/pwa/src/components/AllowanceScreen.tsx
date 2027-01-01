@@ -10,6 +10,7 @@ import { useViewPeriod } from '../hooks/useViewPeriod'
 import { allowanceChoices, allowanceName, toPlanAllowance } from '../lib/allowances'
 import {
   activeBudgetLines,
+  isBudgetLineOpen,
   upcomingStart,
   type BudgetLineRetirement,
 } from '../lib/budgetLineLifespan'
@@ -238,6 +239,7 @@ export function AllowanceScreen({
               line={line}
               route={resolveRoute(line, goals, new Map(), allowanceNames)}
               startsOn={upcomingStart(line, today)}
+              retiredOn={line.retired_on ?? undefined}
               spend={context && lineSpend(context, line)}
               onRules={
                 onOpenRules &&
@@ -259,7 +261,7 @@ export function AllowanceScreen({
                       })
               }
               onRetire={
-                hasCountedSpend && onRetire
+                hasCountedSpend && onRetire && isBudgetLineOpen(line, today)
                   ? () => {
                       inline.close()
                       setRetiringId(line.id)

@@ -21,6 +21,12 @@ counts, and with no payday confirmed the day is today). An item that starts, sto
 or changes from a date is routed as soon as that date is on or before the next
 payday, and the screen names the payday its amounts are for.
 
+An item in today's plan that ends before that payday is in no split, so an "Ending
+before this pay" notice names it with its last day. It leaves out an item whose
+namesake is in the plan on the payday, as a change from a date leaves, and one drawn
+from an allowance or managed in Up, which is never routed itself
+(`linesEndingBefore` in the PWA, `SplitsRows.ending` natively).
+
 The daily `pay_split_change` notification covers those dated changes. Once the last
 pay before a change has passed, it names each account whose split differs between
 that pay and the next (`For your pay on 15 January: Bills $350 → $400.`), opening

@@ -9,6 +9,8 @@ struct SplitsContent: Equatable, Sendable {
     var cadence = PlanPeriod.fortnightly
     /// The payday the routes are for; nil while the household has confirmed none.
     var payday: String?
+    /// The lines in today's plan that end before that pay, so no split covers them.
+    var ending: [BudgetLine] = []
 }
 
 /// Loads the household's routing rows through the cache, routes the plan its next
@@ -48,13 +50,14 @@ final class SplitsViewModel {
         do {
             for try await snapshot in stream {
                 let rows = snapshot.rows
+                let today = rows.today(at: now())
                 let pay = try await nextPay(
-                    NextPayInput(
-                        cycles: rows.payCycles, inflows: rows.inflows, today: rows.today(at: now())))
+                    NextPayInput(cycles: rows.payCycles, inflows: rows.inflows, today: today))
                 let routes = try await route(rows.input(on: pay.day))
                 state = .loaded(
                     SplitsContent(
-                        rows: rows, routes: routes, cadence: pay.cadence, payday: pay.payday),
+                        rows: rows, routes: routes, cadence: pay.cadence, payday: pay.payday,
+                        ending: rows.ending(before: pay.day, today: today)),
                     isRefreshing: snapshot.isCached, refreshError: nil)
             }
         } catch is CancellationError {

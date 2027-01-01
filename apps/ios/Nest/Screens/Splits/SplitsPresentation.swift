@@ -83,6 +83,7 @@ struct SplitsPresentation: Equatable, Sendable {
         "Route budget items to an account — set “Funded from” on an item, or link a Savings goal to a synced saver — to see recommended splits here."
     static let staysNote = "Pay lands here — no transfer needed."
     static let recommendedTitle = "Recommended pay splits"
+    static let endingTitle = "Ending before this pay"
 
     /// The household's pay cycle, which every amount is for one of.
     let cadence: PlanPeriod
@@ -94,6 +95,8 @@ struct SplitsPresentation: Equatable, Sendable {
     let stays: [SplitRow]
     let unassignedCents: Int
     let nothingRoutedYet: Bool
+    /// Names each item these splits leave out because it ends before the pay; `nil` with none.
+    let endingMessage: String?
 
     var hasPayAccount: Bool { payAccountId != nil }
 
@@ -118,6 +121,14 @@ struct SplitsPresentation: Equatable, Sendable {
         let cadence = content.cadence
         self.cadence = cadence
         payday = content.payday
+        endingMessage =
+            content.ending.isEmpty
+            ? nil
+            : "These splits leave out "
+                + content.ending.map { line in
+                    line.lastActiveDay.map { "\(line.name) (ends \(BudgetPresentation.date($0)))" }
+                        ?? line.name
+                }.joined(separator: ", ") + "."
         let accounts = rows.splittableAccounts
         let byID = Dictionary(
             accounts.compactMap { account in account.id.map { ($0, account) } },

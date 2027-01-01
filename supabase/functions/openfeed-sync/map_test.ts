@@ -15,6 +15,7 @@ Deno.test('mapAccountType reads the product category, then the name', () => {
   assertEquals(type('TRANS_AND_SAVINGS_ACCOUNTS'), 'transaction')
   assertEquals(type('TRANS_AND_SAVINGS_ACCOUNTS', 'Savings Maximiser'), 'savings')
   assertEquals(type('TRANS_AND_SAVINGS_ACCOUNTS', 'Online Saver'), 'savings')
+  assertEquals(type('TRANS_AND_SAVINGS_ACCOUNTS', 'GoalSaver'), 'savings')
   assertEquals(type('TRANS_AND_SAVINGS_ACCOUNTS', 'Mortgage Offset Saver'), 'offset')
   assertEquals(type('TERM_DEPOSITS'), 'savings')
   assertEquals(type('TRAVEL_CARDS'), 'transaction')

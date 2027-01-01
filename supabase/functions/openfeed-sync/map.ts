@@ -34,7 +34,7 @@ export function mapAccountType(
     case 'TRANS_AND_SAVINGS_ACCOUNTS': {
       const name = `${account.displayName} ${account.productName ?? ''}`
       if (/offset/i.test(name)) return 'offset'
-      return /\bsav(e|er|ers|ing|ings)\b/i.test(name) ? 'savings' : 'transaction'
+      return /sav(e|er|ers|ing|ings)\b/i.test(name) ? 'savings' : 'transaction'
     }
     case 'TERM_DEPOSITS':
       return 'savings'

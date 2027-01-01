@@ -52,7 +52,10 @@ export interface OpenfeedAccount {
   readonly providerId: string
   readonly providerName: string
   readonly accountId: string
+  /** The bank's name for the account, often only its product name. */
   readonly displayName: string
+  /** The account number as the bank masks it (`xxxx xxxx 1234`). */
+  readonly maskedNumber?: string
   readonly productCategory?: string
   readonly productName?: string
   readonly status?: string

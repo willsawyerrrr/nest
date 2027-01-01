@@ -80,9 +80,10 @@ export function PrivacySection() {
           </Text>
           <Text>
             Other banks connect through <Anchor href="https://openfeed.au">openfeed</Anchor>, where
-            you choose which accounts to share. openfeed sends Nest those accounts’ names, types and
-            balances, but not their transactions, and handles your information under its own terms.
-            Nest stores the access openfeed gives it encrypted.
+            you choose which accounts to share. openfeed sends Nest those accounts’ names, types,
+            balances and partly hidden account numbers, but not their transactions, and handles your
+            information under its own terms. Nest keeps a number’s last digits only to tell apart
+            accounts with the same name, and stores the access openfeed gives it encrypted.
           </Text>
           <Text>
             Nest can’t move money. It uses bank information only to show your accounts, balances,

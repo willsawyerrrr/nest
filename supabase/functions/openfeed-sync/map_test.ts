@@ -1,5 +1,5 @@
 import { assertEquals } from '@std/assert'
-import { accountName, amountCents, mapAccount, mapAccountType } from './map.ts'
+import { accountName, amountCents, mapAccount, mapAccounts, mapAccountType } from './map.ts'
 
 const account = {
   providerId: 'p',
@@ -54,4 +54,28 @@ Deno.test('mapAccount keeps an unread, missing or foreign balance null', () => {
   assertEquals(row({ accountId: 'a=', currency: 'AUD' }).balance_cents, null)
   const foreign = row({ accountId: 'a=', currency: 'USD', currentBalance: '5.00' })
   assertEquals([foreign.currency, foreign.balance_cents], ['USD', null])
+})
+
+Deno.test('mapAccounts ends names that would repeat with the last digits of the number', () => {
+  const names = (...accounts: Partial<typeof account & { maskedNumber: string }>[]) =>
+    mapAccounts(accounts.map((extra) => ({ ...account, ...extra })), new Map(), 'Alex')
+      .map((row) => row.name)
+  assertEquals(
+    names(
+      { displayName: 'Offset', maskedNumber: 'xxxx xxxx 1234' },
+      { displayName: 'Offset', maskedNumber: 'xxxxx567' },
+      { displayName: 'Offset' },
+      { maskedNumber: 'xxxx 9999' },
+    ),
+    ['ANZ Offset 1234', 'ANZ Offset 567', 'ANZ Offset', "Alex's ANZ Everyday"],
+  )
+})
+
+Deno.test('mapAccounts gives each account its own balance', () => {
+  const rows = mapAccounts(
+    [account, { ...account, accountId: 'b' }],
+    new Map([['b', { accountId: 'b', currency: 'AUD', currentBalance: '2.00' }]]),
+    'Alex',
+  )
+  assertEquals(rows.map((row) => row.balance_cents), [null, 2_00])
 })

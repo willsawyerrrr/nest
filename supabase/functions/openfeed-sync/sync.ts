@@ -18,7 +18,7 @@ import {
   type OpenfeedTokens,
 } from '../_shared/openfeed.ts'
 import { log } from '../_shared/telemetry.ts'
-import { type AccountRow, mapAccount } from './map.ts'
+import { type AccountRow, mapAccounts } from './map.ts'
 
 export interface Claim {
   leaseId: string
@@ -100,9 +100,7 @@ async function syncMember(memberId: string, deps: SyncDeps): Promise<number | nu
     const accounts = (await deps.listAccounts(tokens.accessToken))
       .filter((account) => account.status !== 'CLOSED')
     const balances = await readBalances(tokens.accessToken, accounts, deps)
-    const rows = accounts.map((account) =>
-      mapAccount(account, balances.get(account.accountId) ?? null, claim.memberName)
-    )
+    const rows = mapAccounts(accounts, balances, claim.memberName)
     const institutions = [...new Set(accounts.map((account) => account.providerName))].sort()
     const saved = await deps.save(memberId, claim.leaseId, rows, institutions)
     return saved ? rows.length : null

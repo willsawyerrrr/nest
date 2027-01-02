@@ -1100,6 +1100,30 @@
       },
       "recommended": [
         {
+          "accountId": "a1",
+          "label": "Bills",
+          "exactCents": 138461,
+          "roundedCents": 138500,
+          "configuredCents": 138500,
+          "needsUpdate": false,
+          "lines": [
+            {
+              "id": "b1",
+              "name": "Rent",
+              "weeklyCents": 55385,
+              "fortnightlyCents": 110769,
+              "monthlyCents": 240000
+            },
+            {
+              "id": "allowance:m2",
+              "name": "Ben’s allowance",
+              "weeklyCents": 13846,
+              "fortnightlyCents": 27692,
+              "monthlyCents": 60000
+            }
+          ]
+        },
+        {
           "accountId": "a5",
           "label": "Emergency",
           "exactCents": 8000,
@@ -1139,32 +1163,6 @@
               "monthlyCents": 50000
             }
           ]
-        }
-      ],
-      "stays": [
-        {
-          "accountId": "a1",
-          "label": "Bills",
-          "exactCents": 138461,
-          "roundedCents": 138500,
-          "configuredCents": 138500,
-          "needsUpdate": false,
-          "lines": [
-            {
-              "id": "b1",
-              "name": "Rent",
-              "weeklyCents": 55385,
-              "fortnightlyCents": 110769,
-              "monthlyCents": 240000
-            },
-            {
-              "id": "allowance:m2",
-              "name": "Ben’s allowance",
-              "weeklyCents": 13846,
-              "fortnightlyCents": 27692,
-              "monthlyCents": 60000
-            }
-          ]
         },
         {
           "accountId": "a2",
@@ -1190,7 +1188,8 @@
             }
           ]
         }
-      ]
+      ],
+      "stays": []
     }
   }
 ]

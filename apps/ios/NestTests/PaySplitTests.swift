@@ -67,13 +67,13 @@ private func summary(
         #expect(sentence == "Spending is your pay account, so nothing is transferred to it.")
     }
 
-    @Test func promptsForAPayAccountWhenNoneIsChosen() {
+    @Test func speaksASpendingAccountsSplitBeforeAPayAccountIsChosen() {
         let sentence = PaySplitPhrasing.spokenAnswer(
-            summary(hasPayAccount: false, stays: [("bills", 200_00)]),
-            accountId: "japan", name: "Japan"
+            summary(hasPayAccount: false, splits: [("bills", 200_00)]),
+            accountId: "bills", name: "Bills"
         )
 
-        #expect(sentence == "Choose the account your pay lands in, in Nest, to see your pay split.")
+        #expect(sentence == "$200.00 goes to bills each fortnight.")
     }
 
     @Test func promptsSetupWhenNothingIsRouted() {

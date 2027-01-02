@@ -14,7 +14,6 @@ import {
 import {
   amountIn,
   assignmentsByAccount,
-  isRecommendedSplitAccount,
   lastActiveDay,
   paySplitNeedsUpdate,
   roundCentsUpToStep,
@@ -102,8 +101,8 @@ interface SplitsScreenProps {
   payday?: string | null
   /**
    * The spending account the household's pay lands in — the split source — or null
-   * when none is designated. When set, pay stays here and every other routed
-   * account becomes a recommended split; until then, only savers are recommended.
+   * when none is designated. Pay stays here; every other routed account is a
+   * recommended split.
    */
   payAccountId: string | null
   /** Designates (or, with null, clears) the household's pay account. */
@@ -115,11 +114,6 @@ interface SplitsScreenProps {
    * recommendation flagged as needing to be set up again.
    */
   onClear: (accountId: string) => void | Promise<void>
-}
-
-/** Whether an account is a synced saver (as opposed to a spending transaction account). */
-function isSaver(account: AccountDirectoryEntry): boolean {
-  return account.source !== 'manual' && account.type === 'savings'
 }
 
 /** Whether an account is a spending account (a transaction account, pay-account-eligible). */
@@ -413,8 +407,8 @@ function RecommendedSplitItem(props: RecommendedSplitProps) {
  * plan computes what each account's split should be, and the household mirrors it
  * into its bank by hand. The household designates the spending account its pay lands in;
  * pay stays there while every other routed account — the other spending accounts
- * and the savers — is a recommended split. Until a pay account is chosen, only
- * savers are recommended and spending accounts are shown as staying put. Each
+ * and the savers — is a recommended split. Until a pay account is chosen, every
+ * routed account is. Each
  * recommended row compares its recommendation against the split currently
  * configured for that account (`configuredByAccount`) and, when they differ, flags
  * the drift and offers a Confirm to record the new amount. A confirmed row also
@@ -469,7 +463,6 @@ export function SplitsScreen({
     toggleDirection,
   } = useSortPreference(SORT_STORAGE_KEY, DEFAULT_SORT)
 
-  const hasPayAccount = payAccountId !== null
   const spendingAccounts = accounts.filter(isSpending)
 
   const accountById = new Map(accounts.map((account) => [account.id, account]))
@@ -485,11 +478,7 @@ export function SplitsScreen({
     .filter(({ id }) => configuredByAccount.has(id) && !(id in amountsByAccount))
     .map((account): SplitRowData => ({ account, cents: 0, cadence, lines: [] }))
 
-  const isRecommended = (row: SplitRowData) =>
-    isRecommendedSplitAccount(
-      { isPayAccount: row.account.id === payAccountId, isSaver: isSaver(row.account) },
-      hasPayAccount,
-    )
+  const isRecommended = (row: SplitRowData) => row.account.id !== payAccountId
 
   const comparator = compareRows(sortKey)
   const recommendedRows = sortBy(
@@ -516,25 +505,26 @@ export function SplitsScreen({
       title="Pay splits"
       intro={`No bank exposes an API to read or set your pay split, so these are recommendations: set each account’s pay split with its own bank to match. Amounts are the ${PERIOD_COPY[cadence].adjective} total of the budget items routed to each account${payday === null ? '' : ` for your pay on ${formatIsoDate(payday)}`}, rounded up to the nearest $5.`}
     >
-      {spendingAccounts.length > 0 && (
-        <Select
-          label="Paid into"
-          description="The spending account your pay lands in. Every other spending account and saver is then a recommended split."
-          placeholder="Choose a spending account"
-          data={spendingAccounts.map((account) => ({
-            value: account.id,
-            label: accountLabel(account.name),
-          }))}
-          value={payAccountId}
-          onChange={(value) => void onSetPayAccount(value)}
-          clearable
-        />
-      )}
+      <Select
+        label="Paid into"
+        description="The spending account your pay lands in. Every other account is a recommended split."
+        placeholder={
+          spendingAccounts.length > 0 ? 'Choose a spending account' : 'No spending accounts yet'
+        }
+        disabled={spendingAccounts.length === 0}
+        data={spendingAccounts.map((account) => ({
+          value: account.id,
+          label: accountLabel(account.name),
+        }))}
+        value={payAccountId}
+        onChange={(value) => void onSetPayAccount(value)}
+        clearable
+      />
 
-      {!hasPayAccount && spendingAccounts.length > 0 && (
+      {payAccountId === null && spendingAccounts.length > 0 && (
         <Alert color="info" variant="light" title="Choose the account you’re paid into">
-          Pick the spending account your pay lands in above. Once set, your other spending accounts
-          join the recommended pay splits alongside your savers.
+          Pick the spending account your pay lands in above. What is budgeted from it stays there,
+          with no split to set.
         </Alert>
       )}
 
@@ -581,13 +571,11 @@ export function SplitsScreen({
         <Paper p="sm" radius="md" bg="var(--mantine-primary-color-light)">
           <Stack gap="xs">
             <Title order={3} size="h5">
-              {hasPayAccount ? 'Stays in your pay account' : 'Stays in your spending account'}
+              Stays in your pay account
             </Title>
-            {hasPayAccount && (
-              <Text size="xs" c="dimmed">
-                Pay lands here — no transfer needed.
-              </Text>
-            )}
+            <Text size="xs" c="dimmed">
+              Pay lands here — no transfer needed.
+            </Text>
             {staysRows.map((row) => (
               <StaysItem key={row.account.id} {...row} />
             ))}

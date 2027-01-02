@@ -88,12 +88,32 @@ import Testing
         let presentation = SplitsPresentation(
             content: SplitsContent(rows: rows, routes: try await engine.paySplitRoutes(rows.input(on: "2026-12-01"))))
         #expect(presentation.rowsToUpdate == 2)
-        #expect(presentation.staysTitle == "Stays in your pay account")
+        #expect(presentation.stays.map(\.id) == [rows.payAccountId])
+        #expect(presentation.canChoosePayAccount)
         #expect(presentation.spendingAccounts.map(\.label) == ["Bills", "Spending"])
         #expect(presentation.unassignedCents == 6_000)
         #expect(presentation.intro.contains("Amounts are the fortnightly total"))
         // The super-linked account never appears as a split target.
         #expect(!presentation.recommended.contains { $0.label == "Super" })
+    }
+
+    @Test func withNoPayAccountEveryRoutedAccountIsASplit() async throws {
+        let engine = try Engine(bundle: Bundle(for: Engine.self))
+        let rows = Self.fixtures[1].rows
+        let routes = try await engine.paySplitRoutes(rows.input(on: "2026-12-01"))
+        let presentation = SplitsPresentation(content: SplitsContent(rows: rows, routes: routes))
+        #expect(!presentation.hasPayAccount && presentation.stays.isEmpty)
+        #expect(presentation.recommended.contains { $0.label == "Spending" })
+    }
+
+    @Test func saysThereIsNothingToChooseWithoutASpendingAccount() {
+        let routes = PaySplitRoutes(
+            accounts: [],
+            unassigned: .init(weeklyCents: 0, fortnightlyCents: 0, monthlyCents: 0))
+        let presentation = SplitsPresentation(
+            content: SplitsContent(rows: SplitsRows(), routes: routes))
+        #expect(!presentation.canChoosePayAccount)
+        #expect(presentation.paidIntoPlaceholder == "No spending accounts yet")
     }
 
     @Test func anAccountWhoseLastLineStopsAsksForItsSplitToBeRemoved() async throws {

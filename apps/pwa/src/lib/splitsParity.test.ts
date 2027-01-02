@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  assignmentsByAccount,
-  isRecommendedSplitAccount,
-  paySplitNeedsUpdate,
-  roundCentsUpToStep,
-} from '@nest/plan'
+import { assignmentsByAccount, paySplitNeedsUpdate, roundCentsUpToStep } from '@nest/plan'
 import { accountLabel } from './accountName'
 import { toAssignableAllowances } from './allowances'
 import type { Tables } from './database.types'
@@ -14,7 +9,7 @@ import { superAccountIds } from './super'
 /**
  * The household the native Pay splits screen is held to. The rows are written in
  * full, as PostgREST returns them, and the figures are what the PWA's own Splits
- * code (`assignmentsByAccount`, `roundCentsUpToStep`, `isRecommendedSplitAccount`,
+ * code (`assignmentsByAccount`, `roundCentsUpToStep`,
  * `paySplitNeedsUpdate`, as `SplitsScreen` uses them) produces from them. The
  * fixture is committed beside the iOS tests (`vitest -u` rewrites it);
  * `SplitsParityTests` assembles the engine input the screen does, runs the
@@ -279,14 +274,7 @@ function figures(payAccountId: string | null) {
   const routed = Object.entries(byAccount)
     .filter(([id]) => byId.has(id))
     .map(([id, fortnightlyCents]) => ({ id, fortnightlyCents, account: byId.get(id)! }))
-  const recommended = (row: (typeof routed)[number]) =>
-    isRecommendedSplitAccount(
-      {
-        isPayAccount: row.id === payAccountId,
-        isSaver: row.account.source !== 'manual' && row.account.type === 'savings',
-      },
-      payAccountId !== null,
-    )
+  const recommended = (row: (typeof routed)[number]) => row.id !== payAccountId
   const render = (row: (typeof routed)[number]) => {
     const roundedCents = roundCentsUpToStep(row.fortnightlyCents, STEP)
     const configuredCents = configured.get(row.id) ?? null
@@ -345,9 +333,9 @@ describe('the native Pay splits parity fixture', () => {
     expect(flags).toEqual({ Bills: false, Emergency: true, Japan: true })
   })
 
-  it('recommends only savers while no pay account is chosen', () => {
+  it('recommends every routed account while no pay account is chosen', () => {
     const { recommended, stays } = figures(null)
-    expect(recommended.map((row) => row.label)).toEqual(['Emergency', 'Japan'])
-    expect(stays.map((row) => row.label)).toEqual(['Bills', 'Spending'])
+    expect(recommended.map((row) => row.label)).toEqual(['Bills', 'Emergency', 'Japan', 'Spending'])
+    expect(stays).toEqual([])
   })
 })

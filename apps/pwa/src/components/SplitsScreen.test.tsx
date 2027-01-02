@@ -193,12 +193,13 @@ describe('SplitsScreen', () => {
     const spending = account({ id: 't1', name: 'Spending', type: 'transaction' })
     renderScreen({
       accounts: [spending],
+      payAccountId: 't1',
       lines: [
         line({ id: 'l1', line_group: 'needs', amount_cents: 101_00, destination_account_id: 't1' }),
       ],
     })
 
-    expect(screen.getByText('Stays in your spending account')).toBeInTheDocument()
+    expect(screen.getByText('Stays in your pay account')).toBeInTheDocument()
     expect(screen.queryByText(/everyday/i)).not.toBeInTheDocument()
     expect(screen.getByText('$105.00')).toBeInTheDocument()
     expect(screen.getByText('$101.00 exact')).toBeInTheDocument()
@@ -226,6 +227,17 @@ describe('SplitsScreen', () => {
     })
 
     expect(screen.getByText('Choose the account you’re paid into')).toBeInTheDocument()
+    // Nothing stays put until the pay account is known: every account is a split.
+    expect(screen.getByText('Recommended pay splits')).toBeInTheDocument()
+    expect(screen.queryByText('Stays in your pay account')).not.toBeInTheDocument()
+  })
+
+  it('shows the “Paid into” selector before the household has a spending account', () => {
+    renderScreen({ accounts: [account({ id: 's1', name: 'Japan', type: 'savings' })] })
+
+    expect(screen.getByRole('combobox', { name: 'Paid into' })).toBeDisabled()
+    expect(screen.getByPlaceholderText('No spending accounts yet')).toBeInTheDocument()
+    expect(screen.queryByText('Choose the account you’re paid into')).not.toBeInTheDocument()
   })
 
   it('splits to a non-pay spending account and keeps the pay account staying put', () => {

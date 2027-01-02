@@ -75,9 +75,9 @@ drift, offering a Confirm to record the new amount and clear the alert.
 - **One household pay account.** The household designates a single spending
   (`type = 'transaction'`) account as the source pay lands in
   (`households.pay_account_id`). It affects the Splits view only — pay stays
-  there, and every other routed account becomes a recommended split. The pay
+  there, and every other routed account is a recommended split. The pay
   account stays selectable as a budget-line destination everywhere else. Until a
-  pay account is chosen, only savers are recommended and spending accounts are
+  pay account is chosen, every routed account is a recommended split and none is
   shown as staying put.
 - **One destination per line.** A line points at exactly one account (nullable).
   Splitting a cost across savers means two lines — no per-line fan-out, no join
@@ -161,10 +161,6 @@ spending account is `type = 'transaction'`. Both are valid destinations.
   carries its `id` and `name` for the breakdown.
 - `roundCentsUpToStep(amountCents, stepCents)` — round up to the next multiple of
   a step, never below the amount (used with `5_00`).
-- `isRecommendedSplitAccount({ isPayAccount, isSaver }, hasPayAccount)` — whether
-  a routed account belongs in the recommended splits (a transfer destination)
-  rather than the "stays" section (the pay account, where pay lands). With a pay
-  account designated, every account but it is a split; until then, only savers.
 - `nextPay(cycles, inflows, today)` — the day the recommendation reads the plan on,
   its cadence, and the payday itself (`null` when none is confirmed).
 - `paySplitNeedsUpdate(recommendedCents, configuredCents)` — whether the rounded
@@ -194,14 +190,13 @@ All pure, no I/O, unit-tested — consistent with the rest of `@nest/plan`.
   Unrouted lines show none.
 - **Splits tab** — a "Paid into" selector at the top designates the household's
   pay account (a clearable Select of the household's spending accounts from
-  `account_directory`); changing it calls `set_household_pay_account`. With a pay
+  `account_directory`, always shown, and disabled while there are none); changing it calls `set_household_pay_account`. With a pay
   account set, every other routed account — the other spending accounts and the
   savers — is a **recommended pay split** (rounded up to the nearest $5), while
   the pay account sits under "Stays in your pay account" ("Pay lands here — no
   transfer needed"); an "Unassigned" nudge totals lines not yet routed. Until a
-  pay account is chosen, a callout prompts the household to pick one, and the page
-  falls back to recommending savers only with spending accounts shown as "Stays
-  in your spending account". Each row shows the same account/saver icon and
+  pay account is chosen, a callout prompts the household to pick one, and every
+  routed account is a recommended split. Each row shows the same account/saver icon and
   emoji-stripped name as the budget list, and rows can be sorted by title or
   amount with a direction toggle (the preference persists). Each recommended row
   compares its recommendation against the confirmed split (`configuredByAccount`,
@@ -230,7 +225,7 @@ All pure, no I/O, unit-tested — consistent with the rest of `@nest/plan`.
 The native app's `PaySplitIntent` ("How much goes to Japan in Nest") speaks one
 account's recommended split for the next pay — Siri asks "Which account?" when none
 is named — from the `pay-split` edge function, which runs the same `@nest/plan` routing
-(`assignmentsByAccount`, `isRecommendedSplitAccount`, `roundCentsUpToStep`) over
+(`assignmentsByAccount`, `roundCentsUpToStep`) over
 the household's budget lines, goals, allowances and pay account, a line funding a
 co-member's own goal reading as unassigned. Confirmed
 splits and drift are not part of the answer. See [`ios.md`](ios.md).
@@ -255,7 +250,7 @@ FK plus the `budget_line_destination_group` check) carries a line's destination;
 `set_household_pay_account`) names the account pay lands in; `pay_split` (one row
 per account, `unique (household_id, account_id)`) holds the household's confirmed
 split and its cadence; `@nest/plan` exposes the pure `resolveDestinationAccountId`,
-`assignmentsByAccount`, `isRecommendedSplitAccount`, `roundCentsUpToStep`, and
+`assignmentsByAccount`, `roundCentsUpToStep`, and
 `paySplitNeedsUpdate`; the budget-line form offers a "Funded from" picker on
 non-Savings/Investments lines (Savings/Investments show the goal-derived route);
 and the Splits tab (between Budget and Goals) designates the pay account, lists

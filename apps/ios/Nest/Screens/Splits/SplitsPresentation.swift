@@ -74,13 +74,16 @@ struct SplitsPresentation: Equatable, Sendable {
     }
     static let paidIntoLabel = "Paid into"
     static let paidIntoDescription =
-        "The spending account your pay lands in. Every other spending account and saver is then a recommended split."
-    static let paidIntoPlaceholder = "Choose a spending account"
+        "The spending account your pay lands in. Every other account is a recommended split."
+    var paidIntoPlaceholder: String {
+        canChoosePayAccount ? "Choose a spending account" : "No spending accounts yet"
+    }
     static let choosePayAccountTitle = "Choose the account you’re paid into"
     static let choosePayAccountMessage =
-        "Pick the spending account your pay lands in above. Once set, your other spending accounts join the recommended pay splits alongside your savers."
+        "Pick the spending account your pay lands in above. What is budgeted from it stays there, with no split to set."
     static let nothingRouted =
         "Route budget items to an account — set “Funded from” on an item, or link a Savings goal to a synced saver — to see recommended splits here."
+    static let staysTitle = "Stays in your pay account"
     static let staysNote = "Pay lands here — no transfer needed."
     static let recommendedTitle = "Recommended pay splits"
     static let endingTitle = "Ending before this pay"
@@ -91,7 +94,9 @@ struct SplitsPresentation: Equatable, Sendable {
     let payday: String?
     let payAccountId: String?
     let spendingAccounts: [PayAccountOption]
+    /// Every routed account but the pay account.
     let recommended: [SplitRow]
+    /// The pay account, when anything is routed to it.
     let stays: [SplitRow]
     let unassignedCents: Int
     let nothingRoutedYet: Bool
@@ -100,10 +105,6 @@ struct SplitsPresentation: Equatable, Sendable {
 
     var hasPayAccount: Bool { payAccountId != nil }
 
-    var staysTitle: String {
-        hasPayAccount ? "Stays in your pay account" : "Stays in your spending account"
-    }
-
     /// Accounts whose recommendation differs from the confirmed split.
     var rowsToUpdate: Int { recommended.filter(\.needsUpdate).count }
 
@@ -111,8 +112,8 @@ struct SplitsPresentation: Equatable, Sendable {
         "\(MoneyFormat.per(cadence, unassignedCents)) comes from budget items not yet routed to an account. Set a “Funded from” account on those items, or link their Savings goal to a synced saver, to fold them into a split."
     }
 
-    /// Whether the payer needs a chooser at all (any spending account exists).
-    var showsPayAccountChooser: Bool { !spendingAccounts.isEmpty }
+    /// Whether there is any spending account to choose the pay account from.
+    var canChoosePayAccount: Bool { !spendingAccounts.isEmpty }
 
     init(
         content: SplitsContent, sortKey: SplitsSortKey = .title, ascending: Bool = true
@@ -162,16 +163,9 @@ struct SplitsPresentation: Equatable, Sendable {
         let stopped = accounts.compactMap(\.id)
             .filter { configured[$0] != nil && !routed.contains($0) }
             .compactMap { makeRow($0, 0, []) }
-        let isRecommended: (SplitRow) -> Bool = { row in
-            let account = byID[row.id]
-            return Self.isRecommended(
-                isPayAccount: row.id == payAccountId,
-                isSaver: account.map { $0.source != .manual && $0.type == .savings } ?? false,
-                hasPayAccount: payAccountId != nil)
-        }
         recommended = Self.sorted(
-            (all + stopped).filter(isRecommended), by: sortKey, ascending: ascending)
-        stays = Self.sorted(all.filter { !isRecommended($0) }, by: sortKey, ascending: ascending)
+            (all + stopped).filter { $0.id != payAccountId }, by: sortKey, ascending: ascending)
+        stays = all.filter { $0.id == payAccountId }
         unassignedCents = content.routes.unassigned.cents(in: cadence)
         nothingRoutedYet = all.isEmpty && recommended.isEmpty && unassignedCents == 0
     }
@@ -186,12 +180,6 @@ struct SplitsPresentation: Equatable, Sendable {
     /// confirmed for another cadence.
     static func needsUpdate(_ recommended: ConfirmedSplit, configured: ConfirmedSplit?) -> Bool {
         configured != recommended
-    }
-
-    /// `isRecommendedSplitAccount`: with a pay account every other routed account
-    /// is a split; without one, only savers.
-    static func isRecommended(isPayAccount: Bool, isSaver: Bool, hasPayAccount: Bool) -> Bool {
-        hasPayAccount ? !isPayAccount : isSaver
     }
 
     /// The account name's leading emoji (the Up icon), when its label is not just the emoji.

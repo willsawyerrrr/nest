@@ -6,8 +6,8 @@
  *
  * It answers "how does my pay split": the same recommendation the PWA Splits tab
  * shows, computed by the shared `@nest/plan` routing (`assignmentsByAccount`,
- * `isRecommendedSplitAccount`, `roundCentsUpToStep`) from the household's budget
- * lines, goals, allowances, and pay account.
+ * `roundCentsUpToStep`) from the household's budget lines, goals, allowances, and
+ * pay account.
  */
 
 import {
@@ -19,7 +19,6 @@ import {
   type BudgetGroup,
   type Frequency,
   isBudgetLineActive,
-  isRecommendedSplitAccount,
   nextPay,
   type PayCycle,
   type PayCycleInflow,
@@ -74,7 +73,6 @@ export interface MemberRow {
 export interface AccountRow {
   id: string
   name: string
-  source: string
   type: string
 }
 
@@ -112,13 +110,13 @@ export interface PaySplitBody {
   cadence: PlanPeriod
   /** Whether the household has designated the account its pay lands in. */
   hasPayAccount: boolean
-  /** The recommended transfers out of the pay account, by name. */
+  /** The recommended transfers, one for every routed account but the pay account, by name. */
   splits: PaySplitAccount[]
   /** The fortnightly sum of `splits`. */
   totalCents: number
   /** The sum of `splits` for one pay cycle. */
   totalCycleCents: number
-  /** Routed accounts whose amount stays put (the pay account, or spending accounts until one is designated). */
+  /** The pay account, whose amount stays put; empty when none is designated or nothing is routed to it. */
   stays: PaySplitAccount[]
   /** The fortnightly total of budget items not yet routed to an account. */
   unassignedFortnightlyCents: number
@@ -195,7 +193,6 @@ export function paySplitOn(
   )
 
   const accountById = new Map(rows.accounts.map((account) => [account.id, account]))
-  const hasPayAccount = rows.payAccountId !== null
   const splits: PaySplitAccount[] = []
   const stays: PaySplitAccount[] = []
   for (const [accountId, amounts] of Object.entries(amountsByAccount)) {
@@ -209,14 +206,7 @@ export function paySplitOn(
       fortnightlyCents: roundCentsUpToStep(amounts.fortnightlyCents, ROUND_STEP_CENTS),
       cycleCents: roundCentsUpToStep(amountIn(amounts, cadence), ROUND_STEP_CENTS),
     }
-    const recommended = isRecommendedSplitAccount(
-      {
-        isPayAccount: accountId === rows.payAccountId,
-        isSaver: account.source !== 'manual' && account.type === 'savings',
-      },
-      hasPayAccount,
-    )
-    ;(recommended ? splits : stays).push(entry)
+    ;(accountId === rows.payAccountId ? stays : splits).push(entry)
   }
   const byName = (a: PaySplitAccount, b: PaySplitAccount) => a.name.localeCompare(b.name)
   splits.sort(byName)
@@ -224,7 +214,7 @@ export function paySplitOn(
 
   return {
     cadence,
-    hasPayAccount,
+    hasPayAccount: rows.payAccountId !== null,
     splits,
     totalCents: splits.reduce((total, split) => total + split.fortnightlyCents, 0),
     totalCycleCents: splits.reduce((total, split) => total + split.cycleCents, 0),

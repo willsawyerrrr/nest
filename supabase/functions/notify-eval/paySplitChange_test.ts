@@ -25,7 +25,7 @@ function line(overrides: Partial<BudgetLineRow> = {}): BudgetLineRow {
 }
 
 function account(id: string, name: string, type = 'transaction', owner: string | null = null) {
-  return { id, name, source: 'up', type, owner_member_id: owner }
+  return { id, name, type, owner_member_id: owner }
 }
 
 /** Rent going from $350 to $400 on `date`. */

@@ -62,8 +62,8 @@ struct SplitsContentView: View {
                 if let actionError {
                     SplitsAlert(title: "Couldn't save", message: actionError.userMessage, tone: .warning)
                 }
-                if presentation.showsPayAccountChooser { payAccountField }
-                if !presentation.hasPayAccount && presentation.showsPayAccountChooser {
+                payAccountField
+                if !presentation.hasPayAccount && presentation.canChoosePayAccount {
                     SplitsAlert(
                         title: SplitsPresentation.choosePayAccountTitle,
                         message: SplitsPresentation.choosePayAccountMessage, tone: .info)
@@ -110,7 +110,7 @@ struct SplitsContentView: View {
                 .padding(.bottom, 2)
             let selected = presentation.spendingAccounts.first { $0.id == presentation.payAccountId }
             SplitsSelect(
-                text: selected?.label ?? SplitsPresentation.paidIntoPlaceholder,
+                text: selected?.label ?? presentation.paidIntoPlaceholder,
                 isPlaceholder: selected == nil,
                 onClear: selected == nil ? nil : { actions.setPayAccount(nil) }
             ) {
@@ -118,6 +118,7 @@ struct SplitsContentView: View {
                     Button(account.label) { actions.setPayAccount(account.id) }
                 }
             }
+            .disabled(!presentation.canChoosePayAccount)
         }
     }
 
@@ -151,11 +152,9 @@ struct SplitsContentView: View {
 
     private var staysSection: some View {
         VStack(alignment: .leading, spacing: NestSpacing.xs) {
-            SplitsHeading(text: presentation.staysTitle)
-            if presentation.hasPayAccount {
-                Text(SplitsPresentation.staysNote)
-                    .font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
-            }
+            SplitsHeading(text: SplitsPresentation.staysTitle)
+            Text(SplitsPresentation.staysNote)
+                .font(.system(size: 12)).foregroundStyle(NestColor.dimmedText)
             ForEach(presentation.stays) { row in
                 SplitRowView(
                     row: row, isExpanded: expanded.contains(row.id),

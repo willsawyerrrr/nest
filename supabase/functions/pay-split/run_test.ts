@@ -25,7 +25,7 @@ function line(overrides: Partial<BudgetLineRow> = {}): BudgetLineRow {
 }
 
 function account(overrides: Partial<AccountRow> = {}): AccountRow {
-  return { id: 'bills', name: 'Bills', source: 'up', type: 'transaction', ...overrides }
+  return { id: 'bills', name: 'Bills', type: 'transaction', ...overrides }
 }
 
 function rows(overrides: Partial<PaySplitRows> = {}): PaySplitRows {
@@ -69,7 +69,7 @@ Deno.test('shapePaySplit keeps the pay account under stays', () => {
   }])
 })
 
-Deno.test('shapePaySplit recommends savers only until a pay account is designated', () => {
+Deno.test('shapePaySplit recommends every routed account until a pay account is designated', () => {
   const body = shapePaySplit(rows({
     payAccountId: null,
     accounts: [account(), account({ id: 'sav', name: '✈️ Japan', type: 'savings' })],
@@ -77,13 +77,8 @@ Deno.test('shapePaySplit recommends savers only until a pay account is designate
   }))
 
   assertEquals(body.hasPayAccount, false)
-  assertEquals(body.splits, [{
-    accountId: 'sav',
-    name: 'Japan',
-    fortnightlyCents: 200_00,
-    cycleCents: 200_00,
-  }])
-  assertEquals(body.stays.map((s) => s.accountId), ['bills'])
+  assertEquals(body.splits.map((s) => s.accountId), ['bills', 'sav'])
+  assertEquals(body.stays, [])
 })
 
 Deno.test('shapePaySplit routes a savings line through its goal and normalises cadence', () => {

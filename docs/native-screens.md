@@ -888,10 +888,11 @@ fixed, and a recipient editing their own gift's agreed amount without its spend.
 ## Pay splits
 
 `Route.splits` is native (`SplitsScreen`), laid out as the PWA's Splits page: the
-"Paid into" chooser (spending accounts from `account_directory`, clearable), the
+"Paid into" chooser (spending accounts from `account_directory`, clearable, always
+shown and disabled while there are none), the
 "Choose the account you're paid into" callout until one is set, a sort control
 (title or amount, with a direction toggle, persisted in `UserDefaults`), the
-"Stays in your pay account" panel, "Recommended pay splits" with its "N to
+"Stays in your pay account" panel (the pay account alone), "Recommended pay splits" with its "N to
 update" badge, and the Unassigned alert. Rows render as bordered cards on
 compact widths and as dense ruled rows on regular widths, each expanding to the
 budget lines behind its total. A drifted or never-confirmed row has the warning

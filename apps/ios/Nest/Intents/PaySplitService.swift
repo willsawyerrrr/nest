@@ -99,9 +99,6 @@ enum PaySplitPhrasing {
             let amount = split.amount(on: summary.cadence)
             return "\(BufferPhrasing.currency(amount.cents)) goes to \(split.name) each \(amount.cadence.noun)."
         }
-        if !summary.hasPayAccount && !summary.stays.isEmpty {
-            return "Choose the account your pay lands in, in Nest, to see your pay split."
-        }
         if summary.stays.contains(where: { $0.accountId == accountId }) {
             return "\(name) is your pay account, so nothing is transferred to it."
         }

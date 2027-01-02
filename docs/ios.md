@@ -337,8 +337,7 @@ sign in…"; network or decode failure → "Couldn't reach Nest just now."
   response, and offers none when signed out or unreachable. The intent also
   returns the refreshed `PaySplitEntity` (name, amount each pay cycle, the pay cycle, and
   the fortnightly amount, or nothing when the account has no split) for use in other shortcuts. Other
-  answers: the pay account itself → nothing is transferred to it; no pay account
-  chosen → asks the member to choose one in Nest; an account nothing is routed
+  answers: the pay account itself → nothing is transferred to it; an account nothing is routed
   to → says so; nothing routed at all → prompts to set up routing. `NestApp`
   calls `NestShortcuts.updateAppShortcutParameters()` once a session exists and
   whenever the app becomes active so the phrases pick up the household's accounts
@@ -403,9 +402,9 @@ Each is `POST {SUPABASE_URL}/functions/v1/<name>` with these headers:
   `{ "cadence": string, "hasPayAccount": boolean, "splits": { "accountId": string, "name": string, "fortnightlyCents": number, "cycleCents": number }[], "totalCents": number, "totalCycleCents": number, "stays": { ...same shape }[], "unassignedFortnightlyCents": number, "unassignedCycleCents": number }`.
   The `cycle` figures are for the household's pay cycle, `cadence`; the rest are fortnightly.
   The same recommendation the PWA Splits tab shows: `splits` are the other
-  routed accounts (every one when a pay account is chosen, else only savers),
-  each amount rounded up to the nearest $5 and ordered by name; `stays` are the routed
-  accounts that need no transfer; `name` has any leading emoji stripped.
+  routed accounts (all of them while no pay account is chosen),
+  each amount rounded up to the nearest $5 and ordered by name; `stays` holds the pay
+  account, when anything is routed to it; `name` has any leading emoji stripped.
 
 ## Share extension
 

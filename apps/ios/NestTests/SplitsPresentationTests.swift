@@ -23,18 +23,6 @@ import Testing
                 recommended, configured: .init(cents: 300_00, cadence: .monthly)))
     }
 
-    @Test func withAPayAccountEveryOtherAccountIsRecommended() {
-        #expect(
-            SplitsPresentation.isRecommended(isPayAccount: false, isSaver: false, hasPayAccount: true))
-        #expect(
-            !SplitsPresentation.isRecommended(isPayAccount: true, isSaver: false, hasPayAccount: true))
-        #expect(
-            SplitsPresentation.isRecommended(isPayAccount: false, isSaver: true, hasPayAccount: false))
-        #expect(
-            !SplitsPresentation.isRecommended(
-                isPayAccount: false, isSaver: false, hasPayAccount: false))
-    }
-
     @Test func readsAnAccountsLeadingEmoji() {
         #expect(SplitsPresentation.emoji(of: "✈️ Japan") == "✈️")
         #expect(SplitsPresentation.emoji(of: "Bills") == nil)
